@@ -4090,7 +4090,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         { x: 0, y: 13, w: 1, h: 2, to: "world" }],
       npcs: [{ id: "mara", name: "Elder Mara", x: 15, y: 12, col: "#6a4a8a", hair: "#d8d8d8", mk: function () { return !cfl("q1") ? 1 : (cfl("q1clear") && !cfl("q1done")) ? 2 : marMk(); }, d: function () { var f = cp().f; return f.q1done ? marDlg(f) : f.q1clear ? "mara_back" : f.q1 ? "mara_wait" : "mara_1"; } },
         { id: "tobb", name: "Tobb", x: 18, y: 15, col: "#8a6a3a", hair: "#7a4a22", d: function () { return "tobb"; } },
-        { id: "pip", name: "Pip", x: 12, y: 14, col: "#4a8a6a", hair: "#3a2a18", small: 1, d: function () { return "pip"; } },
+        { id: "pip", name: "Bodkin", x: 12, y: 14, col: "#4a8a6a", hair: "#3a2a18", small: 1, d: function () { return "pip"; } },
         { id: "wen", name: "Old Wen", x: 20, y: 11, col: "#7a7a7a", hair: "#efefef", d: function () { return "wen"; } },
         { id: "garrick", name: "Garrick the Smith", x: 7, y: 15, col: "#6a5a4a", hair: "#2a1a10", d: function () { return "smith:ashford"; } },
         { id: "venn", name: "Venn the Trader", x: 23, y: 12, col: "#7a8a3a", hair: "#6a3a1a", d: function () { return "shop:ashford"; } }] },
@@ -4214,10 +4214,10 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     tobb: { n: "Tobb", t: "I grow barley and bad luck. A loaf is ten crowns and mends what hurts.", c: [
       { t: "Buy bread (10 crowns)", cost: 10, fn: function () { AR.p.hp = AR.p.max; }, go: "tobb_ate" }, { t: "Not now." }] },
     tobb_ate: { n: "Tobb", t: "There. Eat slowly. Nobody ever regretted that." },
-    pip: { n: "Pip", t: "Is it true the Void ate a whole town? Mama says it only eats things that stop changing.", c: [
+    pip: { n: "Bodkin", t: "Is it true the Void ate a whole town? Mama says it only eats things that stop changing.", c: [
       { t: "It is true.", go: "pip2" }, { t: "Don't be afraid.", go: "pip3" }] },
-    pip2: { n: "Pip", t: "Then I will keep changing. Every day. A little." },
-    pip3: { n: "Pip", t: "I am not. I am practising not being." },
+    pip2: { n: "Bodkin", t: "Then I will keep changing. Every day. A little." },
+    pip3: { n: "Bodkin", t: "I am not. I am practising not being." },
     wen: { n: "Old Wen", t: "Foundry smoke over Highmarch way, black as a mourning veil. Nobody builds that many hammers for peace." },
     rusk_y: { n: "Rusk", t: "Enough. Enough! I have a daughter in Millbrook. They paid us in silver sealed with grey wax. I did not know what the grey meant.", c: [
       { t: "Walk away. Do not come back.", fn: function () { campRusk("spared"); } }, { t: "Finish it.", fn: function () { campRusk("killed"); } }] },
@@ -4526,10 +4526,10 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
 
   // ---- ACT I ----
   Q({ id: "den", act: 1, hub: "ashford", gpos: [16, 4], npc: "tobb", name: "The Blackroot Den", zone: "den", zname: "The Blackroot Den", th: "cave", lv: 1, seed: 301, pal: ["hound", "hound"], boss: "alpha", obj: "Clear the Blackroot Den and kill the alpha.",
-    gate: "A hole in the roots past the north fence. Something growls in the dark.", intro: "Something is taking my barley sacks and my dog. Dire hounds, Pip says, in the old root cellars past the north fence. I do not ask much of anyone. I am asking.", turn: "Quiet. The hounds are quiet. I will not ask what you found down there. Take this, and know that Tobb's barley is yours any time.", reward: { xp: 60, crowns: 40, perm: "pts" } });
-  Q({ id: "well", act: 1, hub: "ashford", gpos: [11, 20], npc: "pip", name: "Pip's Lantern", zone: "well", zname: "The Old Well", th: "cave", lv: 1, seed: 302, pal: ["wellshade", "wellshade"], boss: "wellwarden", kind: "relic", obj: "Find Pip's lantern at the bottom of the Old Well.",
+    gate: "A hole in the roots past the north fence. Something growls in the dark.", intro: "Something is taking my barley sacks and my dog. Dire hounds, Bodkin says, in the old root cellars past the north fence. I do not ask much of anyone. I am asking.", turn: "Quiet. The hounds are quiet. I will not ask what you found down there. Take this, and know that Tobb's barley is yours any time.", reward: { xp: 60, crowns: 40, perm: "pts" } });
+  Q({ id: "well", act: 1, hub: "ashford", gpos: [11, 20], npc: "pip", name: "Bodkin's Lantern", zone: "well", zname: "The Old Well", th: "cave", lv: 1, seed: 302, pal: ["wellshade", "wellshade"], boss: "wellwarden", kind: "relic", obj: "Find Bodkin's lantern at the bottom of the Old Well.",
     gate: "The old well, a ladder bolted into the stone. It sings faintly, like a lullaby.", intro: "I dropped my lantern down the old well. Mama says it is just a well, but the well sings at night, and the lantern was Papa's last gift, and I am not allowed down there. You are tall. Will you?",
-    prop: { name: "Pip's lantern", t: "A paper lantern, soaked and unlit, with a child's name inked on the side. It is warm.", act: "Take the lantern.", obj: "Take Pip's lantern.", toast: "You take Pip's lantern." },
+    prop: { name: "Bodkin's lantern", t: "A paper lantern, soaked and unlit, with a child's name inked on the side. It is warm.", act: "Take the lantern.", obj: "Take Bodkin's lantern.", toast: "You take Bodkin's lantern." },
     turn: "It is warm! It is still warm. Mama says things stop being warm when they stop being remembered. So I will remember it every day.", reward: { xp: 50, item: 1, perm: "hp" } });
   Q({ id: "watch", act: 1, hub: "ashford", gateAt: "millroad", gpos: [22, 8], npc: "wen", name: "The Dead Watchtower", zone: "watch", zname: "The Dead Watchtower", th: "pass", lv: 1, seed: 303, pal: ["scout", "slinger"], boss: "scoutcap", obj: "Defeat the Dominion scout-captain at the Dead Watchtower.",
     gate: "A path to the north ridge. A thin line of grey smoke rises from the tower.", intro: "I have been counting smoke for forty years. Three plumes from the old watchtower on the north ridge, every dawn. Dominion scouts, signalling. Whoever commands them is the one who ought to be answering questions.", turn: "Rolf. A name at last. And a map in his coat with every village of ours marked in grey. Someone has been planning this since before the harvest.", reward: { xp: 70, crowns: 60, perm: "pts" } });
@@ -6804,7 +6804,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var sp = null; Object.keys(NPCSP).forEach(function (k) { if (base.indexOf(k) >= 0) sp = Object.assign({}, NPCSP[k]); });
     if (!sp) {
       var h = nhash(base), core = base.replace(/^(Lord|Lady|Elder|Lawbringer|High Councillor|High Seer|Archivist|Archmarshal|Steward|Marshal|Warden|Overseer|Provost|Regent|Magistrate|Captain|Sergeant|Master|Mistress)\s+/i, "").replace(/\s+(the|of)\s+.*$/i, "").split(" ")[0];
-      var fem = /^(Lady|High Seer|Regent|Mistress)\b/.test(base) || /(a|e|elle|yn|is)$/i.test(core) && !/^(Hale|Corbet|Lume|Pip|Tobb)$/.test(core);
+      var fem = /^(Lady|High Seer|Regent|Mistress)\b/.test(base) || /(a|e|elle|yn|is)$/i.test(core) && !/^(Hale|Corbet|Lume|Bodkin|Tobb)$/.test(core);
       var old = /^(Elder|High Councillor|Archmarshal|Archivist|High Seer)\b/.test(base);
       sp = { skin: SKINS[h % 5], hair: old ? "#b8b8c0" : HAIRS[(h >> 3) % HAIRS.length], style: fem ? "long" : "short", cloth: ["#5a4a38", "#4a5a40", "#4a4a6a", "#6a3a3a", "#3a5a6a"][(h >> 5) % 5], bg: ["#2a2418", "#1e2a22", "#221e2e", "#2e1e1e", "#1e262e"][(h >> 7) % 5] };
       if (!fem && (old || (h >> 9) % 3 === 0)) sp.beard = 1;
@@ -16517,9 +16517,9 @@ function areaUnlocked(id) { if (id === "unmadecity" || id === "lanterncity" || i
 })();
 // ---- ovALLY: The Ones Who Come Back. Kindness and cruelty both come home. Friends turn up when you least expect them, and some of them are not who you thought. ----
 var ALLYS = [
-  { id: "al_pip", name: "Pip", cond: function (f) { return f.sq_ash_well && f.qd_ash_well; }, day: 14, t: "Pip Was in the Baggage", sub: "A stowaway",
-    body: ["You find the stable-boy from the Iron Well asleep on a sack of grain, with a goat. You did not pack a goat.", "“I heard you were going to kill monsters,” Pip says. “I can hold the horse. I can hold a lot of things. I brought a goat.”", "He is eleven, he is brave in the way of someone who has not been hurt yet, and the whole camp adores him within the hour."],
-    ok: "Let him stay.", fx: function () { S.from.ashford = (S.from.ashford || 0) + 4; S.crowns += 60; log("Pip joins the column. He has named the goat Captain.", "e"); } },
+  { id: "al_pip", name: "Bodkin", cond: function (f) { return f.sq_ash_well && f.qd_ash_well; }, day: 14, t: "Bodkin Was in the Baggage", sub: "A stowaway",
+    body: ["You find the stable-boy from the Iron Well asleep on a sack of grain, with a goat. You did not pack a goat.", "“I heard you were going to kill monsters,” Bodkin says. “I can hold the horse. I can hold a lot of things. I brought a goat.”", "He is eleven, he is brave in the way of someone who has not been hurt yet, and the whole camp adores him within the hour."],
+    ok: "Let him stay.", fx: function () { S.from.ashford = (S.from.ashford || 0) + 4; S.crowns += 60; log("Bodkin joins the column. He has named the goat Captain.", "e"); } },
   { id: "al_orsk", name: "Orsk", cond: function (f) { return f.sh_spared_orsk; }, day: 28, t: "The Tollmaster Pays His Debt", sub: "Hush",
     body: ["The man you frightened into stopping rides into your camp at dusk with forty men in grey and a cart of coin.", "“You could have killed me,” Orsk says. “You made me afraid instead, and I haven’t slept badly since. I have a debt, and I do not like debts.”", "His forty know every road past Hush. They fall in behind you without being asked."],
     ok: "Take his hand.", fx: function () { S.from.ashford = (S.from.ashford || 0) + 40; S.crowns += 300; log("Orsk and forty road-wardens ride under your banner.", "e"); } },
@@ -16594,14 +16594,14 @@ ALLYS.push(
   { id: "tw_lantern", name: "The Marshal’s Lantern", cond: function (f) { return f.q6done; }, day: 58, t: "The Lieutenant Kneels", sub: "Twist · The Dominion",
     body: ["A single rider in Dominion iron comes up the road with his helm in his hand. Your archers draw. He sets the helm down on the road, and kneels beside it.", "He is Marshal Dravik’s lieutenant. He carried the Marshal’s lantern for twelve years. He has the iron voice of a man who has given orders and obeyed them in equal measure.", "“The Marshal is gone from the Council and nobody will say where,” he says. “The Dominion is not what it was. It is efficient. It is not alive. I would like to be someone who can be asked what he thinks.”", "Behind him, in the dust, a hundred men in grey iron have taken off their helms and put them on the road."],
     ok: "Raise him up.", fx: function () { S.from.ashford = (S.from.ashford || 0) + 100; log("A hundred Dominion men lay down their helms and join you.", "e"); } },
-  { id: "tw_pip", name: "Pip", cond: function (f) { return S.ally && S.ally.seen && S.ally.seen.al_pip; }, day: 36, t: "Pip Knows Something", sub: "Twist · Pip",
-    body: ["Pip is sitting on the wagon tongue with the goat, drawing in the dust with a stick. You look over his shoulder and your stomach turns over.", "It is a map. A perfect map of the Silent Reach, all the way to the Heart of Stillness, with the safest road marked in a child’s careful dots. He has never been there. He has never seen a map.", "“I dream it,” he says, shrugging. “Every night. Somebody is lonely and keeps telling me how to get to them.” He holds it up. “Is that bad?”"],
-    ok: "Keep the map.", fx: function () { cp().qpts = (cp().qpts || 0) + 1; S.crowns += 100; log("Pip dreams the road to the Void.", "e"); } },
+  { id: "tw_pip", name: "Bodkin", cond: function (f) { return S.ally && S.ally.seen && S.ally.seen.al_pip; }, day: 36, t: "Bodkin Knows Something", sub: "Twist · Bodkin",
+    body: ["Bodkin is sitting on the wagon tongue with the goat, drawing in the dust with a stick. You look over his shoulder and your stomach turns over.", "It is a map. A perfect map of the Silent Reach, all the way to the Heart of Stillness, with the safest road marked in a child’s careful dots. He has never been there. He has never seen a map.", "“I dream it,” he says, shrugging. “Every night. Somebody is lonely and keeps telling me how to get to them.” He holds it up. “Is that bad?”"],
+    ok: "Keep the map.", fx: function () { cp().qpts = (cp().qpts || 0) + 1; S.crowns += 100; log("Bodkin dreams the road to the Void.", "e"); } },
   { id: "tw_goat", name: "Captain", cond: function (f) { return S.ally && S.ally.seen && S.ally.seen.al_pip; }, day: 62, t: "Captain Cannot Be Killed", sub: "Twist · Captain, the goat",
-    body: ["The Void incursion was supposed to take the whole supply wagon. It took the wagon. It took the horses. It took the cook, which was a tragedy, and four of your best archers, which was worse.", "It left the goat.", "Captain is standing exactly where the wagon used to be, chewing, entirely unharmed, with a ring of empty ground around him ten paces wide. Whatever the Void erased, it erased around him.", "“He does that,” Pip says, as if explaining a weather pattern. “He’s lucky.”"],
+    body: ["The Void incursion was supposed to take the whole supply wagon. It took the wagon. It took the horses. It took the cook, which was a tragedy, and four of your best archers, which was worse.", "It left the goat.", "Captain is standing exactly where the wagon used to be, chewing, entirely unharmed, with a ring of empty ground around him ten paces wide. Whatever the Void erased, it erased around him.", "“He does that,” Bodkin says, as if explaining a weather pattern. “He’s lucky.”"],
     ok: "Pat the goat.", fx: function () { S.crowns += 300; log("Captain the goat is Void-proof, and nobody knows why.", "e"); } },
-  { id: "tw_voidpip", name: "The Lullaby", cond: function (f) { return f.qd_fr_still && S.ally && S.ally.seen && S.ally.seen.al_pip; }, day: 80, t: "The Void Hums a Lullaby", sub: "Twist · Pip",
-    body: ["At night, on the edge of the Silent Reach, the stillness begins to hum. It is not a threat. It is a tune. Three notes, over and over.", "Pip is humming it too. He does not know he is. He learned it from his mother, who learned it from her mother, who sang it to put him to sleep in the Iron Well village before anybody knew what the Void was.", "The stillness learned it from somewhere. It learned it from someone who sang it once, in a place it touched, a long time ago.", "You realise it is not trying to erase the world. It is trying to remember a song."],
+  { id: "tw_voidpip", name: "The Lullaby", cond: function (f) { return f.qd_fr_still && S.ally && S.ally.seen && S.ally.seen.al_pip; }, day: 80, t: "The Void Hums a Lullaby", sub: "Twist · Bodkin",
+    body: ["At night, on the edge of the Silent Reach, the stillness begins to hum. It is not a threat. It is a tune. Three notes, over and over.", "Bodkin is humming it too. He does not know he is. He learned it from his mother, who learned it from her mother, who sang it to put him to sleep in the Iron Well village before anybody knew what the Void was.", "The stillness learned it from somewhere. It learned it from someone who sang it once, in a place it touched, a long time ago.", "You realise it is not trying to erase the world. It is trying to remember a song."],
     ok: "Hum it back, very quietly.", fx: function () { cp().qpts = (cp().qpts || 0) + 2; S.crowns += 200; log("The Void has learned a lullaby from the world it is erasing.", "e"); } }
 );
 // ---- ovGATE: The Open Gate. After Ashford is fed and a column is raised, Mara sends you to the Realm Bridge on the Flameborne coast. It opens for you, and for everyone who follows. ----
