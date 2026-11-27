@@ -220,7 +220,7 @@ D.EVENTS = {
   firstfolk: {
     art: "bg_hold", title: "Smoke on the March",
     text: g => { const f = g.folk.slice(0, 2); return "By the second evening your smoke has been seen. Two people come up the track with everything they own on their backs and stop where the firelight ends.\n\n" + f.map(x => x.name + ". " + D.TRADES[x.trade].name + ". " + x.past).join("\n\n") + "\n\nGarreth looks at you. It is your hearth."; },
-    opts: [{ t: "Bring them in", say: "They need beds, and they need something to do. Open your hold, tap one of them, and give them work. Hands with no work help with whatever is being built." }]
+    opts: [{ t: "Bring them in", say: "They need beds, and they need something to do. Go into your hold, walk up to one of them, and give them work. Hands with no work help with whatever is being built." }]
   },
   raid: {
     art: "r_axe", title: "Raiders at the hold",
@@ -239,6 +239,6 @@ D.EVENTS = {
 
 D.HINTS = {
   hint: "Start at your hold: clear the ruin and light the hearth. People will come in to it.",
-  hold: "Tap a building to raise it. Tap one of your folk to give them work or train them to fight.",
+  hold: "Tap the ground to walk. Tap a building to raise it. Tap one of your folk to give them work or train them.",
   battle: "Tap a fighter, tap where to go, tap who to hit. Then end your turn."
 };
