@@ -44,7 +44,7 @@ UI.boot = function () {
   let left = ART.length; const done = () => { if (--left <= 0) { $("boot").hidden = true; UI.title(); } };
   ART.forEach(n => { const im = new Image(); im.onload = done; im.onerror = done; im.src = src(n); IMG[n] = im; });
   M.cv = $("map"); M.ctx = M.cv.getContext("2d"); B.cv = $("b-cv"); B.ctx = B.cv.getContext("2d");
-  addEventListener("resize", () => { M.resize(); if (B.st && !$("battle").hidden) B.resize(); });
+  addEventListener("resize", () => { M.resize(); if (V.cv && V.cv.isConnected) { V.resize(); V.draw(); } if (B.st && !$("battle").hidden) B.resize(); });
   M.bind(); M.resize();
   B.cv.addEventListener("pointerdown", e => { const r = B.cv.getBoundingClientRect(); B.tap(e.clientX - r.left, e.clientY - r.top); });
   (function loop() { M.t++; if (G.s && $("screen").hidden && $("battle").hidden && (M.dirty || M.moving || M.t % 6 === 0)) M.draw(); requestAnimationFrame(loop); })();
@@ -363,15 +363,13 @@ UI.folkDoing = function (f) {
 };
 UI.hold = function () {
   MUS.play("hold"); const s = G.s, redo = UI.hold;
-  const cards = Object.keys(D.BUILDINGS).map(id => { const b = D.BUILDINGS[id], l = s.b[id], busy = s.build && s.build.id === id, job = D.JOBS[id], on = job ? G.working(id).length : 0, empty = job && l && !on;
-    return '<div class="bld' + (l ? "" : " none") + (busy ? " busy" : "") + (empty ? " idle" : "") + '" data-b="' + id + '"><img src="' + src(b.art) + '" alt=""><h3>' + b.name + '</h3><div class="pips">' + Array.from({ length: b.max }, (_, i) => '<i class="' + (i < l ? "on" : "") + '"></i>').join("") + '</div><p>' + (busy ? "Building, about " + Math.ceil(s.build.left / (1 + Math.min(2, G.idle().length))) + (Math.ceil(s.build.left / (1 + Math.min(2, G.idle().length))) === 1 ? " day" : " days") + " left" : job && l ? (on ? on + " of " + l + " working" : "Nobody working it") : b.eff(l)) + '</p></div>'; }).join("");
   const folk = '<p class="sec">Folk: ' + G.people() + " of " + G.room() + (G.room() === 1 ? " bed" : " beds") + (s.waiting ? ". " + s.waiting + " waiting at Ashford for one" : "") + '</p>' + (s.folk.length ? '<div class="band">' + s.folk.map(f => '<div class="unit' + (f.job || G.folkUnit(f) ? "" : " spare") + '" data-f="' + f.id + '">' + UI.ava(f) + '<div><h3>' + esc(f.name) + '</h3><p><b class="lv">' + D.TRADES[f.trade].name + '</b><br>' + esc(UI.folkDoing(f)) + '</p></div></div>').join("") + '</div>' : '<p class="lede"><em>' + (s.b.hall ? "Nobody yet. They will have seen your smoke." : "Nobody lives here. Clear the ruin and light the hearth, and they will come in to it.") + '</em></p>');
   const side = UI.questRows("hold") + UI.promoRows("hold"), nf = G.fallen().length;
   UI.screen("bg_hold", '<h2>' + esc(s.holdName) + '</h2><button class="quiet" id="h-led">Ledger</button>',
-    '<div class="cols holdc"><div class="col"><div class="grid">' + cards + '</div>' + side + '</div><div class="col">' + folk + '</div></div>', '<p>' + (s.build ? D.BUILDINGS[s.build.id].name + " is going up." : !s.b.hall ? "Tap the hearth hall to begin." : (nf ? nf + (nf === 1 ? " fighter is down. " : " fighters are down. ") + "A night at your hearth gets one back up." : "Tap a building to raise it. Tap a person to give them work.")) + '</p><button id="h-drill"' + (G.canDrill() ? "" : " disabled") + '>Drill a day</button><button id="h-rest" class="go">' + (s.b.hall ? "Rest a night at your hearth" : "Camp a night in the ruin") + '</button>');
+    '<div class="cols holdc"><div class="col"></div><div class="col">' + folk + side + '</div></div>', '<p>' + (s.build ? D.BUILDINGS[s.build.id].name + " is going up." : !s.b.hall ? "Tap the hearth hall to begin." : (nf ? nf + (nf === 1 ? " fighter is down. " : " fighters are down. ") + "A night at your hearth gets one back up." : "Tap a building to raise it. Tap a person to give them work.")) + '</p><button id="h-drill"' + (G.canDrill() ? "" : " disabled") + '>Drill a day</button><button id="h-rest" class="go">' + (s.b.hall ? "Rest a night" : "Camp a night") + '</button>');
   UI.wire(redo, "hold"); UI.wireWork(redo); $("h-led").onclick = UI.ledger;
   $("h-drill").onclick = () => UI.passDay(() => { const up = G.drill(); UI.toast(up.length ? "A day at drill. Up a level: " + up.join(", ") + "." : "A day at drill. They are sharper for it."); redo(); });
-  $("screen").querySelectorAll("[data-b]").forEach(el => el.onclick = () => UI.building(el.dataset.b));
+  const sc0 = $("screen"), vc = document.createElement("canvas"); vc.id = "village"; vc.setAttribute("aria-label", "Your hold, seen from above"); sc0.insertBefore(vc, sc0.firstChild); sc0.classList.add("hold"); V.mount(vc);
   $("screen").querySelectorAll("[data-f]").forEach(el => el.onclick = () => UI.folk(+el.dataset.f));
   $("h-rest").onclick = () => UI.passDay(() => { const g = G.rest(); const st = G.stage(); UI.toast(g > 0 ? "You sleep at your own hearth. Self-control back to " + s.control + (s.control < 100 ? ". That's as high as it goes now." : ".") : "You sleep at your own hearth. " + (st.id === "toll" ? "Nothing to mend." : "It doesn't come back any further than this.")); if (s.lastUp) UI.toast(s.lastUp + " is back on their feet."); redo(); });
 };
@@ -408,7 +406,8 @@ UI.building = function (id) {
   else if (!G.can(cost)) { off = true; why = "You are " + G.short(cost).join(" and ") + " short."; }
   const warn = id === "fire" && cost && !s.b.coal ? "\n\nYou have no coal pit. Without one this fire burns through what you carry and goes out." : "";
   const spare = Math.min(2, G.idle().length), days = cost ? Math.ceil(cost.days / (1 + spare)) : 0, mats = cost ? UI.costText(cost) : "";
-  UI.modal({ art: b.art, title: b.name, text: b.what + "\n\nNow: " + b.eff(l) + "." + (cost ? "\nNext: " + b.eff(next) + "." : "") + (cost && cost.days > 1 ? "\n\n" + cost.days + " days' work for one pair of hands. " + (spare ? "With " + (spare === 1 ? "one of your folk" : "two of your folk") + " free to help, about " + days + (days === 1 ? " day." : " days.") : "Folk with no set work would speed it up.") : "") + warn, html: UI.purse(),
+  const crew = D.JOBS[id] && l ? G.onJob(id).map(f => f.first) : [], who = D.JOBS[id] && l ? "\n" + (crew.length ? "Working here: " + crew.join(", ") + "." : "Nobody is working here. Tap one of your folk to send them.") : "";
+  UI.modal({ art: b.art, title: b.name, text: b.what + "\n\nNow: " + b.eff(l) + "." + who + (cost ? "\nNext: " + b.eff(next) + "." : "") + (cost && cost.days > 1 ? "\n\n" + cost.days + " days' work for one pair of hands. " + (spare ? "With " + (spare === 1 ? "one of your folk" : "two of your folk") + " free to help, about " + days + (days === 1 ? " day." : " days.") : "Folk with no set work would speed it up.") : "") + warn, html: UI.purse(),
     opts: [{ t: cost ? (l ? "Build" : id === "hall" ? "Clear the ruin and light the hearth" : "Build") + ": " + (mats === "Free" ? "no cost" : mats) + ", " + days + (days === 1 ? " day" : " days") : "Finished", off, why, fn: () => { if (!cost || s.build || !G.pay(cost)) return UI.hold(); s.build = { id, left: cost.days }; UI.hold(); } }, { t: "Close", fn: () => {} }] });
 };
 UI.warband = function () {
