@@ -6,8 +6,10 @@
 D.LEVEL_XP = [0, 2, 5, 9, 14, 20, 27];
 G.lvl = function (u) { let l = 1; for (let i = 1; i < D.LEVEL_XP.length; i++) if ((u.xp || 0) >= D.LEVEL_XP[i]) l = i + 1; return l; };
 G.has = (u, k) => !!(u.skills && u.skills[k]);
-G.maxHp = u => D.UNITS[u.type].hp + (G.lvl(u) - 1) * 2 + (G.has(u, "tough") ? 4 : 0);
-G.atkBonus = u => Math.floor((G.lvl(u) - 1) / 2) + (G.has(u, "hard") ? 1 : 0);
+// what you wear counts for you alone
+G.worn = k => { const w = G.s && G.s.w; return w ? Object.keys(w.eq).reduce((n, sl) => n + ((w.eq[sl] && w.eq[sl][k]) || 0), 0) : 0; };
+G.maxHp = u => D.UNITS[u.type].hp + (G.lvl(u) - 1) * 2 + (G.has(u, "tough") ? 4 : 0) + (u.type === "hero" ? G.worn("hp") : 0);
+G.atkBonus = u => Math.floor((G.lvl(u) - 1) / 2) + (G.has(u, "hard") ? 1 : 0) + (u.type === "hero" ? G.worn("atk") : 0);
 
 // ---------- skills: one point for every level after the first ----------
 D.SKILLS = {
@@ -27,7 +29,8 @@ G.skillPts = u => G.lvl(u) - 1 - Object.keys(u.skills || {}).length;
 G.learn = function (u, k) { if (G.skillPts(u) < 1 || G.has(u, k) || G.skillPool(u).indexOf(k) < 0) return false; if (!u.skills) u.skills = {}; u.skills[k] = 1; if (k === "tough" && !u.down) u.hp = Math.min(G.maxHp(u), u.hp + 4); return true; };
 G.pointsWaiting = () => G.s.units.reduce((n, u) => n + Math.max(0, G.skillPts(u)), 0);
 G.toNext = function (u) { const l = G.lvl(u); return l >= D.LEVEL_XP.length ? 0 : D.LEVEL_XP[l] - (u.xp || 0); };
-G.ready = () => G.s.units.filter(u => !(u.wounded > 0) && !u.down);
+// who can take the field: anyone on their feet, except those you told to stay at the hold while you are away from it
+G.ready = () => G.s.units.filter(u => !(u.wounded > 0) && !u.down && (!u.home || G.atHold()));
 // a day on the practice ground: it teaches as far as level 3 and no further
 G.drill = function () { const up = []; G.ready().forEach(u => { if (u.type === "hero" || G.lvl(u) >= 3) return; const b = G.lvl(u); u.xp = (u.xp || 0) + 1; if (G.lvl(u) > b) { up.push(G.uName(u)); u.hp = G.maxHp(u); } }); return up; };
 G.canDrill = () => G.ready().some(u => u.type !== "hero" && G.lvl(u) < 3);
@@ -40,8 +43,8 @@ G.revive = function (u) { u.down = 0; u.wounded = 0; u.hp = Math.ceil(G.maxHp(u)
 
 // ---------- the story ----------
 D.STORY = [
-  { title: "A hall on the border", art: "bg_hold",
-    steps: [{ t: s => "Raise a watchfire at " + s.holdName, ok: s => s.b.fire >= 1 }, { t: () => "Go to Ashford, west of your hold", ok: s => !!s.visited.ashford }],
+  { title: "A ruin on the border", art: "bg_hold",
+    steps: [{ t: s => "Clear the ruin and light the hearth at " + s.holdName, ok: s => s.b.hall >= 1 }, { t: () => "Dig an emberseed plot and put someone to work on it", ok: s => s.b.field >= 1 && s.folk.some(f => f.job === "field") }, { t: s => "Raise a watchfire", ok: s => s.b.fire >= 1 }, { t: () => "Go to Ashford, west of your hold", ok: s => !!s.visited.ashford }],
     done: s => "The watchfire catches on the second night and the whole hold comes out to look at it. Garreth counts heads by its light.\n\n\"That's a hold,\" he says. \"Now go and find out who is burning the carters out.\"",
     reward: { crowns: 20 }, rewardLine: "The Hearth Court sends 20 crowns and no letter." },
   { title: "Tents on the March", art: "s_camp",
@@ -111,7 +114,7 @@ D.QUESTS = [
   { id: "fires", at: "hearthward", title: "Fires along the March",
     ask: "The castellan wants firelight along the border before the grey comes any closer. \"Two beacons, anywhere folk live. I'll send you a cinderblade who knows the road.\"",
     goal: s => "Light beacons at two places. " + Math.min(2, Object.keys(s.beacons).length) + " of 2.", ready: s => Object.keys(s.beacons).length >= 2, reward: { favour: 1 },
-    fx: s => { if (s.units.length < G.cap()) { const u = G.addUnit("shieldaxe"); return G.uName(u) + ", a cinderblade from the keep, joins the warband."; } G.gain({ crowns: 35 }); return "You have no bunk for the cinderblade, so the castellan pays 35 crowns instead."; },
+    fx: s => { if (!G.full()) { const u = G.addUnit("shieldaxe"); return G.uName(u) + ", a cinderblade from the keep, joins the warband."; } G.gain({ crowns: 35 }); return "You have no bunk for the cinderblade, so the castellan pays 35 crowns instead."; },
     thanks: "From the wall you can see both fires." },
   { id: "roll", at: "hearthmount", title: "The roll of the March",
     ask: "A clerk of the Hearth Court is making up the roll of the March and has never left the caldera. \"Go and look at Ashford, Smeltgate, Slagford and Hearthward for me. Tell me they are still there.\"",
