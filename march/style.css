@@ -219,7 +219,7 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 #screen.hold .body,#screen.hold .foot,#screen.hold .bar{pointer-events:none}
 #screen.hold button,#screen.hold .purse{pointer-events:auto}
 #screen.hold .bar{background:linear-gradient(180deg,rgba(10,7,5,.85),rgba(10,7,5,0))}
-#screen.hold .foot{position:absolute;right:0;bottom:0;left:auto}
+#screen.hold .foot{position:absolute;right:78px;bottom:4px;left:auto}
 #screen.hold .foot p{display:none}
 #h-acts{display:flex;gap:8px;align-items:center}
 .holdc{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
@@ -229,6 +229,10 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 #h-fk{position:relative}
 #h-fk .dot{position:absolute;top:4px;right:4px;width:8px;height:8px;border-radius:50%;background:#e0a25a}
 #screen.raid #s-x,#screen.raid #h-led,#screen.raid #h-fk{display:none}
-#screen.raid .foot{right:78px}
 button.spell{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;min-width:92px;border-color:#ff7a1a}
 button.spell small{font:italic 12px "IM Fell English",serif;color:#ffb061;letter-spacing:0}
+#h-acts .away{font:italic 14px "IM Fell English",serif;color:var(--dim);padding:0 8px 10px;text-shadow:0 1px 3px #000}
+#pk-back+.sp{flex:1}
+.row.job button+button{margin-left:6px}
+#screen.hold .bar button{white-space:nowrap;padding-left:10px;padding-right:10px}
+#screen.hold .bar{gap:6px}

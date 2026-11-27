@@ -6,8 +6,10 @@
 D.LEVEL_XP = [0, 2, 5, 9, 14, 20, 27];
 G.lvl = function (u) { let l = 1; for (let i = 1; i < D.LEVEL_XP.length; i++) if ((u.xp || 0) >= D.LEVEL_XP[i]) l = i + 1; return l; };
 G.has = (u, k) => !!(u.skills && u.skills[k]);
-G.maxHp = u => D.UNITS[u.type].hp + (G.lvl(u) - 1) * 2 + (G.has(u, "tough") ? 4 : 0);
-G.atkBonus = u => Math.floor((G.lvl(u) - 1) / 2) + (G.has(u, "hard") ? 1 : 0);
+// what you wear counts for you alone
+G.worn = k => { const w = G.s && G.s.w; return w ? Object.keys(w.eq).reduce((n, sl) => n + ((w.eq[sl] && w.eq[sl][k]) || 0), 0) : 0; };
+G.maxHp = u => D.UNITS[u.type].hp + (G.lvl(u) - 1) * 2 + (G.has(u, "tough") ? 4 : 0) + (u.type === "hero" ? G.worn("hp") : 0);
+G.atkBonus = u => Math.floor((G.lvl(u) - 1) / 2) + (G.has(u, "hard") ? 1 : 0) + (u.type === "hero" ? G.worn("atk") : 0);
 
 // ---------- skills: one point for every level after the first ----------
 D.SKILLS = {
