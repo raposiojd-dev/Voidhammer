@@ -55,7 +55,7 @@ UI.title = function () {
   const sc = $("screen"); MUS.play("title"); sc.className = "title"; sc.style.backgroundImage = "url(" + src("bg_title") + ")"; sc.hidden = false;
   ["hud", "dock", "goal", "travel"].forEach(i => $(i).hidden = true);
   const cont = G.hasSave();
-  sc.innerHTML = '<div class="in"><div><h1><span>VOIDHAMMER</span>The Ember March</h1><p class="sub">Hold a hall on the border. Lead a warband. Decide how much of yourself the fire gets.</p></div><div class="btns">' +
+  sc.innerHTML = '<div class="in"><div><h1><span>VOIDHAMMER</span>The Ember March</h1><p class="sub">Start with a ruin on the border. Take in its people, train them, and decide how much of yourself the fire gets.</p></div><div class="btns">' +
     (cont ? '<button class="go" id="t-cont">Continue</button><button id="t-new">New game</button>' : '<button class="go" id="t-new">New game</button>') + '</div></div>';
   if (cont) $("t-cont").onclick = () => { G.load(); UI.enterMap(); };
   $("t-new").onclick = UI.create;
@@ -63,10 +63,10 @@ UI.title = function () {
 UI.create = function () {
   const sc = $("screen"); sc.className = ""; sc.style.backgroundImage = "url(" + src("bg_hold") + ")";
   const nm = D.NAMES[ri(D.NAMES.length)];
-  sc.innerHTML = '<div class="bar"><h2>Who holds the March?</h2></div><div class="body"><div class="cols"><div class="col"><p class="lede">You are Emberforged: you throw fire, and it costs you your self-control, a little each time and for good.\n\nThe Hearth Court has given you one hall on the Stonehold border.</p></div><div class="col">' +
+  sc.innerHTML = '<div class="bar"><h2>Who holds the March?</h2></div><div class="body"><div class="cols"><div class="col"><p class="lede">You are Emberforged: you throw fire, and it costs you your self-control, a little each time and for good.\n\nThe Hearth Court has given you one hall on the Stonehold border. Nobody has told you it is a ruin.</p></div><div class="col">' +
     '<div class="pick"><label><input type="radio" name="art" value="hero_f" checked><img src="' + src("hero_f") + '" alt="A woman with ember-cracks up her forearms"></label><label><input type="radio" name="art" value="hero_m"><img src="' + src("hero_m") + '" alt="A bearded man with ember-cracks across his hands"></label></div>' +
     '<div class="field"><span>Your name</span><input id="c-name" maxlength="14" value="' + nm + '" autocomplete="off"></div><div class="field"><span>Your hold</span><input id="c-hold" maxlength="16" value="Marchfire" autocomplete="off"></div>' +
-    '<div class="field"><button class="go" id="c-go">Take the hall</button><button class="quiet" id="c-back">Back</button></div></div></div></div>';
+    '<div class="field"><button class="go" id="c-go">Ride out to it</button><button class="quiet" id="c-back">Back</button></div></div></div></div>';
   $("c-back").onclick = UI.title;
   $("c-go").onclick = () => { const art = document.querySelector('input[name=art]:checked').value; G.newGame({ name: ($("c-name").value || nm).trim().slice(0, 14) || nm, art, holdName: ($("c-hold").value || "Marchfire").trim().slice(0, 16) || "Marchfire" }); UI.enterMap(); UI.event("open"); };
 };
@@ -141,10 +141,10 @@ UI.hud = function () {
   const s = G.s, inc = G.income(), eat = G.eats(), st = G.stage();
   const chip = (k, v, d, low) => '<div class="chip' + (low ? " low" : "") + '">' + ICON[k] + '<span class="num">' + v + '</span>' + (d !== null ? '<small>' + (d >= 0 ? "+" : "") + d + '</small>' : "") + '</div>';
   $("hud").innerHTML = '<div class="chip day"><span class="num">Day ' + s.day + '</span></div>' + chip("food", s.res.food, inc.food - eat, s.res.food < eat * 3) + chip("coal", s.res.coal, inc.coal, s.b.fire && s.res.coal < 4) + chip("iron", s.res.iron, null) + chip("crowns", s.res.crowns, inc.crowns - G.wages(), s.res.crowns < G.wages() * 2) +
-    '<div class="sp"></div><div class="chip">' + ICON.men + '<span class="num">' + s.units.length + '/' + G.cap() + '</span></div><div class="chip flame" id="h-ctl"><small>Self-control</small><i><b style="width:' + s.control + '%"></b></i></div>';
+    '<div class="sp"></div><div class="chip" id="h-folk">' + ICON.men + '<span class="num">' + G.people() + '/' + G.room() + '</span><small>folk</small></div><div class="chip flame" id="h-ctl"><small>Self-control</small><i><b style="width:' + s.control + '%"></b></i></div>';
   $("h-ctl").onclick = UI.warband;
   const left = 3 - G.campsDone();
-  $("goal").innerHTML = UI.goalHtml() + (s.flags.moved ? "" : "<br>Tap a place on the map to travel there") + (s.raided ? "<br>Raiders have hit your hold " + s.raided + (s.raided === 1 ? " time" : " times") + ". A third time and it burns" + (s.b.wall ? "" : ", and there is no palisade") : "");
+  $("goal").innerHTML = UI.goalHtml() + (s.b.hall || s.build ? (s.flags.moved ? "" : "<br>Tap a place on the map to travel there") : "<br>Tap Enter " + esc(s.holdName) + " to begin") + (s.raided ? "<br>Raiders have hit your hold " + s.raided + (s.raided === 1 ? " time" : " times") + ". A third time and it burns" + (s.b.wall ? "" : ", and there is no palisade") : "");
   const here = G.siteAt(s.pos[0], s.pos[1]);
   $("dock").innerHTML = (here && G.siteLive(here) ? '<button class="go" id="d-here">' + (here.kind === "camp" ? "Attack" : here.kind === "lair" ? "Look closer" : "Enter " + esc(G.siteName(here))) + '</button>' : "") + '<button id="d-jour">Journal</button><button id="d-band">Warband' + (G.pointsWaiting() ? '<i class="dot"></i>' : "") + '</button>' + (here && here.id === "hold" ? "" : '<button id="d-hold">Find hold</button>') + '<button class="quiet" id="d-menu">Menu</button>';
   if ($("d-here")) $("d-here").onclick = () => UI.arrive(here, true);
@@ -170,7 +170,10 @@ UI.news = function (list) {
     if (n.k === "hungry") UI.toast("The food has run out. People will start leaving.");
     if (n.k === "desert") UI.toast(n.who + " left in the night. Nobody fights hungry for long.");
     if (n.k === "raid") UI.toast("Raiders hit " + G.s.holdName + " while you were away: " + n.food + " food and " + n.coal + " coal gone." + (n.n === 2 ? " Once more and they burn it." : ""), 4500);
-    if (n.k === "raidHeld") UI.toast("Raiders came to " + G.s.holdName + " and the palisade turned them away.", 4000);
+    if (n.k === "raidHeld") UI.toast("Raiders came to " + G.s.holdName + " and the people you left there turned them away.", 4000);
+    if (n.k === "firstfolk") UI.queue.unshift("firstfolk");
+    if (n.k === "folk") UI.toast(n.who.name + ", a " + D.TRADES[n.who.trade].name.toLowerCase() + ", has come in to your fire at " + G.s.holdName + ".", 4500);
+    if (n.k === "raidHome") UI.queue.unshift("raid");
     if (n.k === "grey") { if (!G.s.flags.greySeen) { G.s.flags.greySeen = 1; UI.queue.push("grey"); } }
   });
 };
@@ -238,7 +241,7 @@ UI.event = function (id) {
     b.fn = () => {
       if (o.fx) o.fx(s);
       G.save(); UI.hud(); M.dirty = true;
-      const next = () => { if (o.fight) UI.startFight(o.fight === "camp3" ? "camp3" : o.fight); else { const gone = G.leaving(); const more = () => { if (UI.queue.length) UI.event(UI.queue.shift()); }; if (gone.length) UI.farewell(gone).then(more); else more(); } };
+      const next = () => { if (G.s.over) return UI.ending(); if (o.fight) UI.startFight(o.fight === "camp3" ? "camp3" : o.fight); else { const gone = G.leaving(); const more = () => { if (UI.queue.length) UI.event(UI.queue.shift()); }; if (gone.length) UI.farewell(gone).then(more); else more(); } };
       if (o.say) UI.modal({ art: ev.art, title: ev.title, text: o.say, opts: [{ t: "Go on", fn: next }] }); else next();
     };
     return b;
@@ -285,9 +288,12 @@ UI.afterFight = function (kind, res) {
   $("battle").hidden = true; ["hud", "dock", "goal"].forEach(i => $(i).hidden = false); UI.hud(); M.dirty = true;
   if (s.over === "dead") return UI.ending();
   let text, html = "";
-  if (res.won) { text = kind === "camp3" ? "The Coin-Captain's men scatter. In his tent there is a strongbox of silver with no face on it, and nothing to say who sent it." : kind === "lair" ? "The serpent cools where it fell, and cracks. There is more iron under it than you can carry in one trip." : kind === "patrol" ? "The road is yours again." : "The camp burns. That's one less.";
+  if (res.won) { text = kind === "camp3" ? "The Coin-Captain's men scatter. In his tent there is a strongbox of silver with no face on it, and nothing to say who sent it." : kind === "lair" ? "The serpent cools where it fell, and cracks. There is more iron under it than you can carry in one trip." : kind === "patrol" ? "The road is yours again." : kind === "raid" ? "They run for the track and leave their torches burning in the ash. Your people stand in the gateway and watch them go. Some of them have never held a wall before." : "The camp burns. That's one less.";
     const l = out.loot; html = '<div class="loot">' + Object.keys(l).filter(k => k !== "favour").map(k => "<span>+" + l[k] + " " + k + "</span>").join("") + (l.favour ? "<span>The Hearth Court hears of it</span>" : "") + "</div>";
-  } else if (res.fled) text = "You pull them back in good order. It costs you nothing but the ground.";
+    if (out.freed && out.freed.length) html += '<p class="lede"><em>Freed from the camp, and coming home with you: ' + esc(out.freed.join("; ")) + '.</em></p>';
+    if (out.freedWait) html += '<p class="lede"><em>' + (out.freedWait === 1 ? "One more was" : out.freedWait + " more were") + ' held here. You have no bed for them, so they are waiting at Ashford until you do.</em></p>';
+  } else if (kind === "raid") text = (res.fled ? "You pull everyone back inside the hall and bar it. " : "You go down in your own gateway. ") + "The raiders take " + out.raid.food + " food and " + out.raid.coal + " coal." + (out.raid.n === 2 ? " Once more and they burn the place." : "");
+  else if (res.fled) text = "You pull them back in good order. It costs you nothing but the ground.";
   else text = "You go down. When you come round you are in your own hall, on a door somebody carried you home on, and a third of the crowns are gone." + (s.heroWounded ? "\n\nYou won't survive that twice before it heals." : "");
   if (out.levelled && out.levelled.length) html += '<p class="lede"><em>Up a level: ' + esc(out.levelled.join(", ")) + '.</em></p>';
   if (out.fallen && out.fallen.length) html += '<p class="lede"><em>Down: ' + esc(out.fallen.join(", ")) + '. A night at your own hearth or a town healer will get them up.</em></p>';
@@ -297,7 +303,7 @@ UI.afterFight = function (kind, res) {
   if (out.hurt.length) html += '<p class="lede"><em>Hurt and out of the next fights: ' + esc(out.hurt.join(", ")) + '.</em></p>';
   if (out.burnt && out.burnt.length) html += '<p class="lede"><em>Burnt out: ' + esc(out.burnt.join(", ")) + '. Every fight burns a few.</em></p>';
   if (!res.won && res.heroDown) { const p = M.center(16, 7); M.cx = p[0]; M.cy = p[1]; M.clamp(); }
-  UI.modal({ art: res.won ? "bg_camp" : null, title: res.won ? "Won" : res.fled ? "Fell back" : "Beaten", text, html, opts: [{ t: "Go on", fn: () => { if (s.over) return UI.ending(); const gone = G.leaving(); const nx = () => { if (UI.queue.length) UI.event(UI.queue.shift()); }; if (gone.length) UI.farewell(gone).then(nx); else nx(); } }] });
+  UI.modal({ art: res.won ? (kind === "raid" ? "bg_hold" : "bg_camp") : null, title: res.won ? (kind === "raid" ? "The hold stands" : "Won") : res.fled ? "Fell back" : "Beaten", text, html, opts: [{ t: "Go on", fn: () => { if (s.over) return UI.ending(); const gone = G.leaving(); const nx = () => { if (UI.queue.length) UI.event(UI.queue.shift()); }; if (gone.length) UI.farewell(gone).then(nx); else nx(); } }] });
 };
 
 // what you have, shown on every screen where anything can be bought
@@ -307,26 +313,27 @@ UI.purse = function () {
   return '<div class="purse">' + RES.map(k => '<span' + (r[k] <= 0 ? ' class="out"' : "") + '>' + ICON[k] + '<b>' + r[k] + '</b>' + (k in n ? d(n[k]) : "") + '</span>').join("") + '</div>';
 };
 UI.ledger = function () {
-  const s = G.s, b = s.b, line = (t, v) => '<div class="lg"><span>' + t + '</span><b>' + (v >= 0 ? "+" : "") + v + '</b></div>', n = G.net();
-  const html = '<div class="lgs"><div><p class="sec">Food</p>' + line("Emberseed plot", b.field * 3) + line(s.units.length + " mouths", -G.eats()) + line("Each day", n.food) +
-    '</div><div><p class="sec">Coal</p>' + (b.coal ? line("Coal pit", b.coal * 2) : line("No coal pit", 0)) + (b.fire ? line("Watchfire", -b.fire) : "") + line("Each day", n.coal) +
-    '</div><div><p class="sec">Crowns</p>' + line("Hearth-dues", b.hall * 2) + (b.store ? line("Storehouse", b.store * 3) : "") + line("Wages, " + G.hired() + " hired", -G.wages()) + line("Each day", n.crowns) +
-    '</div></div><p class="lede"><em>Every two hired fighters cost a crown a day; companions take no pay. Iron only comes from trade and from what you take. Coal sells in the forge-towns.</em></p>';
+  const s = G.s, b = s.b, line = (t, v) => '<div class="lg"><span>' + t + '</span><b>' + (v >= 0 ? "+" : "") + v + '</b></div>', n = G.net(), w = j => G.working(j).length, own = j => G.hands(j) - w(j);
+  const job = (j, each, none) => b[j] ? line(w(j) + " of " + b[j] + " at the " + D.JOBS[j].name.toLowerCase(), w(j) * each + own(j)) : line(none, 0);
+  const html = '<div class="lgs"><div><p class="sec">Food</p>' + job("field", 3, "No emberseed plot") + line(G.mouths() + " mouths", -G.eats()) + line("Each day", n.food) +
+    '</div><div><p class="sec">Coal</p>' + job("coal", 2, "No coal pit") + (b.fire ? line("Watchfire", -b.fire) : "") + line("Each day", n.coal) +
+    '</div><div><p class="sec">Crowns</p>' + line("Hearth-dues, " + s.folk.length + " folk", G.dues()) + (b.store ? job("store", 3, "") : "") + (G.hired() ? line("Wages, " + G.hired() + " hired", -G.wages()) : "") + line("Each day", n.crowns) +
+    '</div></div><p class="lede"><em>A building makes nothing until one of your folk is working it, and someone doing their own trade makes one more. Your own folk draw no wage. Fighters hired in the towns cost a crown a day for every two.' + (b.forge ? " A smith at the forge makes iron." : " Iron comes from trade and from what you take.") + '</em></p>';
   UI.modal({ title: "What comes in and goes out", text: "A day at " + s.holdName + ".", html, opts: [{ t: "Right", fn: () => {} }] });
 };
 
 // ---------- places ----------
 UI.screen = function (bg, bar, body, foot) { $("toasts").innerHTML = ""; const sc = $("screen"); sc.className = ""; sc.style.backgroundImage = "url(" + src(bg) + ")"; sc.hidden = false; sc.innerHTML = '<div class="bar">' + bar + '<div class="sp"></div>' + UI.purse() + '<button id="s-x">Back to the map</button></div><div class="body">' + body + '</div>' + (foot ? '<div class="foot">' + foot + '</div>' : ""); $("s-x").onclick = UI.closeScreen; };
 UI.closeScreen = function () { MUS.play("map"); $("screen").hidden = true; UI.storyPush(); UI.hud(); M.dirty = true; G.save(); if (G.s.over) return UI.ending(); if (UI.queue.length) UI.event(UI.queue.shift()); };
-UI.passDay = function (after) { for (let i = 0; i < 4; i++) UI.news(G.tick()); const gone = G.leaving(); if (gone.length) { $("screen").hidden = true; UI.hud(); return UI.farewell(gone); } if (G.s.over) { $("screen").hidden = true; return UI.ending(); } after(); };
+UI.passDay = function (after) { for (let i = 0; i < 4; i++) UI.news(G.tick()); if (!G.s.over && (UI.queue[0] === "raid" || UI.queue[0] === "firstfolk")) { $("screen").hidden = true; MUS.play("map"); UI.hud(); M.dirty = true; G.save(); return UI.event(UI.queue.shift()); } const gone = G.leaving(); if (gone.length) { $("screen").hidden = true; UI.hud(); return UI.farewell(gone); } if (G.s.over) { $("screen").hidden = true; return UI.ending(); } after(); };
 UI.recruitRows = function (id) {
-  const s = G.s, list = (D.RECRUIT[id] || []).filter(t => !(id === "hold" && !s.b.long)); if (!list.length) return "";
-  return '<p class="sec">Hire</p><div class="rows">' + list.map(t => { const d = D.UNITS[t], full = s.units.length >= G.cap(), poor = !G.can({ crowns: d.cost }), court = t === "adept" && s.favour < 1;
-    return '<div class="row"><img src="' + src(d.art) + '" alt=""><div class="t"><h3>' + d.name + '</h3><p>' + (court ? "The Court only lends these to people it has heard of." : full ? "No room. Build the longhouse." : poor ? "You are " + G.short({ crowns: d.cost }).join("") + " short." : d.hp + " health, hits for " + d.atk + (d.rng > 1 ? ", throws " + d.rng : "")) + '</p></div><button data-hire="' + t + '"' + (full || poor || court ? " disabled" : "") + '>' + d.cost + ' crowns</button></div>'; }).join("") + '</div>';
+  const s = G.s, list = D.RECRUIT[id] || []; if (!list.length) return "";
+  return '<p class="sec">Hire</p><div class="rows">' + list.map(t => { const d = D.UNITS[t], full = G.full(), poor = !G.can({ crowns: d.cost }), court = t === "adept" && s.favour < 1;
+    return '<div class="row"><img src="' + src(d.art) + '" alt=""><div class="t"><h3>' + d.name + '</h3><p>' + (court ? "The Court only lends these to people it has heard of." : full ? "No bed for them at your hold." : poor ? "You are " + G.short({ crowns: d.cost }).join("") + " short." : d.hp + " health, hits for " + d.atk + (d.rng > 1 ? ", throws " + d.rng : "")) + '</p></div><button data-hire="' + t + '"' + (full || poor || court ? " disabled" : "") + '>' + d.cost + ' crowns</button></div>'; }).join("") + '</div>';
 };
 UI.wire = function (redo, where) {
   const s = G.s, sc = $("screen");
-  sc.querySelectorAll("[data-hire]").forEach(b => b.onclick = () => { const t = b.dataset.hire; if (s.units.length >= G.cap() || !G.pay({ crowns: D.UNITS[t].cost })) return redo(); const u = G.addUnit(t); UI.toast(G.uName(u) + " joins the warband."); redo(); });
+  sc.querySelectorAll("[data-hire]").forEach(b => b.onclick = () => { const t = b.dataset.hire; if (G.full() || !G.pay({ crowns: D.UNITS[t].cost })) return redo(); const u = G.addUnit(t); UI.toast(G.uName(u) + " joins the warband."); redo(); });
   sc.querySelectorAll("[data-trade]").forEach(b => b.onclick = () => { const tr = D.TRADE[where][+b.dataset.trade]; if (G.pay(tr.pay)) G.gain(tr.get); redo(); });
   sc.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const u = s.units.find(x => x.id === +b.dataset.up); if (!G.promote(u)) return redo(); UI.toast(G.uName(u) + " is now " + D.UNITS[u.type].name + "."); redo(); });
 };
@@ -348,41 +355,74 @@ UI.site = function (st) {
   if ($("s-beacon")) $("s-beacon").onclick = () => { if (!G.pay({ coal: 10 })) return redo(); s.beacons[st.id] = 1; UI.toast("The beacon catches. " + G.siteName(st) + " will hold."); redo(); };
   $("s-rest").onclick = () => UI.passDay(() => { s.units.forEach(u => { if (!u.down) u.hp = G.maxHp(u); }); UI.toast("A day's rest. Wounds are dressed. Your self-control only comes back at your own hearth."); redo(); });
 };
+UI.ava = function (f, cls) { const u = G.folkUnit(f); return u ? '<img src="' + src(G.uArt(u)) + '" alt="">' : '<i class="ava t-' + f.trade + (cls ? " " + cls : "") + '">' + esc(f.first[0]) + '</i>'; };
+UI.folkDoing = function (f) {
+  const u = G.folkUnit(f); let t = f.job ? D.JOBS[f.job].doing : "No set work. Helps with the building";
+  if (u) t = (u.down ? "Down. Needs a night at your hearth" : !G.folkActive(f) ? "Away with the warband. " + (f.job ? D.JOBS[f.job].name + " left unworked" : "No set work") : t) + ". Armed as a " + D.UNITS[u.type].name.toLowerCase() + (u.home ? ", stays at the hold" : ", marches with you");
+  return t;
+};
 UI.hold = function () {
-  MUS.play("hold"); const s = G.s, inc = G.income(), redo = UI.hold;
-  const cards = Object.keys(D.BUILDINGS).map(id => { const b = D.BUILDINGS[id], l = s.b[id], busy = s.build && s.build.id === id;
-    return '<div class="bld' + (l ? "" : " none") + (busy ? " busy" : "") + '" data-b="' + id + '"><img src="' + src(b.art) + '" alt=""><h3>' + b.name + '</h3><div class="pips">' + Array.from({ length: b.max }, (_, i) => '<i class="' + (i < l ? "on" : "") + '"></i>').join("") + '</div><p>' + (busy ? "Building, " + s.build.left + (s.build.left === 1 ? " day" : " days") + " left" : b.eff(l)) + '</p></div>'; }).join("");
-  const side = UI.questRows("hold") + UI.recruitRows("hold") + UI.promoRows("hold"), nf = G.fallen().length;
+  MUS.play("hold"); const s = G.s, redo = UI.hold;
+  const cards = Object.keys(D.BUILDINGS).map(id => { const b = D.BUILDINGS[id], l = s.b[id], busy = s.build && s.build.id === id, job = D.JOBS[id], on = job ? G.working(id).length : 0, empty = job && l && !on;
+    return '<div class="bld' + (l ? "" : " none") + (busy ? " busy" : "") + (empty ? " idle" : "") + '" data-b="' + id + '"><img src="' + src(b.art) + '" alt=""><h3>' + b.name + '</h3><div class="pips">' + Array.from({ length: b.max }, (_, i) => '<i class="' + (i < l ? "on" : "") + '"></i>').join("") + '</div><p>' + (busy ? "Building, about " + Math.ceil(s.build.left / (1 + Math.min(2, G.idle().length))) + (Math.ceil(s.build.left / (1 + Math.min(2, G.idle().length))) === 1 ? " day" : " days") + " left" : job && l ? (on ? on + " of " + l + " working" : "Nobody working it") : b.eff(l)) + '</p></div>'; }).join("");
+  const folk = '<p class="sec">Folk: ' + G.people() + " of " + G.room() + (G.room() === 1 ? " bed" : " beds") + (s.waiting ? ". " + s.waiting + " waiting at Ashford for one" : "") + '</p>' + (s.folk.length ? '<div class="band">' + s.folk.map(f => '<div class="unit' + (f.job || G.folkUnit(f) ? "" : " spare") + '" data-f="' + f.id + '">' + UI.ava(f) + '<div><h3>' + esc(f.name) + '</h3><p><b class="lv">' + D.TRADES[f.trade].name + '</b><br>' + esc(UI.folkDoing(f)) + '</p></div></div>').join("") + '</div>' : '<p class="lede"><em>' + (s.b.hall ? "Nobody yet. They will have seen your smoke." : "Nobody lives here. Clear the ruin and light the hearth, and they will come in to it.") + '</em></p>');
+  const side = UI.questRows("hold") + UI.promoRows("hold"), nf = G.fallen().length;
   UI.screen("bg_hold", '<h2>' + esc(s.holdName) + '</h2><button class="quiet" id="h-led">Ledger</button>',
-    '<div class="grid">' + cards + '</div>' + side, '<p>' + (s.build ? D.BUILDINGS[s.build.id].name + " is going up." : (nf ? nf + (nf === 1 ? " fighter is down. " : " fighters are down. ") + "A night at your hearth gets one back up." : "Tap a building to raise it.")) + '</p><button id="h-drill"' + (G.canDrill() ? "" : " disabled") + '>Drill a day</button><button id="h-rest" class="go">Rest a night at your hearth</button>');
+    '<div class="cols holdc"><div class="col"><div class="grid">' + cards + '</div>' + side + '</div><div class="col">' + folk + '</div></div>', '<p>' + (s.build ? D.BUILDINGS[s.build.id].name + " is going up." : !s.b.hall ? "Tap the hearth hall to begin." : (nf ? nf + (nf === 1 ? " fighter is down. " : " fighters are down. ") + "A night at your hearth gets one back up." : "Tap a building to raise it. Tap a person to give them work.")) + '</p><button id="h-drill"' + (G.canDrill() ? "" : " disabled") + '>Drill a day</button><button id="h-rest" class="go">' + (s.b.hall ? "Rest a night at your hearth" : "Camp a night in the ruin") + '</button>');
   UI.wire(redo, "hold"); UI.wireWork(redo); $("h-led").onclick = UI.ledger;
   $("h-drill").onclick = () => UI.passDay(() => { const up = G.drill(); UI.toast(up.length ? "A day at drill. Up a level: " + up.join(", ") + "." : "A day at drill. They are sharper for it."); redo(); });
   $("screen").querySelectorAll("[data-b]").forEach(el => el.onclick = () => UI.building(el.dataset.b));
+  $("screen").querySelectorAll("[data-f]").forEach(el => el.onclick = () => UI.folk(+el.dataset.f));
   $("h-rest").onclick = () => UI.passDay(() => { const g = G.rest(); const st = G.stage(); UI.toast(g > 0 ? "You sleep at your own hearth. Self-control back to " + s.control + (s.control < 100 ? ". That's as high as it goes now." : ".") : "You sleep at your own hearth. " + (st.id === "toll" ? "Nothing to mend." : "It doesn't come back any further than this.")); if (s.lastUp) UI.toast(s.lastUp + " is back on their feet."); redo(); });
+};
+// one of your folk: who they are, what they do all day, and whether they carry a spear
+UI.folk = function (id) {
+  const s = G.s, f = G.folkById(id); if (!f) return UI.hold();
+  const u = G.folkUnit(f), tr = D.TRADES[f.trade], redo = () => UI.folk(id);
+  const left = '<div class="who2">' + UI.ava(f) + '<div><h3 class="jt">' + esc(f.name) + '</h3><p class="lede">' + tr.name + ". Came in on day " + f.since + '</p></div></div><p class="lede">' + esc(f.past) + '</p><p class="lede"><em>' + esc(UI.folkDoing(f)) + '.</em></p>';
+  const jobs = Object.keys(D.JOBS).filter(j => G.slots(j) > 0);
+  const row = (t, sub, btn) => '<div class="row job"><div class="t"><h3>' + t + '</h3><p>' + sub + '</p></div>' + btn + '</div>';
+  let right = '<p class="sec">Work</p><div class="rows">' + jobs.map(j => { const n = G.onJob(j).length, cap = G.slots(j), mine = f.job === j, own = tr.job === j;
+    return '<div class="row job' + (mine ? " got" : "") + '"><div class="t"><h3>' + D.JOBS[j].name + '</h3><p>' + (own ? D.JOBS[j].best + ". This is " + f.first + "'s own trade" : D.JOBS[j].makes) + ". " + n + " of " + cap + (cap === 1 ? " place" : " places") + ' taken.</p></div>' + (mine ? '<span class="tick">Here</span>' : '<button data-job="' + j + '"' + (n >= cap ? " disabled" : own ? ' class="go"' : "") + '>' + (n >= cap ? "Full" : "Put to work") + '</button>') + '</div>'; }).join("") +
+    '<div class="row job' + (f.job ? "" : " got") + '"><div class="t"><h3>No set work</h3><p>Helps with whatever is being built. Two spare pairs of hands make a job go three times as fast.</p></div>' + (f.job ? '<button data-job="">Take off</button>' : '<span class="tick">Here</span>') + '</div></div>' +
+    (jobs.length ? "" : '<p class="lede"><em>Nothing is built for anyone to work at yet.</em></p>');
+  right += '<p class="sec">Arms</p><div class="rows">';
+  if (!u) right += Object.keys(D.TRAIN).map(t => { const d = D.UNITS[t], ok = G.can(D.TRAIN[t]);
+    return row("Train as a " + d.name.toLowerCase(), ok ? d.hp + " health, hits for " + d.atk + (d.rng > 1 ? ", throws " + d.rng : "") + ". They keep their work and draw no wage." : "You are " + G.short(D.TRAIN[t]).join("") + " short.", '<button data-train="' + t + '"' + (ok ? "" : " disabled") + '>' + UI.costText(D.TRAIN[t]) + '</button>'); }).join("");
+  else right += row(u.home ? "Stays at the hold" : "Marches with you", u.home ? "Works every day and stands on the wall if raiders come. You can't field them on the road." : "Fights beside you. Their work at the hold stops whenever you are away.", '<button data-home="1">' + (u.home ? "Bring along" : "Leave at home") + '</button>') +
+    row(D.UNITS[u.type].name + ", level " + G.lvl(u), "Skills and health are in the warband.", '<button data-see="1">Warband</button>');
+  right += '</div>';
+  UI.screen("bg_hold", '<h2>' + esc(f.name) + '</h2><button class="quiet" id="fo-back">' + esc(s.holdName) + '</button>', '<div class="cols"><div class="col">' + left + '</div><div class="col">' + right + '</div></div>');
+  const sc = $("screen"); $("fo-back").onclick = UI.hold;
+  sc.querySelectorAll("[data-job]").forEach(b => b.onclick = () => { const j = b.dataset.job; if (G.setJob(f, j)) UI.toast(j ? f.first + " goes to the " + D.JOBS[j].name.toLowerCase() + "." : f.first + " downs tools and joins the builders."); G.save(); redo(); });
+  sc.querySelectorAll("[data-train]").forEach(b => b.onclick = () => { const nu = G.train(f, b.dataset.train); if (nu) UI.toast(f.first + " takes up a " + (nu.type === "levy" ? "spear" : "sheaf of javelins") + ". They still know their trade."); G.save(); redo(); });
+  sc.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { u.home = u.home ? 0 : 1; G.save(); redo(); });
+  sc.querySelectorAll("[data-see]").forEach(b => b.onclick = () => UI.soldier(u.id));
 };
 UI.building = function (id) {
   const s = G.s, b = D.BUILDINGS[id], l = s.b[id], next = l + 1, cost = next <= b.max ? D.BUILD_COST(next, id) : null;
   let why = "", off = false;
   if (!cost) { off = true; why = "As good as it gets."; }
   else if (s.build) { off = true; why = "The builders are busy with the " + D.BUILDINGS[s.build.id].name.toLowerCase() + "."; }
-  else if (id !== "hall" && next > s.b.hall) { off = true; why = "Raise the hearth hall first."; }
+  else if (id !== "hall" && next > s.b.hall) { off = true; why = s.b.hall ? "Raise the hearth hall first." : "Clear the ruin and light the hearth first."; }
   else if (!G.can(cost)) { off = true; why = "You are " + G.short(cost).join(" and ") + " short."; }
   const warn = id === "fire" && cost && !s.b.coal ? "\n\nYou have no coal pit. Without one this fire burns through what you carry and goes out." : "";
-  UI.modal({ art: b.art, title: b.name, text: b.what + "\n\nNow: " + b.eff(l) + "." + (cost ? "\nNext: " + b.eff(next) + "." : "") + warn, html: UI.purse(),
-    opts: [{ t: cost ? "Build: " + UI.costText(cost) + ", " + cost.days + " days" : "Finished", off, why, fn: () => { if (!cost || s.build || !G.pay(cost)) return UI.hold(); s.build = { id, left: cost.days }; UI.hold(); } }, { t: "Close", fn: () => {} }] });
+  const spare = Math.min(2, G.idle().length), days = cost ? Math.ceil(cost.days / (1 + spare)) : 0, mats = cost ? UI.costText(cost) : "";
+  UI.modal({ art: b.art, title: b.name, text: b.what + "\n\nNow: " + b.eff(l) + "." + (cost ? "\nNext: " + b.eff(next) + "." : "") + (cost && cost.days > 1 ? "\n\n" + cost.days + " days' work for one pair of hands. " + (spare ? "With " + (spare === 1 ? "one of your folk" : "two of your folk") + " free to help, about " + days + (days === 1 ? " day." : " days.") : "Folk with no set work would speed it up.") : "") + warn, html: UI.purse(),
+    opts: [{ t: cost ? (l ? "Build" : id === "hall" ? "Clear the ruin and light the hearth" : "Build") + ": " + (mats === "Free" ? "no cost" : mats) + ", " + days + (days === 1 ? " day" : " days") : "Finished", off, why, fn: () => { if (!cost || s.build || !G.pay(cost)) return UI.hold(); s.build = { id, left: cost.days }; UI.hold(); } }, { t: "Close", fn: () => {} }] });
 };
 UI.warband = function () {
   const s = G.s, st = G.stage(), mood = ap => ap >= 2 ? "Glad to be here" : ap >= -1 ? "Steady" : ap >= -3 ? "Uneasy" : "About to leave";
   const cards = s.units.map(u => { const d = D.UNITS[u.type], c = D.COMPANIONS[u.type], hurt = u.wounded > 0 || (u.type === "hero" && s.heroWounded > 0), lv = G.lvl(u), nx = G.toNext(u), lvt = "Level " + lv + (nx ? ", " + nx + " to next" : ", top"); let sub;
     if (u.type === "hero") sub = "Emberforged" + (s.heroWounded ? ". Hurt: another beating in the next " + s.heroWounded + " days will kill you" : "");
     else if (c) sub = c.role + ". " + mood(s.comp[u.type].ap) + ". " + c.wants;
-    else { const p = G.canPromote(u, "x"); sub = d.name + (p ? ". " + (p.okXp ? "Ready to promote at a forge" : "Promotes after " + (p.rule.xp - u.xp) + " more experience") : ". Top rank"); }
+    else { const p = G.canPromote(u, "x"); const fk = u.folk ? G.folkById(u.folk) : null; sub = d.name + (fk ? ". " + D.TRADES[fk.trade].name + " at home" + (u.home ? ", and staying there" : "") : "") + (p ? ". " + (p.okXp ? "Ready to promote at a forge" : "Promotes after " + (p.rule.xp - u.xp) + " more experience") : ". Top rank"); }
     return '<div class="unit' + (hurt ? " hurt" : "") + (G.skillPts(u) > 0 ? " pts" : "") + '" data-u="' + u.id + '"><img src="' + src(G.uArt(u)) + '" alt=""><div><h3>' + esc(G.uName(u)) + '</h3><div class="hpb"><b style="width:' + Math.round(u.hp / G.maxHp(u) * 100) + '%"></b></div><p><b class="lv">' + lvt + '</b><br>' + esc(sub) + (G.skillPts(u) > 0 ? ". Tap to teach a skill" : "") + (u.down ? ". Down: needs your hearth or a healer" : u.wounded > 0 ? ". Out for " + u.wounded + (u.wounded === 1 ? " day" : " days") : "") + '</p></div></div>'; }).join("");
-  UI.screen("bg_camp", '<h2>Warband</h2><p>' + s.units.length + " of " + G.cap() + ". Eats " + G.eats() + " food a day. Eight can take the field. Tap a fighter to see them and teach skills.</p>",
+  UI.screen("bg_camp", '<h2>Warband</h2><p>' + s.units.length + " under arms. The hold eats " + G.eats() + " food a day. Eight can take the field. Tap a fighter to see them and teach skills.</p>",
     '<div class="ctl"><h3>Self-control: ' + st.name + '</h3><div class="meter"><b style="width:' + s.control + '%"></b><u style="width:' + (100 - s.ceiling) + '%"></u></div><p>' + st.line + (s.ceiling < 100 ? " The hatched part is gone for good." : " Every spell spends it. Spend deep enough and some never comes back.") + (st.surge ? " In a fight there is a " + Math.round(st.surge * 100) + "% chance each turn that the fire moves you instead." : "") + '</p></div><div class="band">' + cards + '</div>');
   $("screen").querySelectorAll("[data-u]").forEach(el => el.onclick = () => UI.soldier(+el.dataset.u));
 };
-UI.menu = function () { UI.modal({ title: "The Ember March", text: "Day " + G.s.day + ". The game saves itself as you go.", opts: [{ t: "Keep playing", fn: () => {} }, { t: MUS.on ? "Turn the music off" : "Turn the music on", fn: () => MUS.set(!MUS.on) }, { t: "How to play", fn: () => UI.modal({ title: "How to play", text: "Tap the map to travel. Time only passes when you move, rest or build.\n\nFollow the chapters in your Journal, and take on work in the towns. Break the three raider camps. Keep the hold fed, and keep a watchfire lit: the grey edge will not cross firelight.\n\nCrowns come from hearth-dues, the storehouse, trade and what you take. Hired fighters draw wages every day and leave if you can't pay. Coal feeds the watchfire and the forge. You can't buy what you can't pay for.\n\nFighters gain levels from fights they win, drill at your hold and hauling jobs. Every level after the first gives a skill point: open the Warband and tap a fighter to teach them. Each town has a notice board with fresh work. One who loses all their health goes down: a night at your own hearth gets one back up, or a town healer will for crowns.\n\nYour spells win fights and cost self-control. Rest at your own hearth to get it back, up to whatever is left.", opts: [{ t: "Right", fn: () => {} }] }) }, { t: "Quit to the title", fn: () => { G.save(); UI.title(); } }] }); };
+UI.menu = function () { UI.modal({ title: "The Ember March", text: "Day " + G.s.day + ". The game saves itself as you go.", opts: [{ t: "Keep playing", fn: () => {} }, { t: MUS.on ? "Turn the music off" : "Turn the music on", fn: () => MUS.set(!MUS.on) }, { t: "How to play", fn: () => UI.modal({ title: "How to play", text: "You start with a ruin. Clear it and light the hearth, and people come in to the fire while you have beds and food for them. More are held in the raider camps and walk home with you when a camp breaks.\n\nA building makes nothing until one of your folk works it. Tap a person at your hold to give them work, and they do best at their own trade. Folk with no set work help build.\n\nAny of your folk can be armed for a little iron. They draw no wage and keep their work, but the work stops while they are on the road with you. Leave some at home and they hold the wall.\n\nTap the map to travel. Time only passes when you move, rest or build. Follow the chapters in your Journal and break the three raider camps. Keep a watchfire lit: the grey edge will not cross firelight.\n\nFighters hired in the towns draw wages and leave if you can't pay. Fighters gain levels from fights they win, drill at your hold and hauling jobs. Every level after the first gives a skill point: open the Warband and tap a fighter to teach them. Each town has a notice board with fresh work. One who loses all their health goes down: a night at your own hearth gets one back up, or a town healer will for crowns.\n\nYour spells win fights and cost self-control. Rest at your own hearth to get it back, up to whatever is left.", opts: [{ t: "Right", fn: () => {} }] }) }, { t: "Quit to the title", fn: () => { G.save(); UI.title(); } }] }); };
 UI.ending = function () {
   const s = G.s, o = s.over; G.save();
   const t = { won: ["The March holds", "Three camps broken. The road to Hearthward is open and the carters are using it.\n\nThe silver had no face on it. Somebody is still paying, and you still don't know who.\n\n" + (s.ceiling < 100 ? "You held the March. You are not quite the person the Court sent out here: " + (100 - s.ceiling) + " parts in a hundred of your self-control are gone and will not grow back." : "You held the March and kept yourself whole doing it. Nobody at the Court expected both.")],

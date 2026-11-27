@@ -1,6 +1,6 @@
 // Voidhammer: The Ember March. State, world, clock, economy.
 "use strict";
-const COLS = 26, ROWS = 15, SAVE_KEY = "vh_march_v1";
+const COLS = 26, ROWS = 15, SAVE_KEY = "vh_march_v2";
 const G = { s: null };
 
 function rngFrom(seed) { let a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -57,21 +57,23 @@ G.newGame = function (opts) {
   const mk = (type, name) => ({ id: uid++, type, name: name || null, xp: 0, hp: D.UNITS[type].hp, wounded: 0 });
   const names = D.TROOP_NAMES.slice().sort(() => G.rnd() - 0.5);
   const s = {
-    v: 1, seed, day: 1, q: 0, // q = quarter-days into the day
+    v: 2, seed, day: 1, q: 0, // q = quarter-days into the day
     name: opts.name, art: opts.art, holdName: opts.holdName || "Your hold",
-    pos: [16, 7], res: { food: 34, coal: 12, iron: 4, crowns: 60 }, favour: 0,
+    pos: [16, 7], res: { food: 16, coal: 6, iron: 5, crowns: 30 }, favour: 0,
     control: 100, ceiling: 100, stageSeen: { toll: 1 }, heroWounded: 0,
-    units: [mk("hero", opts.name), mk("cadoc"), mk("levy", names[0]), mk("levy", names[1]), mk("levy", names[2]), mk("thrower", names[3])],
-    comp: { cadoc: { ap: 0, with: 1 } }, uid: 10, names: names.slice(4),
-    b: { hall: 1, field: 1, coal: 0, fire: 0, wall: 0, long: 0, forge: 0, store: 0 }, build: null,
+    units: [mk("hero", opts.name), mk("cadoc")],
+    comp: { cadoc: { ap: 0, with: 1 } }, uid: 10, names: names,
+    // you start with a ruin: nothing is built, and nobody lives here yet
+    b: { hall: 0, field: 0, coal: 0, fire: 0, wall: 0, long: 0, forge: 0, store: 0 }, build: null,
+    folk: [], fid: 1, nextFolk: 0, waiting: 0, ironBit: 0,
     grey: [], greyNext: 8, beacons: {}, quiet: {}, done: {}, flags: {}, visited: { hold: 1 },
-    lastFight: 1, nextRaid: 9, log: [], over: null, ch: 1, qs: {}, n: { wins: 0, clean: 0 }
+    lastFight: 1, nextRaid: 13, log: [], over: null, ch: 1, qs: {}, n: { wins: 0, clean: 0 }
   };
   s.units[0].art = opts.art;
   G.s = s; G.tiles = G.genWorld(seed); G.save(); return s;
 };
 G.save = function () { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.s)); } catch (e) {} };
-G.load = function () { try { const j = localStorage.getItem(SAVE_KEY); if (!j) return null; const s = JSON.parse(j); if (!s || s.v !== 1) return null; if (s.over === "grey") return null; s.quiet = {}; G.s = s; G.tiles = G.genWorld(s.seed); return s; } catch (e) { return null; } };
+G.load = function () { try { const j = localStorage.getItem(SAVE_KEY); if (!j) return null; const s = JSON.parse(j); if (!s || s.v !== 2) return null; if (s.over === "grey") return null; s.quiet = {}; G.s = s; G.tiles = G.genWorld(s.seed); return s; } catch (e) { return null; } };
 G.hasSave = function () { try { const j = localStorage.getItem(SAVE_KEY); return !!j && !JSON.parse(j).over; } catch (e) { return false; } };
 G.wipe = function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} };
 
@@ -101,7 +103,41 @@ G.daysText = function (q) { if (q < 4) return q === 1 ? "a few hours" : q === 2 
 
 // ---------- warband helpers ----------
 G.alive = () => G.s.units;
-G.cap = () => 6 + G.s.b.long * 2 + G.s.units.filter(u => u.type === "hero" || D.UNITS[u.type].comp).length; // companions and you don't take a bunk
+// ---------- folk: the people of the hold ----------
+// Everyone who lives at the hold takes a bed: your folk (armed or not) and any fighter you hire. You and your companions don't.
+G.room = () => G.s.b.hall * 2 + G.s.b.long * 3;
+G.people = () => G.s.folk.length + G.hired();
+G.full = () => G.people() >= G.room();
+G.cap = () => G.room() + G.s.units.filter(u => u.type === "hero" || D.UNITS[u.type].comp).length;
+G.atHold = () => G.s.pos[0] === 16 && G.s.pos[1] === 7;
+G.folkById = id => G.s.folk.find(f => f.id === id);
+G.folkUnit = f => f.uid ? G.s.units.find(u => u.id === f.uid) : null;
+G.mkFolk = function (trade) {
+  const s = G.s, used = s.folk.map(f => f.first).concat(s.units.map(u => u.name));
+  const free = D.FOLK_NAMES.filter(n => used.indexOf(n) < 0), first = (free.length ? free : D.FOLK_NAMES)[ri((free.length ? free : D.FOLK_NAMES).length)];
+  const trades = Object.keys(D.TRADES); trade = trade || trades[ri(trades.length)];
+  const pasts = D.PASTS[trade].filter(p => !s.folk.some(f => f.past === p));
+  const f = { id: s.fid++, first, name: first + " " + D.HEARTHS[ri(D.HEARTHS.length)], trade, past: (pasts.length ? pasts : D.PASTS[trade])[ri((pasts.length ? pasts : D.PASTS[trade]).length)], job: null, uid: 0, since: s.day };
+  s.folk.push(f); return f;
+};
+// bring n people in; whoever there is no bed for waits at Ashford until there is
+G.addFolk = function (n, trade) { const out = []; for (let i = 0; i < n; i++) { if (G.full()) { G.s.waiting++; continue; } out.push(G.mkFolk(i === 0 ? trade : null)); } return out; };
+// is this person at the hold and able to work today?
+G.folkActive = function (f) { const u = G.folkUnit(f); if (!u) return true; if (u.down || u.wounded > 0) return false; return !!u.home || G.atHold(); };
+G.slots = job => G.s.b[job] || 0;
+G.onJob = job => G.s.folk.filter(f => f.job === job);
+G.working = job => G.onJob(job).filter(G.folkActive);
+// how many pairs of hands a job is worth: someone doing their own trade counts double where it matters
+G.hands = job => G.working(job).reduce((n, f) => n + 1 + (D.TRADES[f.trade].job === job ? 1 : 0), 0);
+G.idle = () => G.s.folk.filter(f => !f.job && G.folkActive(f));
+G.setJob = function (f, job) { if (job && G.onJob(job).length >= G.slots(job) && f.job !== job) return false; f.job = job || null; return true; };
+G.canTrain = (f, type) => !f.uid && G.s.b.hall >= 1 && G.can(D.TRAIN[type]);
+G.train = function (f, type) { if (f.uid || !G.pay(D.TRAIN[type])) return null; const s = G.s; const u = { id: s.uid++, type, name: f.first, xp: 0, hp: D.UNITS[type].hp, wounded: 0, folk: f.id, home: 0 }; s.units.push(u); f.uid = u.id; return u; };
+// someone goes for good: the fighter and the person are the same loss
+G.dropUnit = function (u) { const s = G.s; s.units = s.units.filter(x => x !== u); if (u.folk) s.folk = s.folk.filter(f => f.id !== u.folk); };
+G.raidStr = () => 1 + [1, 2, 3].filter(n => !G.s.done["camp" + n]).length + Math.floor(G.s.day / 18);
+G.holdDef = () => G.s.b.wall * 2 + G.hands("wall") + G.s.units.filter(u => u.home && !u.down && !(u.wounded > 0)).length;
+G.raidLoss = function () { const s = G.s, str = G.raidStr(), lf = Math.min(s.res.food, 8 + str * 2), lc = Math.min(s.res.coal, 4 + str); s.res.food -= lf; s.res.coal -= lc; s.raided = (s.raided || 0) + 1; if (s.raided >= 3) s.over = "raided"; return { food: lf, coal: lc, n: s.raided }; };
 G.hero = () => G.s.units.find(u => u.type === "hero");
 G.uName = u => u.type === "hero" ? G.s.name : (u.name || D.UNITS[u.type].name);
 G.uArt = u => u.type === "hero" ? G.s.art : D.UNITS[u.type].art;
@@ -138,13 +174,16 @@ G.rest = function () { // a night at a hearth
 };
 
 // ---------- clock and economy ----------
-G.hired = () => G.s.units.filter(u => u.type !== "hero" && !D.UNITS[u.type].comp).length;
+G.hired = () => G.s.units.filter(u => u.type !== "hero" && !D.UNITS[u.type].comp && !u.folk).length;
 G.wages = () => Math.ceil(G.hired() / 2);
 // what comes in each day, before mouths and wages
-G.income = function () { const b = G.s.b; return { food: b.field * 3, coal: b.coal * 2 - b.fire, crowns: b.hall * 2 + b.store * 3 }; };
+// nothing makes anything unless somebody is working it
+G.dues = () => Math.ceil(G.s.folk.length / 2);
+G.income = function () { const b = G.s.b, w = j => G.working(j).length, own = j => G.hands(j) - w(j); return { food: w("field") * 3 + own("field"), coal: w("coal") * 2 + own("coal") - b.fire, crowns: G.dues() + w("store") * 3 + own("store") }; };
 // what each stock really changes by each day
 G.net = function () { const i = G.income(); return { food: i.food - G.eats(), coal: i.coal, crowns: i.crowns - G.wages() }; };
-G.eats = () => Math.ceil(G.s.units.length / 2);
+G.mouths = () => G.s.units.length + G.s.folk.filter(f => !f.uid).length;
+G.eats = () => Math.ceil(G.mouths() / 2);
 G.fireRadius = () => G.s.b.fire && G.s.res.coal > 0 ? G.s.b.fire + 1 : 0;
 G.lit = function (c, r) { // is this hex inside firelight?
   const fr = G.fireRadius(); if (fr && hexDist([c, r], [16, 7]) <= fr) return true;
@@ -160,10 +199,19 @@ G.tick = function () {
   s.res.food += inc.food; s.res.crowns += inc.crowns; s.res.coal = Math.max(0, s.res.coal + inc.coal);
   if (s.b.fire && hadCoal && s.res.coal === 0) out.push({ k: "dark" });
   s.res.crowns -= G.wages();
-  if (s.res.crowns < 0) { s.res.crowns = 0; s.unpaid = (s.unpaid || 0) + 1; if (s.unpaid === 1) out.push({ k: "unpaid" }); if (s.unpaid % 2 === 0) { const t = s.units.filter(u => !D.UNITS[u.type].comp && u.type !== "hero"); if (t.length) { const u = t[ri(t.length)]; s.units = s.units.filter(x => x !== u); out.push({ k: "quit", who: G.uName(u) }); } } } else s.unpaid = 0;
+  if (s.res.crowns < 0) { s.res.crowns = 0; s.unpaid = (s.unpaid || 0) + 1; if (s.unpaid === 1) out.push({ k: "unpaid" }); if (s.unpaid % 2 === 0) { const t = s.units.filter(u => !D.UNITS[u.type].comp && u.type !== "hero" && !u.folk); if (t.length) { const u = t[ri(t.length)]; s.units = s.units.filter(x => x !== u); out.push({ k: "quit", who: G.uName(u) }); } } } else s.unpaid = 0;
   s.res.food -= G.eats();
-  if (s.res.food < 0) { s.res.food = 0; s.hungry = (s.hungry || 0) + 1; if (s.hungry === 1) G.approve("cadoc", -1); if (s.hungry % 2 === 0) { const t = s.units.filter(u => !D.UNITS[u.type].comp && u.type !== "hero"); if (t.length) { const u = t[ri(t.length)]; s.units = s.units.filter(x => x !== u); out.push({ k: "desert", who: G.uName(u) }); } } out.push({ k: "hungry" }); } else s.hungry = 0;
-  if (s.build) { s.build.left--; if (s.build.left <= 0) { s.b[s.build.id]++; out.push({ k: "built", id: s.build.id }); s.build = null; } }
+  if (s.res.food < 0) { s.res.food = 0; s.hungry = (s.hungry || 0) + 1; if (s.hungry === 1) G.approve("cadoc", -1); if (s.hungry % 2 === 0) { const plain = s.folk.filter(f => !f.uid), t = s.units.filter(u => !D.UNITS[u.type].comp && u.type !== "hero"); if (plain.length && (!t.length || G.rnd() < 0.5)) { const f = plain[ri(plain.length)]; s.folk = s.folk.filter(x => x !== f); out.push({ k: "desert", who: f.name }); } else if (t.length) { const u = t[ri(t.length)]; G.dropUnit(u); out.push({ k: "desert", who: G.uName(u) }); } } out.push({ k: "hungry" }); } else s.hungry = 0;
+  // smiths at the forge turn scrap into iron: a smith by trade makes one a day, anyone else one every second day
+  s.ironBit = (s.ironBit || 0) + G.hands("forge"); if (s.ironBit >= 2) { const n = Math.floor(s.ironBit / 2); s.res.iron += n; s.ironBit -= n * 2; }
+  // building: you are one pair of hands, and up to two of your folk with no other work make it three
+  if (s.build) { s.build.left -= 1 + Math.min(2, G.idle().length); if (s.build.left <= 0) { s.b[s.build.id]++; out.push({ k: "built", id: s.build.id }); if (s.build.id === "hall" && s.b.hall === 1 && !s.nextFolk) s.nextFolk = s.day + 1; s.build = null; } }
+  // people come in to a lit hearth while there is a bed and something to eat
+  if (s.nextFolk && s.day >= s.nextFolk && s.b.hall >= 1) {
+    if (!s.flags.firstFolk) { s.flags.firstFolk = 1; G.mkFolk("grower"); G.mkFolk(["collier", "sentry", "carter"][ri(3)]); s.nextFolk = s.day + 4; out.push({ k: "firstfolk" }); }
+    else if (!G.full() && s.res.food > G.eats() * 2) { const f = s.waiting > 0 ? (s.waiting--, G.mkFolk()) : G.mkFolk(); s.nextFolk = s.day + 4 + ri(3); out.push({ k: "folk", who: f }); }
+    else s.nextFolk = s.day + 2;
+  }
   s.units.forEach(u => { if (u.wounded > 0 && !u.down) u.wounded--; });
   if (s.heroWounded > 0) s.heroWounded--;
   // the grey edge
@@ -172,10 +220,11 @@ G.tick = function () {
   if (s.day >= s.nextRaid) {
     s.nextRaid = s.day + 7 + ri(5);
     const campsLeft = [1, 2, 3].filter(n => !s.done["camp" + n]).length;
-    if (campsLeft && !(s.pos[0] === 16 && s.pos[1] === 7)) {
-      const str = 1 + campsLeft + Math.floor(s.day / 18);
-      if (s.b.wall * 2 >= str) { out.push({ k: "raidHeld" }); G.approve("cadoc", 1); }
-      else { const lf = Math.min(s.res.food, 8 + str * 2), lc = Math.min(s.res.coal, 4 + str); s.res.food -= lf; s.res.coal -= lc; s.raided = (s.raided || 0) + 1; out.push({ k: "raid", food: lf, coal: lc, n: s.raided }); G.approve("cadoc", -1); if (s.raided >= 3) s.over = "raided"; }
+    // raiders only bother with a place that has something in it
+    if (campsLeft && s.b.hall >= 1 && G.atHold()) out.push({ k: "raidHome" });
+    else if (campsLeft && s.b.hall >= 1) {
+      if (G.holdDef() >= G.raidStr()) { out.push({ k: "raidHeld" }); G.approve("cadoc", 1); }
+      else { const l = G.raidLoss(); out.push({ k: "raid", food: l.food, coal: l.coal, n: l.n }); G.approve("cadoc", -1); }
     }
   }
   if (s.day - s.lastFight === 12) G.approve("tavish", -1);
@@ -218,9 +267,13 @@ G.afterBattle = function (kind, res) {
   if (res.won) {
     out.loot = D.LOOT[kind] || {}; G.gain(out.loot);
     if (kind !== "patrol") G.approve("tavish", kind === "camp3" ? 2 : 1);
+    if (kind === "raid") G.approve("cadoc", 1);
+    // the people the raiders were holding walk home with you
+    if (D.FREED[kind]) { const before = s.waiting; out.freed = G.addFolk(D.FREED[kind]).map(f => f.name + ", " + D.TRADES[f.trade].name.toLowerCase()); out.freedWait = s.waiting - before; }
   } else {
+    if (kind === "raid") { out.raid = G.raidLoss(); G.approve("cadoc", -1); }
     if (res.fled) G.approve("tavish", -1);
-    if (res.heroDown) { if (s.heroWounded > 0) s.over = "dead"; else { s.heroWounded = 8; const lf = Math.floor(s.res.crowns / 3); s.res.crowns -= lf; out.robbed = lf; s.pos = [16, 7]; } }
+    if (res.heroDown) { if (s.heroWounded > 0) s.over = "dead"; else if (s.over !== "raided") { s.heroWounded = 8; const lf = Math.floor(s.res.crowns / 3); s.res.crowns -= lf; out.robbed = lf; s.pos = [16, 7]; } }
   }
   if (G.campsDone() === 3) s.over = "won";
   return out;

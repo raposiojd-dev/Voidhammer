@@ -197,3 +197,20 @@ button:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
 .row .tick{font-family:"Cinzel";font-size:12px;color:#e0a25a;padding:0 12px;align-self:center}
 #dock button{position:relative}
 #dock .dot{position:absolute;top:5px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--glow);box-shadow:0 0 6px var(--glow)}
+
+/* folk */
+.ava{width:50px;height:50px;border-radius:50%;border:2px solid var(--copper);display:grid;place-items:center;font:700 21px "Cinzel",serif;font-style:normal;color:#f3d2b4;background:#3a2c24;flex:none}
+.ava.t-grower{background:#4a4424}.ava.t-collier{background:#2b2826}.ava.t-carter{background:#4a3320}.ava.t-smith{background:#5a2a1e}.ava.t-sentry{background:#2f3a40}
+.who2 .ava{width:64px;height:64px;font-size:26px}
+.unit[data-f]{cursor:pointer}
+.unit.spare{border-style:dashed}
+.bld.idle{border-color:#9e2b25}.bld.idle p{color:#e08a78}
+.holdc{align-items:flex-start}
+.holdc{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.holdc .grid{gap:6px}
+.holdc .bld{min-height:104px;padding:4px 4px 6px}
+.holdc .bld img{width:50px;height:50px}
+.holdc .bld h3{font-size:11.5px}
+.holdc .bld p{font-size:11.5px}
+.holdc .band{grid-template-columns:1fr}
+.holdc .sec:first-child{margin-top:0}
