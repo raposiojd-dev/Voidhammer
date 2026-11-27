@@ -317,15 +317,34 @@ V.LOOK = {
 };
 // painted figures: one picture each, turned to face the way they walk, rocked as they step and thrown forward as they strike
 V.fig = function (e) { const k = e === V.hero ? G.s.art : e.k === "folk" ? e.f.trade + (e.f.id % 2 ? "2" : "") : e.type; let im = IMG["f_" + k]; if ((!im || !im.width) && e.k === "folk") im = IMG["f_" + e.f.trade]; return im && im.width ? im : null; };
+// each painting is cut once into a body and two legs, so the legs can swing from the hip while the feet stay on the ground
+V.GAIT = { dilys: 0.45, adept: 0.45, grower2: 0.45, carter2: 0.45, r_captain: 0.6, hero_f: 0.85, hero_m: 0.85, r_brute: 0.8 };
+V.cuts = {};
+V.cut = function (im, key) {
+  if (V.cuts[key]) return V.cuts[key];
+  const w = im.width, h = im.height, big = key === "f_r_brute" ? 1.15 : 1, leg = Math.round(60 * big), half = Math.round(31 * big), hip = h - leg, cx = w / 2;
+  const mk = fn => { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const x = cv.getContext("2d"); fn(x); x.globalCompositeOperation = "lighter"; x.globalAlpha = 0.22; x.drawImage(cv, 0, 0); return cv; };
+  const part = (x0, x1) => mk(x => { x.save(); x.beginPath(); x.rect(x0, hip - 4, x1 - x0, leg + 4); x.clip(); x.drawImage(im, 0, 0); x.restore(); const g = x.createLinearGradient(0, hip - 4, 0, hip - 1); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,1)"); x.globalCompositeOperation = "destination-in"; x.fillStyle = g; x.fillRect(0, 0, w, h); x.globalCompositeOperation = "source-over"; });
+  const body = mk(x => { x.drawImage(im, 0, 0); x.globalCompositeOperation = "destination-out"; const g = x.createLinearGradient(0, hip, 0, hip + 7); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,1)"); x.fillStyle = g; x.fillRect(cx - half, hip, half * 2, leg); x.globalCompositeOperation = "source-over"; });
+  return V.cuts[key] = { body, a: part(cx - half, cx), b: part(cx, cx + half), leg, w, h, whole: mk(x => x.drawImage(im, 0, 0)) };
+};
 V.sprite = function (c, e, im, p, S, bob, st, sw, work) {
-  const H = 62 * S * (im.height / 150) * (e.boss ? 1.12 : 1), W = H * im.width / im.height, f = e.face || 1, bw = 15 * S;
+  const H = 62 * S * (im.height / 150) * (e.boss ? 1.12 : 1), W = H * im.width / im.height, f = e.face || 1, bw = 15 * S, key = im.src.replace(/^.*\/|\.webp.*$/g, "");
   if (e.dead) { const a = Math.max(0, 1 - (e.gone || 0) / 0.6); c.globalAlpha = a; c.fillStyle = "rgba(60,8,6,.6)"; c.beginPath(); c.ellipse(p[0], p[1], bw * 1.3, bw * 0.45, 0, 0, 7); c.fill(); c.save(); c.translate(p[0], p[1] - 3); c.scale(f, 0.55); c.rotate(-1.45); c.drawImage(im, -W / 2, -H * 0.5, W, H); c.restore(); c.globalAlpha = 1; return H; }
-  c.fillStyle = "rgba(0,0,0,.5)"; c.beginPath(); c.ellipse(p[0], p[1], bw, bw * 0.38, 0, 0, 7); c.fill();
-  c.save(); c.translate(p[0] + f * sw * 5 * S, p[1] - bob + 2 * S); c.scale(f, 1); c.rotate(st * 0.055 + sw * 0.3 + work * 0.08);
-  c.drawImage(im, -W / 2, -H, W, H); c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.22; c.drawImage(im, -W / 2, -H, W, H); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
-  if ((e.flash || 0) > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75; c.drawImage(im, -W / 2, -H, W, H); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }
+  // ease in and out of a walk rather than snapping
+  const now = V.t, dt = Math.min(0.1, Math.max(0, now - (e.gt === undefined ? now : e.gt))); e.gt = now; e.gait = Math.max(0, Math.min(1, (e.gait || 0) + (e.moving ? dt * 7 : -dt * 6)));
+  const C = V.cut(im, key), g = e.gait, amp = (V.GAIT[key.slice(2)] || 1) * g, ph = (e.stride || 0) * 3.1, k = H / C.h;
+  const swing = Math.sin(ph) * 0.36 * amp, rise = Math.abs(Math.sin(ph)) * 2.4 * g, breathe = Math.sin(now * 1.9 + e.x * 3) * 0.5 * (1 - g);
+  c.fillStyle = "rgba(0,0,0,.5)"; c.beginPath(); c.ellipse(p[0], p[1], bw * (1 + Math.abs(swing) * 0.5), bw * 0.38, 0, 0, 7); c.fill();
+  c.save(); c.translate(p[0] + f * sw * 5 * S, p[1] + 2 * S); c.scale(f * k, k); c.rotate(sw * 0.3);
+  const legDraw = (cv, px, ang, lift) => { c.save(); c.translate(px, -C.leg); c.rotate(ang); c.scale(1, 1 - lift); c.translate(-px, C.leg); c.drawImage(cv, -C.w / 2, -C.h); c.restore(); };
+  if (g > 0.02) {
+    legDraw(C.a, -7, swing, Math.max(0, Math.cos(ph)) * 0.1 * amp); legDraw(C.b, 7, -swing, Math.max(0, -Math.cos(ph)) * 0.1 * amp);
+    c.save(); c.translate(0, -C.leg); c.rotate(0.05 * g + Math.sin(ph) * 0.022 * g + work * 0.08); c.translate(0, C.leg - rise); c.drawImage(C.body, -C.w / 2, -C.h); c.restore();
+  } else { c.save(); c.translate(0, -C.leg); c.rotate(work * 0.08); c.translate(0, C.leg - breathe); c.drawImage(C.whole, -C.w / 2, -C.h); c.restore(); }
+  if ((e.flash || 0) > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75; c.drawImage(im, -C.w / 2, -C.h); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }
   c.restore();
-  if (e === V.hero || e.type === "adept" || e.type === "dilys") { const fl = (5 + Math.sin(V.t * 11 + e.x) * 1.4 + sw * 6) * S, gx = p[0] + f * 20 * S, gy = p[1] - bob - 40 * S, g = c.createRadialGradient(gx, gy, 0.5, gx, gy, fl * 2.2); g.addColorStop(0, "rgba(255,220,150,.85)"); g.addColorStop(0.4, "rgba(255,122,26,.5)"); g.addColorStop(1, "rgba(255,122,26,0)"); c.fillStyle = g; c.beginPath(); c.arc(gx, gy, fl * 2.2, 0, 7); c.fill(); }
+  if (e === V.hero || e.type === "adept" || e.type === "dilys") { const fl = (5 + Math.sin(V.t * 11 + e.x) * 1.4 + sw * 6) * S, gx = p[0] + f * 20 * S, gy = p[1] - rise * k - 40 * S, gr = c.createRadialGradient(gx, gy, 0.5, gx, gy, fl * 2.2); gr.addColorStop(0, "rgba(255,220,150,.85)"); gr.addColorStop(0.4, "rgba(255,122,26,.5)"); gr.addColorStop(1, "rgba(255,122,26,0)"); c.fillStyle = gr; c.beginPath(); c.arc(gx, gy, fl * 2.2, 0, 7); c.fill(); }
   return H + 2;
 };
 V.person = function (c, e) {
