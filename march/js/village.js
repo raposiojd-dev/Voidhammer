@@ -103,8 +103,8 @@ V.TIER = ["", "#e8dccb", "#8fc2e6", "#ffcf6b"];
 // ---------- things raiders drop ----------
 V.ITEMS = {
   weapon: [null, { name: "Raider's hatchet", atk: 1 }, { name: "Slag-iron sword", atk: 2 }, { name: "Kiln-forged blade", atk: 3 }],
-  armour: [null, { name: "Boiled leather", hp: 4 }, { name: "Ring shirt", hp: 8 }, { name: "Emberclad plate", hp: 12, def: 1 }],
-  charm:  [null, { name: "Hearth-stone", hp: 2 }, { name: "Banked coal", hp: 3, atk: 1 }, { name: "First-coal token", hp: 5, atk: 1, def: 1 }]
+  armour: [null, { name: "Boiled leather", hp: 4 }, { name: "Ring shirt", hp: 8 }, { name: "Hearth-captain's plate", hp: 12, def: 1 }],
+  charm:  [null, { name: "Hearth-stone", hp: 2 }, { name: "Banked coal", hp: 3, atk: 1 }, { name: "Kept coal pot", hp: 5, atk: 1, def: 1 }]
 };
 V.mkItem = function (tier) { const w = V.ws(), slot = ["weapon", "armour", "charm"][ri(3)], t = Math.max(1, Math.min(3, tier)); return Object.assign({ id: w.iid++, slot, tier: t }, V.ITEMS[slot][t]); };
 V.drop = function (e) {

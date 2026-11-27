@@ -8,8 +8,8 @@ D.NAMES = ["Aedra","Caela","Glenna","Rhiann","Davan","Emrys","Gethin","Rhodri","
 D.TROOP_NAMES = ["Aedra","Caela","Glenna","Rhiann","Davan","Emrys","Gethin","Rhodri","Brann","Ren","Taran","Coll","Ashe"];
 
 // Folk: the people who come in to your fire. Names are from the Flameborne pool (World Book, Part 03).
-D.FOLK_NAMES = ["Bryda","Losca","Siane","Tegwen","Brannagh","Idwen","Anwen","Fergal","Ardal","Bael","Torvan","Haeld","Lassa","Sulien","Aelwyn","Rudd"];
-D.HEARTHS = ["Coalbright","Ashkeep","Redhearth","Kilnward","Embergate","Burnside","Smoulder","Hotcorner"];
+D.FOLK_NAMES = ["Bryda","Losca","Siane","Tegwen","Glenna","Idwen","Anwen","Fergal","Ardal","Caela","Rhodri","Haeld","Lassa","Sulien","Aelwyn","Rudd"];
+D.HEARTHS = ["Coalbright","Ashkeep","Redhearth","Kilnward","Embergate","Burnside","Firstcoal","Hotcorner"];
 // job: the building where the trade counts double. each: what one pair of hands makes there in a day.
 D.TRADES = {
   grower:  { name: "Grower",  job: "field" },
