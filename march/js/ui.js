@@ -1,7 +1,8 @@
 // Voidhammer: The Ember March. Map view, screens and game flow.
 "use strict";
 const IMG = {};
-const ART = ["bg_title","bg_hold","bg_camp","b_ash","b_basalt","b_march","t_ash","t_basalt","t_wood","t_hills","t_lava","t_granite","t_grey",
+const ART = ["f_hero_f","f_hero_m","f_cadoc","f_tavish","f_dilys","f_levy","f_thrower","f_emberclad","f_r_axe","f_r_archer","f_r_brute","f_r_captain","f_r_spear","f_shieldaxe","f_firejav","f_adept","f_grower","f_grower2","f_collier","f_carter","f_carter2","f_smith","f_smith2","f_sentry",
+  "bg_title","bg_hold","bg_camp","b_ash","b_basalt","b_march","t_ash","t_basalt","t_wood","t_hills","t_lava","t_granite","t_grey",
   "hero_f","hero_m","dilys","cadoc","tavish","levy","shieldaxe","emberclad","thrower","firejav","adept","r_axe","r_archer","r_brute","r_captain","serpent",
   "bd_hall","bd_field","bd_coal","bd_forge","bd_long","bd_wall","bd_fire","bd_store","s_city","s_forge","s_village","s_keep","s_camp","s_caves","s_hold","rock1","rock2"];
 const $ = id => document.getElementById(id);

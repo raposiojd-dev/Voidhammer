@@ -315,10 +315,25 @@ V.LOOK = {
   r_axe: { tunic: "#3d4a52", helm: "#59636a", wp: "axe" }, r_archer: { tunic: "#39453f", hood: "#2a332e", wp: "bow" }, r_brute: { tunic: "#2e3338", helm: "#4a5258", wp: "club", sz: 1.38 },
   grower: { tunic: "#6a6230", hair: "#5a3a22", wp: "hoe" }, collier: { tunic: "#2e2a28", hair: "#1a1614", wp: "pick" }, carter: { tunic: "#6e4c2e", hair: "#7a5a3a" }, smith: { tunic: "#3a2f2a", apron: "#6e3222", hair: "#2a1a12", wp: "hammer" }, sentry: { tunic: "#3f4d55", hood: "#2c383f", wp: "spear" }
 };
+// painted figures: one picture each, turned to face the way they walk, rocked as they step and thrown forward as they strike
+V.fig = function (e) { const k = e === V.hero ? G.s.art : e.k === "folk" ? e.f.trade + (e.f.id % 2 ? "2" : "") : e.type; let im = IMG["f_" + k]; if ((!im || !im.width) && e.k === "folk") im = IMG["f_" + e.f.trade]; return im && im.width ? im : null; };
+V.sprite = function (c, e, im, p, S, bob, st, sw, work) {
+  const H = 62 * S * (im.height / 150) * (e.boss ? 1.12 : 1), W = H * im.width / im.height, f = e.face || 1, bw = 15 * S;
+  if (e.dead) { const a = Math.max(0, 1 - (e.gone || 0) / 0.6); c.globalAlpha = a; c.fillStyle = "rgba(60,8,6,.6)"; c.beginPath(); c.ellipse(p[0], p[1], bw * 1.3, bw * 0.45, 0, 0, 7); c.fill(); c.save(); c.translate(p[0], p[1] - 3); c.scale(f, 0.55); c.rotate(-1.45); c.drawImage(im, -W / 2, -H * 0.5, W, H); c.restore(); c.globalAlpha = 1; return H; }
+  c.fillStyle = "rgba(0,0,0,.5)"; c.beginPath(); c.ellipse(p[0], p[1], bw, bw * 0.38, 0, 0, 7); c.fill();
+  c.save(); c.translate(p[0] + f * sw * 5 * S, p[1] - bob + 2 * S); c.scale(f, 1); c.rotate(st * 0.055 + sw * 0.3 + work * 0.08);
+  c.drawImage(im, -W / 2, -H, W, H); c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.22; c.drawImage(im, -W / 2, -H, W, H); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+  if ((e.flash || 0) > 0) { c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75; c.drawImage(im, -W / 2, -H, W, H); c.globalAlpha = 1; c.globalCompositeOperation = "source-over"; }
+  c.restore();
+  if (e === V.hero || e.type === "adept" || e.type === "dilys") { const fl = (5 + Math.sin(V.t * 11 + e.x) * 1.4 + sw * 6) * S, gx = p[0] + f * 20 * S, gy = p[1] - bob - 40 * S, g = c.createRadialGradient(gx, gy, 0.5, gx, gy, fl * 2.2); g.addColorStop(0, "rgba(255,220,150,.85)"); g.addColorStop(0.4, "rgba(255,122,26,.5)"); g.addColorStop(1, "rgba(255,122,26,0)"); c.fillStyle = g; c.beginPath(); c.arc(gx, gy, fl * 2.2, 0, 7); c.fill(); }
+  return H + 2;
+};
 V.person = function (c, e) {
   const p = V.scr(e.x, e.y); if (!V.onScreen(p, 50)) return;
   const hero = e === V.hero, L = V.LOOK[hero ? "hero" : e.k === "folk" ? e.f.trade : e.type] || V.LOOK.levy, S = (L.sz || 1) * (V.tw / 68), f = e.face || 1;
   const st = e.moving ? Math.sin((e.stride || 0) * 3.1) : 0, bob = e.moving ? Math.abs(Math.cos((e.stride || 0) * 3.1)) * 1.5 : Math.sin(V.t * 2 + e.x) * 0.4, sw = (e.swing || 0) / 0.22, work = (hero && e.work) || (e.k === "folk" && !e.moving && e.f.job) ? Math.sin(V.t * (hero ? 14 : 5) + e.x * 3) : 0;
+  const im = V.fig(e); let tall = 40 * S;
+  if (im) { tall = V.sprite(c, e, im, p, S, bob, st, sw, work); if (e.dead) return; } else {
   if (e.dead) { c.globalAlpha = Math.max(0, 1 - (e.gone || 0) / 0.6); c.fillStyle = "rgba(60,8,6,.6)"; c.beginPath(); c.ellipse(p[0], p[1], 15 * S, 5 * S, 0, 0, 7); c.fill(); c.fillStyle = L.tunic; c.beginPath(); c.ellipse(p[0], p[1] - 3, 13 * S, 4.5 * S, 0.2 * f, 0, 7); c.fill(); c.fillStyle = "#c9a07a"; c.beginPath(); c.arc(p[0] + 12 * S * f, p[1] - 4, 3.6 * S, 0, 7); c.fill(); c.globalAlpha = 1; return; }
   c.fillStyle = "rgba(0,0,0,.5)"; c.beginPath(); c.ellipse(p[0], p[1], 10 * S, 3.6 * S, 0, 0, 7); c.fill();
   c.save(); c.translate(p[0], p[1] - bob); c.scale(f * S, S); c.lineCap = "round"; c.lineJoin = "round";
@@ -342,7 +357,8 @@ V.person = function (c, e) {
   else { c.fillStyle = L.hair; c.beginPath(); c.arc(0, -33.4, 4.9, Math.PI * 0.95, Math.PI * 2.02); c.lineTo(-4.6, -29); c.closePath(); c.fill(); }
   if ((e.flash || 0) > 0) { c.globalAlpha = 0.6; c.fillStyle = "#fff"; c.beginPath(); c.arc(0, -20, 15, 0, 7); c.fill(); c.globalAlpha = 1; }
   c.restore();
-  const top = p[1] - bob - 40 * S;
+  }
+  const top = p[1] - bob - tall;
   if (e.max && (e.k === "foe" ? e.hp < e.max || e.woke || e.raid : e.hp < e.max)) { const bw = 28; c.fillStyle = "rgba(10,7,5,.85)"; c.fillRect(p[0] - bw / 2, top - 4, bw, 4); c.fillStyle = e.side ? "#c7352b" : "#e0a25a"; c.fillRect(p[0] - bw / 2, top - 4, bw * Math.max(0, e.hp / e.max), 4); }
   if (V.hero.goal && V.hero.goal.e === e) { c.strokeStyle = "#e2553f"; c.lineWidth = 2; c.beginPath(); c.ellipse(p[0], p[1], 13 * S, 5 * S, 0, 0, 7); c.stroke(); }
   if (e.boss) V.labels.push({ t: "Outpost chief", x: p[0], y: top - 9, col: "#ffcf6b" });
