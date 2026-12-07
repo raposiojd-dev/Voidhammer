@@ -4025,7 +4025,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function nhash(str) { var h = 7; for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h; }
   var RUMORS = ["The roads are worse since the Void started creeping in from the edge.", "A grey-sealed order went through here last month. Nobody would say what it bought.", "Prices are up. Whoever is feeding the Dominion is feeding it grain from villages like this one.", "My brother marched with the levy. We have not heard.", "If you see a grey edge, do not stand and stare. It looks back.", "They say the Dominion's wardens never sleep. I say nobody sleeps well near a foundry."];
-  var TNAMES = ["Fergal", "Grete", "Dunn", "Hagan", "Torvan", "Bryn", "Aldis", "Perrin", "Sella", "Helka"];
+  var TNAMES = ["Fergal", "Grete", "Dunn", "Hagan", "Torvan", "Bryn", "Aldis", "Borrin", "Sella", "Helka"];
   function itemNode(uid) {
     var it = findItem(uid); if (!it) return { n: "Pack", t: "That item is gone.", c: [{ t: "Back.", go: "gear" }] };
     var cur = eIt(it.slot);
@@ -18302,7 +18302,7 @@ setInterval(function () {
       return baOld.apply(this, arguments);
     };
     // ---- every village, town and castle has a local quest giver with a "!" (the week's writs, posted and paid locally) ----
-    var VQN = ["Stoll", "Thursby", "Orvan", /* was "Brannoc": clashed with the canon founder Brannoc the Paired (renamed 2 Nov) */ "Morrow", "Fergal", "Hagan", "Tavan", "Ruddock", "Agna", "Perrin"];
+    var VQN = ["Stoll", "Thursby", "Orvan", /* was "Brannoc": clashed with the canon founder Brannoc the Paired (renamed 2 Nov) */ "Morrow", "Fergal", "Hagan", "Tavan", "Ruddock", "Agna", "Hadric"];
     function vqWho(s) { var n = VQN[nhash("vq" + s.id) % VQN.length]; return (s.type === "village" ? "Reeve " : s.type === "castle" ? "Castellan " : "Watch Captain ") + n; }
     function vqOpen(sid) { try { return writList(sid).filter(function (w) { return !w.done; }); } catch (e) { return []; } }
     var gsOld = genSpec; genSpec = function (id) {
