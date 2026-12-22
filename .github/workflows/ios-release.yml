@@ -6,9 +6,20 @@
 #   ASC_KEY_P8      full text of the downloaded AuthKey_XXXX.p8 file
 # Apple signs automatically with that key (no certificate files to handle).
 name: ios-release
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: "release = build and upload, status = only ask Apple where the builds are", type: choice, options: [release, status], default: release }
 jobs:
+  status:
+    if: inputs.mode == 'status'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install --quiet "pyjwt[crypto]" && python3 app/tools/tf_status.py
+        env: { K: "${{ secrets.ASC_KEY_ID }}", I: "${{ secrets.ASC_ISSUER_ID }}", P: "${{ secrets.ASC_KEY_P8 }}" }
   release:
+    if: inputs.mode != 'status'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
