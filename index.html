@@ -5171,7 +5171,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (aShootP) { aShootP = false; aShoot(); }
     if (aCastP) { aCastP = false; dlgOpen("cast"); return; }
     var v = aInput(), sp = 54 * (1 + affSum("spd") + skfx("aspd")) * ((p.adrT || 0) > a.t ? 1.25 : 1) * silSpd() * (a.sp.over ? 1.35 : 1);
-    if (v[0] || v[1]) {
+    if (p.climb) ovClimbTick(a, p, v, dt); else if (v[0] || v[1]) {
       p.face = Math.abs(v[0]) > Math.abs(v[1]) ? { x: Math.sign(v[0]), y: 0 } : { x: 0, y: Math.sign(v[1]) }; p.anim += dt * 9; stepSfx(dt);
       var nx = p.x + v[0] * sp * dt, ny = p.y + v[1] * sp * dt;
       if (boxFree(a, nx, p.y)) p.x = nx; if (boxFree(a, p.x, ny)) p.y = ny;
@@ -5201,7 +5201,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       var tg = COOP.target(e, p);
       if (a.al && a.al.length) { var tal = null, tbd = Math.hypot(tg.x - e.x, tg.y - e.y); a.al.forEach(function (u) { if (u.dead) return; var du = Math.hypot(u.x - e.x, u.y - e.y); if (du < tbd) { tbd = du; tal = u; } }); if (tal) tg = { x: tal.x, y: tal.y, al: tal }; }
       var dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy);
-      if (a.sp.over && e.aggro && d > 140) e.aggro = false;
+      if (e.gar && ovGuard(a, p, e, dt)) return;
+      if (a.sp.over && e.aggro && d > 140 && !e.gar) e.aggro = false;
       if (!e.aggro && d < (e.d.boss ? 120 : 76) * silMul(e)) { e.aggro = true; if (e.d.boss && typeof VO !== "undefined") VO.pool("hero", "boss", 8000); } if (!e.aggro) return;
       var spd = e.d.sp * (e.d.ranged ? 0.8 : 1) * (e.mul || 1) * (e.k2slowT > a.t ? e.k2slowK : 1);
       if (e.d.ranged) {
@@ -5888,6 +5889,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         var gw = ts._gw ? 0 : 1, wl = { sid: q.id, q: q, x0: ox - 2 * gw, y0: oy - 2 * gw, x1: ox + ts.w - 1 + 2 * gw, y1: oy + ts.h - 1 + 2 * gw, shut: shut, gates: [] }; (sp.walls = sp.walls || []).push(wl); q.wall = wl;
         if (shut) {
           // inside: three things worth spoiling before a siege, near the gate, the granary and the barracks
+          { var pz9 = ts.plaza, bx9 = pz9 ? pz9[0] + (pz9[2] >> 1) + 2 : ts.w >> 1, by9 = pz9 ? pz9[1] + (pz9[3] >> 1) + 1 : ts.h >> 1; sp.npcs.push({ id: "sabo_" + q.id + "_bell", name: "The alarm bell", x: ox + bx9, y: oy + by9, draw: function () {}, small: 1, bell: 1, town: q.id, d: function () { return "sabo:" + q.id + ":bell"; }, mk: function () { return ovSabDone(q.s, "bell") ? 0 : 1; } }); }
           var hs0 = (ts.houses || []).filter(function (h) { return h && h[2] > 0; }), spots = [];
           spots.push(["winch", "The gate winch", [ox + (ts.spawn ? ts.spawn[0] : 2), oy + 1]]);
           if (hs0[0]) spots.push(["granary", "The granary", [ox + hs0[0][0] + (hs0[0][2] >> 1) + 2, oy + hs0[0][1] + hs0[0][3]]]);
@@ -6638,9 +6640,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (id && id.indexOf("ovev:") === 0) { var lo = OVW.ev.locals.filter(function (l) { return l.id === +id.slice(5); })[0]; if (!lo) return { n: "The road", t: "They've gone on.", c: [{ t: "Go." }] }; return ovEvDlg(lo); }
     if (id && id.indexOf("sabo:") === 0) {
       var pz = id.split(":"), ss = site(pz[1]), kk = pz[2]; if (!ss) return null;
-      var what = kk === "winch" ? "The gate winch: a great drum of rope and iron pins, and one bored guard's stool." : kk === "granary" ? "The granary door, barred but not locked. It smells of a whole winter's bread." : "The armoury: racks of spears and a barrel of bowstrings by the door.";
+      var what = kk === "bell" ? "The alarm bell, hung low enough to ring in a hurry. One rope." : kk === "winch" ? "The gate winch: a great drum of rope and iron pins, and one bored guard's stool." : kk === "granary" ? "The granary door, barred but not locked. It smells of a whole winter's bread." : "The armoury: racks of spears and a barrel of bowstrings by the door.";
       if (ovSabDone(ss, kk)) return { n: ss.name, t: what + "<br><span style=\"opacity:.75\">You have already spoiled this. It will take them about ten days to put right.</span>", c: [{ t: "Leave it." }] };
-      return { n: ss.name, t: what, c: [{ t: kk === "winch" ? "Pull the pins and cut the rope." : kk === "granary" ? "Spoil the grain." : "Cut the strings, foul the spears.", fn: function () { var m = ovSabotage(ss, kk); setTimeout(function () { aToast(m); }, 50); } }, { t: "Not now." }] };
+      return { n: ss.name, t: what, c: [{ t: kk === "bell" ? "Cut the bell rope." : kk === "winch" ? "Pull the pins and cut the rope." : kk === "granary" ? "Spoil the grain." : "Cut the strings, foul the spears.", fn: function () { var m = ovSabotage(ss, kk); setTimeout(function () { aToast(m); }, 50); } }, { t: "Not now." }] };
     }
     if (id && id.indexOf("ovportal:") === 0) {
       var kind = id.slice(9), cc = OVW.cell, open = kind === "gate" ? ovGateOpen() : (ovTunnelsOpen() || cc === 7), P2 = kind === "gate" ? S.gates : S.tunnels;
@@ -6679,6 +6681,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   window.__ovTargets = function () {
     if (!ovLive()) return [];
     var f = cp().f, out = [], sp = AR.sp;
+    if (OVW.lone) AR.en.forEach(function (e) { if (e.gar && e.d.com && !e.dead && !e.gone) out.push({ id: "fortcom", x: e.x, y: e.y, lab: "The commander" }); });
     (f.tracks || []).forEach(function (id) {
       try {
         if (id.indexOf("wq:") === 0 || id.indexOf("rt:") === 0) { var w = id[0] === "w" ? wildObj(id.slice(3)) : rtObj(id.slice(3)); if (w && typeof w.x === "number") out.push({ id: id, x: w.x * ATS + 8, y: w.y * ATS + 8, lab: w.lab || "Your quest" }); return; }
@@ -6702,32 +6705,76 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   }
   window.__ovClimbInfo = function () {
     var n = ovWallNear(); if (!n) return null; var nm = n.w.q.s.name;
-    if (n.inside) return { l: "Climb out", n: "over the wall of " + nm };
-    return (S.rope || 0) > 0 ? { l: "Climb the wall", n: nm + " · uses a rope (" + S.rope + ")" } : { l: "Wall", n: "too high: buy rope from a caravan" };
+    if (AR.p.climb) return null; if (n.inside) return { l: "Climb out", n: nm };
+    if (AR.p.climb) return null; return { l: "Climb the wall", n: nm + ((S.rope || 0) > 0 ? " · with a rope (" + S.rope + ")" : " · bare-handed") };
   };
+  // ================= Over the wall alone (23 Dec) =================
+  // Any stretch of a shut wall can be climbed, with the stick. Bare hands tire; a rope saves your grip. On the parapet you can wait, look
+  // and pick your moment. Inside, the garrison walks its rounds: guards see in front of them, hear you run, notice bodies and go looking.
+  // Take them from behind without a sound, or fight. The place falls when its commander is dead and half his men are, or when nobody is left.
   window.__ovClimb = function () {
-    var n = ovWallNear(); if (!n) return; var w = n.w, a = AR, tx = a.p.x / ATS, ty = a.p.y / ATS;
-    if (!n.inside && !(S.rope > 0)) { aToast("The wall is too high to climb bare-handed. Caravan masters sell climbing rope."); return; }
-    // over the nearest stretch of wall, landing three strides beyond it
-    var dl = Math.abs(tx - w.x0), dr = Math.abs(tx - (w.x1 + 1)), du = Math.abs(ty - w.y0), dd = Math.abs(ty - (w.y1 + 1)), m = Math.min(dl, dr, du, dd), nx = tx, ny = ty, k = n.inside ? -1 : 1;
-    if (m === dl) nx = w.x0 + 0.5 + 3 * k; else if (m === dr) nx = w.x1 + 0.5 - 3 * k; else if (m === du) ny = w.y0 + 0.5 + 3 * k; else ny = w.y1 + 0.5 - 3 * k;
-    var px = nx * ATS, py = ny * ATS + 6, tries = 0;
-    while (!boxFree(a, px, py) && tries++ < 40) { px += (Math.random() - 0.5) * 24; py += (Math.random() - 0.5) * 24; }
-    if (!boxFree(a, px, py)) { aToast("No footing on the other side here. Try another stretch of wall."); return; }
-    a.p.x = px; a.p.y = py; try { sfx("door"); } catch (e) {}
-    if (!n.inside) {
-      S.rope--; var s = w.q.s;
-      if (!w.guards) { w.guards = 1; var f = s.owner; for (var i = 0; i < 5; i++) { var before = a.en.length; ovWarSpawn(a, f, 6); var g = a.en[a.en.length - 1]; if (a.en.length > before && g) { g.aggro = false; g.hx = g.x; g.hy = g.y; } } }
-      aToast("You are over the wall of " + s.name + ". Keep to the shadows: sneak, and find the gate winch, the granary and the armoury.");
-    } else aToast("Down the rope and out. " + w.q.s.name + " is behind you.");
-  };
+    var n = ovWallNear(), a = AR, p = a && a.p; if (!n || p.climb) return; var w = n.w, tx = p.x / ATS, ty = p.y / ATS;
+    var dl = Math.abs(tx - w.x0), dr = Math.abs(tx - (w.x1 + 1)), du = Math.abs(ty - w.y0), dd = Math.abs(ty - (w.y1 + 1)), m = Math.min(dl, dr, du, dd), k = n.inside ? -1 : 1, d = m === dl ? [k, 0] : m === dr ? [-k, 0] : m === du ? [0, k] : [0, -k];
+    var wx = m === dl ? w.x0 + 0.5 : m === dr ? w.x1 + 0.5 : tx, wy = m === du ? w.y0 + 0.5 : m === dd ? w.y1 + 0.5 : ty; // the middle of the wall in front of you
+    var land = null; for (var o = 0; o < 14 && !land; o++) for (var sd = -1; sd <= 1; sd += 2) for (var st = 2; st <= 4 && !land; st++) { var qx = (wx + d[0] * st + (d[0] ? 0 : sd * o * 0.5)) * ATS, qy = (wy + d[1] * st + (d[1] ? 0 : sd * o * 0.5)) * ATS + 6; if (boxFree(a, qx, qy)) land = [qx, qy]; }
+    if (!land) { aToast("No footing on the far side here. Try another stretch."); return; }
+    var rope = (S.rope || 0) > 0; p.climb = { ph: "up", k: 0, y: 0, grip: 100, rope: rope, h: 5.4, d: d, wx: wx * ATS, wy: wy * ATS, fx: p.x, fy: p.y, land: land, out: n.inside, w: w, s: w.q.s }; if (rope && !n.inside) S.rope--; try { sfx("door"); } catch (e) {}
+    if (!cp().f.climbtip) { cp().f.climbtip = 1; aToast("Push towards the wall to climb. Your grip runs down, faster without a rope."); } };
+  function ovClimbTick(a, p, v, dt) {
+    var c = p.climb, f = v[0] * c.d[0] + v[1] * c.d[1]; p.face = { x: c.d[0], y: c.d[1] };
+    if (c.ph === "up") {
+      var g = c.rope ? [6, 1] : [15, 5]; c.grip -= (Math.abs(f) > 0.15 ? g[0] : g[1]) * dt; c.k += f * (c.rope ? 1.25 : 0.95) / c.h * dt; c.y = Math.max(0, c.k) * c.h; p.x = c.wx - c.d[0] * ATS * 0.85; p.y = c.wy - c.d[1] * ATS * 0.85;
+      if (c.grip <= 0) { var fall = c.y; p.climb = null; p.x = c.fx; p.y = c.fy; if (fall > 2.2) hurtP(Math.min(p.max * 0.35, fall * 0.35)); ovNoise(a, p.x, p.y, 150); aToast("Your grip goes."); return; }
+      if (c.k < -0.03) { p.climb = null; p.x = c.fx; p.y = c.fy; return; }
+      if (c.k >= 1) { c.ph = "top"; c.y = c.h; c.t = 0; if (!c.out && !OVW.lone) ovLoneBegin(c.s, c.w); } }
+    else if (c.ph === "top") { c.t += dt; c.grip = 100; c.y = c.h; p.x = c.wx; p.y = c.wy; if (c.t > 0.5 && f > 0.5) { c.ph = "down"; c.t = 0; } else if (c.t > 0.5 && f < -0.5) { c.ph = "back"; c.t = 0; } }
+    else { c.t += dt / (c.rope ? 1.3 : 1.7); var k = Math.min(1, c.t), to = c.ph === "down" ? c.land : [c.fx, c.fy]; p.x = c.wx + (to[0] - c.wx) * Math.min(1, k * 1.6); p.y = c.wy + (to[1] - c.wy) * Math.min(1, k * 1.6); c.y = c.h * (1 - k * k); if (k >= 1) { var ins = c.ph === "down"; p.climb = null; p.x = to[0]; p.y = to[1]; if (ins && !c.out && !silS().on) ovNoise(a, p.x, p.y, 70); if (ins && c.out) aToast(c.s.name + " is behind you."); } } }
+  // a sound carries to every guard within reach: they turn and come to look
+  function ovNoise(a, x, y, r) { a.en.forEach(function (e) { if (e.gar && !e.dead && !e.aggro && Math.hypot(e.x - x, e.y - y) < r) { e.susp = Math.max(e.susp || 0, 0.6); e.go = [x, y]; e.wait = 0; } }); }
+  function ovSee(a, x0, y0, x1, y1) { var d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 9), i; for (i = 1; i < n; i++) if (solidAt(a, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false; return true; }
+  // one guard, one tick. Returns true while he hasn't seen you: patrol, look, wonder, search. Once he has, the usual fighting code runs him.
+  function ovGuard(a, p, e, dt) {
+    var L = OVW.lone, dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, up = p.climb ? p.climb.y : 0, low = !!silS().on, near = d < 230, vis = false;
+    if (near) { e.los = (e.los || 0) - dt; if (e.los <= 0) { e.los = 0.18 + Math.random() * 0.08; e.sees = ovSee(a, e.x, e.y, p.x, p.y) || (up > 3 && d < 120); } vis = e.sees; }
+    if (e.aggro) { if (!vis) e.lost = (e.lost || 0) + dt; else { e.lost = 0; e.lx = p.x; e.ly = p.y; } if (L && L.alarmT === undefined) { e.shout = (e.shout || 0) + dt; if (e.shout > 4.5 && !ovSabDone(site(L.sid), "bell")) ovAlarm(a, L); } if (e.lost > 6 || d > 330) { e.aggro = false; e.susp = 0.7; e.lost = 0; e.go = [e.lx || p.x, e.ly || p.y]; e.shout = 0; } else return false; }
+    var h = 12; try { var hh = window.__ovHour && window.__ovHour(); if (hh !== null && hh !== undefined) h = hh; } catch (x) {} var dark = h < 5.5 || h > 19.5, R = (dark ? 118 : 168) * (low ? 0.72 : 1) * (e.d.cap ? 1.15 : 1) * Math.max(0.5, Math.min(1.2, silMul(e) + 0.35)); e.lk = e.lk === undefined ? Math.random() * 6.28 : e.lk;
+    var ang = Math.atan2(dx, dy), da = Math.abs(Math.atan2(Math.sin(ang - e.lk), Math.cos(ang - e.lk))), mv = Math.hypot(p.x - (e.px0 || p.x), p.y - (e.py0 || p.y)) / Math.max(dt, 0.001); e.px0 = p.x; e.py0 = p.y;
+    if (vis && d < R && (da < 0.95 || d < 16)) { e.susp = (e.susp || 0) + dt * (0.3 + 2.1 * (1 - d / R)) * (low ? 0.55 : 1) * (up > 3 ? 0.4 : 1); e.lx = p.x; e.ly = p.y; if (e.susp > 0.4) { e.go = [p.x, p.y]; e.lk = ang; } }
+    else { if (!low && mv > 62 && d < 78 && !p.climb) { e.susp = (e.susp || 0) + dt * 0.7; if (e.susp > 0.45) { e.go = [p.x, p.y]; } } else e.susp = Math.max(0, (e.susp || 0) - dt * (e.go ? 0.05 : 0.16)); }
+    if (L && a.t - (L.bt || 0) > 0.4 && Math.random() < 0.3) a.en.forEach(function (o) { if (o.gar && o.dead && !o.found && (o.dT = o.dT || a.t) && a.t - o.dT < 25 && Math.hypot(o.x - e.x, o.y - e.y) < 95 && ovSee(a, e.x, e.y, o.x, o.y)) { o.found = 1; e.susp = Math.max(e.susp, 0.75); e.go = [o.x, o.y]; aToast("They've found a body."); if (L) L.seen = 1; ovNoise(a, o.x, o.y, 120); } });
+    if (e.susp >= 1) { e.aggro = true; e.shout = 0; e.lost = 0; if (L) L.seen = 1; ovNoise(a, e.x, e.y, 170); try { sfx("horn"); } catch (x) {} return false; }
+    // where he walks: to a noise if he heard one, otherwise his round
+    var sp = e.d.sp * (e.go ? 0.55 : 0.32), to = e.go || (e.pat && e.pat[e.pi || 0]); e.wait = Math.max(0, (e.wait || 0) - dt);
+    if (e.wait > 0 || !to) { e.lk += Math.sin(a.t * 0.7 + e.ph) * dt * 0.8; return true; }
+    var gx = to[0] - e.x, gy = to[1] - e.y, gd = Math.hypot(gx, gy); if (gd < 8) { e.wait = e.go ? 3.5 : 1.5 + Math.random() * 4; if (e.go) { e.go = null; e.susp = Math.min(e.susp, 0.35); } else e.pi = ((e.pi || 0) + 1) % e.pat.length; return true; }
+    var sx = gx / gd * sp * dt, sy = gy / gd * sp * dt, ok = 0; if (boxFree(a, e.x + sx, e.y)) { e.x += sx; ok = 1; } if (boxFree(a, e.x, e.y + sy)) { e.y += sy; ok = 1; } var wl = Math.atan2(gx, gy); e.lk += Math.atan2(Math.sin(wl - e.lk), Math.cos(wl - e.lk)) * Math.min(1, dt * 4);
+    e.stuck = ok ? Math.max(0, (e.stuck || 0) - dt) : (e.stuck || 0) + dt; if (e.stuck > 1) { e.stuck = 0; if (e.go) { e.go = null; e.wait = 2; } else e.pi = ((e.pi || 0) + 1) % e.pat.length; } return true; }
+  function ovAlarm(a, L) { L.alarmT = a.t; L.seen = 1; try { sfx("horn"); } catch (x) {} aToast("The alarm bell! Every guard in " + L.name + " is looking for you."); a.en.forEach(function (e) { if (e.gar === L.sid && !e.dead && !e.aggro) { e.susp = 0.8; e.go = [a.p.x + (Math.random() - 0.5) * 160, a.p.y + (Math.random() - 0.5) * 160]; e.wait = 0; } }); }
+  function ovGarrisonSpawn(a, w, s) {
+    var f = s.owner, n = Math.max(10, Math.min(34, Math.round(s.gar / 4))), spots = [], x, y; FAC[f] = FAC[f] || { name: "Garrison", col: "#8a3a28" };
+    for (y = w.y0 + 2; y < w.y1 - 1; y++) for (x = w.x0 + 2; x < w.x1 - 1; x++) { var t = a.g[y] && a.g[y][x]; if (t === 1 || t === 9) spots.push([x, y]); } if (spots.length < 40) for (y = w.y0 + 2; y < w.y1 - 1; y++) for (x = w.x0 + 2; x < w.x1 - 1; x++) if (a.g[y] && a.g[y][x] === 0) spots.push([x, y]); if (!spots.length) return 0;
+    var cx = (w.x0 + w.x1) / 2, cy = (w.y0 + w.y1) / 2, made = 0, tries = 0, home = spots.slice().sort(function (p1, p2) { return Math.hypot(p1[0] - cx, p1[1] - cy) - Math.hypot(p2[0] - cx, p2[1] - cy); })[0];
+    while (made < n && tries++ < n * 12) {
+      var role = made === 0 ? "com" : made < 1 + Math.ceil(n / 11) ? "cap" : "", at = role === "com" ? home : spots[Math.floor(Math.random() * spots.length)], px = at[0] * ATS + 8, py = at[1] * ATS + 8; if (!boxFree(a, px, py) || (role !== "com" && Math.hypot(px - a.p.x, py - a.p.y) < 130)) { if (role === "com" && tries > 3) home = spots[Math.floor(Math.random() * spots.length)]; continue; }
+      var rngd = !role && Math.random() < 0.28, ty = f === "metal" ? (rngd ? "wraithgun" : "wraith") : f === "shadow" ? "knife" : (rngd ? "slinger" : "bandit"), base = ET[ty]; if (!base) break;
+      var d = Object.assign({}, base, { name: role === "com" ? "Commander of the garrison" : role === "cap" ? "Watch captain" : (FAC[f].name || "Garrison") + (rngd ? " archer" : " guard"), band: FAC[f].col, cap: role ? 1 : 0, com: role === "com" ? 1 : 0, dmg: base.dmg * (role === "com" ? 1.7 : role ? 1.35 : 1) }), tm = (1 + 0.8 * tier()) * 1.2 * lvScale() * (role === "com" ? 5 : role ? 2.2 : 1), pat = [[px, py]];
+      for (var j = 0, tr = 0; j < 3 && tr < 40; tr++) { var q = spots[Math.floor(Math.random() * spots.length)], qd = Math.hypot(q[0] - at[0], q[1] - at[1]), from = pat[pat.length - 1]; if (qd > (role === "com" ? 9 : 22) || qd < 3 || !ovSee(a, from[0], from[1], q[0] * ATS + 8, q[1] * ATS + 8)) continue; pat.push([q[0] * ATS + 8, q[1] * ATS + 8]); j++; } if (pat.length > 2) pat = pat.concat(pat.slice(1, -1).reverse());
+      a.en.push({ type: ty, d: d, x: px, y: py, hx: px, hy: py, hp: d.hp * tm, hpm: d.hp * tm, cd: 0.5, kx: 0, ky: 0, flash: 0, dead: false, aggro: false, shot: 1, wrd: 1, gar: s.id, pat: pat, pi: 0, ph: Math.random() * 6, susp: 0, wait: Math.random() * 4 }); made++; }
+    return made; }
+  function ovLoneBegin(s, w) { var a = AR; w.guards = 1; a.en = a.en.filter(function (e) { return !e.wrd || e.dead; }); var n = ovGarrisonSpawn(a, w, s); if (!n) return; OVW.lone = { sid: s.id, k: n, name: s.name, seen: 0 }; aToast(n + " guards and a commander. Crouch, stay behind them, and take them one at a time. Cut the alarm bell if you can."); }
+  // what the Use button offers beside a man who hasn't seen you, or above one
+  function ovTakeTarget() { if (!AR || !OVW.lone) return null; var p = AR.p, c = p.climb, best = null, bd = c ? 62 : 22; if (c && c.ph !== "top") return null; AR.en.forEach(function (e) { if (!e.gar || e.dead || e.gone || e.aggro) return; var d = Math.hypot(e.x - p.x, e.y - p.y); if (d >= bd) return; if (!c && !silS().on) { var da = Math.abs(Math.atan2(Math.sin(Math.atan2(p.x - e.x, p.y - e.y) - e.lk), Math.cos(Math.atan2(p.x - e.x, p.y - e.y) - e.lk))); if (da < 1.6) return; } bd = d; best = e; }); return best; }
+  window.__ovTakeInfo = function () { var e = ovTakeTarget(); return e ? { l: AR.p.climb ? "Drop on him" : "Take him down", n: e.d.name } : null; };
+  window.__ovTake = function () { var e = ovTakeTarget(), p = AR && AR.p; if (!e) return; if (p.climb) { var c = p.climb; p.climb = null; p.x = e.x; p.y = e.y; if (!boxFree(AR, p.x, p.y)) { p.x = c.land[0]; p.y = c.land[1]; } } p.atk = 0.2; p.face = { x: Math.sign(e.x - p.x) || 0, y: Math.sign(e.y - p.y) || 1 }; if (e.d.com && !e.stabbed) { e.stabbed = 1; e.hp = Math.max(1, e.hp - e.hpm * 0.6); e.aggro = true; e.flash = 0.2; aToast("He's hurt badly, but he's still up."); try { sfx("hit"); } catch (x) {} ovNoise(AR, e.x, e.y, 90); return; } silS().kills++; e.dT = AR.t; e.hp = 0; killEn(e); };
+  window.__ovFort = function () { var L = OVW.lone; if (!L || !AR) return null; var g = AR.en.filter(function (e) { return e.gar === L.sid && !e.dead && !e.gone; }), hot = g.some(function (e) { return e.aggro; }), sus = g.some(function (e) { return e.susp > 0.4; }); return { name: L.name, left: g.length, all: L.k, com: g.some(function (e) { return e.d.com; }), st: hot ? "Seen" : L.alarmT !== undefined && AR.t - L.alarmT < 60 ? "Alarm" : sus ? "Searching" : "Unseen" }; };
   function ovSabotage(s, k) {
     s.sab = s.sab && s.sab.until > S.day ? s.sab : { until: S.day + 10 }; if (s.sab[k]) return "Already done.";
     s.sab[k] = 1; var t;
+    if (k === "bell") return "You cut the rope and stuff the clapper with your cloak. Nobody will ring this tonight.";
     if (k === "winch") { s.sab.wall0 = s.sab.wall0 || s.wall; s.wall = Math.max(1, Math.round(s.wall * 0.55 * 100) / 100); t = "You knock the pins out of the winch and cut the counterweight rope. The gate will not hold a ram for days."; }
     else if (k === "granary") { s.stock = 0; s.gar = Math.round(s.gar * 0.85); t = "Lamp oil in the grain. They will be hungry long before you knock."; }
     else { s.gar = Math.round(s.gar * 0.7); t = "Bowstrings cut, spearheads down the well. A third of the garrison will fight with what is left."; }
-    try { log("Sabotaged " + s.name + ": " + (k === "winch" ? "the gate winch" : k === "granary" ? "the granary" : "the armoury") + ".", "e"); } catch (e) {}
+    try { log("Sabotaged " + s.name + ": " + (k === "winch" ? "the gate winch" : k === "bell" ? "the alarm bell" : k === "granary" ? "the granary" : "the armoury") + ".", "e"); } catch (e) {}
     // somebody may have heard
     if (Math.random() < 0.4 && AR) { AR.en.forEach(function (e) { if (!e.dead && Math.hypot(e.x - AR.p.x, e.y - AR.p.y) < 260) e.aggro = true; }); t += " A shout goes up behind you."; }
     return t;
@@ -6735,39 +6782,21 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   // ---- siege ground and the lone challenge (14 Nov) ----
   // every town or castle that shuts its gates on you has a siege ground outside: pitch camp there and build engines, assault,
   // or take the place alone: over the wall with a rope, and every man of the garrison is waiting somewhere in the streets.
-  function ovGarrisonSpawn(a, w, s) {
-    var f = s.owner, n = Math.max(8, Math.min(30, Math.round(s.gar / 5))), spots = [], x, y;
-    for (y = w.y0 + 1; y < w.y1; y++) for (x = w.x0 + 1; x < w.x1; x++) { var t = a.g[y] && a.g[y][x]; if (t === 1 || t === 9 || t === 0) spots.push([x, y]); }
-    var made = 0, tries = 0; FAC[f] = FAC[f] || { name: "Garrison", col: "#8a3a28" };
-    while (made < n && spots.length && tries++ < n * 8) {
-      var sp2 = spots[Math.floor(Math.random() * spots.length)], px = sp2[0] * ATS + 8, py = sp2[1] * ATS + 8; if (!boxFree(a, px, py) || Math.hypot(px - a.p.x, py - a.p.y) < 90) continue;
-      var rngd = Math.random() < 0.3, ty = f === "metal" ? (rngd ? "wraithgun" : "wraith") : f === "shadow" ? "knife" : (rngd ? "slinger" : "bandit"), base = ET[ty]; if (!base) continue;
-      var d = Object.assign({}, base, { name: (FAC[f].name || "Garrison") + (rngd ? " archer" : " guard"), band: FAC[f].col }), tm = (1 + 0.8 * tier()) * 1.2 * lvScale();
-      a.en.push({ type: ty, d: d, x: px, y: py, hx: px, hy: py, hp: d.hp * tm, hpm: d.hp * tm, cd: 0.5, kx: 0, ky: 0, flash: 0, dead: false, aggro: false, shot: 1, wrd: 1, gar: s.id }); made++;
-    }
-    return made;
-  }
   function ovLoneStart(s) {
     var a = AR, w = (a.sp.walls || []).filter(function (z) { return z.sid === s.id; })[0]; if (!w || !w.shut) { aToast("Its gates are open to you."); return; }
-    if (!(S.rope > 0)) { aToast("You need a climbing rope for the wall. Caravan masters and rope-sellers carry them."); return; }
-    S.rope--; w.guards = 1; a.en = a.en.filter(function (e) { return !e.wrd || e.dead; });
-    // over the south wall, near the middle, three strides in
-    var px = ((w.x0 + w.x1) / 2) * ATS, py = (w.y1 - 3) * ATS, k = 0; while (!boxFree(a, px, py) && k++ < 60) { px += (Math.random() - 0.5) * 40; py -= Math.random() * 16; }
-    if (!boxFree(a, px, py)) { S.rope++; aToast("No footing inside here. Try climbing a different stretch of wall."); return; }
-    a.p.x = px; a.p.y = py; var n = ovGarrisonSpawn(a, w, s);
-    OVW.lone = { sid: s.id, k: n, name: s.name }; try { sfx("door"); } catch (e) {}
-    aToast("You're over the wall of " + s.name + ". " + n + " of the garrison are somewhere in these streets. Take them all, and the town is yours.");
-  }
+    ovLoneBegin(s, w); aToast("Pick any stretch of wall, walk up to it and climb." + (S.rope ? "" : " A rope from a caravan makes it easier.") + " After dark they see less."); }
   setInterval(function () {
     try {
       var L = OVW.lone; if (!L) return; if (!ovLive() || !AR) { OVW.lone = null; return; } var s = site(L.sid); if (!s) { OVW.lone = null; return; }
       var left = AR.en.filter(function (e) { return e.gar === L.sid && !e.dead && !e.gone; }).length;
       if (left && ((L.last || 0) !== left) && left <= 3) aToast(left + " of the garrison left.");
       L.last = left;
+      var com9 = AR.en.some(function (e) { return e.gar === L.sid && !e.dead && !e.gone && e.d.com; });
+      if (left && !com9 && left <= L.k * 0.5) { AR.en.forEach(function (e) { if (e.gar === L.sid && !e.dead) { e.gone = true; } }); aToast("Their commander is dead and half of them with him. The rest throw down their spears."); left = 0; }
       if (!left) {
-        OVW.lone = null; try { addXp(30 * L.k); } catch (x) {} var cr = 20 * L.k; S.crowns += cr;
+        OVW.lone = null; try { addXp(30 * L.k); } catch (x) {} var cr = 20 * L.k + (L.seen ? 0 : 15 * L.k); S.crowns += cr; L.ghost = !L.seen;
         if (hostileSite(s)) { try { captureSite(s, "player"); } catch (x) {} s.gar = Math.max(s.gar || 0, 10); }
-        aToast("The last of the garrison falls. " + L.name + " is yours, taken by one blade. +" + cr + " crowns."); try { save(); } catch (x) {}
+        aToast("The last of the garrison falls. " + L.name + " is yours, taken by one blade" + (L.ghost ? ", and nobody ever saw you" : "") + ". +" + cr + " crowns."); try { save(); } catch (x) {}
         // the walls open for you now
         (AR.sp.walls || []).forEach(function (w) { if (w.sid === s.id) w.shut = false; });
       }
@@ -6783,7 +6812,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         c: [
           { t: "Pitch camp and build siege engines", fn: function () { setTimeout(function () { try { ovCampOpen(s.id); } catch (x) {} }, 60); } },
           { t: "Assault the walls now (" + Math.round(T()) + " men)", fn: function () { if (T() < 3) { setTimeout(function () { aToast("You need at least a few men to assault the walls."); }, 50); return; } setTimeout(function () { try { act("assault", s.id); } catch (x) {} }, 60); } },
-          { t: "Take it alone: over the wall, kill every guard (challenge" + (S.rope ? ", uses a rope" : ", needs a rope") + ")", fn: function () { setTimeout(function () { ovLoneStart(s); }, 60); } },
+          { t: "Take it alone: climb in, stay out of sight, clear it one man at a time" + (S.rope ? " (you have a rope)" : ""), fn: function () { setTimeout(function () { ovLoneStart(s); }, 60); } },
           { t: "Not yet." }] };
     }
     return gdSg.apply(this, arguments);
@@ -18488,8 +18517,9 @@ setInterval(function () {
         var nb = Math.min(Math.round(((S.gear.bows || 0) + (S.gear.longbows || 0))), Math.floor(tt * 0.4)), mv = Math.max(0, Math.min(nb - fr.arch, fr.inf)); if (mv > 0) { var mi = ml.inf / Math.max(1, fr.inf); fr.inf -= mv; ml.inf -= mv * mi; fr.arch += mv; ml.arch += mv * mi; }
         info.mix = {}; info.mult = {}; ["inf", "spear", "arch", "cav"].forEach(function (c) { info.mix[c] = fr[c] / tt; info.mult[c] = fr[c] ? ml[c] / fr[c] : 1; });
       } catch (e) { info.mix = { inf: 1 }; info.mult = { inf: 1 }; }
+      try { var sg9 = B.siegeId && ovEngOf(B.siegeId); info.eng = sg9 ? { lad: sg9.lad, ram: sg9.ram, twr: sg9.twr, cat: sg9.cat } : {}; } catch (e) { info.eng = {}; }
       info.hasBow = !!curBow(); info.defend = !!(B.defId || (B.siegeId && site(B.siegeId) && site(B.siegeId).owner === "player"));
-      if (test && typeof test === "object") { if (test.siege) info.siege = true; if (test.defend !== undefined) info.defend = !!test.defend; } // test hook: a siege layout without touching B
+      if (test && typeof test === "object") { if (test.siege) info.siege = true; if (test.defend !== undefined) info.defend = !!test.defend; if (test.eng) info.eng = test.eng; } // test hook: a siege layout without touching B
       cur = { kind: "battle" };
       $("sheet").hidden = true; $("dim").hidden = true; document.body.classList.add("vh3d-on");
       var back = function () { cur = null; document.body.classList.remove("vh3d-on"); $("sheet").hidden = false; $("dim").hidden = false; };
@@ -18640,6 +18670,7 @@ setInterval(function () {
       partyUse: function (k) { try { if (window.__ovPartyUse) window.__ovPartyUse(k); } catch (e) {} },
       targets: function () { try { return window.__ovTargets ? window.__ovTargets() : []; } catch (e) { return []; } },
       climbInfo: function () { try { return window.__ovClimbInfo ? window.__ovClimbInfo() : null; } catch (e) { return null; } },
+      takeInfo: function () { try { return window.__ovTakeInfo ? window.__ovTakeInfo() : null; } catch (e) { return null; } }, take: function () { try { if (window.__ovTake) window.__ovTake(); } catch (e) {} }, fort: function () { try { return window.__ovFort ? window.__ovFort() : null; } catch (e) { return null; } },
       climb: function () { try { if (window.__ovClimb) window.__ovClimb(); } catch (e) {} },
       gatherInfo: function () { try { return window.__ovGatherInfo ? window.__ovGatherInfo() : null; } catch (e) { return null; } },
       gather: function () { try { if (window.__ovGather) window.__ovGather(); } catch (e) {} },

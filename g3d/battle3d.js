@@ -26,6 +26,7 @@ function styleOnce() {
 #vh3d .b3-btns [data-b=atk]{grid-column:2;grid-row:2;width:5.6rem;height:5.6rem;background:radial-gradient(circle at 40% 30%,#c23a2a,#5a120c 70%)}
 #vh3d .b3-btns [data-b=blk]{grid-column:1;grid-row:2;width:4.4rem;height:4.4rem;background:radial-gradient(circle at 40% 30%,#6a7a8a,#1e2630 70%)}
 #vh3d .b3-btns [data-b=shoot]{grid-column:2;grid-row:1;width:4.2rem;height:4.2rem;background:radial-gradient(circle at 40% 30%,#8a7a3a,#2a240c 70%)}
+#vh3d .b3-btns .b3-use{position:absolute!important;right:calc(100% + .7rem);bottom:4.4rem;min-width:8.6rem;min-height:3rem;border:2px solid #e3c27a!important;border-radius:999px!important;background:radial-gradient(circle at 50% 30%,#4a3214,#1a1208 80%)!important;font-size:.74rem!important;padding:.6rem 1rem!important;justify-content:center!important}#vh3d .b3-btns .b3-use[hidden]{display:none!important}#vh3d .b3-btns .b3-use:before{display:none!important}
 #vh3d .b3-btns .b3-dge{position:absolute!important;right:calc(100% + .7rem);bottom:.4rem;width:3.4rem!important;height:3.4rem!important;justify-content:center!important;border:2px solid #b8923a!important;border-radius:50%!important;background:radial-gradient(circle at 38% 30%,#3c3226,#120d08 72%)!important}#vh3d .b3-btns .b3-dge:before{display:none!important}#vh3d .b3-btns .b3-dge svg{width:1.6rem;height:1.6rem;fill:none;stroke:#f0e0b8;stroke-width:1.8;stroke-linecap:round}#vh3d:not(.touch) .b3-dge{display:none!important}
 #vh3d .b3-btns button.on{filter:brightness(1.5);transform:scale(.95)}
 /* the same painted medallions as the field and the caves: a bronze ring with the label on a plate below */
@@ -82,7 +83,8 @@ function buildBattle(st, api, info, done) {
   const white = kit.mat(0xffffff), art = kit.art;
   const fogC = isVoid ? mix(P.fog, 0x2a2040, 0.6) : new THREE.Color(P.fog);
   scene.fog = new THREE.FogExp2(fogC, isVoid ? 0.018 : 0.011);
-  const L = lights(st, P, new THREE.Vector3(0, 0, 0), 32, { dim: isVoid, cold: isVoid || COLD[info.realm], sun: BSUN });
+  const SUNB = info.siege ? [30, 25, 24] : BSUN; // a siege is lit from behind the attackers, so the wall face reads
+  const L = lights(st, P, new THREE.Vector3(0, 0, 0), 32, { dim: isVoid, cold: isVoid || COLD[info.realm], sun: SUNB });
   const sky = paintedSky(isVoid ? mix(P.sky, 0x1a1030, 0.6) : P.sky, mix(fogC, 0xffffff, 0.1), L.sun.position.clone(), L.sun.color, Math.max(info.voidNear, isVoid ? 1 : 0), VOIDC, isVoid ? 0.8 : CLOUD[info.realm]); scene.add(sky);
   // the Realm's painted horizon behind the field (not in the Void), and its colour grade on High
   const band = isVoid ? null : horizonBand(info.realm, fogC, (x) => st.track(x), { amt: 0.42 }); if (band) scene.add(band);
@@ -246,7 +248,7 @@ function buildBattle(st, api, info, done) {
         // defenders: archers and a line of infantry on the wall walk, the rest behind the gate
         const dsp = s === "p" ? ownSplit : eSplit, fewBows = (dsp.arch || 0) < 6; /* few archers: the foot man the walk too, so the wall is never empty */ anchor[s].inf = fewBows ? { x: 0, z: SG.wallZ - 0.2, yaw: 0, wall: true } : { x: 0, z: SG.innerZ - 4, yaw: 0 }; anchor[s].arch = { x: 0, z: SG.wallZ - 0.2, yaw: 0, wall: true }; anchor[s].cav = { x: 10, z: SG.innerZ - 8, yaw: 0 };
       } else {
-        const z0 = siegeOn ? (SG.wallZ + 26) : 15 * d;
+        const z0 = siegeOn ? SG.front : 15 * d;
         anchor[s].inf = { x: 0, z: z0, yaw: fy }; anchor[s].arch = { x: 0, z: z0 + 5 * (siegeOn ? 1 : d), yaw: fy }; anchor[s].cav = { x: 15 * (s === "p" ? 1 : -1), z: z0 + 1 * d, yaw: fy };
       }
     }
@@ -268,7 +270,7 @@ function buildBattle(st, api, info, done) {
   }
   function layoutAll() { for (const s of ["p", "e"]) for (const g of ["inf", "arch", "cav"]) layout(s, g); }
   layoutAll();
-  for (const u of units) { if (u.hero) { u.x = 0; u.z = (siegeOn ? (defendP ? SG.innerZ - 1 : SG.wallZ + 21) : 11.5 * pDir); } else if (u.kael) { u.x = -2.2; u.z = hero.z + 0.9 * pDir; } else { u.x = u.sx; u.z = u.sz; } u.yaw = u.slotYaw !== undefined ? u.slotYaw : (pDir > 0 ? Math.PI : 0); u.y = H(u.x, u.z); u.root.position.set(u.x, u.y, u.z); u.root.rotation.y = u.yaw; }
+  for (const u of units) { if (u.hero) { u.x = 0; u.z = (siegeOn ? (defendP ? SG.innerZ - 1 : SG.front - 4) : 11.5 * pDir); } else if (u.kael) { u.x = -2.2; u.z = hero.z + 0.9 * pDir; } else { u.x = u.sx; u.z = u.sz; } u.yaw = u.slotYaw !== undefined ? u.slotYaw : (pDir > 0 ? Math.PI : 0); u.y = H(u.x, u.z); u.root.position.set(u.x, u.y, u.z); u.root.rotation.y = u.yaw; }
   hero.yaw = defendP ? 0 : Math.PI;
 
   // ---------- arrows (pooled, visible arcs) ----------
@@ -293,7 +295,7 @@ function buildBattle(st, api, info, done) {
   const standard = (x, z, col) => { const y = H(x, z); const pole = new THREE.Mesh(kit.g.cyl, kit.mat(0x4a3420)); pole.scale.set(0.12, 5, 0.12); pole.position.set(x, y + 2.5, z); pole.castShadow = true; scene.add(pole); const fl = new THREE.Mesh(kit.g.box, kit.mat(col, { side: THREE.DoubleSide })); fl.scale.set(1.4, 0.9, 0.04); fl.position.set(x + 0.72, y + 4.4, z); fl.castShadow = true; scene.add(fl); flags.push(fl); };
   // premium P2: your standard flies your people's accent with a band of your banner colour and a finial in their third colour
   const standardP = (x, z) => { if (!RP) { standard(x, z, info.banner); return; } standard(x, z, RP.a); const fl = flags[flags.length - 1], y = H(x, z); const band = new THREE.Mesh(kit.g.box, kit.mat(info.banner, { side: THREE.DoubleSide })); band.scale.set(1.4, 0.2, 0.05); band.position.set(x + 0.72, y + 3.86, z); scene.add(band); flags.push(band); const fin = new THREE.Mesh(kit.g.box, kit.mat(RP.c)); fin.scale.set(0.26, 0.26, 0.26); fin.rotation.set(0.6, 0.6, 0); fin.position.set(x, y + 5.08, z); scene.add(fin); void fl; };
-  if (siegeOn) { standardP(-3, (defendP ? SG.innerZ - 9 : SG.wallZ + 34)); standard(4, (defendP ? SG.wallZ + 34 : SG.innerZ - 9), info.ecol); }
+  if (siegeOn) { standardP(-3, (defendP ? SG.innerZ - 9 : SG.wallZ + 50)); standard(4, (defendP ? SG.wallZ + 50 : SG.innerZ - 9), info.ecol); }
   else { standardP(-3, 25 * pDir); standard(3, -25 * pDir, info.ecol); }
 
   // ---------- HUD and controls ----------
@@ -305,7 +307,7 @@ function buildBattle(st, api, info, done) {
   st.$(".v3-act").innerHTML = "";
   st.gfxButton();
   const root = st.root;
-  const btns = document.createElement("div"); btns.className = "b3-btns"; btns.innerHTML = '<button data-b="shoot"' + (info.hasBow ? "" : " hidden") + '><span>Shoot</span></button><button data-b="blk"><span>Block</span></button><button data-b="dge" class="b3-dge" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="M4 17c3-8 9-11 15-9M15 4l4 4-5 3M4 21h7"/></svg></button><button data-b="atk"><span>Strike</span></button>' + (api.sk2 ? '<button data-b="cast"><span>✦ Cast</span></button>' : ""); root.appendChild(btns);
+  const btns = document.createElement("div"); btns.className = "b3-btns"; btns.innerHTML = '<button data-b="shoot"' + (info.hasBow ? "" : " hidden") + '><span>Shoot</span></button><button data-b="blk"><span>Block</span></button><button data-b="use" class="b3-use" hidden></button><button data-b="dge" class="b3-dge" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="M4 17c3-8 9-11 15-9M15 4l4 4-5 3M4 21h7"/></svg></button><button data-b="atk"><span>Strike</span></button>' + (api.sk2 ? '<button data-b="cast"><span>✦ Cast</span></button>' : ""); root.appendChild(btns);
   const ordBtn = document.createElement("button"); ordBtn.className = "b3-ordbtn" + (api.sk2 ? " k2left" : ""); ordBtn.innerHTML = 'Orders<small id="b3og">all · hold</small>'; root.appendChild(ordBtn);
   const fan = document.createElement("div"); fan.className = "b3-fan";
   fan.innerHTML = '<div class="row grp"><button data-g="all" class="on">All</button><button data-g="inf">Infantry</button><button data-g="arch">Archers</button><button data-g="cav">Cavalry</button></div>' +
@@ -315,7 +317,7 @@ function buildBattle(st, api, info, done) {
   const grpEl = document.createElement("div"); grpEl.className = "b3-groups"; root.appendChild(grpEl);
   const elP = st.$("#v3p"), elE = st.$("#v3e"), elO = st.$("#v3o"), elH = st.$("#v3h"), elK = st.$("#v3k"), elOG = st.$("#b3og");
   let K2 = null;
-  let sel = "all", t0 = 0, over = null, overT = 0, paused = false, fleeAsk = 0, blockHeld = false, kdead = false, vowDone = !info.kael, heroDown = false, speedK = 1, yaw = defendP ? Math.PI : 0, pitch = 0.45, ended = false, enemyPlan = 0;
+  let sel = "all", t0 = 0, over = null, overT = 0, paused = false, fleeAsk = 0, blockHeld = false, kdead = false, vowDone = !info.kael, heroDown = false, speedK = 1, yaw = defendP ? Math.PI : 0, pitch = info.siege && !defendP ? 0.24 : 0.45, ended = false, enemyPlan = 0;
   const grpName = { all: "all", inf: "infantry", arch: "archers", cav: "cavalry" };
   function giveOrder(o, g, late) {
     g = g || sel;
@@ -343,7 +345,7 @@ function buildBattle(st, api, info, done) {
     else if (b.getAttribute("data-v") === "flee") askFlee();
   });
   st.listen(ordBtn, "click", (e) => { e.stopPropagation(); fan.classList.toggle("on"); });
-  st.listen(btns, "pointerdown", (e) => { const b = e.target.closest("[data-b]"); if (!b) return; e.stopPropagation(); e.preventDefault(); const k = b.getAttribute("data-b"); if (k === "atk") strike(); else if (k === "shoot") heroShoot(); else if (k === "cast") return; else if (k === "dge") dodge(); else if (k === "blk") { blockHeld = true; b.classList.add("on"); } });
+  st.listen(btns, "pointerdown", (e) => { const b = e.target.closest("[data-b]"); if (!b) return; e.stopPropagation(); e.preventDefault(); const k = b.getAttribute("data-b"); if (k === "atk") strike(); else if (k === "shoot") heroShoot(); else if (k === "cast") return; else if (k === "dge") dodge(); else if (k === "use") { if (SG && SG.use) SG.use(hero); } else if (k === "blk") { blockHeld = true; b.classList.add("on"); } });
   const blkUp = () => { blockHeld = false; const b = btns.querySelector("[data-b=blk]"); if (b) b.classList.remove("on"); };
   st.listen(btns, "pointerup", blkUp); st.listen(btns, "pointercancel", blkUp); st.listen(btns, "pointerleave", blkUp);
   inp.onKey = (k) => {
@@ -379,7 +381,7 @@ function buildBattle(st, api, info, done) {
   function hurt(v, dmg, from, kind) {
     if (!alive(v)) return;
     if (v.hero) {
-      if (dodgeT > 0) return; dmg = info.hb * (0.8 + Math.random() * 0.4) * Math.min(1.6, (from ? from.w : info.hb) / info.hb) * (kind === "arrow" ? 0.6 : kind === "cav" ? 2 : 1);
+      if (dodgeT > 0) return; dmg = info.hb * (0.8 + Math.random() * 0.4) * Math.min(1.6, (from && from.w ? from.w : info.hb) / info.hb) * (kind === "arrow" ? 0.6 : kind === "cav" ? 2 : kind === "oil" || kind === "fall" ? 1.6 : 1);
       const blocking = (inp.rmb || inp.keys.control || blockHeld) && !(K2 && K2.noBlock());
       const blocked = blocking && from && frontal(v, from, 1.3);
       if (blocked) { dmg *= kind === "cav" ? 0.5 : 0.2; spark(v.x, v.y + 1.3, v.z, 0xfff0c0); const bx = v.x + Math.sin(v.yaw) * 0.55, bz = v.z + Math.cos(v.yaw) * 0.55; spark(bx, v.y + 1.45, bz, 0xdff0ff, true); flashAt(bx, v.y + 1.4, bz, "block"); if (P2 && st.substeps === 1) P2.cue("clang"); shake(kind === "cav" ? 0.16 : 0.06); if (kind === "cav") hitStop(0.045); }
@@ -517,7 +519,9 @@ function buildBattle(st, api, info, done) {
     for (let i = pend.length - 1; i >= 0; i--) if (pend[i].t <= t0) { const p = pend.splice(i, 1)[0]; p.fn(); }
 
     // the hero
-    if (!heroDown && !over && hero.climb) { SG.climb(hero, dt); hero.mv = 1; inp.turn = 0; }
+    if (!heroDown && !over && hero.climb) {
+      yaw -= inp.turn * 0.006; inp.turn = 0; pitch = clamp(pitch + inp.pitch * 0.003, 0.12, 0.95); inp.pitch = 0; const k = inp.keys, fw = clamp((k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0) - (inp.stick.on ? inp.stick.y : 0), -1, 1), bl = inp.rmb || k.control || blockHeld; hero.block = bl;
+      if (hero.climb.L && !inp.lookT9) yaw = angLerp(yaw, 0, 1 - Math.exp(-dt * 2)); SG.heroIn = { fwd: fw, run: k.shift || fw > 0.95, block: bl }; SG.climb(hero, dt); hero.mv = Math.abs(fw) > 0.1 || !hero.climb || !hero.climb.L ? 1 : 0; if (inp.click) { inp.click = 0; if (!st.coarse || inp.dev !== "touch") strike(); } if (hero.cd > 0) hero.cd -= 0; }
     else if (!heroDown && !over) {
       const k = inp.keys;
       dodgeCd = Math.max(0, dodgeCd - dt); if (lockU && (!fighting(lockU) || Math.hypot(lockU.x - hero.x, lockU.z - hero.z) > 30)) lockU = null; inp.lock = lockU ? { x: lockU.x - hero.x, z: lockU.z - hero.z } : null;
@@ -664,8 +668,9 @@ function buildBattle(st, api, info, done) {
       if (u.hs) { if (u.hs.userData.mixer) horseAnim(u.hs, u.mv, sdt, skip); else { const sw = Math.sin(u.t * (u.mv > 1.2 ? 13 : 7)) * Math.min(1, u.mv) * 0.7, L4 = u.hs.userData.legs; L4[0].rotation.x = sw; L4[3].rotation.x = sw; L4[1].rotation.x = -sw; L4[2].rotation.x = -sw; } animFigure(u.f, u.t, 0, u.atk, false, sdt, skip); }
       else animFigure(u.f, u.t, u.mv, u.atk, order[u.side].inf === "wall" && u.cls === "inf" && u.mv < 0.5, sdt, skip);
     }
+    if (SG && SG.useLabel) { const ul = heroDown ? "" : SG.useLabel(hero), ub = btns.querySelector(".b3-use"); if (ub._l !== ul) { ub._l = ul; ub.textContent = ul; ub.hidden = !ul; } }
     if (!heroDown && SG && !hero.climb) hero.y = SG.yAt(hero.x, hero.z, hero); else if (!heroDown && !SG) hero.y = H(hero.x, hero.z);
-    hero.root.position.set(hero.x, hero.y, hero.z); hero.root.rotation.y = hero.yaw;
+    hero.root.position.set(hero.x, hero.y, hero.z); hero.root.rotation.y = hero.yaw; hero.root.rotation.order = "YXZ"; hero.root.rotation.x = (hero.dodge || 0) * 0.55 + (hero.climb && hero.climb.L ? 0.18 : 0);
     if (hero.atk > 0) hero.atk = Math.max(0, hero.atk - dt * 3);
     hero.t += dt; if (!heroDown) animFigure(hero.f, hero.t, hero.mv, hero.atk, hero.block, dt);
     else if (hero.f.userData.ch) { if (hero.deadT === 0) { hero.f.userData.ch.die(); hero.deadT = 0.001; } hero.f.userData.ch.update(dt, 0, 0, false); }
@@ -674,7 +679,7 @@ function buildBattle(st, api, info, done) {
     if (!over) {
       const pf = pW / p0w, ef = eW / e0w;
       if (SG) { const r = SG.outcome(units, defendP); if (r) finish(r); }
-      if (!over) { if (ef < 0.2 || eW <= 0) finish("win"); else if (pf < 0.2 || pW <= 0) finish("lose"); else if (t0 > 300) finish(pf / Math.max(0.01, ef) >= 1 ? (siegeOn && !defendP ? "lose" : "win") : "lose"); }
+      if (!over) { if (ef < 0.2 || eW <= 0) finish("win"); else if (pf < 0.2 || pW <= 0) finish("lose"); else if (t0 > (siegeOn ? 600 : 300)) finish(pf / Math.max(0.01, ef) >= 1 ? (siegeOn && !defendP ? "lose" : "win") : "lose"); }
     } else { overT += dt; if (overT > 2.2) report(); }
     if (over === "win") for (const u of units) if (u.side === "e" && fighting(u)) u.rout = true;
     if (over === "lose") for (const u of units) if (u.side === "p" && fighting(u) && !u.hero) u.rout = true;
@@ -685,7 +690,7 @@ function buildBattle(st, api, info, done) {
     // camera: over the shoulder, or a slow look over the field once you are down
     if (!heroDown) followCam(camera, hero.x, hero.y, hero.z, yaw, pitch, 8 * st.distK, 0.7, dt);
     else { let cx = 0, cz = 0, n = 0; for (const u of units) if (fighting(u)) { cx += u.x; cz += u.z; n++; } if (n) { cx /= n; cz /= n; } yaw += dt * 0.15; followCam(camera, cx, H(cx, cz), cz, yaw, 0.6, 24, 0, dt); }
-    L.sun.position.set(hero.x + BSUN[0], BSUN[1], hero.z + BSUN[2]); L.sun.target.position.set(hero.x, 0, hero.z);
+    L.sun.position.set(hero.x + SUNB[0], SUNB[1], hero.z + SUNB[2]); L.sun.target.position.set(hero.x, 0, hero.z);
     if (shk.t > 0) { shk.t -= dt; const k = shk.a * Math.max(0, shk.t / 0.26); shk.s = (shk.s * 16807) % 2147483647; shk.x = (shk.s / 2147483647 - 0.5) * k; shk.s = (shk.s * 16807) % 2147483647; shk.y = (shk.s / 2147483647 - 0.5) * k * 0.6; camera.position.x += shk.x; camera.position.y += shk.y; }
     if (K2 && !paused) K2.tick(dt);
   });
@@ -703,8 +708,8 @@ function buildBattle(st, api, info, done) {
   if (SG && defendP) { hero.onWall = true; hero.x = 4; hero.z = SG.wallZ; hero.y = SG.yAt(hero.x, hero.z, hero); if (kael) { kael.onWall = true; kael.x = 6; kael.z = SG.wallZ; } }
   units.forEach((u, i) => { u.id = i; u.vx = 0; u.vz = 0; if (u.onWallSlot && SG) { u.onWall = true; u.y = SG.yAt(u.x, u.z, u); u.root.position.y = u.y; } });
   if (SG) {
-    SG.units = units;
-    SG.onHit = () => { spark(0, 2, SG.wallZ + 1.5, 0xffd8a0, true); api.sfx && api.sfx("hit"); if (Math.random() < 0.4) st.msg("The ram strikes the gate.", 1.2); };
+    SG.units = units; SG.hurt = hurt; SG.spark = spark; SG.shoot = shoot; SG.later = later; SG.shake = (a) => shake(a); SG.msg = (t, s) => st.msg(t, s); SG.sfx = (n) => api.sfx && api.sfx(n);
+    SG.onHit = () => { spark(0, 1.8, SG.wallZ + 2.2, 0xffd8a0, true); api.sfx && api.sfx("hit"); if (Math.random() < 0.4) st.msg("The ram strikes the gate.", 1.2); };
     SG.onBreach = () => { st.msg("The gate breaks!", 2.6); api.sfx && api.sfx("horn"); spark(0, 2.5, SG.wallZ, 0xffffff, true); };
   }
   return {

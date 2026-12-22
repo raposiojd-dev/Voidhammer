@@ -34,6 +34,8 @@ function styleOnce() {
 #vh3d.v3-area .v3-top button.on{background:#c8873a;color:#1a1208}
 #vh3d .v3-mapq{position:absolute;right:calc(7.2rem + env(safe-area-inset-right,0px));top:calc(.7rem + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:center;min-width:5.6rem;padding:.38rem .6rem;border-radius:14px;background:linear-gradient(#3a2a14e8,#1a1208e8);border:1px solid #c8a060;color:#f4e2b8;font:700 .64rem Cinzel,Georgia,serif;letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;cursor:pointer}
 #vh3d .v3-mapq small{font:500 .5rem 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.04em;text-transform:none;opacity:.8}
+#vh3d .v3-fort{position:absolute;z-index:6;left:50%;top:calc(3.1rem + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:.4rem .9rem;border-radius:4px;background:rgba(10,7,4,.8);border:1px solid #6a5a3a;color:#e8dcc0;font:500 .82rem 'Cormorant Garamond',Georgia,serif;white-space:nowrap}#vh3d .v3-fort b{margin-right:.6rem;color:#9bc27a}#vh3d .v3-fort.searching b{color:#ffc060}#vh3d .v3-fort.seen b,#vh3d .v3-fort.alarm b{color:#ff6a4a}#vh3d .v3-fort[hidden],#vh3d .v3-grip[hidden]{display:none}
+#vh3d .v3-grip{position:absolute;z-index:6;left:50%;bottom:5.4rem;width:11rem;height:.6rem;margin-left:-5.5rem;border:1px solid #b8923a;border-radius:4px;background:#120d08cc;overflow:hidden}#vh3d .v3-grip i{display:block;height:100%;background:linear-gradient(90deg,#c23a2a,#e3b45a)}
 #vh3d .v3-dodge{right:calc(6.9rem + env(safe-area-inset-right,0px));bottom:calc(1.4rem + env(safe-area-inset-bottom,0px))}#vh3d .v3-crouch{right:calc(6.9rem + env(safe-area-inset-right,0px));bottom:calc(5.6rem + env(safe-area-inset-bottom,0px))}
 @media (max-width:600px){#vh3d .v3-dodge{right:7.4rem;bottom:1.3rem}#vh3d .v3-use{bottom:calc(9.4rem + env(safe-area-inset-bottom,0px));min-width:9rem;max-width:46vw;padding:.85rem 1rem;font-size:.92rem}#vh3d.v3-area .v3-top{top:calc(30% + env(safe-area-inset-top,0px))}#vh3d.v3-area .v3-top button{min-width:4.4rem;padding:.45rem .4rem;font-size:.54rem}}
 #vh3d .v3-fl{position:absolute;left:0;top:0;pointer-events:none;font:700 .95rem 'IBM Plex Mono',monospace;color:#ffe9b0;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap;will-change:transform}
@@ -1270,10 +1272,11 @@ function buildArea(st, api, A) {
   const foes = new Map(), itemMeshes = new Map(), projMeshes = new Map(), seenFx = new WeakSet();
   const lookCache = {};
   function foeLook(e) {
-    const t = e.type || "", d = e.d || {}, key = t + "|" + d.col + "|" + d.band; if (lookCache[key]) return lookCache[key];
+    const t = e.type || "", d = e.d || {}, key = t + "|" + d.col + "|" + d.band + "|" + (e.gar ? d.com ? 3 : d.cap ? 2 : 1 : 0); if (lookCache[key]) return lookCache[key];
     const cloth = hex(d.col, 0x6a4a2a), band = hex(d.band, 0xd94a3a), big = d.big ? 1.16 : 1, ranged = !!d.ranged;
     let o;
-    if (/ink|unwritten|void|hollow|herald/i.test(t)) o = { cloth, cloth2: 0x141018, skin: 0x3a2a4a, helm: "hood", hoodc: 0x16121e, eyes: VOIDC, weapon: ranged ? null : "sword", cloak: 0x241a34 };
+    if (e.gar) o = { cloth: band, cloth2: 0x241c16, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], armour: true, metal: d.com ? 0xb89a5a : d.cap ? 0x8a8e96 : 0x5a5e66, tabard: band, helm: d.cap ? "spike" : "cap", weapon: ranged ? "spear" : "sword", shield: ranged || d.com ? null : band, cloak: d.cap ? band : null };
+    else if (/ink|unwritten|void|hollow|herald/i.test(t)) o = { cloth, cloth2: 0x141018, skin: 0x3a2a4a, helm: "hood", hoodc: 0x16121e, eyes: VOIDC, weapon: ranged ? null : "sword", cloak: 0x241a34 };
     else if (/scout|wraith|quill|dravik|sable|ironjaw|iron|warden|reaper/i.test(t)) o = { cloth, cloth2: 0x2a2420, armour: true, metal: 0x3a3a40, tabard: band, helm: "spike", weapon: ranged ? "spear" : "sword", shield: ranged ? null : band };
     else if (/knife|shadow|assassin/i.test(t)) o = { cloth, cloth2: 0x1e1e22, helm: "hood", hoodc: shade(cloth, 0.7).getHex(), weapon: "sword" };
     else if (/barrow|ghost|echo/i.test(t)) o = { cloth: 0x6a6e80, cloth2: 0x3a3e50, armour: true, metal: 0x8a90a8, tabard: band, helm: "cap", weapon: "spear", shield: 0x5a6070 };
@@ -1343,6 +1346,7 @@ function buildArea(st, api, A) {
   const barkEl = document.createElement("div"); barkEl.className = "v3-bark"; barkEl.hidden = true; root.appendChild(barkEl);
   const barkPool = (BARKS[info.realm] || []).concat(BARKS.any || []); let barkO = null, barkT = 0;
   const hurtEl = document.createElement("div"); hurtEl.className = "v3-hurt"; root.appendChild(hurtEl);
+  const fortEl = document.createElement("div"); fortEl.className = "v3-fort"; fortEl.hidden = true; root.appendChild(fortEl); const gripEl = document.createElement("div"); gripEl.className = "v3-grip"; gripEl.innerHTML = "<i></i>"; gripEl.hidden = true; root.appendChild(gripEl);
   const useBtn = document.createElement("button"); useBtn.className = "v3-use"; useBtn.hidden = true; root.appendChild(useBtn);
   // the scene's buttons sit hidden in .v3-top and show up in the corner menu; the stick pushed to its rim runs (no Run button)
   const top = st.$(".v3-top");
@@ -1382,6 +1386,7 @@ function buildArea(st, api, A) {
   st.listen(useBtn, "pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); doUse(); });
   // what the Use button does from here: talk / open / enter / parley from the sim, or a door into the town's menus
   function refreshUse(hx, hz) {
+    { const tk = over && api.takeInfo ? api.takeInfo() : null; if (tk) { nearDoor = null; useAct = { l: tk.l, n: tk.n, take: 1 }; const k2 = tk.l + "|" + tk.n; if (k2 !== (useBtn._k || "")) { useBtn._k = k2; useBtn.innerHTML = esc(tk.l) + "<small>" + esc(tk.n) + "</small>"; } return; } }
     const u = api.useInfo(); nearDoor = null;
     if (!u && doors.length) { let bd = 9; for (const dr of doors) { const d = Math.hypot(dr.x - hx, dr.z - hz); if (d < dr.r && d < bd) { bd = d; nearDoor = dr; } } }
     const act = u ? { l: u.l, n: u.n } : nearDoor ? { l: "Go in", n: nearDoor.label, door: nearDoor } : nearParty ? { l: "Talk", n: nearParty.q.name.split(" · ")[0], party: nearParty.q.talk } : null;
@@ -1393,7 +1398,7 @@ function buildArea(st, api, A) {
     useAct = act;
   }
   // E / the button: re-check first, so a press right after arriving (or on a slow frame) still acts on what is here now
-  function doUse() { refreshUse(A.p.x * PX, A.p.y * PX); if (!useAct) return; if (useAct.door) { api.sfx("door"); inp.keys = {}; api.openPlace(useAct.door.key, useAct.door.sid); } else if (useAct.party) { inp.keys = {}; api.partyUse(useAct.party); } else if (useAct.climb) { inp.keys = {}; api.climb(); } else if (useAct.butcher) { wildButcher(useAct.butcher); refreshUse(A.p.x * PX, A.p.y * PX); } else if (useAct.gather) { api.gather(); refreshUse(A.p.x * PX, A.p.y * PX); } else api.use(); }
+  function doUse() { refreshUse(A.p.x * PX, A.p.y * PX); if (!useAct) return; if (useAct.door) { api.sfx("door"); inp.keys = {}; api.openPlace(useAct.door.key, useAct.door.sid); } else if (useAct.party) { inp.keys = {}; api.partyUse(useAct.party); } else if (useAct.take) { api.take(); refreshUse(A.p.x * PX, A.p.y * PX); } else if (useAct.climb) { inp.keys = {}; api.climb(); } else if (useAct.butcher) { wildButcher(useAct.butcher); refreshUse(A.p.x * PX, A.p.y * PX); } else if (useAct.gather) { api.gather(); refreshUse(A.p.x * PX, A.p.y * PX); } else api.use(); }
   inp.blocked = () => api.sheetOpen(); inp.free = () => api.inDlg();
   // ---------- dodge, crouch and lock-on ----------
   let dodgeT = 0, dodgeCd = 0, dodgeV = null, lockE = null;
@@ -1421,6 +1426,7 @@ function buildArea(st, api, A) {
   let frameN = 0, nearDoor = null, dlgCamT = 0, talkTo = null;
   function solidAtW(x, z) { const tx = Math.floor(x / T), tz = Math.floor(z / T); if (tx < 0 || tz < 0 || tx >= W || tz >= H) return 0; return solidH[tz * W + tx]; }
 
+  const coneG = st.track(new THREE.CircleGeometry(1, 18, Math.PI / 2 - 0.95, 1.9).rotateX(Math.PI / 2));
   function syncFoes(dt, t, pX, pZ) {
     const all = A.al && A.al.length ? A.en.concat(A.al) : A.en; // your own soldiers, when your army fights on the open world
     for (const e of all) {
@@ -1446,6 +1452,11 @@ function buildArea(st, api, A) {
       if (e.d.ranged && e.shot > o.shot + 0.3) o.atk = 1; o.shot = e.shot;
       o.atk = Math.max(0, o.atk - dt * 2.2);
       o.f.position.set(ex, 0, ez); o.f.rotation.y = o.yaw;
+      if (e.gar) {
+        if (!e.aggro && sp < 0.3 && e.lk !== undefined) o.yaw = angLerp(o.yaw, e.lk, 1 - Math.exp(-dt * 6));
+        const st9 = e.aggro ? 1 : e.susp > 0.12 ? 2 : 0; if (!o.mk9 && st9) { o.mk9 = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[1], transparent: true, depthWrite: false, depthTest: false, fog: false })); o.mk9.renderOrder = 13; o.f.add(o.mk9); }
+        if (o.mk9) { o.mk9.visible = !!st9; if (st9 && o.st9 !== st9) { o.mk9.material.map = markTex[st9]; o.mk9.material.color.set(st9 === 1 ? 0xff5a3a : 0xffffff); } const s9 = st9 === 1 ? 0.95 : 0.45 + 0.5 * Math.min(1, e.susp || 0); o.mk9.scale.setScalar(s9 * clamp(Math.hypot(ex - camera.position.x, ez - camera.position.z) / 7, 0.12, 1.5)); o.mk9.position.set(0, 2.5, 0); }
+        o.st9 = st9; const cone = crouchK > 0.5 && !e.aggro && dP < 26; if (cone && !o.cone) { o.cone = new THREE.Mesh(coneG, new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); o.cone.renderOrder = 3; o.f.add(o.cone); } if (o.cone) { o.cone.visible = cone; if (cone) { o.cone.position.y = 0.16; o.cone.scale.set(9, 1, 9); o.cone.material.color.set(e.susp > 0.4 ? 0xff8a4a : 0xffd890); } } }
       animFigure(o.f, t, e.yield ? 0 : o.mv, o.atk, false, dt, dP > 30 ? 2 : 0);
     }
   }
@@ -1648,7 +1659,7 @@ function buildArea(st, api, A) {
     if (spd > 0.25 && Math.hypot(dx, dz) < 4) heroYaw = angLerp(heroYaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 14));
     moveAmt = lerp(moveAmt, spd / 3.2, 0.3);
     const cr9 = !!(api.sneaking && api.sneaking()); crouchK = lerp(crouchK, cr9 ? 1 : 0, 1 - Math.exp(-dt * 10)); if (cr9 !== !!rbC._on) { rbC._on = cr9; rbC.classList.toggle("on", cr9); }
-    const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; me.position.set(hx, dk * 0.22, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
+    const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; const cl9 = p.climb, cy9 = cl9 ? cl9.y : 0; if (cl9) { heroYaw = Math.atan2(cl9.d[0], cl9.d[1]) + (cl9.ph === "back" ? Math.PI : 0); moveAmt = cl9.ph === "up" ? 0.8 : 0.2; } me.position.set(hx, dk * 0.22 + cy9, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
     const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(); atkPrev = p.atk || 0;
     animFigure(me, t, moveAmt, atkK, false, dt);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
@@ -1728,6 +1739,8 @@ function buildArea(st, api, A) {
     { let si = -1, sd = 1e9; for (let i = 0; i < signs.length; i++) { const d = Math.hypot(signs[i].position.x - hx, signs[i].position.z - hz); if (d < sd) { sd = d; si = i; } }
       for (let i = 0; i < signs.length; i++) { const s = signs[i]; s.material.opacity = i === si ? clamp(1.6 - sd / 12, 0, 1) : 0; s.visible = s.material.opacity > 0.02; } }
 
+    if (over && frameN % 12 === 0 && api.fort) { const fo = api.fort(), kf = fo ? [fo.st, fo.left, fo.com].join() : ""; if (kf !== fortEl._k) { fortEl._k = kf; fortEl.hidden = !fo; if (fo) { fortEl.className = "v3-fort " + fo.st.toLowerCase(); fortEl.innerHTML = "<b>" + fo.st + "</b>" + esc(fo.name) + " · " + fo.left + " of " + fo.all + " left" + (fo.com ? " · commander alive" : " · commander dead"); } } }
+    if (over) { const c9 = p.climb; gripEl.hidden = !(c9 && c9.ph === "up"); if (c9 && c9.ph === "up") gripEl.firstChild.style.width = Math.max(0, c9.grip) + "%"; else if (c9 && c9.ph === "top" && !c9.told) { c9.told = 1; st.msg("Forward drops you inside. Back takes you down again. Wait here as long as you like.", 4); } }
     // the Use button: talk / open / enter / parley from the sim, or a door into the town's menus
     if (frameN % 2 === 0) { refreshUse(hx, hz); useBtn.hidden = !useAct || paused; }
     // the objective beacon
@@ -1762,6 +1775,7 @@ function buildArea(st, api, A) {
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
       cy = hgt(cx, cz);
     }
+    if (p.climb) { cy += p.climb.y; if (p.climb.ph === "up") pt = Math.min(pt, 0.2); }
     followCam(camera, cx, cy, cz, yaw, pt, dist, side, dt);
     if (HC) { const gh = hgt(camera.position.x, camera.position.z) + 0.7; if (camera.position.y < gh) camera.position.y = gh; }
     if (!cave) { L.sun.position.set(hx + SUN[0], SUN[1], hz + SUN[2]); L.sun.target.position.set(hx, 0, hz); }
