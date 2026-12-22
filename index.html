@@ -16416,13 +16416,13 @@ function silMul0(e) {
   if (AR.t < (s.hide || 0)) return 0.1;
   if (!s.on) return 1;
   if ((AR.p.atk || 0) > 0 || (AR.p.atk2 || 0) > 0) return 1;
-  return Math.max(0.12, 0.62 - 0.08 * silR("sil_step") - 0.04 * silR("sil_cloak"));
+  return Math.max(0.12, 0.66 - 0.08 * silR("sil_step") - 0.04 * silR("sil_cloak"));
 }
 function silSpd() { var s = silS(); if (!s.on) return 1; return Math.min(0.9, 0.6 + 0.05 * silR("sil_cloak") + 0.02 * silR("sil_step")); }
 function silTunnelLoss() { return 0.2 * (1 - Math.min(3, silR("sil_walker")) / 3); }
 function silStab(e, dmg) {
   var s = silS(); if (!e || e.aggro || e.yield || !s.on) return dmg;
-  var r = silR("sil_blade"); if (r < 1) return dmg;
+  var r = silR("sil_blade");
   var m = e.d.boss ? 1 + 0.25 * r : 2 + 0.5 * r;
   var extra = 0;
   if (e.d.boss && silR("sil_nightblade") > 0 && !e.sneaked) { e.sneaked = 1; extra = (e.hpm || e.hp) * 0.15; }
@@ -16499,9 +16499,9 @@ if (typeof skUseField === "function") {
   var b = document.createElement("button"); b.id = "sneakbtn"; b.textContent = "Sneak"; b.hidden = true;
   b.addEventListener("click", function (e) { e.stopPropagation(); var s = silS(); s.on = s.on ? 0 : 1; upd(); try { if (AR) aToast(s.on ? "You go quiet." : "You stop hiding."); } catch (x) {} });
   bar.insertBefore(b, bar.firstChild);
-  function upd() { var s = silS(); b.hidden = !(typeof AR !== "undefined" && AR && silHas()); b.textContent = s.on ? "Sneaking" : "Sneak"; b.style.boxShadow = s.on ? "0 0 0 2px #9a8ab8 inset, 0 0 10px #6a5a9a" : ""; }
+  function upd() { var s = silS(); b.hidden = !(typeof AR !== "undefined" && AR); b.textContent = s.on ? "Sneaking" : "Sneak"; b.style.boxShadow = s.on ? "0 0 0 2px #9a8ab8 inset, 0 0 10px #6a5a9a" : ""; }
   setInterval(function () { try { upd(); } catch (e) {} }, 400);
-  document.addEventListener("keydown", function (e) { if (e.key === "c" || e.key === "C") { if (typeof AR !== "undefined" && AR && silHas() && !sheet) { var s = silS(); s.on = s.on ? 0 : 1; upd(); } } });
+  document.addEventListener("keydown", function (e) { if (e.key === "c" || e.key === "C") { if (typeof AR !== "undefined" && AR && !sheet) { var s = silS(); s.on = s.on ? 0 : 1; upd(); } } });
 })();
 function ovSilSec() {
   try {
@@ -18649,7 +18649,9 @@ setInterval(function () {
       inDlg: function () { return !!(AR && AR.dlg); },
       closeDlg: function () { try { dlgClose(); } catch (e) {} },
       move: function (x, y, k) { mv3.x = x; mv3.y = y; mv3.k = k || 1; },
-      strike: function () { aPress = true; },
+      strike: function () { aPress = true; }, shoot: function () { aShootP = true; },
+      cast: function () { var b = $("acast"); if (b && !b.hidden) { b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true })); } else aCastP = true; },
+      sneak: function () { var s = silS(); s.on = s.on ? 0 : 1; }, sneaking: function () { return !!silS().on; },
       use: function () { window.aUsePress = true; },
       leave: function () { if (AR && !AR.dlg && !sheet) leaveArea(); },
       useInfo: function () { if (!AR || AR.dlg) return null; var tk = nearTalk(); if (!tk) return null; return { l: useLabel(tk) || "Talk", n: tk.npc ? (tk.npc.chest ? "" : tk.npc.name || "") : (tk.en && tk.en.d ? tk.en.d.name : ""), person: tk.npc ? useIsPerson(tk.npc) : true }; },

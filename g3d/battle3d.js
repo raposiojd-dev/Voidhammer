@@ -26,6 +26,7 @@ function styleOnce() {
 #vh3d .b3-btns [data-b=atk]{grid-column:2;grid-row:2;width:5.6rem;height:5.6rem;background:radial-gradient(circle at 40% 30%,#c23a2a,#5a120c 70%)}
 #vh3d .b3-btns [data-b=blk]{grid-column:1;grid-row:2;width:4.4rem;height:4.4rem;background:radial-gradient(circle at 40% 30%,#6a7a8a,#1e2630 70%)}
 #vh3d .b3-btns [data-b=shoot]{grid-column:2;grid-row:1;width:4.2rem;height:4.2rem;background:radial-gradient(circle at 40% 30%,#8a7a3a,#2a240c 70%)}
+#vh3d .b3-btns .b3-dge{position:absolute!important;right:calc(100% + .7rem);bottom:.4rem;width:3.4rem!important;height:3.4rem!important;justify-content:center!important;border:2px solid #b8923a!important;border-radius:50%!important;background:radial-gradient(circle at 38% 30%,#3c3226,#120d08 72%)!important}#vh3d .b3-btns .b3-dge:before{display:none!important}#vh3d .b3-btns .b3-dge svg{width:1.6rem;height:1.6rem;fill:none;stroke:#f0e0b8;stroke-width:1.8;stroke-linecap:round}#vh3d:not(.touch) .b3-dge{display:none!important}
 #vh3d .b3-btns button.on{filter:brightness(1.5);transform:scale(.95)}
 /* the same painted medallions as the field and the caves: a bronze ring with the label on a plate below */
 #vh3d .b3-btns button{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 0 .05rem;color:#f3e6c6;font:700 .56rem/1 'Cinzel',Georgia,serif;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 1px 2px #000;filter:none}
@@ -60,7 +61,7 @@ function styleOnce() {
 export function battle(api, info, done) {
   styleOnce();
   let st;
-  try { st = makeStage(info.siege ? "The walls are manned…" : "The lines are forming…", { keys: ["w", "a", "s", "d", "q", "e", "f", "c", "h", "r", "v", "b", "x", "g", "1", "2", "3", "4", "5", "6", "7", "8", "9", "l", " ", "shift", "control", "arrowup", "arrowdown", "arrowleft", "arrowright", "escape"] }); }
+  try { st = makeStage(info.siege ? "The walls are manned…" : "The lines are forming…", { keys: ["w", "a", "s", "d", "q", "e", "f", "c", "h", "r", "v", "b", "x", "g", "1", "2", "3", "4", "5", "6", "7", "8", "9", "l", " ", "shift", "control", "arrowup", "arrowdown", "arrowleft", "arrowright", "escape", "t", "tab", "m"] }); }
   catch (e) { api.fail(e); setTimeout(() => done({ how: "fail" }), 0); return null; }
   loadArt(st, info.realm);
   const ctl = { ready: false, stop() { if (ctl.ready) return; ctl.off = true; st.dispose(); done({ how: "fail" }); }, fast() {}, state: () => ({}) };
@@ -298,13 +299,13 @@ function buildBattle(st, api, info, done) {
   // ---------- HUD and controls ----------
   st.$(".v3-hud").innerHTML = '<h3 style="text-align:center">' + esc(info.title) + '</h3><div class="v3-bars"><div class="v3-bar"><i id="v3p" style="width:100%;background:linear-gradient(90deg,#8a5a24,' + info.banner + ')"></i></div><div class="v3-ord" id="v3o">Hold</div><div class="v3-bar e"><i id="v3e" style="width:100%;background:linear-gradient(90deg,' + (isVoid ? "#9a7cd0" : info.ecol) + ',#4a2a1a)"></i></div></div>';
   const hpEl = st.$(".v3-hp"); hpEl.hidden = false; hpEl.innerHTML = 'YOU<div class="v3-bar"><i id="v3h" style="width:100%;background:linear-gradient(90deg,#8a2a1a,#d8643a)"></i></div>' + (kael ? '<div style="margin-top:6px">KAELREN</div><div class="v3-bar"><i id="v3k" style="width:100%;background:linear-gradient(90deg,#6a2a10,#d4562c)"></i></div>' : "");
-  st.$(".v3-keys").innerHTML = "WASD move · drag / Q E look · Space or click: strike · right-click / Ctrl: block · R shoot<br>Orders: 1 Follow · 2 Hold · 3 Charge · 4 Advance · 5 Shield wall · 6 Fire / hold fire · G group · F fall back";
+  st.$(".v3-keys").innerHTML = "WASD move · mouse look · click strike · right click block · Space dodge · R shoot · Q cast · E use<br>F orders: 1 Follow · 2 Hold · 3 Charge · 4 Advance · 5 Shield wall · 6 Fire / hold fire · G group · Esc menu";
   st.$(".v3-keys").classList.add("b3k"); setTimeout(() => { const kk = st.$(".v3-keys"); if (kk) kk.style.opacity = "0"; }, 15000);
   st.$(".v3-top").innerHTML = '<button data-v="flee">Fall back</button>';
   st.$(".v3-act").innerHTML = "";
   st.gfxButton();
   const root = st.root;
-  const btns = document.createElement("div"); btns.className = "b3-btns"; btns.innerHTML = '<button data-b="shoot"' + (info.hasBow ? "" : " hidden") + '><span>Shoot</span></button><button data-b="blk"><span>Block</span></button><button data-b="atk"><span>Strike</span></button>' + (api.sk2 ? '<button data-b="cast"><span>✦ Cast</span></button>' : ""); root.appendChild(btns);
+  const btns = document.createElement("div"); btns.className = "b3-btns"; btns.innerHTML = '<button data-b="shoot"' + (info.hasBow ? "" : " hidden") + '><span>Shoot</span></button><button data-b="blk"><span>Block</span></button><button data-b="dge" class="b3-dge" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="M4 17c3-8 9-11 15-9M15 4l4 4-5 3M4 21h7"/></svg></button><button data-b="atk"><span>Strike</span></button>' + (api.sk2 ? '<button data-b="cast"><span>✦ Cast</span></button>' : ""); root.appendChild(btns);
   const ordBtn = document.createElement("button"); ordBtn.className = "b3-ordbtn" + (api.sk2 ? " k2left" : ""); ordBtn.innerHTML = 'Orders<small id="b3og">all · hold</small>'; root.appendChild(ordBtn);
   const fan = document.createElement("div"); fan.className = "b3-fan";
   fan.innerHTML = '<div class="row grp"><button data-g="all" class="on">All</button><button data-g="inf">Infantry</button><button data-g="arch">Archers</button><button data-g="cav">Cavalry</button></div>' +
@@ -342,16 +343,20 @@ function buildBattle(st, api, info, done) {
     else if (b.getAttribute("data-v") === "flee") askFlee();
   });
   st.listen(ordBtn, "click", (e) => { e.stopPropagation(); fan.classList.toggle("on"); });
-  st.listen(btns, "pointerdown", (e) => { const b = e.target.closest("[data-b]"); if (!b) return; e.stopPropagation(); e.preventDefault(); const k = b.getAttribute("data-b"); if (k === "atk") strike(); else if (k === "shoot") heroShoot(); else if (k === "cast") return; else if (k === "blk") { blockHeld = true; b.classList.add("on"); } });
+  st.listen(btns, "pointerdown", (e) => { const b = e.target.closest("[data-b]"); if (!b) return; e.stopPropagation(); e.preventDefault(); const k = b.getAttribute("data-b"); if (k === "atk") strike(); else if (k === "shoot") heroShoot(); else if (k === "cast") return; else if (k === "dge") dodge(); else if (k === "blk") { blockHeld = true; b.classList.add("on"); } });
   const blkUp = () => { blockHeld = false; const b = btns.querySelector("[data-b=blk]"); if (b) b.classList.remove("on"); };
   st.listen(btns, "pointerup", blkUp); st.listen(btns, "pointercancel", blkUp); st.listen(btns, "pointerleave", blkUp);
   inp.onKey = (k) => {
     if (paused || over) return;
     if (k === "1") giveOrder("follow"); else if (k === "2" || k === "h") giveOrder("hold"); else if (k === "3" || k === "c") giveOrder("charge"); else if (k === "4" || k === "v") giveOrder("advance"); else if (k === "5" || k === "b") giveOrder("wall"); else if (k === "6" || k === "x") giveOrder("fire");
     else if (k === "g") setSel(sel === "all" ? "inf" : sel === "inf" ? "arch" : sel === "arch" ? "cav" : "all");
-    else if (k === " ") strike(); else if (k === "r") heroShoot(); else if (k === "f" || k === "escape") askFlee();
+    else if (k === " ") dodge(); else if (k === "r") heroShoot(); else if (k === "f") fan.classList.toggle("on"); else if (k === "escape") { if (fan.classList.contains("on")) fan.classList.remove("on"); else st.menu.toggle(); } else if (k === "e") { if (SG && SG.use) SG.use(hero); } else if (k === "t" || k === "tab") lockOn(); else if (k === "q") { if (K2) K2.toggle(); }
     else if (K2 && (k === "7" || k === "8" || k === "9")) K2.cast(+k - 7); else if (K2 && k === "l") K2.toggle();
   };
+  inp.free = () => paused || !!over;
+  let dodgeT = 0, dodgeCd = 0, dodgeV = null, lockU = null;
+  function dodge() { if (heroDown || dodgeCd > 0 || hero.climb) return; const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(hero.yaw), z: -Math.cos(hero.yaw) }; dodgeT = 0.3; dodgeCd = 0.95; api.sfx && api.sfx("swing"); }
+  function lockOn() { if (lockU) { lockU = null; inp.lock = null; return; } lockU = nearestFoe(hero, 24); if (!lockU) st.msg("Nobody near enough to lock on to.", 1.4); }
   function askFlee() { if (over) return; if (K2) { const nf = K2.noFlee(); if (nf) { st.msg(nf, 2.4); return; } } if (fleeAsk > 0) { finish("flee"); return; } fleeAsk = 2.2; st.msg("Fall back? Press again to pull your men off the field.", 2.2); }
   let hinted = false; try { hinted = localStorage.getItem("vh3d-hint-battle2") === "1"; localStorage.setItem("vh3d-hint-battle2", "1"); } catch (e) {}
   st.msg(info.allies.length ? info.allies.map((a) => a.name).join(" and ") + " fight beside you." : siegeOn ? (defendP ? "They are coming for the walls. Hold them." : "Take the wall or break the gate.") : "Your line holds. Give the order.", 3.2);
@@ -374,7 +379,7 @@ function buildBattle(st, api, info, done) {
   function hurt(v, dmg, from, kind) {
     if (!alive(v)) return;
     if (v.hero) {
-      dmg = info.hb * (0.8 + Math.random() * 0.4) * Math.min(1.6, (from ? from.w : info.hb) / info.hb) * (kind === "arrow" ? 0.6 : kind === "cav" ? 2 : 1);
+      if (dodgeT > 0) return; dmg = info.hb * (0.8 + Math.random() * 0.4) * Math.min(1.6, (from ? from.w : info.hb) / info.hb) * (kind === "arrow" ? 0.6 : kind === "cav" ? 2 : 1);
       const blocking = (inp.rmb || inp.keys.control || blockHeld) && !(K2 && K2.noBlock());
       const blocked = blocking && from && frontal(v, from, 1.3);
       if (blocked) { dmg *= kind === "cav" ? 0.5 : 0.2; spark(v.x, v.y + 1.3, v.z, 0xfff0c0); const bx = v.x + Math.sin(v.yaw) * 0.55, bz = v.z + Math.cos(v.yaw) * 0.55; spark(bx, v.y + 1.45, bz, 0xdff0ff, true); flashAt(bx, v.y + 1.4, bz, "block"); if (P2 && st.substeps === 1) P2.cue("clang"); shake(kind === "cav" ? 0.16 : 0.06); if (kind === "cav") hitStop(0.045); }
@@ -515,13 +520,15 @@ function buildBattle(st, api, info, done) {
     if (!heroDown && !over && hero.climb) { SG.climb(hero, dt); hero.mv = 1; inp.turn = 0; }
     else if (!heroDown && !over) {
       const k = inp.keys;
-      yaw -= inp.turn * 0.006; inp.turn = 0; pitch = clamp(pitch + inp.pitch * 0.003, 0.12, 0.95); inp.pitch = 0;
-      if (k.q || k.arrowleft) yaw += dt * 2.4; if (k.e || k.arrowright) yaw -= dt * 2.4;
+      dodgeCd = Math.max(0, dodgeCd - dt); if (lockU && (!fighting(lockU) || Math.hypot(lockU.x - hero.x, lockU.z - hero.z) > 30)) lockU = null; inp.lock = lockU ? { x: lockU.x - hero.x, z: lockU.z - hero.z } : null;
+      yaw -= inp.turn * 0.006; inp.turn = 0; { const nf = lockU ? null : nearestFoe(hero, 6); yaw = inp.assist(dt, yaw, null, nf ? { x: nf.x - hero.x, z: nf.z - hero.z } : null); } pitch = clamp(pitch + inp.pitch * 0.003, 0.12, 0.95); inp.pitch = 0;
+      if (k.arrowleft) yaw += dt * 2.4; if (k.arrowright) yaw -= dt * 2.4;
       const blocking = (inp.rmb || k.control || blockHeld) && !(K2 && K2.noBlock());
-      const mv = moveIntent(inp, yaw), run = (k.shift || (st.coarse && mv.amt > 0.92)) && !blocking, sp = (blocking ? 1.8 : run ? 6.2 : 4.0) * mv.amt * (K2 ? K2.speedMul() : 1);
+      const mv = moveIntent(inp, yaw), run = (k.shift || (st.coarse && mv.amt > 0.92)) && !blocking, sp = (dodgeT > 0 ? 9.5 : (blocking ? 1.8 : run ? 6.2 : 4.0) * mv.amt) * (K2 ? K2.speedMul() : 1);
+      if (dodgeT > 0) { dodgeT -= dt; mv.x = dodgeV.x; mv.z = dodgeV.z; mv.amt = 1; hero.dodge = Math.sin(Math.PI * (1 - Math.max(0, dodgeT) / 0.3)); } else hero.dodge = 0;
       if (mv.amt > 0.05) { const nx = hero.x + mv.x * sp * dt, nz = hero.z + mv.z * sp * dt; if (SG) { SG.heroClimb(hero, mv); if (hero.onWall !== hero.wasOn) { hero.wasOn = hero.onWall; hero.downT = -0.6; } if (hero.onWall && Math.abs(mv.z) > 0.55 && Math.abs(mv.z) > Math.abs(mv.x)) { hero.downT = (hero.downT || 0) + dt; if (hero.downT > 0.3) { hero.downT = 0; SG.heroDown(hero, mv.z < 0 ? -1 : 1); } } else hero.downT = 0; if (hero.onWall && !hero.wallTip) { hero.wallTip = true; st.msg("On the wall. Push off either edge to climb down.", 3); } } if (!SG) { hero.x = nx; hero.z = nz; } else { const q = SG.slide(hero, nx, nz); if (q) { hero.x = q[0]; hero.z = q[1]; } } hero.mv = mv.amt * (run ? 1.6 : 1.2); if (hero.atk <= 0) hero.yaw = angLerp(hero.yaw, Math.atan2(mv.x, mv.z), 1 - Math.exp(-dt * 12)); }
       else { hero.mv = 0; if (blocking) hero.yaw = angLerp(hero.yaw, yaw + Math.PI, 1 - Math.exp(-dt * 10)); }
-      if (inp.click) { inp.click = 0; if (!st.coarse) { hero.yaw = yaw + Math.PI; strike(); } }
+      if (inp.click) { inp.click = 0; if (!st.coarse || inp.dev !== "touch") { hero.yaw = yaw + Math.PI; strike(); } }
       hero.block = blocking;
       hero.x = clamp(hero.x, -75, 75); hero.z = clamp(hero.z, -75, 75);
     }

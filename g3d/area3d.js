@@ -34,7 +34,8 @@ function styleOnce() {
 #vh3d.v3-area .v3-top button.on{background:#c8873a;color:#1a1208}
 #vh3d .v3-mapq{position:absolute;right:calc(7.2rem + env(safe-area-inset-right,0px));top:calc(.7rem + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-direction:column;align-items:center;min-width:5.6rem;padding:.38rem .6rem;border-radius:14px;background:linear-gradient(#3a2a14e8,#1a1208e8);border:1px solid #c8a060;color:#f4e2b8;font:700 .64rem Cinzel,Georgia,serif;letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;cursor:pointer}
 #vh3d .v3-mapq small{font:500 .5rem 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.04em;text-transform:none;opacity:.8}
-@media (max-width:600px){#vh3d .v3-use{bottom:calc(9.4rem + env(safe-area-inset-bottom,0px));min-width:9rem;max-width:46vw;padding:.85rem 1rem;font-size:.92rem}#vh3d.v3-area .v3-top{top:calc(30% + env(safe-area-inset-top,0px))}#vh3d.v3-area .v3-top button{min-width:4.4rem;padding:.45rem .4rem;font-size:.54rem}}
+#vh3d .v3-dodge{right:calc(6.9rem + env(safe-area-inset-right,0px));bottom:calc(1.4rem + env(safe-area-inset-bottom,0px))}#vh3d .v3-crouch{right:calc(6.9rem + env(safe-area-inset-right,0px));bottom:calc(5.6rem + env(safe-area-inset-bottom,0px))}
+@media (max-width:600px){#vh3d .v3-dodge{right:7.4rem;bottom:1.3rem}#vh3d .v3-use{bottom:calc(9.4rem + env(safe-area-inset-bottom,0px));min-width:9rem;max-width:46vw;padding:.85rem 1rem;font-size:.92rem}#vh3d.v3-area .v3-top{top:calc(30% + env(safe-area-inset-top,0px))}#vh3d.v3-area .v3-top button{min-width:4.4rem;padding:.45rem .4rem;font-size:.54rem}}
 #vh3d .v3-fl{position:absolute;left:0;top:0;pointer-events:none;font:700 .95rem 'IBM Plex Mono',monospace;color:#ffe9b0;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap;will-change:transform}
 #vh3d .v3-fl.h{color:#ff7a6a}
 #vh3d .v3-hb{position:absolute;left:0;top:0;width:46px;height:6px;margin-left:-23px;background:#120c08cc;border:1px solid #000;pointer-events:none;will-change:transform}
@@ -74,7 +75,7 @@ export function area(api, done) {
   function open(A) {
     teardown(); ctl.A = A;
     let st;
-    try { st = makeStage(A.sp && A.sp.th === "cave" ? "Into the dark…" : "Walking in…", { host: api.host(), cls: "v3-area", keys: ["w", "a", "s", "d", "e", "f", "q", "shift", "arrowup", "arrowdown", "arrowleft", "arrowright", "escape", "r", "control"] }); }
+    try { st = makeStage(A.sp && A.sp.th === "cave" ? "Into the dark…" : "Walking in…", { host: api.host(), cls: "v3-area", keys: ["w", "a", "s", "d", "e", "f", "q", "shift", "arrowup", "arrowdown", "arrowleft", "arrowright", "escape", "r", "control", "c", "t", "m", " ", "tab"] }); }
     catch (e) { api.fail(e); finish("fail"); return; }
     ctl.st = st; api.on(true);
     try { const i0 = api.info(A); loadArt(st, i0.cave ? "shadow" : i0.realm); } catch (e) {}
@@ -619,7 +620,7 @@ function buildArea(st, api, A) {
   function townProps(tw) {
     const grp = new THREE.Group(), F = [], pr = rng((tw.sid || "t") + "|props"), RL = realmLook(info.realm), flagC = (RL && RL.cloth) || P.accent, x0 = tw.ox * T, z0 = tw.oy * T; grp.userData.hillBaked = 1;
     const mine = A.npcs.filter((n) => { const x = (n.hx9 !== undefined ? n.hx9 : n.px) * PX / T - tw.ox, y = (n.hy9 !== undefined ? n.hy9 : n.py) * PX / T - tw.oy; return x > -1 && y > -1 && x < tw.w + 1 && y < tw.h + 1; });
-    const pos = (n) => [(n.hx9 !== undefined ? n.hx9 : n.px) * PX, (n.hy9 !== undefined ? n.hy9 : n.py) * PX], npcAt = mine.map(pos), exAt = exits.map((o) => [o.x, o.z]), placed = [];
+    const pos = (n) => [(n.hx9 !== undefined ? n.hx9 : n.px) * PX, (n.hy9 !== undefined ? n.hy9 : n.py) * PX], npcAt = mine.map(pos).concat([[A.p.x * PX, A.p.y * PX]], sp.spawn ? [[(sp.spawn[0] + tw.ox * (over ? 1 : 0)) * T, (sp.spawn[1] + tw.oy * (over ? 1 : 0)) * T]] : []), exAt = exits.map((o) => [o.x, o.z]), placed = [];
     const put = (x, z, r9) => { placed.push([x, z, r9]); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const i = Math.floor((z + b * r9 * 0.6) / T) * W + Math.floor((x + a * r9 * 0.6) / T); if (i >= 0 && i < propT.length) propT[i] = 1; } };
     const freeAt = (x, z, r9, any) => {
       const tx = Math.floor(x / T), tz = Math.floor(z / T), t = at(tx, tz); if (t !== 0 && t !== 9 && t !== 1 && t !== 8) return false; if (covered[tz * W + tx]) return false;
@@ -1257,7 +1258,7 @@ function buildArea(st, api, A) {
   // ---------- the hero ----------
   const me = figure(kit, { ch: heroLook(info.banner, true) });
   me.position.set(A.p.x * PX, 0, A.p.y * PX); scene.add(me);
-  let yaw = 0, pitch = cave ? 0.78 : 0.42, heroYaw = Math.PI, moveAmt = 0, atkPrev = 0, px0 = A.p.x, py0 = A.p.y;
+  let crouchK = 0, yaw = 0, pitch = cave ? 0.78 : 0.42, heroYaw = Math.PI, moveAmt = 0, atkPrev = 0, px0 = A.p.x, py0 = A.p.y;
   // start looking down the road you came in on: away from the nearest edge
   { const ex = A.p.x / (W * 16), ey = A.p.y / (H * 16), mx = Math.min(ex, 1 - ex), my = Math.min(ey, 1 - ey);
     if (mx > 0.3 && my > 0.3) yaw = 0; else if (mx < my) yaw = ex < 0.5 ? -Math.PI / 2 : Math.PI / 2; else yaw = ey < 0.5 ? Math.PI : 0;
@@ -1370,7 +1371,7 @@ function buildArea(st, api, A) {
   const objPoke = (e) => { e.stopPropagation(); objShow(6); };
   if (objEl) { st.listen(objEl, "pointerdown", objPoke); st.listen(heartsEl, "pointerdown", objPoke); st.track({ dispose: () => objEl.classList.remove("v3-objon") }); }
   setTimeout(() => { const kk = st.$(".v3-keys"); if (kk) kk.style.cssText += ";transition:opacity 1s;opacity:0"; }, 14000);
-  st.$(".v3-keys").innerHTML = "WASD move · Shift run · drag or arrows: look<br>E talk / open · Space strike · K shoot · L cast · Esc: map";
+  st.$(".v3-keys").innerHTML = "WASD walk · Shift run · mouse look · click strike · Space dodge<br>C crouch · E use · R shoot · Q cast · T lock on · M map · Esc menu";
   let autoRun = false, useAct = null, hintShown = false;
   try { hintShown = localStorage.getItem("vh3d-hint-area") === "1"; } catch (e) {}
   st.listen(root, "click", (e) => {
@@ -1393,10 +1394,18 @@ function buildArea(st, api, A) {
   }
   // E / the button: re-check first, so a press right after arriving (or on a slow frame) still acts on what is here now
   function doUse() { refreshUse(A.p.x * PX, A.p.y * PX); if (!useAct) return; if (useAct.door) { api.sfx("door"); inp.keys = {}; api.openPlace(useAct.door.key, useAct.door.sid); } else if (useAct.party) { inp.keys = {}; api.partyUse(useAct.party); } else if (useAct.climb) { inp.keys = {}; api.climb(); } else if (useAct.butcher) { wildButcher(useAct.butcher); refreshUse(A.p.x * PX, A.p.y * PX); } else if (useAct.gather) { api.gather(); refreshUse(A.p.x * PX, A.p.y * PX); } else api.use(); }
-  inp.blocked = () => api.sheetOpen();
+  inp.blocked = () => api.sheetOpen(); inp.free = () => api.inDlg();
+  // ---------- dodge, crouch and lock-on ----------
+  let dodgeT = 0, dodgeCd = 0, dodgeV = null, lockE = null;
+  function dodge() { if (dodgeCd > 0 || api.inDlg() || A.p.climb) return; const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(heroYaw), z: -Math.cos(heroYaw) }; dodgeT = 0.3; dodgeCd = 0.85; A.p.inv = Math.max(A.p.inv || 0, 0.34); api.sfx("swing"); }
+  function lockOn() { if (lockE) { lockE = null; inp.lock = null; return; } let best = null, bs = 1e9; const fx = -Math.sin(yaw), fz = -Math.cos(yaw); for (const e of A.en) { if (e.dead || e.gone || e.yield) continue; const dx = e.x * PX - A.p.x * PX, dz = e.y * PX - A.p.y * PX, d = Math.hypot(dx, dz); if (d > 26) continue; const s = d * (1.7 - (dx * fx + dz * fz) / (d || 1)); if (s < bs) { bs = s; best = e; } } lockE = best; if (!best) st.msg("Nobody near enough to lock on to.", 1.4); }
+  const rbD = document.createElement("button"), rbC = document.createElement("button"); rbD.className = "v3-rb v3-dodge"; rbD.setAttribute("aria-label", "Dodge"); rbD.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 17c3-8 9-11 15-9M15 4l4 4-5 3M4 21h7"/></svg>'; rbC.className = "v3-rb v3-crouch"; rbC.setAttribute("aria-label", "Crouch"); rbC.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="2.4"/><path d="M8 10l5 2-2 5 4 4M13 12l5-1M11 15l-5 1-1 5"/></svg>';
+  root.appendChild(rbD); root.appendChild(rbC); st.listen(rbD, "pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); dodge(); }); st.listen(rbC, "pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); api.sneak && api.sneak(); });
   inp.onKey = (k) => {
     if (k === "e" || k === "f") doUse();
-    else if (k === "escape") { if (api.inDlg()) api.closeDlg(); else api.leave(); }
+    else if (k === " ") dodge(); else if (k === "c" || k === "control") { if (api.sneak) api.sneak(); } else if (k === "r") api.shoot && api.shoot(); else if (k === "q") api.cast && api.cast(); else if (k === "t" || k === "tab") lockOn();
+    else if (k === "m") { inp.keys = {}; api.leave(); }
+    else if (k === "escape") { if (api.inDlg()) api.closeDlg(); else st.menu.toggle(); }
   };
   if (!hintShown) { setTimeout(() => { if (!api.inDlg()) st.msg(st.coarse ? "Left thumb: move · drag on the right: look · the big buttons strike and talk" : "WASD to move · drag to look · E to talk · Space to strike", 5); }, 1200); try { localStorage.setItem("vh3d-hint-area", "1"); } catch (e) {} }
 
@@ -1619,16 +1628,18 @@ function buildArea(st, api, A) {
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar(0.5 + (0.28 - k.t) * 3); k.s.material.opacity = k.t * 3.5; if (k.t <= 0) k.s.visible = false; }
 
     // input: camera-relative intent becomes the sim's move vector
-    yaw -= inp.turn * 0.006; inp.turn = 0; pitch = clamp(pitch + inp.pitch * 0.003, 0.1, 1.05); inp.pitch = 0;
-    const k = inp.keys; if (k.arrowleft || k.q) yaw += dt * 2.2; if (k.arrowright || k.r) yaw -= dt * 2.2;
+    dodgeCd = Math.max(0, dodgeCd - dt); rbD.classList.toggle("cool", dodgeCd > 0.05);
+    if (lockE && (lockE.dead || lockE.gone || Math.hypot(lockE.x - p.x, lockE.y - p.y) * PX > 32)) lockE = null; inp.lock = lockE && !paused ? { x: (lockE.x - p.x) * PX, z: (lockE.y - p.y) * PX } : null;
+    yaw -= inp.turn * 0.006; inp.turn = 0; if (!paused) { let nf = null, nd9 = 7; if (frameN % 6 === 0) { for (const e of A.en) if (!e.dead && !e.gone && !e.yield && e.aggro) { const d9 = Math.hypot(e.x - p.x, e.y - p.y) * PX; if (d9 < nd9) { nd9 = d9; nf = e; } } A._nf = nf; } const e9 = A._nf; yaw = inp.assist(dt, yaw, null, e9 && !e9.dead ? { x: (e9.x - p.x) * PX, z: (e9.y - p.y) * PX } : null); } pitch = clamp(pitch + inp.pitch * 0.003, 0.1, 1.05); inp.pitch = 0;
+    const k = inp.keys; if (k.arrowleft) yaw += dt * 2.2; if (k.arrowright) yaw -= dt * 2.2;
     let mv = moveIntent(inp, yaw);
     if (autoRun && mv.amt < 0.05) mv = { x: -Math.sin(yaw), z: -Math.cos(yaw), amt: 1 };
     if (inp.stick.on && autoRun) autoRun = false; // touching the stick takes over, as the message says
     // the stick pushed to its rim sprints (as in battle); Shift on a keyboard; auto-run jogs at full pace
     const rim = inp.stick.on && Math.hypot(inp.stick.x, inp.stick.y) > 0.92;
     const sprint = (k.shift || rim) ? 1.35 : 1;
-    if (paused) api.move(0, 0, 1); else api.move(mv.amt > 0.05 ? mv.x * mv.amt : 0, mv.amt > 0.05 ? mv.z * mv.amt : 0, sprint);
-    if (inp.click) { inp.click = 0; if (!st.coarse && !paused) api.strike(); }
+    if (paused) api.move(0, 0, 1); else if (dodgeT > 0) { dodgeT -= dt; api.move(dodgeV.x, dodgeV.z, 3.1); } else api.move(mv.amt > 0.05 ? mv.x * mv.amt : 0, mv.amt > 0.05 ? mv.z * mv.amt : 0, sprint);
+    if (inp.click) { inp.click = 0; if ((!st.coarse || inp.dev !== "touch") && !paused) api.strike(); }
 
     // the hero follows the sim
     const hx = p.x * PX, hz = p.y * PX, dx = (p.x - px0) * PX, dz = (p.y - py0) * PX, spd = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
@@ -1636,7 +1647,8 @@ function buildArea(st, api, A) {
     px0 = p.x; py0 = p.y;
     if (spd > 0.25 && Math.hypot(dx, dz) < 4) heroYaw = angLerp(heroYaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 14));
     moveAmt = lerp(moveAmt, spd / 3.2, 0.3);
-    me.position.set(hx, 0, hz); me.rotation.y = heroYaw;
+    const cr9 = !!(api.sneaking && api.sneaking()); crouchK = lerp(crouchK, cr9 ? 1 : 0, 1 - Math.exp(-dt * 10)); if (cr9 !== !!rbC._on) { rbC._on = cr9; rbC.classList.toggle("on", cr9); }
+    const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; me.position.set(hx, dk * 0.22, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
     const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(); atkPrev = p.atk || 0;
     animFigure(me, t, moveAmt, atkK, false, dt);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
@@ -1738,7 +1750,7 @@ function buildArea(st, api, A) {
 
     // camera: over the shoulder; in a conversation, frame the speaker; never through a wall
     if (inDlg && !talkTo) { talkTo = nearN && nd < 4 ? nearN : null; dlgCamT = 0; } else if (!inDlg) talkTo = null;
-    let cx = hx, cz = hz, dist = 6 * st.distK, side = 0.45, pt = pitch, cy = 0;
+    let cx = hx, cz = hz, dist = 6 * st.distK * (inp.zoom || 1), side = 0.45, pt = pitch, cy = 0;
     if (talkTo) { dlgCamT = Math.min(1, dlgCamT + dt * 2); const ty = Math.atan2(talkTo.x - hx, talkTo.z - hz); yaw = angLerp(yaw, ty + Math.PI + 0.45, dt * 2); cx = lerp(hx, talkTo.x, 0.7); cz = lerp(hz, talkTo.z, 0.7); dist = lerp(dist, 3.4, dlgCamT); pt = lerp(pitch, 0.1, dlgCamT); side = 0.15; cy = -1.0 * dlgCamT; }
     // pull in when a building or cave wall sits between the hero and the camera
     { const bx = Math.sin(yaw) * Math.cos(pt), bz = Math.cos(yaw) * Math.cos(pt); let free = dist;
@@ -1765,6 +1777,7 @@ function buildArea(st, api, A) {
     face() { return { x: Math.sin(heroYaw), y: Math.cos(heroYaw) }; },
     // light auto-target: the closest foe in front within reach (strike) or bow range (shot)
     aim(range) {
+      if (lockE && !lockE.dead) { const lx = lockE.x - A.p.x, ly = lockE.y - A.p.y, ld = Math.hypot(lx, ly) || 1; if (ld < (range || 40)) { heroYaw = Math.atan2(lx, ly); return { x: lx / ld, y: ly / ld }; } }
       let best = null, bs = 1e9; const fx = Math.sin(heroYaw), fz = Math.cos(heroYaw), r = range || 34;
       for (const e of A.en) { if (e.dead || e.gone || e.yield) continue; const ddx = e.x - A.p.x, ddy = e.y - A.p.y, d = Math.hypot(ddx, ddy); if (d > r || d < 1) continue; const c = (ddx * fx + ddy * fz) / d; if (c < (range ? 0.55 : -0.2)) continue; const sc = d * (1.6 - c); if (sc < bs) { bs = sc; best = { x: ddx / d, y: ddy / d }; } }
       if (best) heroYaw = Math.atan2(best.x, best.y);

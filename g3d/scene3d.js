@@ -108,6 +108,12 @@ function styleOnce() {
 #vh3d.touch .v3-prompt{bottom:calc(9.2rem + env(safe-area-inset-bottom,0px));max-width:86vw;text-align:center}
 #vh3d.touch .v3-hp{bottom:calc(1rem + env(safe-area-inset-bottom,0px));width:min(12rem,42vw)}
 #vh3d .v3-end small{display:block;font:500 .8rem 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:#d8c8a0;margin-top:.4rem}
+.v3p-help{margin:.2rem .2rem .8rem;font:400 1rem/1.5 'Cormorant Garamond',Georgia,serif;letter-spacing:0;text-transform:none;color:#d8c8a0}#vh3d .v3p-set,.v3p-set{grid-template-columns:repeat(2,minmax(0,1fr))!important}@media (max-width:560px){.v3p-set{grid-template-columns:minmax(0,1fr)!important}}.v3p-set .v3p-r>span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:.82rem;line-height:1.2;letter-spacing:.02em}.v3p-set .wide{flex-wrap:wrap;grid-column:1/-1!important}
+#vh3d.v3-locked canvas{cursor:none}
+#vh3d .v3-rb{position:absolute;z-index:6;width:3.5rem;height:3.5rem;border-radius:50%;border:2px solid #b8923a;background:radial-gradient(circle at 38% 30%,#3c3226,#120d08 72%);box-shadow:0 0 0 2px #120d06,0 4px 10px #000a;color:#f0e0b8;padding:0;display:flex;align-items:center;justify-content:center;touch-action:none}
+#vh3d .v3-rb svg{width:1.7rem;height:1.7rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#vh3d .v3-rb.on{border-color:#cbbcff;color:#e2d8ff;background:radial-gradient(circle at 38% 30%,#443a68,#141022 72%)}#vh3d .v3-rb:active{transform:scale(.93)}#vh3d .v3-rb.cool{opacity:.45}
+#vh3d:not(.touch) .v3-rb{display:none}
 #vh3d .v3-use{position:absolute;left:50%;bottom:calc(1.4rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);min-width:11rem;max-width:62vw;padding:.95rem 1.4rem;border-radius:999px;border:2px solid #e3c27a;background:radial-gradient(circle at 50% 30%,#4a3214,#1a1208 70%);color:#fff2cf;font:700 1rem 'Cinzel',Georgia,serif;letter-spacing:.06em;text-shadow:0 1px 2px #000;box-shadow:0 0 22px #c8873a77,0 6px 18px #000;cursor:pointer;touch-action:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #vh3d .v3-use small{display:block;font:500 .66rem 'IBM Plex Mono',monospace;letter-spacing:.12em;color:#e8d8a8;opacity:.85;margin-top:.1rem;text-transform:uppercase}
 #vh3d .v3-use:active{transform:translateX(-50%) scale(.96)}
@@ -155,6 +161,20 @@ body.vh3d-stage #musbtn,body.vh3d-stage #savebtn{display:none!important}
   document.head.appendChild(st);
 }
 
+// ---------- control settings (23 Dec): one set for every 3D scene, kept in this browser ----------
+const CTL = { sens: 1, inv: false, follow: true, help: true };
+try { Object.assign(CTL, JSON.parse(localStorage.getItem("vh3d-ctl") || "{}")); } catch (e) {}
+const ctlSave = () => { try { localStorage.setItem("vh3d-ctl", JSON.stringify(CTL)); } catch (e) {} };
+const LOOKS = [["Slow", 0.6], ["Normal", 1], ["Fast", 1.5], ["Fastest", 2.1]];
+const CTL_ROWS = [
+  { label: "Follow camera", sub: "Swings in behind you while you walk, on touch and gamepad", icon: "auto", on: () => CTL.follow, run: () => { CTL.follow = !CTL.follow; ctlSave(); } },
+  { label: "Fight camera", sub: "Turns gently to keep the nearest enemy in view", icon: "sneak", on: () => CTL.help, run: () => { CTL.help = !CTL.help; ctlSave(); } },
+  { label: "Invert look", icon: "gfx", on: () => CTL.inv, run: () => { CTL.inv = !CTL.inv; ctlSave(); } }];
+const CTL_HELP = {
+  touch: "Left thumb: walk. Push to the rim to run. Right thumb: look around. Tap the buttons to strike, dodge, crouch, shoot or cast. The gold button does whatever is in front of you.",
+  mouse: "WASD walk · Shift run · mouse look · left click strike · right click block (battles) · Space dodge · C crouch · E use or talk · R shoot · Q cast · T lock on · M map · Esc menu. In battle, 1 to 6 give orders and F opens them.",
+  pad: "Left stick walk · right stick look · RT strike · LT block · X strike · A use · B dodge · Y shoot · RB cast · R3 lock on · L3 run · down on the pad crouch · Start menu. In battle, the pad gives orders."
+};
 function makeStage(loadText, opts) {
   styleOnce(); opts = opts || {};
   const old = document.getElementById("vh3d"); if (old) old.remove();
@@ -208,13 +228,13 @@ function makeStage(loadText, opts) {
   resize(); kick();
 
   // input: keyboard, mouse (drag to turn, click to act, right button to block), touch (left stick, right drag)
-  const inp = { keys: {}, turn: 0, pitch: 0, click: 0, rmb: false, stick: { x: 0, y: 0, on: false }, blocked: () => false, onKey: null };
+  const inp = { keys: {}, turn: 0, pitch: 0, click: 0, rmb: false, stick: { x: 0, y: 0, on: false }, blocked: () => false, free: () => false, onKey: null, locked: false, lookT: 0, dev: touchDev ? "touch" : "mouse", lock: null };
   const KEYS = new Set(opts.keys || ["w", "a", "s", "d", "q", "e", "f", "c", "h", "r", "1", "2", "3", " ", "shift", "control", "arrowup", "arrowdown", "arrowleft", "arrowright", "enter", "tab", "escape"]);
   listen(window, "keydown", (e) => {
     if (inp.blocked()) return;
     const k = e.key.toLowerCase();
-    if (menu.isOpen()) { if (k === "escape") { e.preventDefault(); e.stopImmediatePropagation(); menu.close(); } return; }
-    if (!KEYS.has(k)) return;
+    if (menu.isOpen()) { if (k === "escape" || k === "tab") { e.preventDefault(); e.stopImmediatePropagation(); menu.close(); } return; }
+    if (!KEYS.has(k)) return; inp.dev = "mouse";
     if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (!inp.keys[k] && inp.onKey) inp.onKey(k, e);
@@ -223,29 +243,42 @@ function makeStage(loadText, opts) {
   listen(window, "keyup", (e) => { const k = e.key.toLowerCase(); if (inp.keys[k]) { inp.keys[k] = false; e.stopImmediatePropagation(); } }, true);
   listen(window, "blur", () => { inp.keys = {}; inp.rmb = false; });
   let drag = null, stickId = -1;
+  // mouse look: the first click takes the pointer, Esc gives it back. Menus, talking and pauses let go of it by themselves.
+  const wantLock = !touchDev && !!canvas.requestPointerLock && opts.lock !== false;
+  const askLock = () => { if (!wantLock || inp.locked || inp.free() || inp.blocked()) return false; try { const pr9 = canvas.requestPointerLock(); if (pr9 && pr9.catch) pr9.catch(() => { inp.noLock = true; }); } catch (e) { inp.noLock = true; } return true; };
+  const look = (dx, dy) => { inp.turn += dx * CTL.sens; inp.pitch += dy * CTL.sens * (CTL.inv ? -1 : 1); if (Math.abs(dx) + Math.abs(dy) > 0.4) inp.lookT = performance.now(); };
+  listen(document, "pointerlockchange", () => { inp.locked = document.pointerLockElement === canvas; root.classList.toggle("v3-locked", inp.locked); if (!inp.locked) { inp.rmb = false; drag = null; } });
+  listen(document, "mousemove", (e) => { if (inp.locked) look(Math.max(-160, Math.min(160, e.movementX || 0)) * 0.42, Math.max(-160, Math.min(160, e.movementY || 0)) * 0.6); });
+  listen(canvas, "wheel", (e) => { inp.zoom = Math.max(0.7, Math.min(1.7, (inp.zoom || 1) * (e.deltaY > 0 ? 1.08 : 0.926))); }, { passive: true });
+  disposers.push(() => { try { if (document.pointerLockElement === canvas) document.exitPointerLock(); } catch (e) {} });
   const stickEl = $(".v3-stick"), knob = stickEl.firstChild;
   listen(canvas, "pointerdown", (e) => {
     if (opts.host) e.stopPropagation();
     canvas.focus({ preventScroll: true });
     if (e.pointerType === "touch") {
       // a new touch on the left always takes the stick, so a stick whose finger-up never arrived can't stay stuck
-      if (e.clientX < root.clientWidth * 0.45) {
+      inp.dev = "touch"; if (e.clientX < root.clientWidth * 0.42) {
         if (drag && drag.id === e.pointerId) drag = null;
         stickId = e.pointerId; inp.stick = { x: 0, y: 0, on: true, ox: e.clientX, oy: e.clientY };
         stickEl.hidden = false; stickEl.style.left = e.clientX + "px"; stickEl.style.top = e.clientY + "px"; knob.style.transform = "";
       } else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), touch: true };
       canvas.setPointerCapture(e.pointerId); return;
     }
+    inp.dev = "mouse";
     if (e.button === 2) { inp.rmb = true; return; }
+    if (e.button === 1) { e.preventDefault(); if (inp.onKey && !inp.blocked()) inp.onKey("t", e); return; }
+    if (inp.locked) { if (e.button === 0) inp.click++; return; }
+    if (e.button === 0 && !inp.noLock && askLock()) return;
     if (e.button === 0) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; canvas.setPointerCapture(e.pointerId); }
   });
   listen(canvas, "pointermove", (e) => {
     if (e.pointerId === stickId) {
-      let dx = e.clientX - inp.stick.ox, dy = e.clientY - inp.stick.oy; const d = Math.hypot(dx, dy), m = 46;
+      let dx = e.clientX - inp.stick.ox, dy = e.clientY - inp.stick.oy; const d = Math.hypot(dx, dy), m = 50;
+      if (d > m * 1.5) { const s9 = (d - m * 1.5) / d; inp.stick.ox += dx * s9; inp.stick.oy += dy * s9; stickEl.style.left = inp.stick.ox + "px"; stickEl.style.top = inp.stick.oy + "px"; }
       if (d > m) { dx *= m / d; dy *= m / d; }
-      inp.stick.x = dx / m; inp.stick.y = dy / m; knob.style.transform = "translate(" + dx + "px," + dy + "px)"; return;
+      const r9 = Math.min(1, d / m), g9 = r9 < 0.14 ? 0 : Math.pow((r9 - 0.14) / 0.86, 1.25) / (r9 || 1); inp.stick.x = dx / m * g9; inp.stick.y = dy / m * g9; knob.style.transform = "translate(" + dx + "px," + dy + "px)"; return;
     }
-    if (drag && e.pointerId === drag.id) { inp.turn += (e.clientX - drag.x); inp.pitch += (e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; }
+    if (drag && e.pointerId === drag.id) { const k9 = drag.touch ? 1.15 : 1; look((e.clientX - drag.x) * k9, (e.clientY - drag.y) * k9); drag.x = e.clientX; drag.y = e.clientY; }
   });
   const up = (e) => {
     if (e.pointerId === stickId) { stickId = -1; inp.stick = { x: 0, y: 0, on: false }; stickEl.hidden = true; return; }
@@ -264,6 +297,24 @@ function makeStage(loadText, opts) {
   listen(window, "blur", stickReset);
   listen(document, "visibilitychange", () => { if (document.hidden) stickReset(); });
   inp.stickReset = stickReset;
+  // ---------- gamepad ----------
+  let padPrev = [], padOn = false; const PADK = { 0: "e", 1: " ", 3: "r", 5: "q", 8: "m", 11: "t", 12: "1", 14: "2", 15: "3", 13: "4" };
+  function pollPad(dt) {
+    let gp = null; try { const L9 = navigator.getGamepads ? navigator.getGamepads() : []; for (const q of L9) if (q && q.connected && q.mapping === "standard") { gp = q; break; } } catch (e) {}
+    if (!gp) { if (padOn) { padOn = false; if (inp.stick.gp) stickReset(); inp.rmbPad = false; } return; } padOn = true;
+    const dz = (v) => Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84, lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0), B = gp.buttons.map((b) => b.pressed || b.value > 0.4);
+    if (B.some(Boolean) || lx || ly || rx || ry) inp.dev = "pad"; const free = !inp.blocked() && !menu.isOpen();
+    if (free && (lx || ly)) { if (stickId < 0) { const m = Math.min(0.9, Math.hypot(lx, ly)), l = Math.hypot(lx, ly); inp.stick = { x: lx / l * m, y: ly / l * m, on: true, gp: true }; } } else if (inp.stick.gp) { inp.stick = { x: 0, y: 0, on: false }; inp.keys.shift = false; }
+    if (free && (rx || ry)) look(rx * Math.abs(rx) * dt * 560, ry * Math.abs(ry) * dt * 420);
+    const hit = (i) => B[i] && !padPrev[i];
+    if (free) { if (hit(7) || hit(2)) inp.click++; const bl = !!(B[6] || B[4]); if (bl !== !!inp.rmbPad) { inp.rmbPad = bl; inp.rmb = bl; } if (hit(10)) inp.keys.shift = !inp.keys.shift; if (inp.onKey) for (const i in PADK) if (hit(+i)) inp.onKey(i === "13" && root.classList.contains("v3-area") ? "c" : PADK[i], null); }
+    if (hit(9)) menu.toggle(); else if (menu.isOpen() && hit(1)) menu.close(); padPrev = B; }
+  // the look assist shared by every scene: swing in behind while walking, and keep a threat in view. Any look input pauses it.
+  inp.assist = (dt, yaw, mv, foe) => {
+    const idle = performance.now() - inp.lookT; if (inp.lock) { const a = Math.atan2(-inp.lock.x, -inp.lock.z); return angLerp(yaw, a, 1 - Math.exp(-dt * 6)); }
+    if (inp.dev === "mouse") return yaw;
+    if (CTL.help && foe && idle > 700) { const a = Math.atan2(-foe.x, -foe.z); let d = a - yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; if (Math.abs(d) > 0.45) return yaw + Math.sign(d) * Math.min(Math.abs(d) - 0.45, dt * 1.7); return yaw; }
+    if (CTL.follow && inp.stick.on && idle > 900) return yaw - inp.stick.x * Math.max(0.35, 1 - Math.max(0, inp.stick.y)) * dt * 1.25; return yaw; };
   listen(canvas, "contextmenu", (e) => e.preventDefault());
   if (opts.host) { listen(canvas, "pointermove", (e) => e.stopPropagation()); listen(canvas, "pointerup", (e) => e.stopPropagation()); listen(canvas, "touchstart", (e) => { e.stopPropagation(); e.preventDefault(); }, { passive: false }); }
 
@@ -276,6 +327,7 @@ function makeStage(loadText, opts) {
     const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
     stage.frames++;
     if (stage.frames % 15 === 0) resize();
+    pollPad(dt); if (inp.locked && (menu.isOpen() || inp.free() || inp.blocked())) { try { document.exitPointerLock(); } catch (e) {} }
     if (frameFn) for (let i = 0; i < stage.substeps; i++) frameFn(dt, t / 1000 + i * dt);
     // keep it smooth on slow machines: drop the render resolution step by step if frames run long
     // and if the resolution is already at its floor, High's post-processing switches itself off for this scene
@@ -299,7 +351,7 @@ function makeStage(loadText, opts) {
   }
   let msgT = 0;
   window.__vh3dScene = scene;
-  const stage = {
+  const stage = { input: inp, ctl: CTL,
     distK: camera.aspect < 0.8 ? 1.3 : 1, root, $, canvas, renderer, scene, camera, inp, listen, frames: 0, substeps: 1, coarse: touchDev, get gfx() { return gfx; }, onGfx: [],
     // graphics quality (Low / High) is a setting in the menu panel: Low drops shadows, grass and resolution
     gfxButton() { stage.hasGfx = true; },
@@ -376,7 +428,7 @@ function makeMenu(root, listen, getStage) {
       if (v === "run" || v === "auto") return;
       out.scene.push({ id: v, label: b.textContent.trim(), icon: ICON[v] ? v : "dot", warn: v === "flee", run: () => { b.click(); if (v === "flee") setTimeout(() => b.click(), 30); } });
     });
-    (stg.menuToggles || []).forEach((t) => out.toggles.push(t));
+    (stg.menuToggles || []).concat(CTL_ROWS).forEach((t) => out.toggles.push(t));
     return out;
   }
   function render() {
@@ -390,10 +442,12 @@ function makeMenu(root, listen, getStage) {
     if (tiles.length) h += "<h4>" + (root.classList.contains("v3-area") ? "Journey" : "Battle") + '</h4><div class="v3p-grid">' + tiles.map(tile).join("") + "</div>";
     h += '<h4>Settings</h4><div class="v3p-set">';
     it.toggles.forEach((t) => { h += '<button type="button" class="v3p-r' + (t.on() ? " on" : "") + '" data-mi="' + act(t) + '" role="switch" aria-checked="' + (t.on() ? "true" : "false") + '">' + svgI(t.icon) + "<span>" + esc(t.label) + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "") + '</span><i class="v3p-sw"></i></button>'; });
+    h += '<div class="v3p-r wide" role="group" aria-label="Look speed">' + svgI("map") + '<span>Look speed</span><div class="v3p-seg">' + LOOKS.map((q) => '<button type="button" data-ls="' + q[1] + '" class="' + (Math.abs(CTL.sens - q[1]) < 0.01 ? "on" : "") + '">' + q[0] + "</button>").join("") + "</div></div>";
     const mb = document.getElementById("musbtn");
     if (mb) { const on = !/off/i.test(mb.getAttribute("aria-label") || ""); h += '<button type="button" class="v3p-r' + (on ? " on" : "") + '" data-mi="' + act({ keep: true, run: () => mb.click() }) + '" role="switch" aria-checked="' + on + '">' + svgI("music") + '<span>Music</span><i class="v3p-sw"></i></button>'; }
     if (stg.hasGfx) { const g = stg.gfx; h += '<div class="v3p-r wide" role="group" aria-label="Graphics quality">' + svgI("gfx") + '<span>Graphics quality<small>Low saves battery; High adds glow and colour grading</small></span><div class="v3p-seg">' + ["low", "medium", "high"].map((q) => '<button type="button" data-gq="' + q + '" class="' + (g === q ? "on" : "") + '">' + (q[0].toUpperCase() + q.slice(1)) + "</button>").join("") + "</div></div>"; }
     h += "</div>";
+    const dv = (stg.input && stg.input.dev) || "touch"; h += '<h4>Controls</h4><p class="v3p-help">' + CTL_HELP[dv] + "</p>";
     // the saga behind the game: quiet links at the foot of the menu, in a new tab (the scene keeps running underneath)
     h += '<div class="vh-funnel"><a href="https://voidhammersaga.com/chapter-one?utm_source=game&amp;utm_medium=pause" target="_blank" rel="noopener"><span class="vf-main">Want the story behind this?<b>Get Chapter Two free</b></span></a><br>' +
       '<a href="https://www.patreon.com/voidhammerofficial?utm_source=game&amp;utm_medium=pause" target="_blank" rel="noopener"><span class="vf-sub">Support the saga on Patreon</span></a></div>';
@@ -410,6 +464,7 @@ function makeMenu(root, listen, getStage) {
   listen(pn, "click", (e) => {
     e.stopPropagation();
     if (e.target === pn.querySelector(".v3p-scrim") || e.target.closest("[data-mx]")) { setOpen(false); return; }
+    const ls = e.target.closest("[data-ls]"); if (ls) { CTL.sens = +ls.getAttribute("data-ls"); ctlSave(); render(); return; }
     const g = e.target.closest("[data-gq]"); if (g) { getStage().setGfx(g.getAttribute("data-gq")); render(); return; }
     const b = e.target.closest("[data-mi]"); if (!b) return; const o = acts[+b.getAttribute("data-mi")]; if (!o) return;
     if (o.on) { o.run(); render(); return; } // toggles stay open and show their new state
