@@ -6,20 +6,20 @@
 // The scene never changes game numbers itself: it reports back to the bridge, which runs the existing sheets and finishBattle.
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
-import { makeArt, Merge, paintedSky, grassField, gfxGet, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
+import { mountains, makeArt, Merge, paintedSky, grassField, gfxGet, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
 import { makePost } from "./post.js";
 import { loadPacks, packReady, kitModels, modelTree, setBiome } from "./models.js";
 
 // ---------- Realm looks (from GAME_CANON_SPEC.md and the Realm Codex §15b LOOK) ----------
 const REALMS = {
-  ember: { name: "Flameborne", ground: 0x5e4a36, path: 0x86704f, wall: 0x7e5640, wall2: 0x5a4234, roof: 0x3a2a22, trim: 0xb8733a, accent: 0xd4562c, sky: 0x4a3024, fog: 0x5c3e2c, sun: 0xffa868, sunI: 2.2, hemi: 0xffb27a, roofType: "gable", cloth: [0x8a2a1c, 0x3a2a24, 0x6a3a20, 0x2a2420, 0x7a4a2a], torch: 0xff8a3a, fx: "ash", stone: 0x5a4a40 },
+  ember: { name: "Flameborne", ground: 0x625342, path: 0x86704f, wall: 0x7e5640, wall2: 0x5a4234, roof: 0x3a2a22, trim: 0xb8733a, accent: 0xd4562c, sky: 0x3c3a48, fog: 0x6e5648, sun: 0xffc08a, sunI: 2.7, hemi: 0xb4a8b8, roofType: "gable", cloth: [0x8a2a1c, 0x3a2a24, 0x6a3a20, 0x2a2420, 0x7a4a2a], torch: 0xff8a3a, fx: "ash", stone: 0x5a4a40 },
   stone: { name: "Stonehold", ground: 0x5a5650, path: 0x7a766c, wall: 0x8c8982, wall2: 0x6c685f, roof: 0x4a4a52, trim: 0xb08a40, accent: 0x9aa4b4, sky: 0x46505a, fog: 0x5a6268, sun: 0xffe2b8, sunI: 2.4, hemi: 0xd8dce4, roofType: "flat", cloth: [0x6a6a6a, 0x9a7a3a, 0x4a5a6a, 0x5a4a3a, 0x7a6a50], torch: 0xffa050, fx: "dust", stone: 0x7c7870, squat: 0.85 },
   storm: { name: "Stormreach", ground: 0x4a5c48, path: 0x6c6c62, wall: 0x5c6c7a, wall2: 0x3c4c5a, roof: 0x2c3c4c, trim: 0x8ab0d0, accent: 0x5fb4e0, sky: 0x3a4a5e, fog: 0x4c5c70, sun: 0xcfe0ff, sunI: 2.2, hemi: 0xb8ccff, roofType: "steep", cloth: [0x3a5a7a, 0x6a7a8a, 0x2a3a5a, 0x5a6a6a, 0x46566a], torch: 0xffb070, fx: "rain", stone: 0x5a646c },
   light: { name: "Lightforge", ground: 0x8c7c52, path: 0xcabb8c, wall: 0xe8e0cc, wall2: 0xcfc4ac, roof: 0xc8a040, trim: 0xe8c75a, accent: 0xe8c75a, sky: 0xdcc8a0, fog: 0xd2be94, sun: 0xfff2cc, sunI: 3.0, hemi: 0xfff0d0, roofType: "dome", cloth: [0xeae4d4, 0xd8d0bc, 0xc8a040, 0xe0d8c8, 0xb89a60], torch: 0xffd890, fx: "motes", fxc: 0xfff0c0, stone: 0xd8ccb0, tall: 1.15 },
   frost: { name: "Frostgrave", ground: 0xd6e0e6, path: 0xa6b2b8, wall: 0x5c5248, wall2: 0x8c8c92, roof: 0xeef4f8, trim: 0xa9dcd8, accent: 0xa9dcd8, sky: 0x9cacba, fog: 0xbccad6, sun: 0xdcecff, sunI: 2.2, hemi: 0xe0f0ff, roofType: "steep", cloth: [0xe8e8e8, 0x8a9098, 0x9ac0d0, 0x2a2a30, 0x6a7a8a], torch: 0xffb070, fx: "snow", stone: 0x9aa2a8 },
   spirit: { name: "Spiritveil", ground: 0x3e4a44, path: 0x7c8278, wall: 0xd8d4c8, wall2: 0xaaaea6, roof: 0x5a6a60, trim: 0xc8d8e8, accent: 0x9a7fd6, sky: 0x262a38, fog: 0x434b54, sun: 0xc8d0ff, sunI: 1.4, hemi: 0xb0b8e0, roofType: "spire", cloth: [0xc8c8c0, 0x8a9a8a, 0xe0dcd0, 0x6a7a70, 0x9aa0a8], torch: 0xc8e0ff, fx: "motes", fxc: 0xb8ccff, stone: 0xb8bab0, tall: 1.3, lanterns: true },
   shadow: { name: "Shadowdeep", ground: 0x2a2a30, path: 0x3e3e48, wall: 0x3c3c46, wall2: 0x2c2c34, roof: 0x1e1e26, trim: 0x8a70d0, accent: 0x6f7396, sky: 0x13131b, fog: 0x1e1e2a, sun: 0x8a90c0, sunI: 1.0, hemi: 0x6a6a9a, roofType: "flat", cloth: [0x2a2a30, 0x3a3a44, 0x4a4458, 0x1e1e22, 0x34303c], torch: 0xa080ff, fx: "motes", fxc: 0x9a80e0, stone: 0x34343c },
-  metal: { name: "Metalcrown", ground: 0x3a3634, path: 0x4c4846, wall: 0x4c4c50, wall2: 0x6c3c2c, roof: 0x2a2a2e, trim: 0xc23d78, accent: 0xc23d78, sky: 0x3a3230, fog: 0x4c423c, sun: 0xffb488, sunI: 1.8, hemi: 0xd8a080, roofType: "saw", cloth: [0x6a6a64, 0x7a3a2a, 0x4a4a48, 0x5a5048, 0x3a3a3c], torch: 0xff7030, fx: "ash", stone: 0x4a4644, chimneys: true }
+  metal: { name: "Metalcrown", ground: 0x3a3634, path: 0x4c4846, wall: 0x4c4c50, wall2: 0x6c3c2c, roof: 0x2a2a2e, trim: 0xc23d78, accent: 0xc23d78, sky: 0x34323a, fog: 0x564a48, sun: 0xffc09a, sunI: 2.3, hemi: 0xb0a0a4, roofType: "saw", cloth: [0x6a6a64, 0x7a3a2a, 0x4a4a48, 0x5a5048, 0x3a3a3c], torch: 0xff7030, fx: "ash", stone: 0x4a4644, chimneys: true }
 };
 const VOIDC = 0x9a7cd0;
 // surfaces per Realm (art.js textures; the Realm colours above tint them)
@@ -68,7 +68,7 @@ function styleOnce() {
   st.textContent = `
 #vh3d{position:absolute;inset:0;z-index:30;background:#0b0907;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--serif,Georgia,serif)}
 #vh3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
-#vh3d .v3-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,rgba(0,0,0,0) 52%,rgba(4,3,2,.62) 100%),linear-gradient(rgba(6,5,3,.55),rgba(6,5,3,0) 16%,rgba(6,5,3,0) 78%,rgba(6,5,3,.6))}
+#vh3d .v3-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,rgba(0,0,0,0) 52%,rgba(4,3,2,.46) 100%),linear-gradient(rgba(6,5,3,.5),rgba(6,5,3,0) 16%,rgba(6,5,3,0) 84%,rgba(6,5,3,.42))}
 #vh3d .v3-grain{position:absolute;inset:-64px;pointer-events:none;opacity:.075;mix-blend-mode:overlay;background-size:128px 128px;animation:v3grain .5s steps(4) infinite}
 @keyframes v3grain{0%{transform:translate(0,0)}25%{transform:translate(-37px,21px)}50%{transform:translate(19px,-43px)}75%{transform:translate(-11px,-17px)}100%{transform:translate(0,0)}}
 #vh3d.lowfx .v3-grain{animation:none}
@@ -179,7 +179,7 @@ function makeStage(loadText, opts) {
   const prCap = () => Math.min(window.devicePixelRatio || 1, gfx === "low" ? 1.25 : gfx === "medium" ? 1.5 : 2);
   renderer.setPixelRatio(prCap()); root.classList.toggle("lowfx", gfx === "low");
   renderer.shadowMap.enabled = gfx !== "low"; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 420);
   // portrait phones see a narrow slice, so the follow camera pulls back a little
@@ -289,7 +289,7 @@ function makeStage(loadText, opts) {
       } else if (av < 1 / 55 && pr < cap) { pr = Math.min(cap, pr * 1.1); renderer.setPixelRatio(pr); resize(); }
       slowAcc = 0; slowN = 0; } }
     VH_TIME.value = t / 1000;
-    { let br = 1; try { br = window.__vhBright || 1; } catch (e) {} renderer.toneMappingExposure = 1.05 * br * (grade === "cave" ? 1.2 : 1); } // Brightness setting (Save game sheet); caves get a little extra
+    { let br = 1; try { br = window.__vhBright || 1; } catch (e) {} renderer.toneMappingExposure = 1.2 * br * (grade === "cave" ? 1.2 : 1); } // Brightness setting (Save game sheet); caves get a little extra
     if (gfx === "high" && !postFail && !postAuto) {
       if (!post) { try { post = makePost(renderer); post.setGrade(grade, gradeOpt); } catch (e) { postFail = true; post = null; } }
       if (post) { try { post.render(scene, camera); } catch (e) { postFail = true; renderer.setRenderTarget(null); renderer.render(scene, camera); } }
@@ -627,6 +627,7 @@ class Batch {
 }
 
 // cold Realms keep their own light (Spiritveil is silver); the rest get a warmer, lower key light
+const SUN = [36, 30, 24]; // where the sun stands from whatever it lights
 const COLD = { spirit: 1, shadow: 1, frost: 1, storm: 1 };
 function lights(stage, P, center, span, opts) {
   const { scene } = stage;
@@ -634,8 +635,9 @@ function lights(stage, P, center, span, opts) {
   // cool sky fill, so torch and lamp pools read warm against blue-grey shade
   const hemi = new THREE.HemisphereLight(cold ? P.hemi : mix(P.hemi, 0x8a9ac0, 0.4), shade(P.ground, 0.45), opts && opts.dim ? 0.75 : 1.0); scene.add(hemi);
   const sun = new THREE.DirectionalLight(cold ? P.sun : mix(P.sun, 0xffc890, 0.3), (P.sunI || 2) * (opts && opts.dim ? 0.7 : 1.15));
-  sun.position.set(center.x + 30, 36, center.z + 22); sun.target.position.copy(center);
-  const big = stage.gfx !== "low" && !stage.coarse;
+  // a lower sun than before: longer shadows, and one lit and one shaded side on every wall, rock and face
+  const so = (opts && opts.sun) || SUN; sun.position.set(center.x + so[0], so[1], center.z + so[2]); scene.userData.vhSun = sun; sun.target.position.copy(center);
+  const big = stage.gfx === "high" || (stage.gfx !== "low" && !stage.coarse);
   sun.castShadow = true; sun.shadow.mapSize.set(big ? 2048 : 1024, big ? 2048 : 1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.035;
   const sc = sun.shadow.camera; sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 1; sc.far = 140;
   scene.add(sun, sun.target);
@@ -1000,7 +1002,8 @@ function buildWalk(st, api, info, done) {
     const h = 3 + rand() * 4, tc = info.realm === "frost" ? 0x3a5048 : info.realm === "light" ? 0x7a8a3a : info.realm === "shadow" ? 0x22282a : 0x2e4a2a;
     tree(B, white, x, groundY(x, z), z, h, tc, rand);
   }
-  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + rand() * 0.2, r = 150 + rand() * 40; B.add("cone", white, Math.cos(a) * r, 18, Math.sin(a) * r, 60 + rand() * 50, 36 + rand() * 40, 60 + rand() * 50, rand(), shade(P.ground, 0.55), { noShadow: true }); }
+  for (let i = 0; i < 18 * 6; i++) rand(); // (the old cones took these draws; the rest of the town keeps its layout)
+  const range = mountains((x) => st.track(x), info.realm, P, scene.fog.color, L.sun.position, 7); scene.add(range);
   B.build(scene); M.build(scene, (g) => st.track(g));
 
   // scattered grass and stones (High only)
@@ -1134,7 +1137,7 @@ function buildWalk(st, api, info, done) {
     followCam(camera, me.position.x, 0, me.position.z, yaw, pitch, 5.6 * st.distK, 0.55, dt);
     // keep the camera inside the walls so the gatehouse never fills the view
     if (walled && me.position.z < R - 1) { camera.position.z = Math.min(camera.position.z, R - 0.9); camera.position.x = clamp(camera.position.x, -R + 0.9, R - 0.9); if (camera.position.z < -R + 0.9) camera.position.z = -R + 0.9; }
-    L.sun.position.set(me.position.x + 30, 42, me.position.z + 22); L.sun.target.position.set(me.position.x, 0, me.position.z);
+    L.sun.position.set(me.position.x + SUN[0], SUN[1], me.position.z + SUN[2]); L.sun.target.position.set(me.position.x, 0, me.position.z);
     plateTick();
   });
   return { stop: () => exit("map"), scene: st, info, me, spots, near: () => cur && cur.key, goTo(key) { const s = spots.find((p) => p.key === key); if (!s) return false; me.position.set(s.x, 0, s.z + 0.5); return true; } };
@@ -1432,11 +1435,11 @@ function buildBattle(st, api, info, done) {
     // camera: over the shoulder, or a slow look over the field once you are down
     if (!heroDown) followCam(camera, hero.x, hero.f.position.y, hero.z, yaw, pitch, 8 * st.distK, 0.7, dt);
     else { let cx = 0, cz = 0, n = 0; for (const u of units) if (fighting(u)) { cx += u.x; cz += u.z; n++; } if (n) { cx /= n; cz /= n; } yaw += dt * 0.15; followCam(camera, cx, H(cx, cz), cz, yaw, 0.6, 22, 0, dt); }
-    L.sun.position.set(hero.x + 30, 42, hero.z + 22); L.sun.target.position.set(hero.x, 0, hero.z);
+    L.sun.position.set(hero.x + SUN[0], SUN[1], hero.z + SUN[2]); L.sun.target.position.set(hero.x, 0, hero.z);
   });
   return { stop: () => finish("flee"), fast(n) { st.substeps = Math.max(1, n | 0); }, hero, scene: st, info, units, state: () => ({ over, t: t0, order, pW: sideW("p", true) / p0w, eW: sideW("e", true) / e0w, heroDown, NP, NE }) , _finish: finish };
 }
 
 // shared pieces for the other scene modules (area3d.js, siege3d.js)
-export const K3 = { THREE, REALMS, townTone, VOIDC, WALL_STYLE, ROOF_TEX, GROUND_TEX, GRASS_TINT, GRASS_N, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
+export const K3 = { SUN, THREE, REALMS, townTone, VOIDC, WALL_STYLE, ROOF_TEX, GROUND_TEX, GRASS_TINT, GRASS_N, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
   makeStage, makeKit, whenChars, charLook, heroLook, canonPal, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc };

@@ -88,7 +88,7 @@ export const FIRE = 0xff8a2a;
 // one vertex-coloured material per scene; trees and plants get a gentle sway (tips move, roots stay), driven by VH_TIME
 export function modelMats(track, gfx) {
   const base = { vertexColors: true, flatShading: false, roughness: 0.9, metalness: 0 };
-  const solid = track(new THREE.MeshStandardMaterial(base)); solid.defines = { VH_MACRO: "" };
+  const solid = track(new THREE.MeshStandardMaterial(base)); solid.defines = gfx === "low" ? { VH_MACRO: "" } : { VH_MACRO: "", VH_GRAIN: "" };
   const sway = track(new THREE.MeshStandardMaterial(base)); sway.defines = { VH_MACRO: "" };
   if (gfx !== "low") {
     sway.onBeforeCompile = (sh) => {

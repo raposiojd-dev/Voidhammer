@@ -5,12 +5,12 @@
 // input calls (move, strike, talk, shoot). So every quest, flag, number and save key is untouched.
 // One sim pixel is PX metres; one 16 px tile is T metres. Sim x runs east (+x), sim y runs south (+z).
 import { K3 } from "./scene3d.js";
-import { Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
+import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
 import { BARKS } from "./barks.js";
 import { setBiome, modelProp, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
-const { THREE, REALMS, townTone, VOIDC, GROUND_TEX, GRASS_TINT, CLOUD, COLD, tree, rng, vnoise, clamp, lerp, angLerp, shade, mix,
-  makeStage, makeKit, whenChars, heroLook, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc } = K3;
+const { THREE, REALMS, townTone, VOIDC, GROUND_TEX, GRASS_TINT, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
+  SUN, makeStage, makeKit, whenChars, heroLook, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc } = K3;
 
 export const T = 1.35, PX = T / 16;
 const CH = 24; // tiles per culling chunk
@@ -133,10 +133,11 @@ function buildArea(st, api, A) {
     L.sky = sky;
     // the Realm's painted horizon (its 2D poster art), faint and far, behind the hills
     L.band = horizonBand(info.realm, P.fog, (x) => st.track(x), { amt: over ? 0.5 : 0.4 }); scene.add(L.band);
+    L.range = mountains((x) => st.track(x), info.realm, P, P.fog, L.sun.position.clone().sub(centre), hashStr(info.realm || "x") % 97); scene.add(L.range);
   }
   st.setGrade(cave ? "cave" : info.realm, { town: townish });
   // time of day from the game clock: warm low sun at dawn and dusk, cold blue night, windows brighter after dark
-  const tod = { sunI: L.sun.intensity, sunC: L.sun.color.clone(), hemiI: L.hemi.intensity, hemiC: L.hemi.color.clone(), top: L.sky && L.sky.material.uniforms.top.value.clone(), hor: L.sky && L.sky.material.uniforms.hor.value.clone(), night: 0 };
+  const tod = { sunI: L.sun.intensity, sunC: L.sun.color.clone(), hemiI: L.hemi.intensity, hemiC: L.hemi.color.clone(), top: L.sky && L.sky.material.uniforms.top.value.clone(), hor: L.sky && L.sky.material.uniforms.hor.value.clone(), night: 0, tc: new THREE.Color() };
   const WARM = new THREE.Color(0xff9a52), NIGHT = new THREE.Color(0x52628e), NSKY = new THREE.Color(0x0b1022);
   function timeOfDay() {
     if (cave || !api.tod) return; const h = api.tod(); if (!(h >= 0)) return;
@@ -144,6 +145,7 @@ function buildArea(st, api, A) {
     tod.night = 1 - up;
     L.sun.intensity = tod.sunI * (0.35 + 0.65 * up); L.sun.color.copy(tod.sunC).lerp(WARM, warm * 0.3).lerp(NIGHT, tod.night * 0.6);
     L.hemi.intensity = tod.hemiI * (0.72 + 0.28 * up); L.hemi.color.copy(tod.hemiC).lerp(NIGHT, tod.night * 0.45);
+    if (L.range) L.range.userData.tint(tod.tc.setScalar(1 - tod.night * 0.72).lerp(WARM, warm * 0.18));
     if (L.sky) { const u = L.sky.material.uniforms; u.top.value.copy(tod.top).lerp(NSKY, tod.night * 0.7).lerp(WARM, warm * 0.08); u.hor.value.copy(tod.hor).lerp(WARM, warm * 0.12).lerp(NSKY, tod.night * 0.5); }
   }
   // High: the painted sky lights the people too (image-based light); rebuilt as the day moves on
@@ -990,7 +992,8 @@ function buildArea(st, api, A) {
     o.scale = big; return (lookCache[key] = o);
   }
   const sparks = []; for (let i = 0; i < 16; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.glowTex, color: 0xffd8a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; scene.add(s); sparks.push({ s, t: 0 }); }
-  let spi = 0; const spark = (x, y, z, col) => { const k = sparks[spi++ % sparks.length]; k.s.position.set(x, y, z); k.s.material.color.set(col || 0xffd8a0); k.s.visible = true; k.t = 0.28; };
+  let spi = 0; const spark = (x, y, z, col) => { const k = sparks[spi++ % sparks.length]; k.s.position.set(x, y, z); k.s.material.color.set(col || 0xffd8a0); k.s.visible = true; k.t = 0.28; if (st.gfx !== "low") burst.userData.emit(x, y, z, col); };
+  const burst = bursts((x) => st.track(x), kit.glowTex, 180), arc = bladeArc((x) => st.track(x)); scene.add(burst, arc);
   const gemGeo = st.track(new THREE.OctahedronGeometry(0.22, 0)), heartGeo = st.track(new THREE.SphereGeometry(0.16, 8, 6)), arrowGeo = st.track(new THREE.BoxGeometry(0.04, 0.04, 0.75)), orbGeo = st.track(new THREE.SphereGeometry(0.13, 8, 6));
   const gemMats = {}; const gemMat = (c) => gemMats[c] || (gemMats[c] = st.track(new THREE.MeshStandardMaterial({ color: hex(c, 0xffffff), emissive: hex(c, 0xffffff), emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.2 })));
   const heartMat = st.track(new THREE.MeshStandardMaterial({ color: 0xe84a5a, emissive: 0xa02030, emissiveIntensity: 0.8 })), arrowMat = st.track(new THREE.MeshStandardMaterial({ color: 0xe8d8a8, roughness: 0.8 }));
@@ -1296,8 +1299,9 @@ function buildArea(st, api, A) {
     if (frameN % 240 === 0) { const n0 = tod.night; timeOfDay(); if (L.env && Math.abs(tod.night - (tod.envN === undefined ? -1 : tod.envN)) > 0.06) { tod.envN = tod.night; L.env.refresh(); } }
     // window glow breathes like a hearth behind the glass, stronger after dark
     winMat.emissiveIntensity = 1.6 * (1 + tod.night * 0.5) * (0.9 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1 + 1.3));
-    if (L.band) L.band.userData.tick(camera.position.x, camera.position.z);
+    if (L.band) L.band.userData.tick(camera.position.x, camera.position.z); if (L.range) L.range.userData.tick(camera.position.x, camera.position.z);
     fx.userData.tick(dt, me.position.x, me.position.z); if (L.sky) L.sky.userData.tick(dt, camera.position.x, camera.position.z);
+    burst.userData.tick(dt); arc.userData.tick(dt, me.position.x, me.position.y, me.position.z, heroYaw);
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar(0.5 + (0.28 - k.t) * 3); k.s.material.opacity = k.t * 3.5; if (k.t <= 0) k.s.visible = false; }
 
     // input: camera-relative intent becomes the sim's move vector
@@ -1319,7 +1323,7 @@ function buildArea(st, api, A) {
     if (spd > 0.25 && Math.hypot(dx, dz) < 4) heroYaw = angLerp(heroYaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 14));
     moveAmt = lerp(moveAmt, spd / 3.2, 0.3);
     me.position.set(hx, 0, hz); me.rotation.y = heroYaw;
-    const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; atkPrev = p.atk || 0;
+    const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(); atkPrev = p.atk || 0;
     animFigure(me, t, moveAmt, atkK, false, dt);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
     if (lantern) lantern.position.set(hx, 2.6, hz);
@@ -1424,13 +1428,13 @@ function buildArea(st, api, A) {
       dist = Math.min(dist, free); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
-      if (!hillSkip.size) { [L.sky, L.band, fx, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
+      if (!hillSkip.size) { [L.sky, L.band, L.range, fx, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
       cy = hgt(cx, cz);
     }
     followCam(camera, cx, cy, cz, yaw, pt, dist, side, dt);
     if (HC) { const gh = hgt(camera.position.x, camera.position.z) + 0.7; if (camera.position.y < gh) camera.position.y = gh; }
-    if (!cave) { L.sun.position.set(hx + 30, 42, hz + 22); L.sun.target.position.set(hx, 0, hz); }
+    if (!cave) { L.sun.position.set(hx + SUN[0], SUN[1], hz + SUN[2]); L.sun.target.position.set(hx, 0, hz); }
     if (K2v) K2v.tick(dt, hx, hz, heroYaw);
   });
 

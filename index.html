@@ -4631,8 +4631,91 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function aToast(m, col) { var el = $("atoast"); if (!el) return; el.textContent = m; el.style.color = col || ""; el.style.borderColor = col || ""; el.hidden = false; aToastT = 3; }
 
   // ---- build ----
+  // ================= Towns at full size (John, 23 Dec): "make the towns massive" =================
+  // The old hand-made town is the market quarter, untouched, in the north-west; the generator grows the rest around it:
+  // avenues running out to the gates, cross lanes, squares, rows of houses, a wall lane, gardens. It is seeded by the town, so
+  // the same streets stand whether you ride in from the map or walk up to them on the road. Hearthmount has some 314 houses.
+  var GROW = { emberfall: [170, 134], hub: [146, 114], town: [104, 86], castle: [92, 78], village: [66, 56], hubv: [74, 62] };
+  function ovPerson(n) { return !!n && !n.gate && !n.chest && !n.cell && !n.sign && !n.draw && !n.portal && !n.siege && !/statue|chest|stash|prop|board/.test(String(n.id || "")); }
+  function ovTrade(n) { var k = String(n.id || "") + " " + String(n.name || ""); return /smith|armourer|farrier/i.test(k) ? "smith" : /trader|merchant|pedlar|chandler|quartermaster|grocer|shopkeep/i.test(k) ? "seller" : ""; }
+  function ovGrow(id, sp) {
+    if (!sp || sp._gw !== undefined) return sp; sp._gw = 0;
+    var sid = siteOfArea(id), st0 = sid && site(sid), hub = id.indexOf("g:") !== 0;
+    if (!st0 || /^(yard|writ|cave|deep)/.test(id) || !sp.safe || sp.over || !sp.houses || sp.houses.length < 3 || sp.w > 60 || sp.h > 60) return sp;
+    var cw = sp.w, ch = sp.h, vil = st0.type === "village", dim = GROW[id] || GROW[hub ? (vil ? "hubv" : "hub") : st0.type] || GROW.town, NW = dim[0], NH = dim[1];
+    var rr = arng(nhash("grow" + id)), occ = new Uint8Array(NW * NH), PT = [], x, y, i;
+    function mark(x0, y0, w, h, v) { for (var yy = Math.max(0, y0); yy < Math.min(NH, y0 + h); yy++) for (var xx = Math.max(0, x0); xx < Math.min(NW, x0 + w); xx++) occ[yy * NW + xx] = v; }
+    function free(x0, y0, w, h) { if (x0 < 2 || y0 < 2 || x0 + w > NW - 2 || y0 + h > NH - 2) return false; for (var yy = y0; yy < y0 + h; yy++) for (var xx = x0; xx < x0 + w; xx++) if (occ[yy * NW + xx]) return false; return true; }
+    function path(a, b, c, d) { PT.push([a, b, c, d]); if (b === d) mark(Math.min(a, c), b, Math.abs(c - a) + 1, 2, 2); else mark(a, Math.min(b, d), 2, Math.abs(d - b) + 1, 2); }
+    mark(0, 0, cw, ch, 1);
+    // avenues: the old town's own streets carry on to the new gates; one more each way through the new quarters
+    var hz = {}, vt = {};
+    (sp.paths || []).forEach(function (p) { if (p[1] === p[3] && Math.max(p[0], p[2]) >= cw - 3) hz[p[1]] = 1; else if (p[0] === p[2] && Math.max(p[1], p[3]) >= ch - 5) vt[p[0]] = Math.max(p[1], p[3]); });
+    if (!Object.keys(hz).length) hz[Math.min(ch - 3, sp.spawn[1])] = 1; if (!Object.keys(vt).length) vt[Math.min(cw - 3, sp.spawn[0])] = ch - 3;
+    Object.keys(hz).slice(0, 2).forEach(function (k) { path(cw - 2, +k, NW - 1, +k); }); Object.keys(vt).slice(0, 2).forEach(function (k) { path(+k, Math.min(vt[k], ch - 1), +k, NH - 1); });
+    var midH = +Object.keys(hz)[0], midV = +Object.keys(vt)[0], VX = [], HY = [], nv = NW > 130 ? 2 : 1, nh = NH > 110 ? 2 : 1;
+    for (i = 1; i <= nv; i++) VX.push(cw + Math.round((NW - cw) * i / (nv + 1) + (rr() - 0.5) * 12)); for (i = 1; i <= nh; i++) HY.push(ch + Math.round((NH - ch) * i / (nh + 1) + (rr() - 0.5) * 10));
+    VX.forEach(function (v) { path(v, vil ? 3 : 0, v, NH - (vil ? 4 : 1)); }); HY.forEach(function (v) { path(vil ? 3 : 0, v, NW - (vil ? 4 : 1), v); });
+    if (!vil) { path(NW - 5, 3, NW - 5, NH - 5); path(3, NH - 5, NW - 5, NH - 5); path(cw + 1, 3, NW - 5, 3); path(3, ch + 1, 3, NH - 5); }
+    // squares, on the street rows
+    var sq = [], nq = vil ? 1 : id === "emberfall" ? 6 : hub ? 5 : 3, tr = 0;
+    while (sq.length < nq && tr++ < 300) { var qw = vil ? 8 : 10 + Math.floor(rr() * 5), qh = vil ? 7 : 8 + Math.floor(rr() * 3), qx = 6 + Math.floor(rr() * (NW - qw - 12)), qy = 6 + Math.floor(rr() * (NH - qh - 12)); if (!free(qx - 1, qy - 1, qw + 2, qh + 2) || sq.some(function (z) { return Math.hypot(z[0] - qx, z[1] - qy) < 26; })) continue; sq.push([qx, qy, qw, qh]); mark(qx, qy, qw, qh, 3); }
+    // each quarter between the avenues has its own streets, started at its own height and stepped sideways, so the town never
+    // reads as one ruled grid
+    var bands = [], b, xs, nHall = 0, H2 = sp.houses.slice(), nCore = sp.houses.length, hkx = {}, gard = [], ed = vil ? 3 : 5;
+    var X9 = [ed].concat([midV], VX, [NW - ed]).sort(function (u, v) { return u - v; }), Y9 = [ed].concat([midH], HY, [NH - ed]).sort(function (u, v) { return u - v; }), qi, qj;
+    var QT = []; for (qj = 0; qj < Y9.length - 1; qj++) for (qi = 0; qi < X9.length - 1; qi++) QT.push([X9[qi] + (qi ? 2 : 0), X9[qi + 1] - 1, Y9[qj] + (qj ? 2 : 0), Y9[qj + 1] - 1]);
+    QT.slice().forEach(function (z) { if (z[2] < ch && z[1] > cw + 6 && z[0] < cw && z[3] > ch + 8) QT.push([z[0], cw + 1, ch + 2, z[3]]); });
+    for (qi = 0; qi < QT.length; qi++) {
+      var qx0 = QT[qi][0], qx1 = QT[qi][1], qy0 = QT[qi][2], qy1 = QT[qi][3], room = qy1 - qy0 + 1, nB = 0, slack;
+      if (qy1 < ch + 2 && qx1 < cw) continue; if (qy0 < ch) { if (qx1 > cw + 6) qx0 = Math.max(qx0, cw + 3); else { qy0 = ch + 2; room = qy1 - qy0 + 1; } } if (qx1 - qx0 < 5 || room < 5) continue;
+      nB = Math.max(1, Math.floor((room + 2) / 7.4)); slack = Math.max(0, room - (nB * 7 - 2)); y = qy0 - 1 + Math.floor(rr() * (Math.min(3, slack) + 1)); slack -= y - qy0 + 1;
+      for (b = 0; b < nB; b++) { var last = b === nB - 1; bands.push([y, qx0, qx1, last]); if (!last) { path(qx0, y + 6, qx1, y + 6); for (x = qx0 + 7 + Math.floor(rr() * 12); x < qx1 - 7; x += 17 + Math.floor(rr() * 13)) if (free(x - 1, y + 1, 4, 4)) path(x, Math.max(0, y - 1), x, y + 6); } y += 7; if (slack > 0 && rr() < 0.4) { y++; slack--; } }
+    }
+    sq.forEach(function (z) { mark(z[0], z[1], z[2], z[3], 3); });
+    // houses face the street to their south; a few plots stay open as gardens
+    for (b = 0; b < bands.length; b++) {
+      y = bands[b][0]; x = bands[b][1];
+      while (x < bands[b][2] - 3) {
+        var w = 4 + Math.floor(rr() * 3), d = rr() < 0.6 ? 5 : 4, big = !vil && nHall < (hub ? 3 : 1) && rr() < 0.03; if (big) { w = 10; d = 5; }
+        if (vil) { var ex = (x + w / 2 - NW * 0.45) / (NW * 0.52), ey = (y + 3 - NH * 0.45) / (NH * 0.52); if (ex * ex + ey * ey > 1 || rr() < 0.16) { gard.push([x, y + 1, 4, 5]); x += 4; continue; } }
+        else if (rr() < 0.035) { gard.push([x, y + 1, 4, 5]); x += 4; continue; }
+        if (x + w - 1 > bands[b][2]) w = Math.max(4, bands[b][2] - x + 1); var hy = y + 6 - d; if (!free(x, hy, w, d)) { x++; continue; }
+        if (big) { hkx[H2.length] = "hall"; nHall++; } H2.push([x, hy, w, d]); mark(x, hy, w, d, 4); x += w + (rr() < 0.4 ? 1 : 0);
+      }
+    }
+    // ways out move to the new edge
+    (sp.exits || []).forEach(function (e) { if (e.x + e.w >= cw) e.x = NW - e.w; if (e.y + e.h >= ch) e.y = NH - e.h; });
+    var pre0 = sp.pre, exs = sp.exits || [];
+    sp.pre = function (g, keep, r) {
+      if (pre0) pre0(g, keep, r); var x, y, q = arng(nhash("yard" + id));
+      sq.forEach(function (z) { for (y = z[1]; y < z[1] + z[3]; y++) for (x = z[0]; x < z[0] + z[2]; x++) g[y][x] = 9; });
+      gard.forEach(function (z) { for (y = z[1]; y < z[1] + z[3]; y++) for (x = z[0]; x < z[0] + z[2]; x++) if (g[y] && g[y][x] === 0) { var v = q(); g[y][x] = v < 0.16 ? 2 : v < 0.45 ? 8 : 0; } });
+      for (y = 1; y < NH - 1; y++) for (x = 1; x < NW - 1; x++) if ((x >= cw || y >= ch) && g[y][x] === 0) { var v2 = q(), rim = vil && (x < 4 || y < 4 || x > NW - 6 || y > NH - 6); if (v2 < (rim ? 0.22 : 0.02) && g[y - 1][x] !== 6) g[y][x] = 2; else if (v2 > 0.965) g[y][x] = 8; }
+      if (!vil) for (y = 0; y < NH; y++) for (x = 0; x < NW; x++) { if (x && y && x < NW - 1 && y < NH - 1) continue; if (g[y][x] === 1 || g[y][x] === 9) continue; if (exs.some(function (e) { return x >= e.x - 1 && x <= e.x + e.w && y >= e.y - 1 && y <= e.y + e.h; })) continue; g[y][x] = 5; }
+    };
+    sp.w = NW; sp.h = NH; sp.paths = (sp.paths || []).concat(PT); sp.houses = H2; sp.coreN = nCore; sp.coreW = cw; sp.coreH = ch; sp.squares = sq; sp.hkx = hkx; sp._gw = 1;
+    // people: the smith and the sellers keep their places; everyone else gets room to breathe, out along the streets
+    var spots = []; for (y = 2; y < Math.min(NH - 2, ch + 34); y++) for (x = 2; x < Math.min(NW - 2, cw + 40); x++) {
+      var core = x < cw && y < ch, onP = false; if (core) onP = (sp.paths || []).some(function (p) { return p[1] === p[3] ? (y === p[1] || y === p[1] + 1) && x >= Math.min(p[0], p[2]) && x <= Math.max(p[0], p[2]) : (x === p[0] || x === p[0] + 1) && y >= Math.min(p[1], p[3]) && y <= Math.max(p[1], p[3]); }) || (sp.plaza && x >= sp.plaza[0] && y >= sp.plaza[1] && x < sp.plaza[0] + sp.plaza[2] && y < sp.plaza[1] + sp.plaza[3]); else onP = occ[y * NW + x] === 2 || occ[y * NW + x] === 3;
+      if (!onP || Math.hypot(x - sp.spawn[0], y - sp.spawn[1]) < 3) continue;
+      if ((sp.exits || []).some(function (e) { return x >= e.x - 4 && x <= e.x + e.w + 3 && y >= e.y - 4 && y <= e.y + e.h + 3; }) || sp.houses.some(function (h) { return y === h[1] + h[3] && Math.abs(x - h[0] - (h[2] >> 1)) < 2; })) continue; spots.push([x, y]); }
+    var kept = [], ppl = (sp.npcs || []).filter(ovPerson); (sp.npcs || []).forEach(function (n) { if (!ovPerson(n)) kept.push([n.x, n.y]); });
+    ppl.sort(function (a, c) { return (ovTrade(c) ? 1 : 0) - (ovTrade(a) ? 1 : 0); }).forEach(function (n) {
+      if (ovTrade(n) || !kept.some(function (k) { return Math.hypot(k[0] - n.x, k[1] - n.y) < 4; })) { kept.push([n.x, n.y]); return; }
+      var best = null, bd = 1e9; spots.forEach(function (c) { var d = Math.hypot(c[0] - n.x, c[1] - n.y); if (d < bd && !kept.some(function (k) { return Math.abs(k[0] - c[0]) < 5 && Math.hypot(k[0] - c[0], k[1] - c[1]) < 5; })) { bd = d; best = c; } });
+      if (best) { n.x = best[0]; n.y = best[1]; } kept.push([n.x, n.y]);
+    });
+    return sp;
+  }
+  window.__ovGrow = ovGrow;
+  // the flat picture under a full-size town (only seen on a device with no 3D): plain tiles, painted fast
+  function ovPlainPaint(m, g, W, H, th, sp) {
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { var t = g[y][x]; m.fillStyle = t === 1 ? th.path : t === 9 ? th.plaza : t === 3 ? th.water : t === 2 ? th.tree : t === 5 || t === 4 || t === 6 ? "#5a4a3c" : th.g[(x * 7 + y * 3) % 2]; m.fillRect(x * ATS, y * ATS, ATS + 1, ATS + 1); }
+    (sp.houses || []).forEach(function (h) { m.fillStyle = th.roof || "#7a4a34"; m.fillRect(h[0] * ATS, h[1] * ATS, h[2] * ATS, h[3] * ATS - 10); m.fillStyle = "rgba(0,0,0,.25)"; m.fillRect(h[0] * ATS, h[1] * ATS + h[3] * 4, h[2] * ATS, 3); });
+  }
   function buildArea0(id, sx, sy) {
-    var sp = getSpec(id), W = sp.w, H = sp.h, r = arng(sp.seed), g = [], x, y, i, BIG = W * H > 250000;
+    var sp = ovGrow(id, getSpec(id)), W = sp.w, H = sp.h, r = arng(sp.seed), g = [], x, y, i, BIG = W * H > 250000;
     for (y = 0; y < H; y++) { if (BIG) { g.push(new Uint8Array(W)); continue; } g.push([]); for (x = 0; x < W; x++) g[y].push(0); }
     var keep = {};
     function setT(x0, y0, t) { if (x0 >= 0 && y0 >= 0 && x0 < W && y0 < H) g[y0][x0] = t; }
@@ -4665,8 +4748,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     while (n < ((ATH[sp.th].cave || sp.over) ? 0 : 40) && tries++ < 2000) { x = Math.floor(r() * W); y = Math.floor(r() * H); if (g[y][x] === 0) { g[y][x] = 8; n++; } }
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) if ((x === 0 || y === 0 || x === W - 1 || y === H - 1) && (g[y][x] === 0 || g[y][x] === 8)) g[y][x] = 2;
     // map canvas
-    var th = d2Theme(ATH[sp.th], sp.th), mc = document.createElement("canvas"); var MSc = BIG ? 1 / 64 : ovMs(W, H); mc.width = Math.max(2, Math.round(W * ATS * MSc)); mc.height = Math.max(2, Math.round(H * ATS * MSc)); mc._ms = MSc; var m = mc.getContext("2d"); m.scale(MSc, MSc);
-    if (!BIG) {
+    var th = d2Theme(ATH[sp.th], sp.th), mc = document.createElement("canvas"); var MSc = BIG ? 1 / 64 : sp._gw ? 0.25 : ovMs(W, H); mc.width = Math.max(2, Math.round(W * ATS * MSc)); mc.height = Math.max(2, Math.round(H * ATS * MSc)); mc._ms = MSc; var m = mc.getContext("2d"); m.scale(MSc, MSc);
+    if (sp._gw) ovPlainPaint(m, g, W, H, th, sp); else if (!BIG) {
     function hs(a, b) { var q = Math.sin(a * 127.1 + b * 311.7 + sp.seed) * 43758.5453; return q - Math.floor(q); }
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       var t = g[y][x], px = x * ATS, py = y * ATS, v = hs(x, y);
@@ -5536,8 +5619,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       var ts = null; try { ts = getSpec(aid); } catch (e) {}
       // a settlement whose walk-in is a story place (Millbrook's road, Redbank's Hollow, Ironwatch's yard...): build the town itself
       // into the land, and put the story place's gate just outside it
-      var story = null; if (ts && (!ts.safe || ts.w > 80 || ts.h > 80) && !ts.over) { story = aid; aid = "g:" + q.id; try { ts = getSpec(aid); } catch (e) { ts = null; } }
-      if (!ts || !ts.safe || ts.over || !ts.w || ts.w > 80 || ts.h > 80) return;
+      var story = null; if (ts && !ts._gw && (!ts.safe || ts.w > 80 || ts.h > 80) && !ts.over) { story = aid; aid = "g:" + q.id; try { ts = getSpec(aid); } catch (e) { ts = null; } }
+      if (ts && ts.safe && !ts.over) ts = ovGrow(aid, ts);
+      if (!ts || !ts.safe || ts.over || !ts.w || ts.w > 190 || ts.h > 190) return;
       var ox = Math.max(4, Math.min(N - ts.w - 4, q.cx - (ts.w >> 1))), oy = Math.max(4, Math.min(N - ts.h - 4, q.cy - (ts.h >> 1)));
       q.stamp = { aid: aid, ts: ts, ox: ox, oy: oy, story: story }; sp.stamps.push(q.stamp);
       if (story) { var stx = ox + (ts.w >> 1), sty = Math.max(3, oy - 5); sp.exits.push({ x: stx, y: sty, w: 2, h: 1, rx: stx, ry: sty + 2, to: story, story: 1 }); }
@@ -5561,7 +5645,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       } catch (e) {}
       var walled = q.s.type !== "village", shut = walled && (hostileSite(q.s) || wanted(q.s.owner) >= 50);
       if (walled) {
-        var wl = { sid: q.id, q: q, x0: ox - 2, y0: oy - 2, x1: ox + ts.w + 1, y1: oy + ts.h + 1, shut: shut, gates: [] }; (sp.walls = sp.walls || []).push(wl); q.wall = wl;
+        var gw = ts._gw ? 0 : 1, wl = { sid: q.id, q: q, x0: ox - 2 * gw, y0: oy - 2 * gw, x1: ox + ts.w - 1 + 2 * gw, y1: oy + ts.h - 1 + 2 * gw, shut: shut, gates: [] }; (sp.walls = sp.walls || []).push(wl); q.wall = wl;
         if (shut) {
           // inside: three things worth spoiling before a siege, near the gate, the granary and the barracks
           var hs0 = (ts.houses || []).filter(function (h) { return h && h[2] > 0; }), spots = [];
@@ -5575,6 +5659,17 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       }
       sp.tnames.push({ x: q.cx, y: oy - 3, name: q.s.name, sub: (q.s.type === "village" ? "village" : q.s.type) + (FAC[q.s.owner] ? " · " + FAC[q.s.owner].name : "") + (shut ? " · gates shut to you" : ""), sid: q.id });
     });
+    // caves, camps, wayfarers and caches that a bigger town would swallow step outside its walls
+    (function () {
+      var o9 = cellOrg(curCell()), T9 = sp.stamps.filter(function (z) { return z.ts._gw; }); if (!T9.length) return;
+      function inT(x, y, m) { for (var i = 0; i < T9.length; i++) { var z = T9[i]; if (x > z.ox - m && y > z.oy - m && x < z.ox + z.ts.w + m && y < z.oy + z.ts.h + m) return z; } return null; }
+      function out(o, m) {
+        if (!o || typeof o.x !== "number") return; var z = inT(o.x, o.y, m); if (!z) return; var cx = z.ox + z.ts.w / 2, cy = z.oy + z.ts.h / 2, a0 = Math.atan2(o.y - cy, o.x - cx), k;
+        for (k = 0; k < 40; k++) { var a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.17, c = Math.cos(a), s2 = Math.sin(a), R = Math.min((z.ts.w / 2 + m + 2) / Math.max(0.01, Math.abs(c)), (z.ts.h / 2 + m + 2) / Math.max(0.01, Math.abs(s2))), nx = Math.round(cx + c * R), ny = Math.round(cy + s2 * R);
+          if (nx < 10 || ny < 10 || nx > N - 11 || ny > N - 11 || inT(nx, ny, m)) continue; var e = elevAtW(nx * OT + 8 + o9[0], ny * OT + 8 + o9[1]); if (e < 0.36 || e > 0.66) continue; o.x = nx; o.y = ny; return; }
+      }
+      P.camps.forEach(function (o) { out(o, o.big ? 26 : 16); }); P.caves.forEach(function (o) { out(o, 14); }); P.chests.forEach(function (o) { out(o, 8); }); P.wf.forEach(function (o) { out(o, 9); }); P.qc.forEach(function (o) { out(o, 14); }); (P.rt || []).forEach(function (z) { out(z.g, 9); out(z.a, 14); });
+    })();
     // camps you made (survival): a tent and a fire you can come back to
     try { var mcl = (S.mycamps || {})[curCell()] || []; mcl.forEach(function (m, i) { if (OVK > 1) sp.npcs.push(ovCampNpc(curCell(), i, m)); }); } catch (e) {}
     // the Realm Bridge and the Shadowdeep tunnel of this shard stand on the ground too
@@ -5671,7 +5766,8 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         var e2 = edges[kk];
         [[SP[e2[0]], SP[e2[1]]], [SP[e2[1]], SP[e2[0]]]].forEach(function (ab) {
           var A3 = ab[0], B3 = ab[1], L3 = Math.hypot(B3.cx - A3.cx, B3.cy - A3.cy); if (L3 < 30) return;
-          var k3 = Math.min(0.4, 24 / L3), sx = Math.round(A3.cx + (B3.cx - A3.cx) * k3) + 3, sy = Math.round(A3.cy + (B3.cy - A3.cy) * k3);
+          var A9 = A3.stamp && A3.stamp.ts._gw ? A3.stamp : null; if (A9) { var ux9 = (B3.cx - A3.cx) / L3, uy9 = (B3.cy - A3.cy) / L3, tx9 = ux9 > 0 ? (A9.ox + A9.ts.w + 7 - A3.cx) / ux9 : ux9 < 0 ? (A9.ox - 8 - A3.cx) / ux9 : 1e9, ty9 = uy9 > 0 ? (A9.oy + A9.ts.h + 7 - A3.cy) / uy9 : uy9 < 0 ? (A9.oy - 8 - A3.cy) / uy9 : 1e9; A9 = Math.min(tx9, ty9); }
+          var k3 = Math.min(0.6, (A9 || 24) / L3), sx = Math.round(A3.cx + (B3.cx - A3.cx) * k3) + 3, sy = Math.round(A3.cy + (B3.cy - A3.cy) * k3);
           var m3 = Math.round(L3 * 1.35 * 1.6 / 10) * 10; // metres, as you'd walk it: the road wanders
           sp.signs.push({ x: sx, y: sy, to: B3.s.name, from: A3.s.name, ang: Math.atan2(B3.cx - A3.cx, B3.cy - A3.cy), dist: m3 >= 1000 ? (m3 / 1000).toFixed(1) + " km" : m3 + " m" });
         });
@@ -5697,6 +5793,13 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
               if (gate) { w.gates.push([gx2, gy2]); g[gy2][gx2] = w.shut ? 6 : 1; var mx2 = gx2 === w.x0 ? -1 : gx2 === w.x1 ? 1 : 0, my2 = gy2 === w.y0 ? -1 : gy2 === w.y1 ? 1 : 0; if (!w.shut) for (var st2 = 1; st2 <= 2; st2++) { var ax = gx2 - mx2 * st2, ay = gy2 - my2 * st2; if (g[ay] && g[ay][ax] === 0) g[ay][ax] = 1; } }
               else g[gy2][gx2] = 5;
             }
+          }
+          // a road round the outside, so every road that reaches a big town also reaches its gates
+          if (ts._gw) {
+            var RX0 = tq.ox - 5, RY0 = tq.oy - 5, RX1 = tq.ox + ts.w + 3, RY1 = tq.oy + ts.h + 3;
+            for (X = RX0; X <= RX1 + 1; X++) { put(X, RY0, 1); put(X, RY0 + 1, 1); put(X, RY1, 1); put(X, RY1 + 1, 1); } for (Y = RY0; Y <= RY1 + 1; Y++) { put(RX0, Y, 1); put(RX0 + 1, Y, 1); put(RX1, Y, 1); put(RX1 + 1, Y, 1); }
+            for (X = 0; X < ts.w; X++) { if (g[tq.oy][tq.ox + X] === 1) for (Y = 1; Y <= 4; Y++) put(tq.ox + X, tq.oy - Y, 1); if (g[tq.oy + ts.h - 1][tq.ox + X] === 1) for (Y = 0; Y <= 3; Y++) put(tq.ox + X, tq.oy + ts.h + Y, 1); }
+            for (Y = 0; Y < ts.h; Y++) { if (g[tq.oy + Y][tq.ox] === 1) for (X = 1; X <= 4; X++) put(tq.ox - X, tq.oy + Y, 1); if (g[tq.oy + Y][tq.ox + ts.w - 1] === 1) for (X = 0; X <= 3; X++) put(tq.ox + ts.w + X, tq.oy + Y, 1); }
           }
           return;
         }
@@ -5732,7 +5835,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       // the towns' own trees and flower beds, exactly where they grow when you enter one from the map (14 Nov)
       if (OVK > 1) SP.forEach(function (q) {
         var tq = q.stamp, TGg = tq && (OVW.tg || {})[tq.aid]; if (!TGg) return;
-        for (var Y = 0; Y < tq.ts.h; Y++) for (var X = 0; X < tq.ts.w; X++) { var tt = TGg[Y] && TGg[Y][X], gy = tq.oy + Y, gx = tq.ox + X; if ((tt === 2 || tt === 8) && g[gy] && (g[gy][gx] === 0 || g[gy][gx] === 10)) g[gy][gx] = tt; }
+        for (var Y = 0; Y < tq.ts.h; Y++) for (var X = 0; X < tq.ts.w; X++) { var tt = TGg[Y] && TGg[Y][X], gy = tq.oy + Y, gx = tq.ox + X; if ((tt === 2 || tt === 8 || (tq.ts._gw && tt === 9)) && g[gy] && (g[gy][gx] === 0 || g[gy][gx] === 10)) g[gy][gx] = tt; }
       });
       var OPN = SP.filter(function (q) { return !(q.wall && q.wall.shut); }); if (!OPN.length) OPN = SP;
       var pts = []; OPN.forEach(function (q) { pts.push([q.cx, q.cy + 2]); }); P.caves.forEach(function (cv) { pts.push([cv.x, cv.y + 2]); }); (sp.qsites || []).forEach(function (z) { pts.push([z.x, z.y + 2]); }); (sp.portals || []).forEach(function (z) { pts.push([z.x, z.y + 2]); });
@@ -9483,8 +9586,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       ["farm", "mill", "granary", "tavern", "smithy", "barracks", "market", "yard", "beacon"].forEach(function (k) { if (st.has && st.has[k]) ks.push(k); });
       if (st.type !== "village") ["market", "tavern", "smithy", "barracks"].forEach(function (k) { if (ks.indexOf(k) < 0) ks.push(k); });
     } else ks = ["tavern", "smithy", "market", "granary"];
-    var idx = []; for (i = 0; i < n; i++) idx.push(i); idx.sort(function (a, b) { return hs[b][2] * hs[b][3] - hs[a][2] * hs[a][3]; });
-    var out = []; idx.forEach(function (hi, j) { out[hi] = ks[j] || "home"; }); return out;
+    var idx = [], nc = sp.coreN || n; for (i = 0; i < nc; i++) idx.push(i); idx.sort(function (a, b) { return hs[b][2] * hs[b][3] - hs[a][2] * hs[a][3]; });
+    var out = []; for (i = 0; i < n; i++) out[i] = (sp.hkx && sp.hkx[i]) || "home"; idx.forEach(function (hi, j) { out[hi] = ks[j] || "home"; });
+    // the smithy is the house by the smith, the market the one by the seller, in every town
+    [["smithy", "smith"], ["market", "seller"]].forEach(function (z) { var a = out.indexOf(z[0]), p = (sp.npcs || []).filter(function (q) { return ovPerson(q) && ovTrade(q) === z[1]; })[0], b = -1, bd = 1e9; if (a < 0 || !p) return; idx.forEach(function (hi) { if (z[0] === "market" && out[hi] === "smithy") return; var h = hs[hi], d = Math.hypot(h[0] + h[2] / 2 - p.x, h[1] + h[3] - p.y); if (d < bd) { bd = d; b = hi; } }); if (b >= 0 && b !== a) { var t = out[b]; out[b] = z[0]; out[a] = t; } });
+    return out;
   }
   function ovTownPaint(m, sp, th) {
     if (!sp.houses || !sp.houses.length || (th && th.cave)) return;
@@ -17635,7 +17741,7 @@ setInterval(function () {
           for (j = 0; j < 4 && ok; j++) for (i = 0; i < w && ok; i++) { if (!rvSpotOK(a, tx + i, ty + j) || rvBusy(a, tx + i, ty + j, j === 3 ? 0 : 0)) ok = false; }
           if (!ok) continue;
           for (j = -1; j <= 4; j++) for (i = -1; i <= w; i++) if (!rvSpotOK(a, tx + i, ty + j)) pen += 3;
-          var sc = Math.abs(tx + w / 2 - a.W / 2) + Math.abs(ty + 2 - a.H / 2) * 0.8 + pen;
+          var sc = Math.abs(tx + w / 2 - (sp.coreW || a.W) / 2) + Math.abs(ty + 2 - (sp.coreH || a.H) / 2) * 0.8 + pen;
           if (sc < bs) { bs = sc; best = { tx: tx, ty: ty, w: w }; }
         }
       }

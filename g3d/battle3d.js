@@ -9,9 +9,9 @@
 import { K3 } from "./scene3d.js";
 import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
-import { Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
+import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
 import { buildSiege } from "./siege3d.js";
-const { THREE, REALMS, VOIDC, GROUND_TEX, GRASS_TINT, GRASS_N, CLOUD, COLD, tree, rng, vnoise, clamp, lerp, angLerp, shade, mix,
+const { THREE, REALMS, VOIDC, GROUND_TEX, GRASS_TINT, GRASS_N, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
   makeStage, makeKit, whenChars, heroLook, canonPal, kaelLook, figure, animFigure, Batch, lights, particles, followCam, moveIntent, esc } = K3;
 
 const G = 9.8;
@@ -72,6 +72,8 @@ export function battle(api, info, done) {
   return ctl;
 }
 
+// the field is lit from the side and a little behind the enemy, so both lines stand out from the ground and throw long shadows
+const BSUN = [38, 27, -14];
 function buildBattle(st, api, info, done) {
   setBiome(info.realm);
   const isVoid = info.kind === "void" || info.kind === "rift";
@@ -79,7 +81,7 @@ function buildBattle(st, api, info, done) {
   const white = kit.mat(0xffffff), art = kit.art;
   const fogC = isVoid ? mix(P.fog, 0x2a2040, 0.6) : new THREE.Color(P.fog);
   scene.fog = new THREE.FogExp2(fogC, isVoid ? 0.018 : 0.011);
-  const L = lights(st, P, new THREE.Vector3(0, 0, 0), 32, { dim: isVoid, cold: isVoid || COLD[info.realm] });
+  const L = lights(st, P, new THREE.Vector3(0, 0, 0), 32, { dim: isVoid, cold: isVoid || COLD[info.realm], sun: BSUN });
   const sky = paintedSky(isVoid ? mix(P.sky, 0x1a1030, 0.6) : P.sky, mix(fogC, 0xffffff, 0.1), L.sun.position.clone(), L.sun.color, Math.max(info.voidNear, isVoid ? 1 : 0), VOIDC, isVoid ? 0.8 : CLOUD[info.realm]); scene.add(sky);
   // the Realm's painted horizon behind the field (not in the Void), and its colour grade on High
   const band = isVoid ? null : horizonBand(info.realm, fogC, (x) => st.track(x), { amt: 0.42 }); if (band) scene.add(band);
@@ -121,12 +123,14 @@ function buildBattle(st, api, info, done) {
     else modelProp(B, srand() < 0.5 ? "flowers" : "grass", kit.mm.sway, x, y, z, 0.35 + srand() * 0.25, srand() * 6, srand() < 0.5 ? shade(bo.tint, 0.9) : [0xffe070, 0xffffff, 0xc8a0ff][Math.floor(srand() * 3)]);
   }
   if (isVoid) for (let i = 0; i < 14; i++) { const a = rand() * Math.PI * 2, r = 16 + rand() * 40, x = Math.cos(a) * r, z = Math.sin(a) * r - 10; const m = new THREE.Mesh(kit.g.cone, kit.mat(0x6a4aa0, { emissive: VOIDC, emissiveIntensity: 0.8, roughness: 0.3 })); const s = 0.6 + rand() * 1.4; m.scale.set(s, s * 3, s); m.position.set(x, H0(x, z) + s * 1.2, z); m.rotation.set(rand() - 0.5, 0, rand() - 0.5); m.castShadow = true; scene.add(m); }
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = 175 + rand() * 30; B.add("cone", white, Math.cos(a) * r, 16, Math.sin(a) * r, 70 + rand() * 50, 40 + rand() * 40, 70 + rand() * 50, rand(), shade(P.ground, 0.5), { noShadow: true }); }
+  for (let i = 0; i < 16 * 5; i++) rand(); // (the old cones took these draws; the battle plays out the same)
+  const range = mountains((x) => st.track(x), info.realm, isVoid ? Object.assign({}, P, { stone: 0x2a2438 }) : P, fogC, L.sun.position, hashStr(info.realm || "x") % 97); scene.add(range);
   B.build(scene); M.build(scene, (g) => st.track(g));
   { const tint = isVoid ? [0x3a3048, 0x5a4a6a] : GRASS_TINT[info.realm] || [0x6a8a3a, 0x9aa84a];
-    const n = Math.round((st.gfx === "low" ? 0 : st.coarse ? 1800 : 4000) * (isVoid ? 0.5 : GRASS_N[info.realm] || 1));
+    const n = Math.round((st.gfx === "low" ? 0 : st.coarse ? 4200 : 7000) * (isVoid ? 0.5 : GRASS_N[info.realm] || 1));
     const gf = grassField((x) => st.track(x), n, () => { const x = (rand() - 0.5) * 110, z = (rand() - 0.5) * 120; if (siegeOn && z < -26) return null; return [x, H0(x, z) * (siegeOn ? 0.35 : 1), z]; }, tint[0], tint[1]);
     if (gf) { scene.add(gf); st.onGfx.push((q) => { gf.visible = q !== "low"; }); } }
+  const burst = bursts((x) => st.track(x), kit.glowTex, st.coarse ? 200 : 320), arc = bladeArc((x) => st.track(x)); scene.add(burst, arc);
   const fx = particles(st, isVoid ? "void" : P.fx, isVoid ? 240 : info.realm === "frost" ? 380 : 180, 80, 14, isVoid ? null : P.fxc); scene.add(fx);
 
   // ---------- sides and who is attacking (sieges) ----------
@@ -281,7 +285,7 @@ function buildBattle(st, api, info, done) {
 
   // ---------- sparks, dust ----------
   const sparks = []; for (let i = 0; i < 24; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.glowTex, color: 0xffd8a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; s.scale.setScalar(0.7); scene.add(s); sparks.push({ s, t: 0 }); }
-  let spi = 0; const spark = (x, y, z, col, big) => { const k = sparks[spi++ % sparks.length]; k.s.position.set(x, y, z); k.s.material.color.set(col || 0xffd8a0); k.s.visible = true; k.t = big ? 0.45 : 0.25; k.big = big; };
+  let spi = 0; const spark = (x, y, z, col, big) => { const k = sparks[spi++ % sparks.length]; k.s.position.set(x, y, z); k.s.material.color.set(col || 0xffd8a0); k.s.visible = true; k.t = big ? 0.45 : 0.25; k.big = big; if (st.gfx !== "low") burst.userData.emit(x, y, z, col, big); };
 
   // ---------- standards ----------
   const flags = [];
@@ -390,7 +394,7 @@ function buildBattle(st, api, info, done) {
   }
   function strike() {
     if (heroDown || paused || over || hero.cd > 0) return;
-    hero.cd = 0.55; hero.atk = 1; api.sfx && api.sfx("swing");
+    hero.cd = 0.55; hero.atk = 1; if (st.gfx !== "low") later(0.08, () => arc.userData.swing()); api.sfx && api.sfx("swing");
     // light auto-target: turn to the nearest foe in front within reach
     const t = nearestFoe(hero, 3.2); if (t && frontal(hero, t, 1.6)) hero.yaw = Math.atan2(t.x - hero.x, t.z - hero.z);
     later(0.16, () => {
@@ -497,6 +501,7 @@ function buildBattle(st, api, info, done) {
   st.start((dt, time) => {
     if (K2) K2.pre();
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar((k.big ? 1.2 : 0.5) + ((k.big ? 0.45 : 0.25) - k.t) * 3); k.s.material.opacity = k.t * 4; if (k.t <= 0) k.s.visible = false; }
+    burst.userData.tick(dt); arc.userData.tick(dt, hero.x, hero.y, hero.z, hero.yaw); range.userData.tick(camera.position.x, camera.position.z);
     fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
     if (paused) return;
     if (stopT > 0) { stopT -= dt; return; }
@@ -673,7 +678,7 @@ function buildBattle(st, api, info, done) {
     // camera: over the shoulder, or a slow look over the field once you are down
     if (!heroDown) followCam(camera, hero.x, hero.y, hero.z, yaw, pitch, 8 * st.distK, 0.7, dt);
     else { let cx = 0, cz = 0, n = 0; for (const u of units) if (fighting(u)) { cx += u.x; cz += u.z; n++; } if (n) { cx /= n; cz /= n; } yaw += dt * 0.15; followCam(camera, cx, H(cx, cz), cz, yaw, 0.6, 24, 0, dt); }
-    L.sun.position.set(hero.x + 30, 42, hero.z + 22); L.sun.target.position.set(hero.x, 0, hero.z);
+    L.sun.position.set(hero.x + BSUN[0], BSUN[1], hero.z + BSUN[2]); L.sun.target.position.set(hero.x, 0, hero.z);
     if (shk.t > 0) { shk.t -= dt; const k = shk.a * Math.max(0, shk.t / 0.26); shk.s = (shk.s * 16807) % 2147483647; shk.x = (shk.s / 2147483647 - 0.5) * k; shk.s = (shk.s * 16807) % 2147483647; shk.y = (shk.s / 2147483647 - 0.5) * k * 0.6; camera.position.x += shk.x; camera.position.y += shk.y; }
     if (K2 && !paused) K2.tick(dt);
   });
