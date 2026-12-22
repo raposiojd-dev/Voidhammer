@@ -875,6 +875,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   var toastTimer = null;
   function toast(t) {
+    if (menuHush()) return;
     if (AR) aToast(t);
     var el = $("toast"); el.textContent = t; el.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 3600);
@@ -2218,7 +2219,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     { t: "Your column", b: function () { return ["The top bar shows <b>Crowns</b>, <b>Grain</b> and <b>Men</b> (how many, out of how many you can lead).", "Men eat grain and need wages every day. Unfed or unpaid men walk home. A bigger column costs more to keep, so grow it only as far as you can feed it.", "Your column limit rises with levels, skills, and the towns you hold."]; } },
     { t: "Battles", b: function () { return ["Lords' armies and Void creatures roam the map. Walk into one to fight. The page tells you the odds before you commit.", "You can <b>fight</b>, <b>flee</b>, or <b>Cast</b> (see magic, below). Some fights play out on the field, where you give orders and swing a sword yourself.", "Winning earns loot, battle experience and renown. Losing costs men and grain."]; } },
     { t: "Troops and gear", b: function () { return ["Open <b>Party</b>, then the <b>Troops</b> tab. Your levy can train in three paths:", "<b>Swordsmen</b> → Men-at-arms → Champions.<br><b>Archers</b> → Crossbowmen.<br><b>Half Sparks</b> → Full Sparks.", "Each step needs battle experience, crowns and gear from your backpack. Sparks are strong, but they burn out after fights, and waking a Full Spark costs one of your memories."]; } },
-    { t: "Skills", b: function () { return ["Every level gives you a point. Spend it on the <b>Skills</b> page: the Realm Arts.", "Everyone learns the <b>Commander</b> tree: orders, shield walls, charges and morale. Then choose a Realm art as your <b>Spark</b> (the whole art) and, later, one more as a <b>Half-Spark</b> (its first two tiers).", "Every Realm art has a <b>price</b> drawn from its Realm: Temper, Numbness, Clarity, Years, Stone, Bleed, Erosion, Humanity. Push it too far and it changes you, and the marks never walk back.", "Active arts sit behind the <b>Cast</b> button in fights. Unlearning costs crowns and five days of contradiction."]; } },
+    { t: "Skills", b: function () { return ["Every level gives you a point. Spend it on the <b>Skills</b> page: the Realm Arts.", "Everyone learns the <b>Commander</b> tree: orders, shield walls, charges and morale. The other tree is the art of your own people: fire if you are Flameborne, frost if you are of Frostgrave.", "Every Realm art has a <b>price</b> drawn from its Realm: Temper, Numbness, Clarity, Years, Stone, Bleed, Erosion, Humanity. Push it too far and it changes you, and the marks never walk back.", "Active arts sit behind the <b>Cast</b> button in fights. Unlearning costs crowns and five days of contradiction."]; } },
     { t: "Realms, lords and heroes", b: function () { return ["The realms fight each other, and the Dominion and the Void feed on that. Check the <b>Realms</b> page for who holds what and who is at war.", "Lords can be asked to pledge to you, and some will, if you earn it. Heroes can be hired to fight at your side. Each has a past, and they remember how you treat them.", "You can make peace with a realm, or ask two realms to make peace with each other."]; } },
     { t: "The Dominion and the Void", b: function () { return ["Metalcrown's Dominion marches out of Iron Throne City and takes towns and castles. A realm can be pushed back to its last walls, but it never falls completely: the war is only beginning, and it will last a thousand years.", "The Void creeps in from the edge of the world. It opens <b>grey edges</b> you can close, and each one you close pushes it back.", "You can switch either off, or set how fast they move, when you start a new game."]; } }
   ];
@@ -2253,6 +2254,14 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (!titleP.length) for (var i = 0; i < 46; i++) titleP.push({ x: Math.random(), y: Math.random(), s: 0.02 + Math.random() * 0.05, c: Math.random() < 0.18 ? 1 : 0 });
     requestAnimationFrame(titleFrame);
   }
+  // the welcome screen, the character creator and the opening cards: the world behind them holds still, and nothing in it may speak
+  function menuUp() {
+    var ids = ["title", "fd-cc", "fd-intro"];
+    for (var i = 0; i < ids.length; i++) { var e = document.getElementById(ids[i]); if (e && !e.hidden && !e.classList.contains("out")) return true; }
+    return false;
+  }
+  var menuTap = -9999; document.addEventListener("pointerdown", function () { menuTap = performance.now(); }, true);
+  function menuHush() { return menuUp() && performance.now() - menuTap > 1500; } // a note that answers your own tap still shows
   function hideTitle() { titleOn = false; $("title").hidden = true; }
   function titleFrame() {
     if (!titleOn || !titleCv) return;
@@ -2606,7 +2615,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function frame(t) {
     var dt = Math.min(0.1, (t - last) / 1000 || 0); last = t;
     if (cv.clientWidth !== W || cv.clientHeight !== H) resize();
-    update(dt); if (W > 0 && H > 0) { if (!AR) { draw(t); if ((miniN++ % 5) === 0) drawMini(); } var ld = $("loading"); if (ld && !ld.hidden) ld.hidden = true; } updateHud();
+    if (!menuUp()) update(dt); if (W > 0 && H > 0) { if (!AR) { draw(t); if ((miniN++ % 5) === 0) drawMini(); } var ld = $("loading"); if (ld && !ld.hidden) ld.hidden = true; } updateHud();
     requestAnimationFrame(frame);
   }
 
@@ -4854,7 +4863,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (e) { if (how === "killed") { e.dead = true; AR.fx.push({ x: e.x, y: e.y, t: 0.4 }); } else e.gone = true; }
     addXp(how === "spared" ? 25 : 15); checkClear();
   }
-  function aToast(m, col) { var el = $("atoast"); if (!el) return; el.textContent = m; el.style.color = col || ""; el.style.borderColor = col || ""; el.hidden = false; aToastT = 3; }
+  function aToast(m, col) { var el = $("atoast"); if (!el || menuHush()) return; el.textContent = m; el.style.color = col || ""; el.style.borderColor = col || ""; el.hidden = false; aToastT = 3; }
 
   // ---- build ----
   // ================= Towns at full size (John, 23 Dec): "make the towns massive" =================
@@ -5295,7 +5304,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function areaFrame(t) {
     if (!AR) { aRun = false; return; } var dt = Math.min(0.05, (t - aLast) / 1000 || 0); aLast = t;
-    aUpdate(dt); if (!AR) { aRun = false; return; } aDraw(); aUpdateHud(); requestAnimationFrame(areaFrame);
+    if (!menuUp()) aUpdate(dt); if (!AR) { aRun = false; return; } aDraw(); aUpdateHud(); requestAnimationFrame(areaFrame);
   }
 
   // ---- quest log ----
@@ -6532,7 +6541,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   };
   setInterval(function () {
     try {
-      if (!S) return;
+      if (!S || menuUp()) return; // the road waits until you press Continue
       if (OVW.walkOn && !B && !AR && !sheet && !S.ended) { OVW.walkOn = 0; startOverland(); }
       else if (OVW.walkOn && S.day > OVW.walkOn) OVW.walkOn = 0;
       if (OVW.resume && !B && !AR && !sheet && !S.ended) {
@@ -6963,7 +6972,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   };
   window.__ovPartyUse = function (key) { if (!ovLive() || !key) return; ovSyncPos(); dlgOpen(key); };
   // a once-a-day pass: new caravans, bounties cooling
-  setInterval(function () { try { if (!S || S.tickDay === OVW.lastDay) return; OVW.lastDay = S.tickDay; ovCaravanDaily(); ovWantedDaily(); S.sites.forEach(function (q) { if (q.sab && q.sab.until <= S.day) { if (q.sab.wall0) q.wall = q.sab.wall0; delete q.sab; } }); } catch (e) {} }, 500);
+  setInterval(function () { try { if (!S || S.tickDay === OVW.lastDay || menuUp()) return; OVW.lastDay = S.tickDay; ovCaravanDaily(); ovWantedDaily(); S.sites.forEach(function (q) { if (q.sab && q.sab.until <= S.day) { if (q.sab.wall0) q.wall = q.sab.wall0; delete q.sab; } }); } catch (e) {} }, 500);
   // audit: build each Realm's open world off-screen and check every settlement on it can be walked into
   function ovAudit(cell, all) {
     var sv = [S.px, S.py], svc = OVW.cell, out = [], cs = S.sites.filter(function (s) { return cellAt(s.x, s.y) === cell; });
@@ -13148,7 +13157,7 @@ var LGSTRANGER = {
 (function () {
   setInterval(function () {
     try {
-      if (!S || !S.sites || sheet || B || AR) return; if (typeof mode !== "undefined" && mode !== "map") return;
+      if (!S || !S.sites || sheet || B || AR || menuUp()) return; if (typeof mode !== "undefined" && mode !== "map") return;
       var h = hkS(); if (h.gift || h.kills < 3 || (h.giftT !== undefined && S.day - h.giftT < 10)) return;
       h.giftT = S.day; HKEV = { ev: LGSTRANGER, res: null }; openSheet("hkev");
     } catch (e) {}
@@ -17293,7 +17302,7 @@ var VLORDS = [
   var lastD = -1;
   setInterval(function () {
     try {
-      if (!S || !S.sites || S.day === lastD) return; lastD = S.day; var V = vget();
+      if (!S || !S.sites || S.day === lastD || menuUp()) return; lastD = S.day; var V = vget();
       Object.keys(V).forEach(function (lid) {
         var v = V[lid], d = vd(lid), s = vSite(v.site), a = S.allies.filter(function (x) { return x.id === "v_" + lid; })[0];
         if (!d) return;
@@ -17321,6 +17330,7 @@ var VLORDS = [
   var GAP_DAYS = 9, GAP_SEC = 240, lastT = 0;
   function calmOk() {
     if (!S) return true;
+    if (menuUp()) return false;
     if (S.story && S.story.seen && !S.story.seen.p0) return true; // the very first card
     var d = S.popDay == null ? -99 : S.popDay;
     return (S.day - d >= GAP_DAYS) && (Date.now() - lastT >= GAP_SEC * 1000);
@@ -17328,6 +17338,7 @@ var VLORDS = [
   var osOld = openSheet;
   openSheet = function (kind, id) {
     if (kind === "hkev" && !calmOk()) return;
+    if ((kind === "story" || kind === "ending" || kind === "magic") && menuUp()) return;
     if (kind === "story" || kind === "hkev") { try { S.popDay = S.day; lastT = Date.now(); } catch (e) {} }
     return osOld(kind, id);
   };
@@ -17517,7 +17528,7 @@ crState = function () {
 };
 setInterval(function () {
   try {
-    if (!S || !S.ngp || S.ngpDone || !cp() || !cp().on) return;
+    if (!S || !S.ngp || S.ngpDone || menuUp() || !cp() || !cp().on) return;
     S.ngpDone = 1; var n = S.ngp; cp().qpts = (cp().qpts || 0) + 3 * n; S.crowns += 400 * n;
     toast("Legacy " + n + ": +" + 3 * n + " skill points, +" + 400 * n + " crowns."); log("You begin again, and the world is not the same one. Legacy " + n + ".", "e"); save();
   } catch (e) {}
@@ -18780,6 +18791,7 @@ setInterval(function () {
           toast: function (t) { try { if (AR && $("area") && !$("area").hidden) aToast(t); else toast(t); } catch (e) {} },
           log: function (t, k) { try { log(t, k); } catch (e) {} }, sfx: function (n) { try { sfx(n); } catch (e) {} },
           lvl: function () { return lvl(); },
+          realm: function () { return (S && S.opt && S.opt.people) || OPT.people || null; },
           bonusPts: function () { return ((S.camp && S.camp.qpts) || 0) + 3 * Math.min(3, (S.camp && S.camp.beat) || 0); },
           legacyIds: function () { if (!k2leg) { k2leg = new Set(); SKILLS.forEach(function (b) { b.items.forEach(function (i) { k2leg.add(i.id); }); }); } return k2leg; },
           kaelAlive: function () { return !!S && S.kael === "alive"; },
@@ -18867,7 +18879,7 @@ setInterval(function () {
         if (!AR || !k2a) return;
         if (!sheet && !AR.dlg) {
           k2a.tick(dt);
-          if (k2blades && AR.t < k2blades.end) { var b = k2blades; b.acc += dt; b.a += dt * 5; if (b.acc >= 0.6) { b.acc = 0; var tg = k2near(AR.p.x, AR.p.y, 2.6 * YA)[0]; if (tg) { dmgEn(tg, atkDmg() * b.mult, tg.x - AR.p.x, tg.y - AR.p.y, 40); k2a.C.fx.bolt(AR.p.x, AR.p.y, tg.x, tg.y, "#d6dcff", 0.15); } } if (Math.floor(b.a * 3) % 2 === 0) for (var i = 0; i < b.n; i++) { var an = b.a + i * Math.PI; k2a.C.fx.echo(AR.p.x + Math.cos(an) * 22, AR.p.y + Math.sin(an) * 22, 0.25, true); } }
+          if (k2blades && AR.t < k2blades.end) { var b = k2blades; b.acc += dt; b.a += dt * 5; if (b.acc >= 0.6) { b.acc = 0; k2near(AR.p.x, AR.p.y, 2.6 * YA).slice(0, Math.max(1, b.n >> 1)).forEach(function (tg) { dmgEn(tg, atkDmg() * b.mult, tg.x - AR.p.x, tg.y - AR.p.y, 40); k2a.C.fx.bolt(AR.p.x, AR.p.y, tg.x, tg.y, "#d6dcff", 0.15); }); } if (Math.floor(b.a * 3) % 2 === 0) for (var i = 0; i < b.n; i++) { var an = b.a + i * 2 * Math.PI / b.n; k2a.C.fx.echo(AR.p.x + Math.cos(an) * 22, AR.p.y + Math.sin(an) * 22, 0.25, true); } }
         }
         K2.hudTick(k2a.cdLeft);
       };

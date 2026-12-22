@@ -1,6 +1,6 @@
 // Voidhammer: The Shattered Realms. THE REALM ARTS (skills v2).
-// One Commander tree everyone learns (orders, formations, morale) and eight Realm arts. You carry one Spark (the full art,
-// the full price) and at most one Half-Spark (the first two tiers, a capped price). Every Realm art has a PRICE drawn from
+// One Commander tree everyone learns (orders, formations, morale) and eight Realm arts. Your people decide your art: you see and
+// learn only that one (the March-born of Hearthward carry two at half price). Every Realm art has a PRICE drawn from
 // its canon cost (World Book Part 6): a meter that fills as you cast, four stages (Toll, Debt, Arrears, Reckoning), marks
 // that never walk back, and companions who notice. Classic script (no module): defines window.VHSK2; index.html installs
 // it with an env of game hooks, battle3d.js and area3d.js call into it for abilities, VFX and the HUD.
@@ -107,8 +107,11 @@
   const STAGE_NAMES = ["Toll", "Debt", "Arrears", "Reckoning"];
 
   // ---------------------------------------------------------------- the trees ----------------------------------------------------------------
-  // tier: 1 (open), 2 (3 points in the tree), 3 (6 points, level 6), 4 = keystone (10 points, level 10, choose one of two)
-  const TIER_PTS = [0, 0, 3, 6, 10], TIER_LV = [0, 1, 1, 6, 10];
+  // tier: 1 (open), 2 (3 points in the tree), 3 (6 points, level 6), 4 = keystone (10 points, level 10, choose one of two), 5, 6, 7 = last keystone (28 points, level 22)
+  const TIER_PTS = [0, 0, 3, 6, 10, 14, 20, 28], TIER_LV = [0, 1, 1, 6, 10, 13, 17, 22];
+  const TIER_NAME = ["", "Tier I", "Tier II", "Tier III", "Keystone · choose who you become", "Tier IV", "Tier V", "Last keystone · choose what it leaves of you"];
+  // your people decide your art (premium/canon.js REALMS ids). The March-born of Hearthward are seam-sparked: half Flameborne, half Stonehold.
+  const REALM_ARTS = { ember: ["ember"], light: ["light"], shadow: ["shadow"], storm: ["storm"], frost: ["frost"], stone: ["stone"], spirit: ["veil"], metal: ["metal"], march: ["ember", "stone"] };
   const TREES = [
     { id: "cmd", name: "Commander", sub: "The Captain's Voice", col: "#e8a64a", col2: "#ffe0a0", glyph: "banner", art: null,
       fantasy: "You lead men. Orders that land, lines that hold, morale that does not break.", price: "No magic, no price. Just your voice and your nerve." },
@@ -136,7 +139,7 @@
   const N = [];
   const A = (o) => { o.kind = "a"; o.max = 3; N.push(o); };
   const P = (o) => { o.kind = "p"; o.max = o.max || 3; N.push(o); };
-  const K = (o) => { o.kind = "k"; o.max = 1; o.tier = 4; N.push(o); };
+  const K = (o) => { o.kind = "k"; o.max = 1; o.tier = o.tier || 4; N.push(o); };
   const pc = (v) => Math.round(v * 100) + "%";
   const rk = (r) => 1 + 0.25 * (Math.max(1, r) - 1); // damage per rank
 
@@ -169,7 +172,7 @@
     what: (r) => ["A 10-yard wall of fire 4 yards ahead, for " + (5 + r) + " s", "Anything inside takes " + pc(0.6 * rk(r)) + " a second and catches fire", "Enemy lines that cross it stagger"] });
   P({ id: "em_unmake", tree: "ember", tier: 3, name: "Fire Unmakes", glyph: "star", line: "Steel does little to the void-touched. Fire unmakes them.", what: (r) => ["+" + 15 * r + "% Ember damage to void-touched foes"] });
   K({ id: "em_ks_patient", tree: "ember", name: "Patient Fire", glyph: "coal", line: "Quicker to be patient. Ember costs half Temper and never pushes you past the Debt, but burns 20% cooler.", what: () => ["Ember abilities cost half Temper", "Temper can never pass 74 (no Flare, no Burn-out)", "Ember damage −20%"] });
-  K({ id: "em_ks_unbanked", tree: "ember", name: "Unbanked", glyph: "flame", line: "At the Debt or worse, Ember abilities have no cooldown. Only the price stops you.", what: () => ["While Temper is 50 or more, Ember abilities have no cooldown", "While Temper is 50 or more, you cannot Block"] });
+  K({ id: "em_ks_unbanked", tree: "ember", name: "Unbanked", glyph: "flame", line: "At the Debt or worse, your first three Ember abilities have no cooldown. Only the price stops you.", what: () => ["While Temper is 50 or more, Brand, The Refusal and Firebreak have no cooldown", "While Temper is 50 or more, you cannot Block"] });
 
   // ---- Chrona ----
   A({ id: "fr_echo", tree: "frost", tier: 1, name: "Echo Step", glyph: "echo", cd: 8, cost: 10, line: "Step forward and leave an Echo behind. They strike the Echo.",
@@ -276,6 +279,212 @@
   K({ id: "mt_ks_hand", tree: "metal", name: "Name the Hand", glyph: "sparkbolt", line: "You named your hand. Sparkbolt fires five piercing bolts. Your Strike is 15% weaker.", what: () => ["Sparkbolt fires 5 bolts that pierce", "Your Strike deals 15% less"] });
   K({ id: "mt_ks_sleep", tree: "metal", name: "Name Sleep", glyph: "reactor", line: "You named sleep. Overdrive lasts 12 s with no crash. Humanity returns at half speed.", what: () => ["Overdrive lasts 12 s and never cools", "Humanity returns at half speed out of a fight"] });
 
+
+  // ================================================================= the deeper trees =================================================================
+  // Every tree grows by eleven: a passive each in tiers I and II, an active in tier III, tiers IV and V (an active and two passives each), and a second
+  // keystone at the top. Passives here are data: `mod` (per rank) is read by the combat core AND writes its own card text, so the two cannot disagree.
+  const ART_NAME = (t) => TREE[t].name;
+  const sg = (v, w) => (v >= 0 ? "+" : "−") + pc(Math.abs(v)) + " " + w;
+  const secs = (v) => (Math.round(v * 10) / 10) + " s";
+  const MODT = {
+    dmg: (v, t) => sg(v, ART_NAME(t) + " damage"),
+    cost: (v, t) => (v >= 0 ? "Every ability costs " + pc(v) + " less " : "Every ability costs " + pc(-v) + " more ") + (TREE[t].art ? ARTS[TREE[t].art].meter : ""),
+    cd: (v, t) => (v >= 0 ? ART_NAME(t) + " cooldowns are " + pc(v) + " shorter" : ART_NAME(t) + " cooldowns are " + pc(-v) + " longer"),
+    area: (v, t) => ART_NAME(t) + " areas are " + pc(v) + " wider",
+    hold: (v, t) => ART_NAME(t) + " stuns and slows last " + pc(v) + " longer",
+    burnd: (v) => "Burning foes burn " + pc(v) + " hotter",
+    edge: (v) => "After an ability, your next Strike within 4 s hits " + pc(v) + " harder",
+    guard: (v) => "After an ability, you take " + pc(v) + " less damage for 4 s",
+    haste: (v) => "After an ability, you move " + pc(Math.abs(v)) + (v >= 0 ? " faster" : " slower") + " for 4 s",
+    ally: (v) => "In battle, each ability lifts your men: +" + pc(v) + " damage for 6 s",
+    strike: (v) => "Your Strike hits " + pc(Math.abs(v)) + (v >= 0 ? " harder" : " softer"),
+    ward: (v) => "You take " + pc(Math.abs(v)) + (v >= 0 ? " less" : " more") + " damage",
+    leech: (v) => "Each foe you fell heals " + pc(v) + " of your health",
+    kcd: (v) => "Each foe you fell takes " + secs(v) + " off every cooldown",
+    low: (v) => "+" + pc(v) + " damage to foes below a third of their health",
+    rage: (v) => "+" + pc(v) + " damage while you are below half health",
+    crowd: (v) => "+" + pc(v) + " damage for each foe within 5 yards (counts up to 5)",
+    vburn: (v) => "+" + pc(v) + " damage to burning foes",
+    vslow: (v) => "+" + pc(v) + " damage to slowed foes",
+    vstun: (v) => "+" + pc(v) + " damage to stunned foes"
+  };
+  const modText = (t, mod, r) => Object.keys(mod).map((k) => MODT[k](Math.round(mod[k] * r * 1000) / 1000, t));
+  const PM = (tree, tier, id, name, glyph, line, mod) => P({ id, tree, tier, name, glyph, line, mod, what: (r) => modText(tree, mod, r) });
+  const KM = (tree, id, name, glyph, line, mod) => K({ id, tree, tier: 7, name, glyph, line, mod, what: () => modText(tree, mod, 1) });
+  const AM = (tree, tier, id, name, glyph, cd, cost, line, what, run) => A({ id, tree, tier, name, glyph, cd, cost, line, what, run });
+  const str = (m, r) => pc(m * rk(r)) + " of a strike";
+
+  // ---- Commander ----
+  PM("cmd", 1, "cmd_first", "First In", "lance", "They follow the one who goes first.", { strike: 0.06 });
+  PM("cmd", 2, "cmd_eye", "Read the Field", "eye", "You see who is about to break before he does.", { low: 0.08 });
+  AM("cmd", 3, "cmd_here", "We Hold Here", "anchor", 32, 0, "You stop walking backwards. So does everyone behind you.",
+    (r) => ["In battle: your men take " + pc(0.2 + 0.05 * r) + " less damage and gain " + pc(0.2 + 0.05 * r) + " morale for 10 s", "On foot: you take " + pc(0.3 + 0.05 * r) + " less damage for 6 s", "You recover " + pc(0.06 + 0.03 * r) + " of your health"],
+    (k, r) => { const h = k.hp(); k.C.sfx("horn"); k.C.fx.ring(h.x, h.z, 10, k.col, 0.8); k.C.heal(0.06 + 0.03 * r); if (k.C.kind === "battle") { k.C.allyBuff("red", 0.2 + 0.05 * r, 10); k.C.morale(0.2 + 0.05 * r, 10); } else k.buff("red", 0.3 + 0.05 * r, 6); k.C.msg("We hold here!", 1.4); });
+  AM("cmd", 5, "cmd_mark", "That One", "star", 24, 0, "You point. Every head turns to look at the same man.",
+    (r) => ["The strongest foe within 20 yards is marked for " + (6 + 2 * r) + " s", "Marked foes take +20% from everything you do", "It flinches for " + secs(1 + 0.25 * r)],
+    (k, r) => { const h = k.hp(), t = k.strongest(20); k.C.sfx("horn"); if (!t) { k.C.msg("Nobody in reach.", 1); return; } k.hit(t, 0, { stun: 1 + 0.25 * r, mark: 6 + 2 * r, nocombo: 1 }); k.C.fx.bolt(h.x, h.z, k.C.x(t), k.C.z(t), k.col, 0.25); k.C.fx.target(k.C.x(t), k.C.z(t), k.col, 1.4); k.C.msg("That one!", 1); });
+  PM("cmd", 5, "cmd_vet", "Old Campaigner", "shield", "You have been hit by better.", { ward: 0.04 });
+  P({ id: "cmd_column", tree: "cmd", tier: 5, name: "The Long Column", glyph: "banner", line: "The road behind you fills up.", what: (r) => ["+" + 8 * r + " column limit"], leg: { banners: 1 } });
+  AM("cmd", 6, "cmd_break", "Break Them", "horn", 50, 0, "The order you save for the end.",
+    (r) => [str(1.6, r) + " to every foe within 9 yards, thrown back", "Enemy morale −" + pc(0.18 + 0.04 * r) + " for 8 s", "Your men hit " + pc(0.2 + 0.05 * r) + " harder for 10 s"],
+    (k, r) => { const h = k.hp(); k.C.sfx("horn"); k.nova(9, 1.6 * rk(r), { knock: 3, stun: 1, nocombo: 1 }, k.col); k.C.fx.flash(k.col, 0.35); k.C.fx.shake(0.4, 0.5); k.C.fx.light(h.x, h.z, k.col, 2); if (k.C.kind === "battle") { k.C.morale(-(0.18 + 0.04 * r), 8, "e"); k.C.allyBuff("dmg", 0.2 + 0.05 * r, 10); } k.C.msg("Break them!", 1.4); });
+  PM("cmd", 6, "cmd_loud", "A Voice That Carries", "horn", "You no longer have to say it twice.", { cd: 0.07 });
+  PM("cmd", 6, "cmd_thick", "In the Thick of It", "helms", "You do your best thinking surrounded.", { crowd: 0.03 });
+  KM("cmd", "cmd_ms_shield", "Bring Them Home", "shield", "You count them out and you count them back.", { ward: 0.15, leech: 0.03, strike: -0.1 });
+  KM("cmd", "cmd_ms_spear", "The Point of the Spear", "lance", "Somebody has to be first through the gap.", { strike: 0.3, kcd: 1, ward: -0.1 });
+
+  // ---- Embercraft ----
+  PM("ember", 1, "em_flint", "Struck Flint", "dagger", "Each fire you throw leaves the blade hot.", { edge: 0.12 });
+  PM("ember", 2, "em_ash", "Follow the Smoke", "eye", "You know where a burning man will step.", { vburn: 0.08 });
+  AM("ember", 3, "em_rush", "Burning Rush", "boot", 16, 18, "Go through them. Leave the ground alight.",
+    (r) => ["Charge 9 yards for " + str(1.3, r) + " to everything in the path", "The path burns for " + (3 + r) + " s: " + pc(0.5 * rk(r)) + " a second"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2fire"); k.C.inv(0.4); k.dash(9, { hit: 1.3 * rk(r), w: 1.6, col: k.col, opts: { tree: "ember", knock: 2, burn: 3, burnD: 0.25 } }); const e = k.hp(); k.zone({ kind: "line", x1: h.x, z1: h.z, x2: e.x, z2: e.z, w: 1.4, t: 3 + r, dps: 0.5 * rk(r), tree: "ember", burn: 2, col: k.col }); });
+  AM("ember", 5, "em_rain", "Falling Embers", "star", 26, 24, "Look up. By then it is too late to look up.",
+    (r) => ["Six embers fall within 6 yards of the foes ahead, over 2.5 s", "Each hits for " + str(0.8, r) + " in 2.5 yards and sets them burning"],
+    (k, r) => { const h = k.hp(), Y = k.Y; k.C.sfx("k2fire"); for (let i = 0; i < 6; i++) k.later(0.2 + i * 0.4, () => { const L = k.C.foes(14, 0.2, h), t = L.length ? L[Math.floor(Math.random() * Math.min(6, L.length))] : null; const x = t ? k.C.x(t) : h.x + h.fx * 7 * Y + (Math.random() - 0.5) * 8 * Y, z = t ? k.C.z(t) : h.z + h.fz * 7 * Y + (Math.random() - 0.5) * 8 * Y; k.C.fx.pillar(x, z, k.col, 0.4); k.C.fx.slam(x, z, 2.5, k.col); k.blast(x, z, 2.5, 0.8 * rk(r), { tree: "ember", burn: 3, burnD: 0.25, knock: 1 }); }); });
+  PM("ember", 5, "em_white", "White Heat", "flame", "Past red, past gold.", { burnd: 0.2 });
+  PM("ember", 5, "em_breath", "Second Breath", "heart", "The fire gives a little back.", { leech: 0.02 });
+  AM("ember", 6, "em_kiln", "Open the Kiln", "coal", 48, 34, "Everything you have been holding down, all at once.",
+    (r) => [str(3.4, r) + " to every foe within 8 yards, thrown back", "They burn for 5 s", "The ground around you burns for 4 s"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2fire"); k.C.root(0.35); k.C.inv(0.5); k.C.fx.gather(h.x, h.z, k.col, 0.35); k.later(0.35, () => { const q = k.hp(); k.nova(8, 3.4 * rk(r), { tree: "ember", knock: 5, burn: 5, burnD: 0.35, stun: 0.6 }, k.col); k.zone({ kind: "disc", x: q.x, z: q.z, r: 6, t: 4, dps: 0.4, burn: 2, tree: "ember", col: k.col }); k.C.fx.burst(q.x, q.z, k.col, 40, 3); k.C.fx.flash(k.col, 0.6); k.C.fx.shake(0.7, 0.6); k.C.fx.light(q.x, q.z, k.col, 3); }); });
+  PM("ember", 6, "em_fury", "Past Asking", "burst", "They had their chance to stop.", { rage: 0.1 });
+  PM("ember", 6, "em_wild", "Wildfire", "firewall", "It was only meant to reach the fence.", { area: 0.08 });
+  KM("ember", "em_ms_hearth", "Keep the Hearth", "coal", "A fire other people can stand beside.", { ally: 0.15, cost: 0.25, guard: 0.1, dmg: -0.1 });
+  KM("ember", "em_ms_blaze", "Let It Burn", "flame", "You stop asking what will be left.", { dmg: 0.35, burnd: 0.3, cost: -0.4 });
+
+  // ---- Chrona ----
+  PM("frost", 1, "fr_slow", "Slow Blood", "hourglass", "The cold takes its time with them.", { hold: 0.12 });
+  PM("frost", 2, "fr_read", "Cold Read", "eye", "You have already seen where the blade lands.", { edge: 0.12 });
+  AM("frost", 3, "fr_shards", "Glass Wind", "snow", 14, 16, "Every shard was always going to hit.",
+    (r) => [str(1.5, r) + " in a 9-yard cone", "Slowed by half for " + (2 + r) + " s"],
+    (k, r) => { k.C.sfx("k2frost"); k.cone(9, 0.45, 1.5 * rk(r), { tree: "frost", slow: 2 + r, slowK: 0.5, knock: 1 }, k.col); const h = k.hp(); k.C.fx.burst(h.x + h.fx * 4 * k.Y, h.z + h.fz * 4 * k.Y, k.col2, 26, 2); });
+  AM("frost", 5, "fr_ground", "Black Ice", "well", 22, 20, "Nobody runs on it. Nobody stands on it for long.",
+    (r) => ["A 6-yard sheet of ice, 6 yards ahead, for " + (5 + r) + " s", "Foes on it are slowed by 60% and take " + pc(0.4 * rk(r)) + " a second"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2frost"); k.zone({ kind: "disc", x: h.x + h.fx * 6 * k.Y, z: h.z + h.fz * 6 * k.Y, r: 6, t: 5 + r, slow: 0.6, dps: 0.4 * rk(r), tree: "frost", col: k.col }); });
+  PM("frost", 5, "fr_thin", "Thin Ice", "burst", "You know where it cracks.", { vslow: 0.08 });
+  PM("frost", 5, "fr_long", "The Long Look", "hourglass", "You began the next one a moment ago.", { cd: 0.06 });
+  AM("frost", 6, "fr_moment", "The Kept Moment", "hourglass", 50, 34, "One breath, held. They are all still inside it when you let go.",
+    (r) => ["Every foe within 12 yards is frozen for " + secs(2 + 0.4 * r), "When it ends they take " + str(2, r) + " and are slowed for 3 s", "Arrows in the air stop"],
+    (k, r) => { const h = k.hp(), T = 2 + 0.4 * r, L = k.C.foes(12, null, h); k.C.sfx("k2frost"); k.C.freezeArrows(14); L.forEach((f) => k.hit(f, 0, { stun: T, tree: "frost", nocombo: 1 })); k.C.fx.ring(h.x, h.z, 12, k.col, 1); k.C.fx.flash(k.col2, 0.5); k.later(T, () => { L.forEach((f) => { k.hit(f, 2 * rk(r), { tree: "frost", slow: 3, slowK: 0.5, nocombo: 1 }); if (k.C.alive(f)) k.C.fx.burst(k.C.x(f), k.C.z(f), k.col2, 5, 1.2); }); k.C.fx.shake(0.4, 0.4); }); });
+  PM("frost", 6, "fr_numb", "Barely Felt", "shield", "It hurts somebody. You think it might be you.", { ward: 0.04 });
+  PM("frost", 6, "fr_spare", "No Wasted Motion", "lance", "One step, one breath, one cut.", { cost: 0.08 });
+  KM("frost", "fr_ms_late", "Never Late", "hourglass", "You live a little ahead of your own feet.", { cd: 0.25, edge: 0.2, ward: -0.12 });
+  KM("frost", "fr_ms_still", "Never Moved", "snow", "Let the season go around you.", { ward: 0.18, hold: 0.3, haste: -0.1 });
+
+  // ---- Radiance ----
+  PM("light", 1, "li_edge", "Bright Edge", "dagger", "The blade remembers the light.", { edge: 0.12 });
+  PM("light", 2, "li_unblink", "Unblinking", "eye", "They look away first.", { vstun: 0.08 });
+  AM("light", 3, "li_lance", "Lance of Noon", "lance", 13, 17, "A straight line. Whatever stands in it, stood in it.",
+    (r) => [str(2.2, r) + " to every foe in a line 14 yards long", "Dazed for " + secs(0.6 + 0.2 * r)],
+    (k, r) => { const h = k.hp(), a = k.C.nearest(14, 0.4, h), q = a ? k.toward(h, a) : { x: h.fx, z: h.fz }, x2 = h.x + q.x * 14 * k.Y, z2 = h.z + q.z * 14 * k.Y; k.C.sfx("k2light"); k.C.fx.bolt(h.x, h.z, x2, z2, k.col, 0.35); k.C.fx.trail(h.x, h.z, x2, z2, k.col2); k.segHits(h.x, h.z, x2, z2, 1.2).forEach((f) => k.hit(f, 2.2 * rk(r), { tree: "light", stun: 0.6 + 0.2 * r, knock: 1, from: h })); k.C.fx.flash(k.col2, 0.25); });
+  AM("light", 5, "li_court", "Open Court", "scale", 28, 22, "Doors open, shutters open. Everyone can see everyone.",
+    (r) => ["Every foe within 8 yards is dazed for " + secs(1 + 0.25 * r) + " and marked for 6 s", "Marked foes take +20% from everything you do", "You recover " + pc(0.08 + 0.03 * r) + " of your health"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2light"); k.C.foes(k.wide("light", 8), null, h).forEach((f) => k.hit(f, 0, { stun: 1 + 0.25 * r, mark: 6, tree: "light", nocombo: 1 })); k.C.heal(0.08 + 0.03 * r); k.C.fx.ring(h.x, h.z, 8, k.col, 0.8); k.C.fx.flash(k.col2, 0.4); });
+  PM("light", 5, "li_long", "Long Afternoon", "sun", "The light stays where you put it.", { hold: 0.12 });
+  PM("light", 5, "li_stand", "Stand in It", "shield", "Nothing sneaks up on a lit room.", { guard: 0.07 });
+  AM("light", 6, "li_fullnoon", "No Shadow Left", "pillar", 50, 34, "Noon, wherever you say it is.",
+    (r) => ["Pillars of light strike the 6 strongest foes within 16 yards", "Each takes " + str(3, r) + " and is dazed for 1.2 s", "Foes within 2.5 yards of a pillar take " + str(0.4, r)],
+    (k, r) => { const h = k.hp(), L = k.C.foes(16, null, h).sort((a, b) => k.C.hpOf(b) - k.C.hpOf(a)).slice(0, 6); k.C.sfx("k2light"); L.forEach((t, i) => { k.C.fx.target(k.C.x(t), k.C.z(t), k.col, 0.7 + i * 0.12); k.later(0.6 + i * 0.12, () => { const x = k.C.x(t), z = k.C.z(t); if (k.C.alive(t)) k.hit(t, 3 * rk(r), { tree: "light", stun: 1.2 }); k.blast(x, z, 2.5, 0.4 * rk(r), { tree: "light", nocombo: 1 }, t); k.C.fx.pillar(x, z, k.col, 0.7); if (i === 0) { k.C.fx.flash(k.col2, 0.5); k.C.fx.shake(0.5, 0.6); } }); }); if (!L.length) k.C.msg("Nobody left to judge.", 1); });
+  PM("light", 6, "li_hidden", "Nothing Hidden", "eye", "You see exactly how close to falling they are.", { low: 0.1 });
+  PM("light", 6, "li_banner", "Banner in the Sun", "banner", "They fight better when they can see you.", { ally: 0.04 });
+  KM("light", "li_ms_verdict", "The Verdict", "pillar", "You have heard enough.", { dmg: 0.25, low: 0.3, cost: -0.3 });
+  KM("light", "li_ms_shelter", "A Lamp in the Window", "sun", "You could use the light to find the guilty. You use it to bring people in.", { guard: 0.18, ally: 0.15, dmg: -0.1 });
+
+  // ---- Tempest ----
+  PM("storm", 1, "st_tail", "Tailwind", "gust", "One gust carries you into the next.", { haste: 0.06 });
+  P({ id: "st_road", tree: "storm", tier: 2, name: "Restless", glyph: "boot", line: "You sleep badly under a roof.", what: (r) => ["+" + 5 * r + "% map speed, −" + 3 * r + "% grain eaten"], leg: { pathfinder: 1 } });
+  AM("storm", 3, "st_updraft", "Updraft", "gust", 15, 17, "The ground lets go of them.",
+    (r) => [str(1.3, r) + " to every foe within 5 yards", "They are thrown off their feet for " + secs(1 + 0.25 * r)],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2storm"); k.nova(5, 1.3 * rk(r), { tree: "storm", stun: 1 + 0.25 * r, knock: 2 }, k.col); k.C.fx.burst(h.x, h.z, k.col2, 28, 3); k.C.fx.shake(0.25, 0.4); });
+  AM("storm", 5, "st_head", "Thunderhead", "bolt", 28, 25, "It follows you. You asked it to.",
+    (r) => ["For " + (5 + r) + " s, lightning strikes a foe within 9 yards twice a second", "Each strike hits for " + str(0.8, r) + " and stuns for 0.3 s"],
+    (k, r) => { k.C.sfx("k2storm"); const n = (5 + r) * 2; for (let i = 0; i < n; i++) k.later(0.3 + i * 0.5, () => { const h = k.hp(), L = k.C.foes(k.wide("storm", 9), null, h); if (!L.length) return; const t = L[Math.floor(Math.random() * L.length)]; k.C.fx.pillar(k.C.x(t), k.C.z(t), k.col, 0.25); k.C.fx.bolt(h.x, h.z, k.C.x(t), k.C.z(t), k.col, 0.2, true); k.hit(t, 0.8 * rk(r), { tree: "storm", stun: 0.3, nocombo: 1 }); }); k.C.msg("The sky comes with you.", 1.4); });
+  PM("storm", 5, "st_first", "First to Move", "bolt", "By the time they shout, you have gone.", { cd: 0.06 });
+  PM("storm", 5, "st_cross", "Crosswind", "gust", "It takes the ones beside them too.", { area: 0.08 });
+  AM("storm", 6, "st_fall", "Come Down Hard", "lance", 46, 34, "Up is easy. Everyone in Stormreach can do up.",
+    (r) => ["Leap to the nearest foe within 16 yards; nothing touches you in the air", str(3.4, r) + " to everything within 6 yards of where you land", "Stunned for 1.5 s"],
+    (k, r) => { const h = k.hp(), t = k.C.nearest(16, -0.2, h); k.C.sfx("k2storm"); k.C.inv(1); k.C.fx.gather(h.x, h.z, k.col, 0.4); k.C.root(0.4); k.later(0.4, () => { if (t && k.C.alive(t)) { const q = k.toward(h, t); k.C.place(k.C.x(t) - q.x * 1.3 * k.Y, k.C.z(t) - q.z * 1.3 * k.Y); } else k.dash(10, { col: k.col }); const e = k.hp(); k.C.fx.trail(h.x, h.z, e.x, e.z, k.col); k.nova(6, 3.4 * rk(r), { tree: "storm", stun: 1.5, knock: 3 }, k.col); k.C.fx.pillar(e.x, e.z, k.col, 0.6); k.C.fx.slam(e.x, e.z, 6, k.col); k.C.fx.shake(0.7, 0.6); k.C.fx.flash(k.col2, 0.5); }); });
+  PM("storm", 6, "st_next", "On to the Next", "boot", "You were already turning.", { kcd: 0.6 });
+  PM("storm", 6, "st_eye", "Eye of the Storm", "well", "It is calm where you are standing.", { crowd: 0.03 });
+  KM("storm", "st_ms_ride", "Ride It Out", "cord", "You would like to be old one day.", { cost: 0.3, haste: 0.2, dmg: -0.1 });
+  KM("storm", "st_ms_knots", "Every Knot at Once", "bolt", "You stopped counting.", { dmg: 0.35, cd: 0.1, cost: -0.45 });
+
+  // ---- Gravem ----
+  PM("stone", 1, "sg_rooted", "Rooted", "anchor", "Try to move you. Go on.", { guard: 0.06 });
+  PM("stone", 2, "sg_quarry", "Quarry Shoulders", "press", "Ten years of carrying before anyone handed you a sword.", { strike: 0.06 });
+  AM("stone", 3, "sg_tremor", "Tremor", "mountain", 15, 17, "The crack runs out from your heel.",
+    (r) => ["The ground splits 12 yards ahead for " + str(1.8, r), "Foes on the crack are knocked down for " + secs(0.8 + 0.25 * r)],
+    (k, r) => { const h = k.hp(), x2 = h.x + h.fx * 12 * k.Y, z2 = h.z + h.fz * 12 * k.Y; k.C.sfx("k2stone"); k.segHits(h.x, h.z, x2, z2, 1.8).forEach((f) => k.hit(f, 1.8 * rk(r), { tree: "stone", stun: 0.8 + 0.25 * r, from: h, knock: 1 })); [3, 6, 9, 12].forEach((d, i) => k.later(i * 0.08, () => k.C.fx.slam(h.x + h.fx * d * k.Y, h.z + h.fz * d * k.Y, 1.8, k.col))); k.C.fx.shake(0.45, 0.5); });
+  AM("stone", 5, "sg_ring", "Standing Stones", "drill", 30, 22, "You put them up one at a time. This is all of them.",
+    (r) => ["Foes within 6 yards are thrown out and slowed", "For " + (5 + r) + " s the ring slows anyone who enters it by half", "You take " + pc(0.25 + 0.05 * r) + " less damage while it stands"],
+    (k, r) => { const h = k.hp(), T = 5 + r; k.C.sfx("k2stone"); k.nova(6, 0.6, { tree: "stone", knock: 5, slow: 2, slowK: 0.5 }, k.col); k.zone({ kind: "disc", x: h.x, z: h.z, r: 6, t: T, slow: 0.5, tree: "stone", col: k.col }); k.buff("red", 0.25 + 0.05 * r, T); for (let i = 0; i < 6; i++) k.C.fx.slam(h.x + Math.cos(i * 1.047) * 5 * k.Y, h.z + Math.sin(i * 1.047) * 5 * k.Y, 1.2, k.col); k.C.fx.shake(0.4, 0.4); });
+  PM("stone", 5, "sg_dead", "Dead Weight", "well", "They get up slower every time.", { hold: 0.12 });
+  PM("stone", 5, "sg_hill", "Old as the Hill", "mountain", "Weather happens to other people.", { ward: 0.04 });
+  AM("stone", 6, "sg_bring", "Bring Down the Hill", "press", 50, 34, "Three steps. Each one lands like a wall coming down.",
+    (r) => ["Three slams march forward: 3, 7 and 11 yards ahead", "Each hits everything within 4 yards for " + str(2, r), "Stunned for 1 s each time"],
+    (k, r) => { const h = k.hp(); [3, 7, 11].forEach((d, i) => k.later(0.15 + i * 0.35, () => { const x = h.x + h.fx * d * k.Y, z = h.z + h.fz * d * k.Y; k.C.sfx("k2stone"); k.blast(x, z, 4, 2 * rk(r), { tree: "stone", stun: 1, knock: 1.5 }); k.C.fx.slam(x, z, 4, k.col); k.C.fx.shake(0.5 + i * 0.12, 0.4); })); });
+  PM("stone", 6, "sg_them", "Hold for Them", "helms", "You were never doing it for yourself.", { ally: 0.04 });
+  PM("stone", 6, "sg_slow", "Slow to Fall", "heart", "Hurt, you only get heavier.", { rage: 0.1 });
+  KM("stone", "sg_ms_corner", "Cornerstone", "anchor", "Take you out and the rest comes down. Nobody has managed it yet.", { ward: 0.18, ally: 0.12, haste: -0.12 });
+  KM("stone", "sg_ms_slide", "Landslide", "mountain", "Everything you held up, let go.", { dmg: 0.35, area: 0.15, ward: -0.12 });
+
+  // ---- Veilweave ----
+  PM("veil", 1, "vw_oil", "Lamp Oil", "lantern", "Every light you put out feeds yours a little.", { leech: 0.015 });
+  PM("veil", 2, "vw_ground", "Familiar Ground", "door", "Someone you carry has fought here before.", { guard: 0.06 });
+  AM("veil", 3, "vw_names", "Say Their Names", "book", 15, 17, "The one they would rather you had not read out.",
+    (r) => [str(1.3, r) + " in an 8-yard cone", "They stop to listen for " + secs(1 + 0.2 * r) + " and are marked for 5 s", "Marked foes take +20% from everything you do"],
+    (k, r) => { k.C.sfx("k2veil"); k.cone(8, 0.35, 1.3 * rk(r), { tree: "veil", stun: 1 + 0.2 * r, mark: 5 }, k.col); k.habit(); });
+  AM("veil", 5, "vw_lamps", "A Row of Lamps", "lantern", 24, 20, "A street that is not there any more. They still will not cross it.",
+    (r) => ["A 12-yard row of lamps, 5 yards ahead, for " + (6 + r) + " s", "Foes who touch it take " + pc(0.6 * rk(r)) + " a second and stagger"],
+    (k, r) => { const h = k.hp(), Y = k.Y, cx = h.x + h.fx * 5 * Y, cz = h.z + h.fz * 5 * Y; k.C.sfx("k2veil"); k.zone({ kind: "line", x1: cx + h.fz * 6 * Y, z1: cz - h.fx * 6 * Y, x2: cx - h.fz * 6 * Y, z2: cz + h.fx * 6 * Y, w: 1.3, t: 6 + r, dps: 0.6 * rk(r), tree: "veil", stag: true, col: k.col }); k.habit(); });
+  PM("veil", 5, "vw_long", "Long Memory", "eye", "You have seen this fight before, from the other side.", { edge: 0.14 });
+  PM("veil", 5, "vw_shared", "Shared Memory", "helms", "For a breath, your men remember being braver.", { ally: 0.04 });
+  AM("veil", 6, "vw_regiment", "The Whole Company", "helms", 55, 36, "You read the entire roll. They all answer.",
+    (r) => ["In battle: " + (6 + r) + " remembered soldiers fight for 20 s", "On foot: four ghost blades circle you for " + (9 + r) + " s, striking for " + pc(0.7 * rk(r)), "Every foe within 6 yards is dazed for 1 s"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2veil"); k.C.foes(6, null, h).forEach((f) => k.hit(f, 0, { stun: 1, tree: "veil", nocombo: 1 })); if (k.C.kind === "battle") k.C.summon(6 + r, 20, h, k.col); else k.C.blades(4, 9 + r, 0.7 * rk(r) * k.artMul("veil")); k.C.fx.ring(h.x, h.z, 6, k.col, 0.8); k.C.fx.burst(h.x, h.z, k.col, 34, 2.4); k.C.fx.flash(k.col, 0.35); k.habit(); });
+  PM("veil", 6, "vw_light", "Walk Softly", "boot", "The dead do not make much noise.", { haste: 0.06 });
+  PM("veil", 6, "vw_clean", "Clean Copy", "book", "Nothing in the margins that is not yours.", { cost: 0.08 });
+  KM("veil", "vw_ms_keep", "Keep the Lamp", "lantern", "You hold it up so others can see. You do not have to look in.", { cost: 0.25, guard: 0.15, leech: 0.03, dmg: -0.1 });
+  KM("veil", "vw_ms_read", "Read Every Page", "book", "All of them. Even the ones that were sealed for your sake.", { dmg: 0.35, cd: 0.1, cost: -0.45 });
+
+  // ---- Shadow Inversion ----
+  PM("shadow", 1, "sh_soft", "Soft Boots", "boot", "They hear you leave. They never hear you arrive.", { haste: 0.06 });
+  PM("shadow", 2, "sh_patient", "Patient Knife", "dagger", "You wait for the breath out.", { edge: 0.15 });
+  AM("shadow", 3, "sh_thrown", "Thrown Dark", "dagger", 12, 15, "Three pieces of the night, a little heavier than they look.",
+    (r) => ["Three knives at the 3 nearest foes within 14 yards", "Each hits for " + str(1.2, r) + " and slows for " + (1 + r) + " s"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2shadow"); const L = k.C.foes(14, null, h).slice(0, 3); if (!L.length) k.C.fx.bolt(h.x, h.z, h.x + h.fx * 8 * k.Y, h.z + h.fz * 8 * k.Y, k.col, 0.2); L.forEach((f, i) => k.later(0.08 * i, () => { if (!k.C.alive(f)) return; k.C.fx.bolt(h.x, h.z, k.C.x(f), k.C.z(f), k.col, 0.2); k.hit(f, 1.2 * rk(r), { tree: "shadow", slow: 1 + r, slowK: 0.5 }); })); });
+  AM("shadow", 5, "sh_water", "Black Water", "well", 24, 20, "Ankle deep. Then it is not.",
+    (r) => ["A 6-yard pool, 6 yards ahead, for " + (4 + r) + " s", "It drags foes to the middle, slows them by half and takes " + pc(0.45 * rk(r)) + " a second"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2shadow"); k.zone({ kind: "well", x: h.x + h.fx * 6 * k.Y, z: h.z + h.fz * 6 * k.Y, r: 6, t: 4 + r, pull: 1.6, slow: 0.5, dps: 0.45 * rk(r), tree: "shadow", col: k.col }); });
+  PM("shadow", 5, "sh_close", "Close Work", "dagger", "The last inch is the easy one.", { low: 0.1 });
+  PM("shadow", 5, "sh_nobody", "No Witnesses", "mask", "One fewer to remember you.", { kcd: 0.6 });
+  AM("shadow", 6, "sh_five", "Five Cuts", "dagger", 48, 34, "Ask any of them who did it. You will get five answers.",
+    (r) => ["Step through up to 5 foes within 14 yards, one after another", "Each takes " + str(2.4, r), "Nothing touches you until the last cut"],
+    (k, r) => { const h0 = k.hp(), L = k.C.foes(14, null, h0).slice(0, 5); k.C.sfx("k2shadow"); if (!L.length) { k.dash(6, { col: k.col }); return; } k.C.inv(0.3 + L.length * 0.16); L.forEach((f, i) => k.later(0.05 + i * 0.16, () => { if (!k.C.alive(f)) return; const h = k.hp(), q = k.toward(h, f); k.C.place(k.C.x(f) + q.x * 1.2 * k.Y, k.C.z(f) + q.z * 1.2 * k.Y); const e = k.hp(); k.C.face(-q.x, -q.z); k.C.fx.trail(h.x, h.z, e.x, e.z, k.col); k.hit(f, 2.4 * rk(r), { tree: "shadow", stun: 0.5, nocombo: 1 }); k.C.fx.burst(k.C.x(f), k.C.z(f), k.col, 8, 1.2); })); });
+  PM("shadow", 6, "sh_thin", "Hard to See, Hard to Hit", "mask", "They swing at the wrong one of you.", { ward: 0.04 });
+  PM("shadow", 6, "sh_crowd", "Lost in the Crowd", "hush", "The more of them there are, the fewer look at you.", { crowd: 0.03 });
+  KM("shadow", "sh_ms_nobody", "Nobody", "hush", "You let the name go. It is very quiet.", { ward: 0.15, haste: 0.2, strike: -0.1 });
+  KM("shadow", "sh_ms_last", "The Last Face They See", "mask", "It is not always yours.", { low: 0.35, edge: 0.25, cost: -0.3 });
+
+  // ---- Synthetic Spark ----
+  PM("metal", 1, "mt_grip", "Iron Grip", "cog2", "The new hand does not know its own strength.", { strike: 0.06 });
+  PM("metal", 2, "mt_sink", "Heat Sink", "gear", "Copper fins, sewn in under the shoulder blade.", { cost: 0.07 });
+  AM("metal", 3, "mt_arc", "Open Arc", "bolt", 14, 16, "Two wires that were never meant to touch.",
+    (r) => [str(1.7, r) + " in a 7-yard cone", "Stunned for " + secs(0.6 + 0.2 * r)],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2metal"); k.cone(7, 0.35, 1.7 * rk(r), { tree: "metal", stun: 0.6 + 0.2 * r, knock: 1 }, k.col2); k.C.foes(7, 0.35, h).slice(0, 4).forEach((f) => k.C.fx.bolt(h.x, h.z, k.C.x(f), k.C.z(f), k.col2, 0.25, true)); });
+  AM("metal", 5, "mt_rivets", "Rivet Storm", "sparkbolt", 26, 24, "The arm keeps firing. You let it.",
+    (r) => [(10 + 2 * r) + " rivets over 2.5 s at foes within 15 yards", "Each hits for " + str(0.6, r)],
+    (k, r) => { const n = 10 + 2 * r; k.C.sfx("k2metal"); for (let i = 0; i < n; i++) k.later(0.1 + i * 2.4 / n, () => { const h = k.hp(), L = k.C.foes(15, null, h); if (!L.length) return; const f = L[Math.floor(Math.random() * Math.min(5, L.length))]; k.C.fx.bolt(h.x, h.z, k.C.x(f), k.C.z(f), k.col2, 0.12); k.hit(f, 0.6 * rk(r), { tree: "metal", knock: 0.4, nocombo: 1 }); }); });
+  PM("metal", 5, "mt_reset", "Hard Reset", "reactor", "Something in there clicks when they drop.", { kcd: 0.6 });
+  PM("metal", 5, "mt_aim", "Finds the Seam", "eye", "It picks the crack in the armour before you do.", { low: 0.1 });
+  AM("metal", 6, "mt_breach", "Core Breach", "reactor", 50, 36, "Nobody has tested it. Everybody has seen the drawings.",
+    (r) => ["The core builds for 0.6 s, then opens", str(3.6, r) + " to every foe within 9 yards, thrown back", "Stunned for 1.5 s; arrows near you are knocked down"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2metal"); k.C.root(0.6); k.C.inv(0.7); k.C.fx.gather(h.x, h.z, k.col2, 0.6); k.later(0.6, () => { const q = k.hp(); k.nova(9, 3.6 * rk(r), { tree: "metal", knock: 5, stun: 1.5 }, k.col2); k.C.freezeArrows(12); k.C.fx.burst(q.x, q.z, k.col2, 40, 3); k.C.fx.flash(k.col2, 0.6); k.C.fx.shake(0.7, 0.6); k.C.fx.light(q.x, q.z, k.col2, 3); }); });
+  PM("metal", 6, "mt_second", "Second Plate", "shield", "Over the first one. It was not enough the first time.", { ward: 0.04 });
+  PM("metal", 6, "mt_gear", "High Gear", "gear", "You can feel it change up.", { cd: 0.06 });
+  KM("metal", "mt_ms_kept", "The Part You Kept", "heart", "They asked what you wanted to keep. You told them, and you meant it.", { cost: 0.35, leech: 0.04, dmg: -0.1 });
+  KM("metal", "mt_ms_all", "All Machine", "reactor", "You told them to take the rest.", { dmg: 0.3, cd: 0.15, cost: -0.45 });
+
   const NODE = {}; N.forEach((n) => { NODE[n.id] = n; if (!n.tier) n.tier = 1; });
   const treeNodes = (t) => N.filter((n) => n.tree === t);
 
@@ -302,7 +511,22 @@
       const s = S(); if (!s) return null;
       if (s !== lastS) { lastS = s; ver++; for (const k in sealed) sealed[k] = false; }
       if (!s.sk2) migrate(s);
+      const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr);
       return s.sk2;
+    }
+    function realmId() { let r = null; try { r = env.realm && env.realm(); } catch (e) {} return REALM_ARTS[r] ? r : "ember"; }
+    const mine = (tree) => { const s = S() && S().sk2; return tree === "cmd" || (!!s && (s.spark === tree || s.half === tree)); };
+    const seam = () => { const s = S() && S().sk2; return !!s && !!s.half; };
+    // your art is your people's art. Points an older save spent in another Realm's tree come straight back, free.
+    function toRealm(s, realm) {
+      const arts = REALM_ARTS[realm]; let back = 0;
+      s.realm = realm; s.spark = arts[0]; s.half = arts[1] || null;
+      for (const id in s.r) { const n = NODE[id]; if (!n || !mine(n.tree)) { back += s.r[id] || 0; delete s.r[id]; } }
+      s.eq = s.eq.map((id) => (id && s.r[id] ? id : null));
+      const keep = arts.map((t) => TREE[t].art);
+      ["m", "marks", "peak"].forEach((k) => { for (const a in s[k]) if (keep.indexOf(a) < 0) delete s[k][a]; });
+      ver++;
+      if (back) setTimeout(() => { try { env.toast("Your art is " + arts.map((t) => TREE[t].name).join(" and ") + ", the art of your people. " + back + " point" + (back === 1 ? " is" : "s are") + " back to spend."); env.save(); } catch (e) {} }, 1600);
     }
     function migrate(s) {
       const old = s.skills || {}, start = s.skStart || {}, legacy = env.legacyIds();
@@ -324,25 +548,19 @@
     function spentIn(tree) { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) if (NODE[id] && NODE[id].tree === tree) n += s.r[id]; return n; }
     function spent() { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) n += s.r[id]; const sk = S().skills || {}; for (const k in sk) if (/^sil_/.test(k)) n += sk[k] || 0; return n; }
     function points() { return Math.max(0, env.lvl() - 1 + env.bonusPts() - spent()); }
-    function role(tree) { const s = st(); if (!s) return null; if (tree === "cmd") return "cmd"; return s.spark === tree ? "spark" : s.half === tree ? "half" : null; }
+    function role(tree) { const s = st(); if (!s) return null; if (tree === "cmd") return "cmd"; return s.spark === tree || s.half === tree ? "spark" : null; }
     function why(n) {
       const s = st(), r = R(n.id), rl = role(n.tree);
       if (r >= n.max) return "Mastered.";
-      if (n.tree !== "cmd" && !rl) { if (s.spark && s.half) return "You carry one Spark and one Half-Spark already. No one carries more; the stories that say otherwise are not about you."; }
-      if (rl === "half" && n.tier >= 3) return "A Half-Spark cannot draw this much. Only your Spark reaches the third tier.";
-      if (n.kind === "k") { const other = treeNodes(n.tree).find((q) => q.kind === "k" && q.id !== n.id && R(q.id) > 0); if (other) return "You chose " + other.name + ". The other road is closed until you unlearn."; }
+      if (n.tree !== "cmd" && !rl) return "This art belongs to another people.";
+      if (n.kind === "k") { const other = treeNodes(n.tree).find((q) => q.kind === "k" && q.tier === n.tier && q.id !== n.id && R(q.id) > 0); if (other) return "You chose " + other.name + ". The other road is closed until you unlearn."; }
       const need = TIER_PTS[n.tier]; if (spentIn(n.tree) < need) return "Spend " + (need - spentIn(n.tree)) + " more point" + (need - spentIn(n.tree) === 1 ? "" : "s") + " in " + TREE[n.tree].name + ".";
       if (env.lvl() < TIER_LV[n.tier]) return "Needs level " + TIER_LV[n.tier] + ".";
       if (points() < 1) return "No points to spend. Every level brings one.";
       return "";
     }
-    function learn(id, confirmRole) {
+    function learn(id) {
       const s = st(), n = NODE[id]; if (!n || why(n)) return false;
-      if (n.tree !== "cmd" && !role(n.tree)) {
-        if (!confirmRole) return "role";
-        if (!s.spark) s.spark = n.tree; else if (!s.half) s.half = n.tree; else return false;
-        try { env.log(TREE[n.tree].name + " answers you" + (s.half === n.tree ? ", but only by halves." : ". It is your Spark now, and the price is yours too."), "e"); } catch (e) {}
-      }
       s.r[id] = (s.r[id] || 0) + 1; ver++;
       if (n.kind === "a" && s.eq.indexOf(id) < 0) { const i = s.eq.indexOf(null); if (i >= 0) s.eq[i] = id; }
       try { env.sfx(n.kind === "k" ? "rare" : "level"); } catch (e) {}
@@ -353,7 +571,7 @@
     function respec() {
       const s = st(), c = respecCost(); if (spent() < 1 || env.crowns() < c) return false;
       env.spend(c);
-      s.r = {}; s.ks = {}; s.eq = [null, null, null]; s.spark = null; s.half = null; s.contra = (env.day() || 0) + 5; ver++;
+      s.r = {}; s.ks = {}; s.eq = [null, null, null]; s.contra = (env.day() || 0) + 5; ver++;
       try { env.log("You unlearn who you were. Nothing walks back a Mid price: the marks stay. For five days your arts and your life disagree.", "e"); } catch (e) {}
       env.save(); return true;
     }
@@ -372,10 +590,19 @@
       return fxCache[k] || 0;
     }
 
+    // the deeper trees' passives: art keys are summed per tree, the rest across everything you know
+    const ARTKEY = { dmg: 1, cost: 1, cd: 1, area: 1, hold: 1 };
+    let modCache = null, modVer = -1;
+    function M(k, tree) {
+      const s = st(); if (!s) return 0;
+      if (modVer !== ver || !modCache) { modCache = {}; modVer = ver; for (const id in s.r) { const n = NODE[id]; if (n && n.mod && s.r[id] > 0) for (const q in n.mod) { const kk = ARTKEY[q] ? q + ":" + n.tree : q; modCache[kk] = (modCache[kk] || 0) + n.mod[q] * s.r[id]; } } }
+      return modCache[ARTKEY[k] ? k + ":" + tree : k] || 0;
+    }
+
     // ---------- the price ----------
     function meter(art) { const s = st(); return (s && s.m[art]) || 0; }
     function floorOf(art) { const s = st(); return Math.min(40, ((s && s.marks[art]) || 0) * 4); }
-    function cap(art) { if (role(TREE_OF_ART[art]) === "half") return 74; if (art === "ember" && R("em_ks_patient")) return 74; return 100; }
+    function cap(art) { if (art === "ember" && R("em_ks_patient")) return 74; return 100; }
     const TREE_OF_ART = {}; TREES.forEach((t) => { if (t.art) TREE_OF_ART[t.art] = t.id; });
     const sealed = {};
     let onStage = null; // combat callback for consequences
@@ -485,7 +712,7 @@
         }
       });
       // price meters
-      const arts = [s.spark, s.half].filter((a) => a && TREE[a] && TREE[a].art).map((t) => TREE[t].art);
+      const arts = [s.spark, s.half].filter((a) => a && TREE[a] && TREE[a].art && (spentIn(a) || meter(TREE[a].art) > 0)).map((t) => TREE[t].art);
       let h = "";
       arts.forEach((a) => {
         const v = meter(a), A = ARTS[a], sg = stageOf(v), t = TREE[TREE_OF_ART[a]], fl = floorOf(a), mx = cap(a);
@@ -502,11 +729,12 @@
       if (n.id === "fr_hold" && R("fr_ks_winter")) c *= 2;
       if (n.id === "vw_guard" && R("vw_ks_watch")) c *= 2;
       if (n.id === "sh_step" && R("sh_ks_hush")) c *= 2;
-      if (role(n.tree) === "half") c *= 1; // same price per use (canon), capped meter
+      if (seam()) c *= 0.5; // the Quarrel: both parents' prices, each at half
+      c *= Math.max(0.3, 1 - M("cost", n.tree));
       return c;
     }
     function cdOf(n) {
-      let c = n.cd * (1 - 0.08 * (Math.max(1, R(n.id)) - 1));
+      let c = n.cd * (1 - 0.08 * (Math.max(1, R(n.id)) - 1)) * Math.max(0.45, 1 - M("cd", n.tree));
       if (n.tree === "cmd" && R("cmd_ks_front")) c *= 0.6;
       if (n.id === "em_brand" || n.id === "em_refusal" || n.id === "em_firebreak") { if (R("em_ks_unbanked") && meter("ember") >= 50) c = 0.35; }
       if (n.id === "fr_echo" && R("fr_ks_three")) c = 8;
@@ -534,15 +762,27 @@
       function artMul(tree) {
         let m = 1;
         const s = st(), art = TREE[tree] && TREE[tree].art;
-        if (art) { m *= 1 + 0.02 * Math.min(10, (s.marks[art] || 0)); if (role(tree) === "half") m *= 0.8; }
+        if (art) { m *= 1 + 0.02 * Math.min(10, (s.marks[art] || 0)); if (seam()) m *= 0.8; }
         if (tree === "ember") { m *= 1 + 0.06 * R("em_hot") * stageOf(meter("ember")); if (R("em_ks_patient")) m *= 0.8; }
-        m *= 1 + bsum("habit");
+        m *= 1 + bsum("habit"); m *= 1 + M("dmg", tree);
+        return m;
+      }
+      // what your passives make of this foe (strikes and abilities alike)
+      function foeMul(f, s) {
+        let m = 1; const lo = M("low"), cr = M("crowd"), h = C.hpOf(f);
+        s.top = Math.max(s.top || 0, h);
+        if (lo && h < s.top / 3) m += lo;
+        if (s.burnT > core.t) m += M("vburn"); if (s.slowT > core.t) m += M("vslow"); if (s.stunT > core.t) m += M("vstun");
+        if (M("rage") && C.hpFrac() < 0.5) m += M("rage");
+        if (cr) m += cr * Math.min(5, C.foes(5, null, C.hero()).length);
         return m;
       }
       // damage to a foe, relative to one Strike. o: {tree, knock, burn, burnD, stun, slow, slowK, mark, conf, fear, nocombo, from}
       function hit(f, mult, o) {
-        o = o || {}; const s = k2(f); if (!C.alive(f)) return false;
+        o = Object.assign({}, o); const s = k2(f); if (!C.alive(f)) return false;
         let m = mult * (o.tree ? artMul(o.tree) : 1);
+        if (mult > 0) m *= foeMul(f, s);
+        if (o.tree && (o.stun || o.slow)) { const hd = 1 + M("hold", o.tree); if (o.stun) o.stun *= hd; if (o.slow) o.slow *= hd; }
         if (s.markT > core.t) m *= 1.2;
         if (s.slowT > core.t || (pairOn("The Rivalry") && s.burnT > core.t)) m *= 1 + 0.08 * R("fr_mirror");
         if (s.stunT > core.t) m *= 1 + 0.1 * R("li_glare");
@@ -563,17 +803,21 @@
         return true;
       }
       function onKill(f, s) {
+        if (s.fell) return; s.fell = 1;
+        const le = M("leech"), kc = M("kcd"); if (le) C.heal(le);
+        if (kc) for (const id in core.cds) if (core.cds[id] > core.t) core.cds[id] = Math.max(core.t, core.cds[id] - kc);
         if (s.burnT > core.t && R("em_kindling")) { const near = C.foes(3, null, { x: C.x(f), z: C.z(f) }).filter((q) => q !== f).slice(0, 1 + R("em_kindling")); near.forEach((q) => { const qs = k2(q); qs.burnT = core.t + 3; qs.burnD = 0.25; C.fx.burst(C.x(q), C.z(q), TREE.ember.col, 6, 1.2); }); }
       }
       core.onKill = onKill;
       core.hit = hit;
       const hp = () => C.hero();
       const fwd = () => { const h = hp(); return { x: h.fx, z: h.fz }; };
-      function nova(r, mult, o, col) { const h = hp(); const L = C.foes(r, null, h); L.forEach((f) => hit(f, mult, Object.assign({ from: h }, o))); C.fx.ring(h.x, h.z, r, col, 0.5); return L.length; }
-      function cone(r, cosT, mult, o, col) { const h = hp(); const L = C.foes(r, cosT, h); L.forEach((f) => hit(f, mult, Object.assign({ from: h }, o))); C.fx.cone(h.x, h.z, h.fx, h.fz, r, col); return L.length; }
+      const wide = (t, r) => r * (1 + (t ? M("area", t) : 0));
+      function nova(r, mult, o, col) { r = wide(o && o.tree, r); const h = hp(); const L = C.foes(r, null, h); L.forEach((f) => hit(f, mult, Object.assign({ from: h }, o))); C.fx.ring(h.x, h.z, r, col, 0.5); return L.length; }
+      function cone(r, cosT, mult, o, col) { r = wide(o && o.tree, r); const h = hp(); const L = C.foes(r, cosT, h); L.forEach((f) => hit(f, mult, Object.assign({ from: h }, o))); C.fx.cone(h.x, h.z, h.fx, h.fz, r, col); return L.length; }
       function segHits(x1, z1, x2, z2, wy) { const dx = x2 - x1, dz = z2 - z1, L2 = dx * dx + dz * dz || 1, out = []; const r = Math.hypot(dx, dz) / Y + wy + 2; for (const f of C.foes(r, null, { x: (x1 + x2) / 2, z: (z1 + z2) / 2 })) { const t = Math.max(0, Math.min(1, ((C.x(f) - x1) * dx + (C.z(f) - z1) * dz) / L2)), px = x1 + dx * t, pz = z1 + dz * t; if (Math.hypot(C.x(f) - px, C.z(f) - pz) <= wy * Y) out.push(f); } return out; }
       function dash(yards, o) { const h = hp(), x0 = h.x, z0 = h.z; const got = C.move(h.fx * yards * Y, h.fz * yards * Y); const h2 = hp(); if (o && o.hit) segHits(x0, z0, h2.x, h2.z, o.w || 1.4).forEach((f) => hit(f, o.hit, Object.assign({ from: { x: x0, z: z0 } }, o.opts || {}))); C.fx.trail(x0, z0, h2.x, h2.z, (o && o.col) || "#fff"); return got; }
-      function zone(z) { z.end = core.t + z.t; z.tick = 0; core.zones.push(z); C.fx.zone(z); return z; }
+      function zone(z) { if (z.r) z.r = wide(z.tree, z.r); z.end = core.t + z.t; z.tick = 0; core.zones.push(z); C.fx.zone(z); return z; }
       function echoAt(x, z, t, burst) { const e = { x, z, end: core.t + t, burst }; core.echoes.push(e); C.decoy(x, z, t); C.fx.echo(x, z, t); return e; }
       function radius(tree, r) { if (tree === "light") r *= 1 + 0.1 * R("li_noon"); if (tree === "stone") r *= 1 + 0.12 * R("sg_shoulder"); return r; }
 
@@ -665,6 +909,12 @@
       function coldTouch() { if (R("fr_cold")) C.heal(0.04 * R("fr_cold")); }
       function habit() { if (R("vw_habit")) buff("habit", 0.12 * R("vw_habit"), 5); }
 
+      // the toolkit the deeper abilities are written against (NODE[id].run)
+      const blast = (x, z, r, mult, o, skip) => C.foes(wide(o.tree, r), null, { x, z }).forEach((f) => { if (f !== skip) hit(f, mult, Object.assign({ from: { x, z } }, o)); });
+      const strongest = (r) => { let t = null; for (const f of C.foes(r, null, hp())) if (!t || C.hpOf(f) > C.hpOf(t)) t = f; return t; };
+      const toward = (h, f) => { const x = C.x(f) - h.x, z = C.z(f) - h.z, d = Math.hypot(x, z) || 1; return { x: x / d, z: z / d }; };
+      N.forEach((n) => { if (n.run) { const kit = { C, Y, hp, hit, nova, cone, segHits, dash, zone, later, buff, blast, strongest, toward, wide, artMul, habit, col: TREE[n.tree].col, col2: TREE[n.tree].col2 }; RUN[n.id] = (r) => n.run(kit, r); } });
+
       // ---------- casting ----------
       function cdLeft(id) { const n = NODE[id]; if (!n) return 0; const c = core.cds[id] || 0; if (charges(n) > 1) { const ch = core.chg[id]; if (ch && ch.n > 0) return 0; } return Math.max(0, c - core.t); }
       core.cdLeft = cdLeft;
@@ -685,6 +935,10 @@
         else core.cds[id] = core.t + cd;
         if (art) pay(art, costOf(n));
         core.lastCastT = core.t;
+        const mg = M("guard"), mh = M("haste"), me = M("edge"), ma = M("ally");
+        ["mguard", "mhaste", "edge"].forEach((k) => { core.buffs = core.buffs.filter((b) => b.k !== k); });
+        if (mg) buff("mguard", mg, 4); if (mh) buff("mhaste", mh, 4); if (me) buff("edge", me, 4);
+        if (ma && C.kind === "battle") { core.buffs = core.buffs.filter((b) => b.src !== "ally"); C.allyBuff("dmg", ma, 6); core.buffs[core.buffs.length - 1].src = "ally"; }
         if (art === "ember" && meter("ember") >= 75) { C.selfBurn(); }
         return true;
       }
@@ -693,10 +947,11 @@
 
       // ---------- hero hooks ----------
       core.strikeMul = (f) => {
-        let m = 1 + bsum("dmg") + 0.08 * R("sg_burden");
+        let m = 1 + bsum("dmg") + 0.08 * R("sg_burden") + M("strike") + bsum("edge");
         if (R("mt_ks_hand")) m *= 0.85;
         if (f) {
           const s = k2(f);
+          m *= foeMul(f, s); if (s.markT > core.t) m *= 1.2;
           if (s.slowT > core.t || (pairOn("The Rivalry") && s.burnT > core.t)) m *= 1 + 0.25 * R("fr_shatter");
           if (R("li_witness") && core.hitBy.get(f) > core.t - 4) m *= 1 + 0.08 * R("li_witness");
           if (core.inZone(C.hero(), "silence") && R("sh_ks_gardens")) m *= 1.6; else if (core.inZone(C.hero(), "silence") && C.kind === "area") m *= 1.3;
@@ -705,6 +960,7 @@
         return m;
       };
       core.onStrikeHit = (f) => {
+        if (M("edge")) core.buffs = core.buffs.filter((b) => b.k !== "edge");
         if (R("em_cracks")) { const s = k2(f); s.burnT = Math.max(s.burnT || 0, core.t + 2); s.burnD = Math.max(s.burnD || 0, 0.15 * R("em_cracks")); }
         if (R("st_pressure")) { C.knock(f, 0.6 * R("st_pressure") * Y); }
         if (core.primed.static > core.t) { core.primed.static = 0; const o = C.foes(5, null, { x: C.x(f), z: C.z(f) }).find((q) => q !== f); if (o) { C.fx.bolt(C.x(f), C.z(f), C.x(o), C.z(o), TREE.storm.col, 0.25, true); hit(o, 0.6 + 0.2 * R("st_static"), { tree: "storm", nocombo: 1 }); } }
@@ -716,7 +972,7 @@
         core.lastHurtT = core.t; if (from) core.hitBy.set(from, core.t);
         if (core.ahead > 0 && core.aheadT > core.t) { core.ahead--; const h = hp(); C.fx.echo(h.x, h.z, 0.6); if (from && C.alive(from)) { hit(from, 1.2 * rk(core.aheadR || 1), { tree: "frost", knock: 1.5, from: h }); } C.msg("Foreseen.", 0.6); return 0; }
         if (core.shieldT > core.t && (frontal !== false)) { if (from && C.alive(from)) hit(from, 0, { stun: 1 + 0.25 * (core.shieldR || 1), tree: "light", nocombo: 1 }); const h = hp(); C.fx.burst(h.x + h.fx * 0.8 * Y, h.z + h.fz * 0.8 * Y, TREE.light.col2, 8, 1); return 0; }
-        let m = 1 - Math.min(0.8, bsum("red"));
+        let m = 1 - Math.min(0.8, bsum("red") + bsum("mguard")); m *= 1 - Math.min(0.5, M("ward"));
         if (core.setT > core.t) { m *= 1 - (0.5 + 0.05 * (core.setR || 1)); if (from && C.alive(from)) hit(from, 0, { stun: 0.6, nocombo: 1 }); }
         if (meter("stone") >= 75) m *= 0.85;
         if (R("cmd_ks_front")) m *= 1.2;
@@ -724,7 +980,7 @@
         const z = core.inZone(from ? { x: C.x(from), z: C.z(from) } : null, "truth"); if (z) { m *= 1 - z.truth; if (R("li_ks_sworn") && from && C.alive(from)) hit(from, 0, { stun: 1, tree: "light", nocombo: 1 }); }
         return dmg * m;
       };
-      core.speedMul = () => { let m = 1 + bsum("spd") + 0.05 * R("st_feet"); if (core.setT > core.t) m *= 0.3; if (meter("stone") >= 75) m *= 0.7; if (core.rootT > core.t) m = 0; return Math.max(0, m); };
+      core.speedMul = () => { let m = 1 + bsum("spd") + bsum("mhaste") + 0.05 * R("st_feet"); if (core.setT > core.t) m *= 0.3; if (meter("stone") >= 75) m *= 0.7; if (core.rootT > core.t) m = 0; return Math.max(0, m); };
       core.noBlock = () => (meter("ember") >= 75 || (R("em_ks_unbanked") && meter("ember") >= 50) || (R("li_ks_certain") && meter("light") >= 50));
       core.noFlee = () => (R("cmd_ks_banner") ? "The Banner Never Falls. You chose it: there is no falling back." : meter("light") >= 75 ? "You are certain. The Clear do not fall back." : meter("metal") >= 75 ? "Protocol: no retreat." : "");
       core.moraleAdd = (side) => { let m = 0; for (const b of core.buffs) if (b.k === "morale" + side) m += b.v; if (side === "p") { m += 0.05 * R("sg_line"); if (meter("metal") >= 75) m -= 0.08; } return m; };
@@ -768,7 +1024,7 @@
         core.echoes = core.echoes.filter((e) => !e.done);
         // burning foes
         burnAcc += dt;
-        if (burnAcc >= 0.5) { const step = burnAcc; burnAcc = 0; for (const f of C.allFoes()) { const s = k2(f); if (s.burnT > core.t && C.alive(f)) { const was = C.alive(f); C.hit(f, s.burnD * step * artMul("ember"), { knock: 0, kind: "burn" }); C.fx.ember(C.x(f), C.z(f)); if (was && !C.alive(f)) onKill(f, s); } } }
+        if (burnAcc >= 0.5) { const step = burnAcc; burnAcc = 0; for (const f of C.allFoes()) { const s = k2(f); if (s.burnT > core.t && C.alive(f)) { const was = C.alive(f); C.hit(f, s.burnD * step * artMul("ember") * (1 + M("burnd")), { knock: 0, kind: "burn" }); C.fx.ember(C.x(f), C.z(f)); if (was && !C.alive(f)) onKill(f, s); } } }
         // in-fight decay of the price (only when you are not casting)
         const s2 = st(); if (s2) for (const a in s2.m) if (core.t - core.lastCastT > 4) decay(a, dt, true);
         if (core.comboT > core.t && core.combo >= 2) { C.msg("Combo ×" + core.combo, 0.7); core.combo = 0; } else if (core.comboT <= core.t) core.combo = 0;
@@ -966,7 +1222,7 @@
     function nodeBtn(n) {
       const r = R(n.id), w = why(n), can = !w, t = TREE[n.tree], got = r > 0;
       const cls = "k2n k2" + n.kind + (got ? " got" : "") + (r >= n.max ? " max" : "") + (can ? " can" : "") + (w && !got ? " lock" : "") + (UI.sel === n.id ? " sel" : "");
-      return '<button class="' + cls + '" data-k2sel="' + n.id + '" style="' + cv(t.col, t.col2) + '" aria-label="' + n.name + '"><i class="k2gl">' + svgGlyph(n.glyph, n.kind === "k" ? 34 : 28) + "</i>" + (n.kind !== "k" ? '<span class="k2r">' + r + "/" + n.max + "</span>" : "") + (n.kind === "a" ? '<span class="k2tag">ACTIVE</span>' : "") + "</button><span class=\"k2nn\">" + n.name + "</span>";
+      return '<button class="' + cls + '" data-k2sel="' + n.id + '" style="' + cv(t.col, t.col2) + '" aria-label="' + n.name + '"><i class="k2gl">' + svgGlyph(n.glyph, n.kind === "k" ? 34 : 28) + "</i>" + (n.kind !== "k" ? '<span class="k2rk">' + r + "/" + n.max + "</span>" : "") + (n.kind === "a" ? '<span class="k2tag">ACTIVE</span>' : "") + "</button><span class=\"k2nn\">" + n.name + "</span>";
     }
     function detail(n) {
       const r = R(n.id), w = why(n), t = TREE[n.tree], rl = role(n.tree);
@@ -978,7 +1234,6 @@
       h += '<div class="k2wc"><div class="k2wch">' + (r > 0 && next ? "What changes at rank " + (r + 1) : r > 0 ? "What it does" : "What it changes") + "</div><ul>";
       (next || now).forEach((ln, i) => { const diff = now && next && now[i] !== next[i]; h += "<li" + (diff ? ' class="up"' : "") + ">" + ln + (diff ? '<s>' + now[i] + "</s>" : "") + "</li>"; });
       h += "</ul></div>";
-      if (n.tree !== "cmd" && !rl && !w) { const s = st(); h += '<p class="k2warn">' + (s.spark ? "This will be your <b>Half-Spark</b>: the first two tiers only, and its price can never pass the Debt." : "This will be your <b>Spark</b>: the full art, and the full price. You can carry one Spark and one Half-Spark.") + "</p>"; }
       h += '<div class="k2db">' + (w && r < n.max ? '<span class="k2why">' + w + "</span>" : "<span></span>") + "<span>";
       if (n.kind === "a" && r > 0) { const eq = st().eq; h += '<span class="k2eq">' + [0, 1, 2].map((i) => '<button data-k2eq="' + n.id + '" data-k2slot2="' + i + '" class="' + (eq[i] === n.id ? "on" : "") + '">' + (i + 1) + "</button>").join("") + "</span>"; }
       h += '<button class="k2learn' + (!w ? " solid" : "") + '" data-k2learn="' + n.id + '"' + (w ? " disabled" : "") + ">" + (r >= n.max ? "Mastered" : n.kind === "k" ? "Choose" : r ? "Rank up" : "Learn") + "</button></span></div></div>";
@@ -986,29 +1241,31 @@
     }
     function meterBlock(a) {
       const A = ARTS[a], v = meter(a), sg = stageOf(v), s = st(), t = TREE[TREE_OF_ART[a]], fl = floorOf(a), mk = s.marks[a] || 0;
-      return '<div class="k2pm" style="' + cv(t.col) + '"><div class="k2pmh"><b>' + A.meter + '</b><span>' + t.name + (role(t.id) === "half" ? " · Half-Spark" : role(t.id) === "spark" ? " · Spark" : "") + '</span><em>' + STAGE_NAMES[sg] + ": " + A.stages[sg] + '</em></div><div class="k2bar big"><i class="fl" style="width:' + fl + '%"></i><i class="v" style="width:' + v + '%"></i><u style="left:50%"></u><u style="left:75%"></u>' + (cap(a) < 100 ? '<i class="cap" style="left:' + cap(a) + '%"></i>' : "") + "</div><p>" + A.body[Math.max(sg, stageOf(fl))] + (mk ? " <b>Marks: " + mk + "</b> (they never walk back; the meter cannot fall below " + fl + ")." : "") + (a === "storm" && s.years ? " You have spent <b>" + s.years.toFixed(1) + " years</b> of your life in the sky." : "") + "</p></div>";
+      return '<div class="k2pm" style="' + cv(t.col) + '"><div class="k2pmh"><b>' + A.meter + '</b><span>' + t.name + (seam() ? " · at half price" : "") + '</span><em>' + STAGE_NAMES[sg] + ": " + A.stages[sg] + '</em></div><div class="k2bar big"><i class="fl" style="width:' + fl + '%"></i><i class="v" style="width:' + v + '%"></i><u style="left:50%"></u><u style="left:75%"></u>' + (cap(a) < 100 ? '<i class="cap" style="left:' + cap(a) + '%"></i>' : "") + "</div><p>" + A.body[Math.max(sg, stageOf(fl))] + (mk ? " <b>Marks: " + mk + "</b> (they never walk back; the meter cannot fall below " + fl + ")." : "") + (a === "storm" && s.years ? " You have spent <b>" + s.years.toFixed(1) + " years</b> of your life in the sky." : "") + "</p></div>";
     }
     function sheet() {
       css();
       const s = st(); if (!s) return "<p>No game.</p>";
       const L = env.lvl(), P = points();
       let h = '<div class="k2s"><div class="k2L">';
-      h += '<div class="k2top"><div><h2>Realm Arts</h2><p class="sub">' + env.pname() + " · Level " + L + (s.spark ? " · Spark: <b style=\"color:" + TREE[s.spark].col + '">' + TREE[s.spark].name + "</b>" : " · no Spark yet") + (s.half ? " · Half: <b style=\"color:" + TREE[s.half].col + '">' + TREE[s.half].name + "</b>" : "") + '</p></div><div class="k2pts' + (P ? " has" : "") + '"><b>' + P + "</b><span>point" + (P === 1 ? "" : "s") + "</span></div></div>";
+      h += '<div class="k2top"><div><h2>Realm Arts</h2><p class="sub">' + env.pname() + " · Level " + L + " · " + [s.spark, s.half].filter(Boolean).map((t) => "<b style=\"color:" + TREE[t].col + "\">" + TREE[t].name + "</b>").join(" and ") + '</p></div><div class="k2pts' + (P ? " has" : "") + '"><b>' + P + "</b><span>point" + (P === 1 ? "" : "s") + "</span></div></div>";
       // loadout
       h += '<div class="k2load"><span>Abilities on your buttons · tap to change</span>' + s.eq.map((id, i) => { const n = id && NODE[id]; return '<button class="k2slot' + (n ? "" : " empty") + '" data-k2pick="' + i + '" style="' + cv((n ? TREE[n.tree].col : "#3a2e1c")) + '"><i>' + (n ? svgGlyph(n.glyph, 26, TREE[n.tree].col2) : svgGlyph("lock", 18, "#5a4a2a")) + "</i><b>" + (n ? n.name : "Empty") + "</b><em>" + (i + 1) + "</em></button>"; }).join("") + "</div>";
       // tree picker
-      if (!UI.tree) UI.tree = s.spark || "cmd";
-      h += '<div class="k2trees">' + TREES.map((t) => { const rl = role(t.id), n = spentIn(t.id), lock = t.id !== "cmd" && !rl && s.spark && s.half, ready = P > 0 && treeNodes(t.id).some((q) => !why(q)); return '<button class="k2tr' + (UI.tree === t.id ? " on" : "") + (lock ? " lock" : "") + (ready ? " ready" : "") + '" data-k2tree="' + t.id + '" style="' + cv(t.col, t.col2) + '"><i>' + svgGlyph(t.glyph, 26) + "</i><b>" + t.name + "</b>" + (rl === "spark" ? "<em>SPARK</em>" : rl === "half" ? "<em>HALF</em>" : n ? "<em>" + n + "</em>" : "") + "</button>"; }).join("") + "</div>";
-      const t = TREE[UI.tree], nodes = treeNodes(t.id), rl = role(t.id);
+      if (!UI.tree || !mine(UI.tree)) { UI.tree = s.spark; UI.sel = null; }
+      const own = [s.spark, s.half, "cmd"].filter(Boolean).map((q) => TREE[q]);
+      h += '<div class="k2trees" style="grid-template-columns:repeat(' + own.length + ',1fr)">' + own.map((t) => { const n = spentIn(t.id), ready = P > 0 && treeNodes(t.id).some((q) => !why(q)); return '<button class="k2tr' + (UI.tree === t.id ? " on" : "") + (ready ? " ready" : "") + '" data-k2tree="' + t.id + '" style="' + cv(t.col, t.col2) + '"><i>' + svgGlyph(t.glyph, 26) + "</i><b>" + t.name + "</b><em>" + n + " spent</em></button>"; }).join("") + "</div>";
+      if (seam()) h += '<p class="k2seam">You are seam-sparked: half hearth, half hold. Both arts answer, each a fifth weaker than a full Spark, and each at half the price.</p>';
+      const t = TREE[UI.tree], nodes = treeNodes(t.id);
       h += '<div class="k2th" style="' + cv(t.col, t.col2) + '"><i class="k2crest">' + svgGlyph(t.glyph, 40) + '</i><div><b>' + t.name + "</b><span>" + t.sub + "</span><p>" + t.fantasy + '</p><p class="k2price2">' + t.price + "</p></div></div>";
-      if (t.art) { const p = PAIRS.filter((q) => q.a === t.id || q.b === t.id); h += '<div class="k2pairs">' + p.map((q) => { const other = q.a === t.id ? q.b : q.a, on = pairOn(q.name); return '<span class="' + (on ? "on" : "") + '" style="' + cv(TREE[other].col) + '" title="' + q.line + '"><b>' + q.name + "</b> with " + TREE[other].name + (on ? " · active" : "") + "</span>"; }).join("") + "</div>"; }
+      if (t.art && seam()) h += '<div class="k2pairs">' + PAIRS.filter((q) => pairOn(q.name)).map((q) => '<span class="on" style="' + cv(t.col) + '"><b>' + q.name + "</b> " + q.line + "</span>").join("") + "</div>";
       // tiers
       if (!UI.sel || !NODE[UI.sel] || NODE[UI.sel].tree !== t.id) { const f = nodes.find((q) => !why(q)) || nodes[0]; UI.sel = f.id; }
       h += '<div class="k2tree" id="k2tree" style="' + cv(t.col) + '">';
-      [1, 2, 3, 4].forEach((tier) => {
-        const row = nodes.filter((q) => q.tier === tier), need = TIER_PTS[tier], have = spentIn(t.id), locked = have < need || L < TIER_LV[tier] || (rl === "half" && tier >= 3);
-        h += '<div class="k2tier' + (locked ? " lock" : "") + (tier === 4 ? " ks" : "") + '"><div class="k2tl"><span>' + (tier === 4 ? "Keystone · choose who you become" : "Tier " + ["", "I", "II", "III"][tier]) + "</span><em>" + (tier === 1 ? "open" : (have >= need ? "✓ " : have + "/") + need + " in tree" + (TIER_LV[tier] > 1 ? " · Lv " + TIER_LV[tier] : "")) + '</em></div><div class="k2row">';
-        row.forEach((q, i) => { h += '<div class="k2cell">' + nodeBtn(q) + "</div>"; if (tier === 4 && i === 0) h += '<div class="k2or">OR</div>'; });
+      [1, 2, 3, 4, 5, 6, 7].forEach((tier) => {
+        const row = nodes.filter((q) => q.tier === tier), need = TIER_PTS[tier], have = spentIn(t.id), locked = have < need || L < TIER_LV[tier], ks = row.length && row[0].kind === "k";
+        h += '<div class="k2tier' + (locked ? " lock" : "") + (ks ? " ks" : row.length > 3 ? " w4" : "") + '"><div class="k2tl"><span>' + TIER_NAME[tier] + "</span><em>" + (tier === 1 ? "open" : (have >= need ? "✓ " : have + "/") + need + " in tree" + (TIER_LV[tier] > 1 ? " · Lv " + TIER_LV[tier] : "")) + '</em></div><div class="k2row">';
+        row.forEach((q, i) => { h += '<div class="k2cell">' + nodeBtn(q) + "</div>"; if (ks && i === 0) h += '<div class="k2or">OR</div>'; });
         h += "</div></div>";
       });
       h += "</div></div>";
@@ -1044,9 +1301,8 @@
     function modal() {
       const m = UI.modal;
       if (m.kind === "load") return loadModal();
-      if (m.kind === "role") { const n = NODE[m.id], t = TREE[n.tree], s = st(), half = !!s.spark; return '<div class="k2modal"><div class="k2mb" style="' + cv(t.col, t.col2) + '"><i class="k2crest big">' + svgGlyph(t.glyph, 64) + "</i><h3>" + (half ? "A Half-Spark" : "Recognition") + "</h3><p>" + (half ? t.name + " answers you, but only by halves. You can learn its first two tiers. It pays the same price per use, but you cannot draw enough to go past the Debt." : t.name + " answers you. This becomes your <b>Spark</b>: the full art, every tier, both keystones, and the full price: <b>" + ARTS[t.art].meter + "</b>.") + '</p><p class="k2price2">' + t.price + '</p><div class="k2mbtn"><button data-k2modal="no">Not yet</button><button class="solid" data-k2modal="yes">' + (half ? "Take the Half-Spark" : "Let it answer") + "</button></div></div></div>"; }
-      if (m.kind === "ks") { const n = NODE[m.id], t = TREE[n.tree], pair = treeNodes(n.tree).filter((q) => q.kind === "k"); return '<div class="k2modal"><div class="k2mb wide" style="' + cv(t.col, t.col2) + '"><h3>Choose who you become</h3><p class="dim-t">One keystone per art. The other road closes until you unlearn.</p><div class="k2ksc">' + pair.map((q) => '<button class="k2ksb' + (q.id === m.id ? " on" : "") + '" data-k2kspick="' + q.id + '"><i>' + svgGlyph(q.glyph, 44) + "</i><b>" + q.name + "</b><p>" + q.line + "</p><ul>" + q.what().map((x) => "<li>" + x + "</li>").join("") + "</ul></button>").join('<div class="k2or">OR</div>') + '</div><div class="k2mbtn"><button data-k2modal="no">Not yet</button><button class="solid" data-k2modal="yes">Become ' + n.name + "</button></div></div></div>"; }
-      if (m.kind === "respec") return '<div class="k2modal"><div class="k2mb"><h3>The Contradiction</h3><p>Forget every rank in every art for <b>' + respecCost() + " crowns</b>. Your Spark and Half-Spark are free to choose again.</p><p>Nothing walks back a Mid price: your marks stay. For five days, every price costs a quarter more while your life and your arts disagree.</p><div class=\"k2mbtn\"><button data-k2modal=\"no\">Keep who I am</button><button class=\"solid\" data-k2modal=\"yes\">Unlearn</button></div></div></div>";
+      if (m.kind === "ks") { const n = NODE[m.id], t = TREE[n.tree], pair = treeNodes(n.tree).filter((q) => q.kind === "k" && q.tier === n.tier); return '<div class="k2modal"><div class="k2mb wide" style="' + cv(t.col, t.col2) + '"><h3>Choose who you become</h3><p class="dim-t">One road from each pair. The other closes until you unlearn.</p><div class="k2ksc">' + pair.map((q) => '<button class="k2ksb' + (q.id === m.id ? " on" : "") + '" data-k2kspick="' + q.id + '"><i>' + svgGlyph(q.glyph, 44) + "</i><b>" + q.name + "</b><p>" + q.line + "</p><ul>" + q.what().map((x) => "<li>" + x + "</li>").join("") + "</ul></button>").join('<div class="k2or">OR</div>') + '</div><div class="k2mbtn"><button data-k2modal="no">Not yet</button><button class="solid" data-k2modal="yes">Become ' + n.name + "</button></div></div></div>"; }
+      if (m.kind === "respec") return '<div class="k2modal"><div class="k2mb"><h3>The Contradiction</h3><p>Forget every rank in every art for <b>' + respecCost() + " crowns</b>. Every point comes back to spend again.</p><p>Nothing walks back a Mid price: your marks stay. For five days, every price costs a quarter more while your life and your arts disagree.</p><div class=\"k2mbtn\"><button data-k2modal=\"no\">Keep who I am</button><button class=\"solid\" data-k2modal=\"yes\">Unlearn</button></div></div></div>";
       return "";
     }
     function lines() {
@@ -1067,14 +1323,13 @@
       else if (b.hasAttribute("data-k2pick")) UI.modal = { kind: "load" };
       else if (b.hasAttribute("data-k2clr")) { const s = st(), i = +b.getAttribute("data-k2clr"); s.eq[i] = null; ver++; env.save(); }
       else if (b.hasAttribute("data-k2kspick")) { UI.modal = { kind: "ks", id: b.getAttribute("data-k2kspick") }; }
-      else if (b.hasAttribute("data-k2learn")) { const id = b.getAttribute("data-k2learn"), n = NODE[id]; if (n.kind === "k") UI.modal = { kind: "ks", id }; else { const r = learn(id); if (r === "role") UI.modal = { kind: "role", id }; } }
+      else if (b.hasAttribute("data-k2learn")) { const id = b.getAttribute("data-k2learn"), n = NODE[id]; if (n.kind === "k") UI.modal = { kind: "ks", id }; else learn(id); }
       else if (b.hasAttribute("data-k2respec")) UI.modal = { kind: "respec" };
       else if (b.hasAttribute("data-k2modal")) {
         const m = UI.modal; UI.modal = null;
         if (m && b.getAttribute("data-k2modal") === "yes") {
-          if (m.kind === "role") learn(m.id, true);
-          else if (m.kind === "ks") { const r = learn(m.id); if (r === "role") learn(m.id, true); }
-          else if (m.kind === "respec") { if (respec()) { UI.tree = "cmd"; UI.sel = null; env.toast("You begin again. The marks remember."); } }
+          if (m.kind === "ks") learn(m.id);
+          else if (m.kind === "respec") { if (respec()) { UI.tree = null; UI.sel = null; env.toast("You begin again. The marks remember."); } }
         }
       }
       env.render(); setTimeout(lines, 0); setTimeout(lines, 200);
@@ -1098,7 +1353,7 @@
     ".k2pts{min-width:3.6rem;text-align:center;border:1px solid #6a5028;border-radius:4px;padding:.25rem .4rem;background:linear-gradient(#1c150c,#0d0a06)}.k2pts b{display:block;font:500 1.6rem var(--serif2,Georgia);color:#e8cc84;line-height:1}.k2pts span{font:500 .5rem var(--mono,monospace);letter-spacing:.14em;text-transform:uppercase;color:#a89468}.k2pts.has{border-color:#e0bc6a;box-shadow:0 0 14px rgba(224,188,106,.45)}",
     ".k2load{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px;align-items:center;margin:.6rem 0 .5rem}.k2load>span{font:500 .52rem var(--mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:#8a7a54;max-width:4.6rem;line-height:1.3}",
     ".k2lrow{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.35rem .2rem;border-bottom:1px solid #2e2414}.k2lrow>span:first-child{display:flex;align-items:center;gap:.45rem;color:#e8cc84}.k2lrow i{display:inline-flex}.k2lrow button{min-width:40px;min-height:36px;margin-left:.3rem}.k2lrow button.on{background:#e8b04a;color:#140d05;border-color:#e8b04a}.k2lrow button[disabled]{opacity:.35}.k2lhead b{display:inline-block;min-width:40px;margin-left:.3rem;text-align:center;opacity:.7}" + ".k2slot{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:.35rem .2rem;border:1px solid #4a3a22;border-radius:6px;background:#100c07;color:#e8cc84;min-width:0;touch-action:manipulation}.k2slot i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 40% 30%,var(--k2d),#0a0806 75%);box-shadow:0 0 0 2px #0a0806,0 0 0 3px var(--k2c)}.k2slot.empty i{background:#14100a;box-shadow:0 0 0 2px #0a0806,0 0 0 3px #3a2e1c}.k2slot b{font:500 .62rem var(--serif2,Georgia);letter-spacing:0;text-transform:none;text-align:center;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.k2slot em{position:absolute;top:3px;left:5px;font:600 .55rem var(--mono,monospace);font-style:normal;color:#8a7a54}",
-    ".k2trees{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:.3rem 0 .6rem}",
+    ".k2tier.w4 .k2cell{width:24%}.k2seam{margin:.1rem 0 .5rem;font-size:.84rem;line-height:1.35;color:#d8c290}.k2trees{display:grid;gap:5px;margin:.3rem 0 .6rem}",
     ".k2tr{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:.4rem .1rem .3rem;border:1px solid #3a2e1c;border-radius:6px;background:#0e0b07;color:var(--k2c);min-width:0;touch-action:manipulation}.k2tr i{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 40% 30%,var(--k2dd),#080604 75%);box-shadow:0 0 0 2px #080604,0 0 0 3px var(--k2d)}.k2tr b{font:500 .58rem var(--serif2,Georgia);letter-spacing:0;text-transform:none;color:#d8c290;text-align:center;line-height:1.05;max-width:100%}.k2tr em{position:absolute;top:2px;right:3px;font:700 .44rem var(--mono,monospace);font-style:normal;letter-spacing:.06em;color:#120c06;background:var(--k2c);border-radius:2px;padding:0 3px}",
     ".k2tr.on{border-color:var(--k2c);background:linear-gradient(var(--k2t),#0e0b07);box-shadow:0 0 12px var(--k2g)}.k2tr.lock{opacity:.38;filter:grayscale(.8)}.k2tr.ready i{animation:k2pulse 2.2s ease-in-out infinite}",
     "@keyframes k2pulse{0%,100%{box-shadow:0 0 0 2px #080604,0 0 0 3px var(--k2c),0 0 4px var(--k2c)}50%{box-shadow:0 0 0 2px #080604,0 0 0 3px var(--k2c),0 0 16px var(--k2c)}}",
@@ -1110,11 +1365,11 @@
     ".k2lines{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:0}.k2lines path{fill:none;stroke:#2e2416;stroke-width:2.5}.k2lines path.lit{stroke:var(--k2c);stroke-width:3;filter:drop-shadow(0 0 3px var(--k2c))}",
     ".k2tier{position:relative;z-index:1;padding:4px 0 8px;border-top:1px dashed rgba(120,96,56,.22)}.k2tier:first-child{border-top:0}.k2tier.lock .k2tl span{color:#6a5a3a}",
     ".k2tl{display:flex;justify-content:space-between;padding:0 4px 4px;font:500 .54rem var(--mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:#8a7a54}.k2tl em{font-style:normal;letter-spacing:.04em;text-transform:none}",
-    ".k2row{display:flex;justify-content:space-around;align-items:flex-start;gap:2px}.k2cell{display:flex;flex-direction:column;align-items:center;gap:3px;width:31%;min-width:0}.k2nn{font:500 .62rem var(--serif2,Georgia);color:#a89468;text-align:center;line-height:1.1}",
+    ".k2row{display:flex;justify-content:space-around;align-items:flex-start;gap:2px}.k2cell{display:flex;flex-direction:column;align-items:center;gap:3px;width:31%;min-width:0}.k2nn{position:relative;z-index:2;padding:0 3px;border-radius:3px;background:rgba(10,8,6,.82);font:500 .62rem var(--serif2,Georgia);color:#a89468;text-align:center;line-height:1.1}",
     ".k2n{position:relative;display:grid;place-items:center;width:60px;height:60px;padding:0;border:2px solid #3e3020;border-radius:10px;background:#120e09;color:#6a5a40;box-shadow:0 3px 6px #000,inset 0 0 10px rgba(0,0,0,.7);touch-action:manipulation;transition:transform .12s}.k2n:active{transform:scale(.94)}",
     ".k2n.k2a{border-radius:50%}.k2n.k2k{width:74px;height:74px;border-radius:14px;transform:rotate(45deg)}.k2n.k2k .k2gl{transform:rotate(-45deg)}.k2n.k2k:active{transform:rotate(45deg) scale(.94)}",
-    ".k2n .k2r{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font:600 .55rem var(--mono,monospace);padding:0 4px;border-radius:3px;background:#0a0806;border:1px solid #3e3020;color:#a89468}.k2n .k2tag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);font:700 .4rem var(--mono,monospace);letter-spacing:.1em;padding:0 3px;border-radius:2px;background:var(--k2c);color:#100a04;opacity:.9}",
-    ".k2n.can{color:var(--k2c);border-color:var(--k2d);animation:k2glow 2.2s ease-in-out infinite}.k2n.got{color:var(--k2c2);border-color:var(--k2c);background:radial-gradient(circle at 40% 30%,var(--k2d),#0c0906 75%);box-shadow:0 3px 6px #000,0 0 14px var(--k2g)}.k2n.got .k2r{color:var(--k2c2);border-color:var(--k2c)}.k2n.max{box-shadow:0 3px 6px #000,0 0 20px var(--k2c)}.k2n.lock{opacity:.55}",
+    ".k2n .k2rk{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);font:600 .55rem var(--mono,monospace);padding:0 4px;border-radius:3px;background:#0a0806;border:1px solid #3e3020;color:#a89468}.k2n .k2tag{position:absolute;top:-7px;left:50%;transform:translateX(-50%);font:700 .4rem var(--mono,monospace);letter-spacing:.1em;padding:0 3px;border-radius:2px;background:var(--k2c);color:#100a04;opacity:.9}",
+    ".k2n.can{color:var(--k2c);border-color:var(--k2d);animation:k2glow 2.2s ease-in-out infinite}.k2n.got{color:var(--k2c2);border-color:var(--k2c);background:radial-gradient(circle at 40% 30%,var(--k2d),#0c0906 75%);box-shadow:0 3px 6px #000,0 0 14px var(--k2g)}.k2n.got .k2rk{color:var(--k2c2);border-color:var(--k2c)}.k2n.max{box-shadow:0 3px 6px #000,0 0 20px var(--k2c)}.k2n.lock{opacity:.55}",
     ".k2n.sel{outline:2px solid #f6e6b4;outline-offset:3px}.k2cell .k2n.got+.k2nn{color:var(--k2c2,#e8cc84)}",
     "@keyframes k2glow{0%,100%{box-shadow:0 3px 6px #000,0 0 0 transparent}50%{box-shadow:0 3px 6px #000,0 0 14px var(--k2g)}}",
     ".k2tier.ks .k2row{align-items:center}.k2tier.ks .k2cell{width:38%}.k2or{font:700 .62rem var(--mono,monospace);letter-spacing:.2em;color:#8a7a54;align-self:center}",
@@ -1129,7 +1384,7 @@
     ".k2sec{margin:.9rem 0 .35rem;font:500 .6rem var(--mono,monospace);letter-spacing:.16em;text-transform:uppercase;color:#c8a050}",
     ".k2pm{margin:.3rem 0;padding:.45rem .55rem;border:1px solid #3a2e1c;border-left:3px solid var(--k2c);border-radius:4px;background:#0c0a07}.k2pmh{display:flex;gap:.4rem;align-items:baseline;flex-wrap:wrap}.k2pmh b{font:500 .95rem var(--serif2,Georgia);color:var(--k2c)}.k2pmh span{font:500 .55rem var(--mono,monospace);letter-spacing:.08em;color:#8a7a54;text-transform:uppercase}.k2pmh em{margin-left:auto;font:500 .62rem var(--mono,monospace);font-style:normal;color:#d8c290}.k2pm p{margin:.3rem 0 0;font-size:.8rem;line-height:1.35}",
     "@media (min-width:700px){#sheet.sk #sbody{max-width:min(64rem,97vw)}.k2s{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}.k2R{position:sticky;top:0;max-height:calc(92vh - 3rem);overflow:auto;padding-bottom:.4rem}.k2R .k2d{position:static;max-height:none;margin-top:.2rem;box-shadow:none}.k2top{grid-column:auto}}",
-    "@media (orientation:landscape) and (max-height:520px){.k2top h2{font-size:1.25rem}.k2th p{font-size:.8rem}.k2th{padding:.4rem .5rem}.k2crest{width:46px;height:46px}.k2trees{grid-template-columns:repeat(9,1fr)}.k2tr b{font-size:.5rem}.k2tr i{width:34px;height:34px}.k2load{margin:.35rem 0}.k2tier{padding:2px 0 6px}.k2R{max-height:calc(94vh - 2.5rem)}}",
+    "@media (orientation:landscape) and (max-height:520px){.k2top h2{font-size:1.25rem}.k2th p{font-size:.8rem}.k2th{padding:.4rem .5rem}.k2crest{width:46px;height:46px}.k2tr b{font-size:.72rem}.k2tr i{width:34px;height:34px}.k2load{margin:.35rem 0}.k2tier{padding:2px 0 6px}.k2R{max-height:calc(94vh - 2.5rem)}}",
     ".k2re{display:flex;gap:.6rem;align-items:center}.k2re p{flex:1;margin:0;font-size:.82rem;line-height:1.35}",
     ".k2modal{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:12px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:rgba(4,3,2,.82);backdrop-filter:blur(2px)}.k2mb{max-width:26rem;width:100%;padding:1rem;border:1px solid var(--k2c,#8a6a30);border-radius:8px;background:radial-gradient(120% 80% at 50% 0%,var(--k2g,rgba(200,135,58,.35)),transparent 60%),#100c07;box-shadow:0 20px 60px #000,0 0 30px var(--k2g,rgba(200,135,58,.35));text-align:center;animation:k2in .25s ease-out;max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.k2mb.wide{max-width:40rem}.k2mb h3{margin:.2rem 0 .4rem;font:500 1.35rem var(--serif2,Georgia);color:var(--k2c2,#f0dca0)}.k2mb p{font-size:.9rem;line-height:1.4}",
     "@keyframes k2in{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}",
