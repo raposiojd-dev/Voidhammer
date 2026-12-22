@@ -18,6 +18,7 @@ for i, g in enumerate(groups):
 for b in get(f"/v1/builds?filter[app]={app}&sort=-uploadedDate&limit=4")["data"]:
     a = b["attributes"]; d = get(f"/v1/builds/{b['id']}/buildBetaDetail").get("data") or {}; da = d.get("attributes", {}) if isinstance(d, dict) else {}
     print("build", a["version"], "| uploaded", a["uploadedDate"], "| processing:", a["processingState"], "| internal:", da.get("internalBuildState"), "| external:", da.get("externalBuildState"), "| in groups:", [i + 1 for i, g in enumerate(groups) if b["id"] in g["b"]])
-for u in get(f"/v1/apps/{app}/buildUploads?limit=5&sort=-uploadedDate")["data"]:
+ups = get(f"/v1/apps/{app}/buildUploads?limit=200")["data"]; ups.sort(key=lambda u: int(u["attributes"].get("cfBundleVersion") or 0), reverse=True)
+for u in ups[:3]:
     a = u["attributes"]; st = a.get("state") or {}
     print("upload of build", a.get("cfBundleVersion"), "| created", a.get("createdDate"), "| uploaded", a.get("uploadedDate"), "| state:", st.get("state"), "| errors:", st.get("errors"), "| warnings:", [str(w)[:160] for w in st.get("warnings") or []])
