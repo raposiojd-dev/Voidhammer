@@ -1048,7 +1048,7 @@ function buildArea(st, api, A) {
     crowdT -= dt; if (crowdT <= 0) {
       crowdT = 0.35; let tw = null, bd = 30; for (const q of TOWNS) { const d = Math.max(q.ox * T - hx, hx - (q.ox + q.w) * T, q.oy * T - hz, hz - (q.oy + q.h) * T); if (d < bd) { bd = d; tw = q; } }
       let night = 0; try { const h9 = api.tod(); night = h9 >= 21 || h9 < 5 ? 1 : 0; } catch (e) {}
-      const want = tw ? Math.round(CROWDN * (tw.type === "village" ? 0.4 : 1) * (night ? 0.35 : 1)) : 0;
+      const want = tw ? Math.round(CROWDN * (tw.type === "village" ? 0.45 : 1) * (night ? 0.35 : 1) * (0.6 + 0.8 * (api.prosper ? api.prosper(tw.sid) : 50) / 100)) : 0;
       for (let i = crowd.length - 1; i >= 0; i--) { const c = crowd[i], d = Math.hypot(c.x - hx, c.z - hz); if (!tw || c.tw !== tw || crowd.length > want && d > 30) { scene.remove(c.f); crowd.splice(i, 1); } else if (d > 58) { const q = crowdSpot(tw, hx, hz, true); if (q) { c.tx = q[0]; c.tz = q[1]; c.x = (q[0] + 0.5) * T; c.z = (q[1] + 0.5) * T; } } }
       if (tw) for (let k = 0; k < (crowd.first ? 1 : 12) && crowd.length < want; k++) { const q = crowdSpot(tw, hx, hz, !!crowd.first); if (!q) break; const i = crowd.length, ch = crowdLook(i, tw), f = figure(kit, { ch, cloth: ch.cloth, cloth2: ch.cloth2, skin: ch.skin }); scene.add(f); crowd.push({ f, tw, tx: q[0], tz: q[1], x: (q[0] + 0.5) * T, z: (q[1] + 0.5) * T, dir: Math.floor(Math.random() * 4), off: (Math.random() - 0.5) * 0.8, v: 0.95 + Math.random() * 0.55, wait: Math.random() < 0.25 ? Math.random() * 8 : 0, mv: 0, yaw: Math.random() * 6 }); }
       crowd.first = 1;
@@ -1061,8 +1061,68 @@ function buildArea(st, api, A) {
       c.mv = lerp(c.mv, mv, 1 - Math.exp(-dt * 8)); c.f.position.set(c.x, 0, c.z); c.f.rotation.y = c.yaw; if (dh < 34 || frameN % 3 === 0) animFigure(c.f, t, c.mv, 0, false, dh < 34 ? dt : dt * 3, dh > 22 ? 2 : 0);
     }
   }
+  // ---------- building plots and fields: staked ground, a frame going up inside its scaffold, then the farm or workshop itself ----------
+  const lotOf = (n) => { const tw = TOWNS.find((q) => n.hx9 * PX / T >= q.ox - 1 && n.hy9 * PX / T >= q.oy - 1 && n.hx9 * PX / T <= q.ox + q.w + 1 && n.hy9 * PX / T <= q.oy + q.h + 1); if (!tw) return null; const L = over ? ((sp.stamps.find((z) => z._sid === tw.sid) || {}).ts || {}).lots : sp.lots, l = L && L.find((z) => z.k === n.plot); return l ? { l, tw } : null; };
+  function plotObj(o) {
+    const q = lotOf(o.n), grp = new THREE.Group(); grp.userData.hillBaked = 1; o.lot = q; o.pk = ""; o.plotG = grp; scene.add(grp); if (q) plotSync(o); return grp; }
+  function plotSync(o) {
+    if (!o.lot || !api.plot) return; const sid = o.lot.tw.sid, st9 = api.plot(sid, o.n.plot); if (!st9) return; const stage = st9.s === "build" || st9.up ? Math.floor(st9.p * 5) : 0, key = [st9.s, st9.id, st9.lv, stage, st9.up].join("|"); if (key === o.pk) return; o.pk = key;
+    const grp = o.plotG; while (grp.children.length) { const c = grp.children[0]; grp.remove(c); if (c.isInstancedMesh) c.dispose(); } (o.own || []).forEach((g9) => g9.dispose()); o.own = [];
+    const l = o.lot.l, X0 = (o.lot.tw.ox + l.x) * T, Z0 = (o.lot.tw.oy + l.y) * T, w = l.w * T, d = l.h * T, cx = X0 + w / 2, cz = Z0 + d / 2, field = l.kd === "f", M = new Merge(), B9 = new Batch(kit), pr = rng(sid + "plot" + l.k), dirt = art.mat("dirt"), cl = art.mat("cloth"), thatch = art.mat("thatch"), SYp = styleOf(sid, o.lot.tw.type, o.lot.tw.th);
+    const MP = (k, x, z, s9, ry, y, col) => { if (mm && kit.g["m:" + k]) modelProp(B9, k, /bush|fern|grass|flow|broad|birch|autumn/.test(k) ? mm.sway : mm.solid, x, y || 0, z, s9, ry || 0, col); };
+    const fence = (gap) => { const n = Math.round(w / 1.25), m = Math.round(d / 1.25); for (let i = 0; i < n; i++) { MP("fence", X0 + (i + 0.5) * w / n, Z0, w / n * 1.02, 0); if (Math.abs(X0 + (i + 0.5) * w / n - cx) > gap) MP("fence", X0 + (i + 0.5) * w / n, Z0 + d, w / n * 1.02, 0); } for (let i = 0; i < m; i++) for (const k of [0, w]) MP("fence", X0 + k, Z0 + (i + 0.5) * d / m, d / m * 1.02, Math.PI / 2); };
+    const board = (txt) => { M.box(mBeam, cx + 1.0, 0.7, Z0 + d + 0.25, 0.1, 1.4, 0.1, 0, beamC); M.box(mPlank, cx + 1.0, 1.25, Z0 + d + 0.32, 0.95, 0.5, 0.05, 0, 0xa8865a); };
+    // the ground itself
+    M.box(dirt, cx, 0.015, cz, w - 0.3, 0.03, d - 0.3, 0, field ? 0x5e4430 : shade(P.path, 0.9)); board();
+    if (st9.s === "empty") { for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { M.add("cyl", mBeam, X0 + 0.2 + i * (w - 0.4), 0.45, Z0 + 0.2 + j * (d - 0.4), 0.12, 0.9, 0.12, 0, 0xc8a064); } for (const j of [0, 1]) M.box(cl, cx, 0.72, Z0 + 0.2 + j * (d - 0.4), w - 0.4, 0.03, 0.03, 0, 0xe8dcb0); for (const i of [0, 1]) M.box(cl, X0 + 0.2 + i * (w - 0.4), 0.72, cz, 0.03, 0.03, d - 0.4, 0, 0xe8dcb0); if (field) for (let k = 0; k < 6; k++) M.box(dirt, cx, 0.05, Z0 + (k + 0.7) * d / 6.4, w - 1, 0.07, 0.3, 0, 0x6a4e36); }
+    // while it is going up: posts, then walls, then rafters, inside a scaffold, with the timber and stone lying ready
+    const scaf = (h9, k) => { for (let i = 0; i < 5; i++) for (const j of [0, 1]) M.add("cyl", mBeam, X0 + 0.5 + i * (w - 1) / 4, h9 / 2 + 0.3, Z0 + 0.35 + j * (d - 0.7), 0.09, h9 + 0.6, 0.09, 0, 0xb08a54); for (const y of [1.6, 3.0]) if (y < h9 + 0.4) for (const j of [0, 1]) M.box(mPlank, cx, y, Z0 + 0.35 + j * (d - 0.7), w - 0.8, 0.07, 0.5, 0, 0xa07c4c); M.add("cyl", mBeam, X0 + 0.2, 1.5, Z0 + d + 0.1, 0.07, 3.4, 0.07, 0, 0xb08a54, -0.3); M.box(mStone, cx, 0.2, cz, w * 0.72, 0.4, d * 0.66, 0, shade(P.stone, 0.95)); if (k > 0) for (let i = 0; i < 6; i++) for (const j of [-1, 1]) M.box(mBeam, cx - w * 0.33 + i * w * 0.132, 0.4 + Math.min(1, k / 2) * 1.3, cz + j * d * 0.3, 0.18, Math.min(1, k / 2) * 2.6, 0.18, 0, beamC); if (k > 2) M.box(mWall, cx, 0.4 + (k - 2) * 0.6, cz, w * 0.68, (k - 2) * 1.2, d * 0.6, 0, P.wall); if (k > 3) for (let i = 0; i < 5; i++) for (const j of [-1, 1]) M.box(mBeam, cx - w * 0.3 + i * w * 0.15, 3.7, cz + j * d * 0.16, 0.12, 0.12, d * 0.46, 0, beamC, 0); MP("woodlog", X0 + 1, Z0 + d + 0.6, 1.4, 0.2); MP("crate", X0 + w - 0.8, Z0 + d + 0.5, 0.7, 0.4); for (let i = 0; i < 5; i++) M.box(mStone, X0 + w - 2 + (i % 3) * 0.4, 0.15 + (i > 2 ? 0.26 : 0), Z0 + d + 0.6, 0.36, 0.26, 0.3, i, shade(P.stone, 1.1)); };
+    if (st9.s === "build" && !field) scaf(3.4, stage); else if (st9.s === "build") { fence(1.2); const n = 1 + stage; for (let k = 0; k < n; k++) M.box(dirt, cx, 0.07, Z0 + (k + 0.7) * d / 5.6, w - 1.2, 0.12, 0.45, 0, 0x4e3626); MP("cart", X0 + w - 2, Z0 + d - 1.2, 1.9, 0.5); }
+    if (st9.s === "done") {
+      const id = st9.id, L9 = st9.lv, rows = 3 + L9 * 2; if (st9.up && !field) scaf(3.4, 1);
+      if (field) {
+        fence(1.3); const x1 = X0 + 0.9, x2 = X0 + w - 0.9, shed = id === "farm" || id === "barley" || id === "cattle" || id === "sheep"; const xs = shed ? X0 + 4.4 : x1;
+        const strip = (z, f) => { M.box(dirt, (xs + x2) / 2, 0.07, z, x2 - xs, 0.13, 0.42, 0, 0x4e3626); for (let x = xs + 0.25; x < x2 - 0.1; x += f.gap) f.put(x + (pr() - 0.5) * 0.12, z + (pr() - 0.5) * 0.12); };
+        const crop = (c1, c2, h9, w9) => ({ gap: 0.3, put: (x, z) => { const h = h9 * (0.8 + pr() * 0.4); BHp.push([x, z, h, w9, pr() < 0.5 ? c1 : c2]); } }), BHp = [];
+        if (id === "farm") for (let k = 0; k < rows; k++) strip(Z0 + 0.9 + k * (d - 1.8) / (rows - 1), crop(0xd8b048, 0xe6c868, 0.85, 0.16));
+        else if (id === "barley") for (let k = 0; k < rows; k++) strip(Z0 + 0.9 + k * (d - 1.8) / (rows - 1), crop(0xc8b878, 0xa8b060, 0.7, 0.15));
+        else if (id === "greens") for (let k = 0; k < rows; k++) strip(Z0 + 0.9 + k * (d - 1.8) / (rows - 1), k % 3 === 0 ? { gap: 0.62, put: (x, z) => MP("bush1", x, z, 0.3, pr() * 6, 0.08, [0x7fc060, 0x9ad070][Math.floor(pr() * 2)]) } : crop(0x4f9a3c, 0x7ab84e, k % 3 === 1 ? 0.45 : 0.3, 0.2));
+        else if (id === "orchard") { const n = 3 + L9 * 2; for (let i = 0; i < n; i++) for (const j of [0.28, 0.76]) { const x = x1 + (i + 0.5) * (x2 - x1) / n, z = Z0 + d * j; MP("broad1", x, z, 2.7 + pr() * 0.6, pr() * 6, 0, 0xc8d8a0); for (let k = 0; k < 5; k++) M.add("cyl", cl, x + (pr() - 0.5) * 1.5, 1.6 + pr() * 0.8, z + (pr() - 0.5) * 1.3, 0.13, 0.13, 0.13, 0, 0xc8321e); } MP("crate", x2 - 0.5, Z0 + d - 0.7, 0.55, 0.3); M.add("cyl", mBeam, x1 + 1, 1.1, Z0 + d * 0.5, 0.07, 2.4, 0.07, 0, 0xa07c4c, 0.35); }
+        else herdIn(o, id, L9, xs + 0.8, x2 - 0.6, Z0 + 0.8, Z0 + d - 0.8, grp);
+        if (BHp.length) { const g9 = kit.g.sheaf || (kit.g.sheaf = st.track(new THREE.ConeGeometry(0.5, 1, 4).translate(0, 0.5, 0))), im = new THREE.InstancedMesh(g9, kit.mat(0xffffff, { roughness: 0.95 }), BHp.length), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e9 = new THREE.Euler(), c9 = new THREE.Color(); BHp.forEach((q9, i) => { qq.setFromEuler(e9.set((pr() - 0.5) * 0.3, pr() * 6, (pr() - 0.5) * 0.3)); m4.compose(v3h.set(q9[0], 0.1, q9[1]).clone(), qq, new THREE.Vector3(q9[3], q9[2], q9[3])); im.setMatrixAt(i, m4); im.setColorAt(i, c9.set(q9[4]).multiplyScalar(0.8 + pr() * 0.35)); }); im.castShadow = true; im.receiveShadow = true; grp.add(im); }
+        if (shed) { const sx = X0 + 2.3, sz = Z0 + 2.2; M.box(mPlank, sx, 1.1, sz, 3.0, 2.2, 2.6, 0, 0x8a5a38); M.add("prism", thatch, sx, 2.2, sz, 3.4, 1.5, 3.5, Math.PI / 2, 0xb89a58); M.box(mPlank, sx, 0.9, sz + 1.33, 1.2, 1.8, 0.06, 0, 0x4a2e1c); MP("hay", X0 + 1.1, Z0 + d - 1.3, 0.8, 0.4); MP("hay", X0 + 2.0, Z0 + d - 1.0, 0.7, 1.4); if (id === "farm" || id === "barley") { MP("cart", X0 + 3.6, Z0 + d - 1.6, 1.8, 1.2); M.box(mBeam, x2 - 1.4, 0.9, cz, 0.08, 1.8, 0.08, 0, 0x6a4a2a); M.box(cl, x2 - 1.4, 1.35, cz, 1.0, 0.45, 0.14, 0, 0x7a3a2c); M.add("cyl", cl, x2 - 1.4, 1.85, cz, 0.3, 0.3, 0.3, 0, 0xd8c080); } }
+      } else {
+        // a workshop or hall: the building at the back of its lot, its trade spread out in front
+        const hd = d - 2.4, hz = Z0 + hd / 2 + 0.2, hw = Math.min(w - 0.8, 5.2 + L9 * 0.9); MH = M; BH = new Batch(kit); VB = B9; SY = SYp; hr = rng(sid + id); const kindM = { tavern: "tavern", smithy: "smithy", mill: "mill", granary: "granary", barracks: "barracks", market: "market", timberyard: "yard", bakery: "tavern", weaver: "home", bloomery: "smithy" }[id];
+        if (id === "quarry") { for (let i = 0; i < 16 + L9 * 6; i++) { const s9 = 0.5 + pr() * 0.5; M.box(mStone, X0 + 1 + pr() * (w - 2), s9 * 0.3 + (i > 14 ? 0.5 : 0), Z0 + 0.8 + pr() * (d - 2.4), s9 * 1.3, s9 * 0.6, s9, pr() * 0.5, shade(P.stone, 1 + pr() * 0.4)); } M.add("cyl", mBeam, cx, 2.4, cz, 0.2, 4.8, 0.2, 0, beamC); M.add("cyl", mBeam, cx + 1.1, 4.3, cz, 0.16, 3.4, 0.16, 0, beamC, 0, { rz: 1.2 }); M.box(cl, cx + 2.5, 3.6, cz, 0.05, 2.2, 0.05, 0, 0xc8b088); M.box(mStone, cx + 2.5, 2.3, cz, 0.9, 0.6, 0.7, 0.3, shade(P.stone, 1.3)); }
+        else if (id === "beacon") { M.add("cyl", mStone, cx, 3.6, cz, 3.0, 7.2, 3.0, 0, shade(P.stone, 1.1)); M.add("cyl", mStone, cx, 7.3, cz, 3.7, 0.4, 3.7, 0, shade(P.stone, 1.25)); const f = new THREE.Mesh(kit.g.box, kit.glow(0xfff0c0)); f.scale.set(1.1, 1.3, 1.1); f.position.set(cx, 8.2, cz); grp.add(f); M.add("cone", SYp.mRoof, cx, 9.9, cz, 2.8, 1.8, 2.8, 0, P.roof); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) M.box(mBeam, cx + i * 0.9, 8.3, cz + j * 0.9, 0.12, 1.7, 0.12, 0, beamC); }
+        else if (id === "palisade" || id === "walls" || id === "yard") { const wall = id === "walls"; if (id !== "yard") for (let x = X0 + 0.5; x < X0 + w - 0.3; x += wall ? 1.4 : 0.42) { if (wall) { M.box(mStone, x, 1.7, Z0 + 1, 1.4, 3.4, 1.2, 0, shade(P.stone, 1)); M.box(mStone, x, 3.7, Z0 + 1, 0.7, 0.6, 1.2, 0, shade(P.stone, 1.15)); } else { M.add("cyl", mBeam, x, 1.4, Z0 + 0.8, 0.36, 2.8, 0.36, 0, shade(0x7a5836, 0.8 + pr() * 0.4)); M.add("cone", mBeam, x, 3.0, Z0 + 0.8, 0.36, 0.6, 0.36, 0, 0xa8845a); } } fence(1.5); for (let i = 0; i < 3; i++) { const x = X0 + 1.8 + i * 2.6; M.add("cyl", mBeam, x, 0.8, cz + 0.4, 0.12, 1.6, 0.12, 0, beamC); M.add("cyl", cl, x, 1.15, cz + 0.4, 0.5, 0.9, 0.5, 0, 0xc8b080); M.box(mBeam, x, 1.3, cz + 0.4, 1.3, 0.09, 0.09, 0, beamC); M.add("cyl", cl, x, 1.8, cz + 0.4, 0.3, 0.34, 0.3, 0, 0xc8b080); } }
+        else if (!(useModels && kindM !== "home" && modelHouse(cx, hz, hw, hd, kindM))) house(cx, hz, hw, hd, 3.2 + L9 * 0.4, kindM);
+        BH.build(grp); const fz = Z0 + d - 1.0;
+        if (id === "timberyard") { for (let i = 0; i < 4 + L9 * 2; i++) M.add("cyl", mBeam, X0 + 1.6, 0.25 + Math.floor(i / 3) * 0.4, fz - 0.4 + (i % 3) * 0.44, 0.42, 2.6, 0.42, 0, 0x7a5638, 0, { rz: Math.PI / 2 }); for (let i = 0; i < 5; i++) M.box(mPlank, X0 + w - 1.8, 0.1 + i * 0.12, fz, 2.4, 0.08, 0.7, 0.05 * i, 0xc09a64); }
+        else if (id === "weaver") { for (let k = 0; k < 2; k++) { const x = X0 + 1.4 + k * (w - 3.4); M.add("cyl", mBeam, x, 1, fz, 0.1, 2, 0.1, 0, beamC); M.add("cyl", mBeam, x + 1.5, 1, fz, 0.1, 2, 0.1, 0, beamC); M.box(cl, x + 0.75, 1.3, fz, 1.4, 1.2, 0.04, 0, [0xb0402c, 0x3a5a7a][k]); } }
+        else if (id === "bakery") { M.add("cyl", mStone, X0 + w - 1.6, 0.5, fz, 1.6, 1.0, 1.6, 0, 0x9a7050); M.add("cone", mStone, X0 + w - 1.6, 1.4, fz, 1.5, 1.0, 1.5, 0, 0xa87c58); const f = new THREE.Mesh(kit.g.box, kit.glow(0xff7a2a)); f.scale.set(0.5, 0.4, 0.1); f.position.set(X0 + w - 1.6, 1.0, fz + 0.72); grp.add(f); MP("bags", X0 + 1.2, fz, 0.9, 0.3); }
+        else if (id === "bloomery") { M.add("cyl", mStone, X0 + 1.5, 1.3, fz - 0.2, 1.5, 2.6, 1.5, 0, 0x6a5448); M.add("cone", mStone, X0 + 1.5, 3.0, fz - 0.2, 1.4, 0.9, 1.4, 0, 0x5a463c); const f = new THREE.Mesh(kit.g.box, kit.glow(0xff5a18)); f.scale.set(0.5, 0.5, 0.1); f.position.set(X0 + 1.5, 0.5, fz + 0.56); grp.add(f); for (let i = 0; i < 6; i++) M.box(mStone, X0 + w - 2 + (i % 3) * 0.42, 0.1 + (i > 2 ? 0.17 : 0), fz, 0.38, 0.16, 0.6, 0, 0x5a5e68); }
+        else if (id === "market") for (const k of [-1, 1]) MP(k < 0 ? "stall1" : "stall2", cx + k * 2.4, fz, 2.1, Math.PI);
+        else { MP("barrel", X0 + 0.9, fz, 0.62, 0); MP("crate", X0 + w - 1, fz, 0.66, 0.3); }
+        const nn = Math.floor(l.w), mm9 = l.h - 2; for (let y = 0; y < mm9; y++) for (let x = 1; x < nn - 1; x++) { const tx = o.lot.tw.ox + l.x + x, ty = o.lot.tw.oy + l.y + y; if (g[ty] && id !== "yard" && id !== "quarry") { g[ty][tx] = 4; covered[ty * W + tx] = 1; solidH[ty * W + tx] = 4.5; } }
+      }
+    }
+    M.build(grp, (q9) => { o.own.push(q9); return q9; }); B9.build(grp);
+  }
+  // cows and sheep in the pasture (the cow model, small and pale for sheep)
+  function herdIn(o, id, L9, x1, x2, z1, z2, grp) {
+    o.beasts = []; loadPack("cow").then((p) => { if (!p || !p.gltf || ctlGone() || o.plotG !== grp) return; const n = 2 + L9 * (id === "sheep" ? 3 : 1), wool = id === "sheep" ? st.track(new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 1 })) : null;
+      for (let i = 0; i < n; i++) { const m9 = skClone(p.gltf.scene); m9.traverse((m) => { if (m.isMesh) { m.material = wool || wildMat; m.castShadow = true; m.frustumCulled = false; } }); m9.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m9), k = (id === "sheep" ? 0.85 : 1.5) / ((bb.max.y - bb.min.y) || 1), w = new THREE.Group(); m9.scale.multiplyScalar(k); m9.position.y = -bb.min.y * k; w.add(m9); w.position.set(x1 + Math.random() * (x2 - x1), 0, z1 + Math.random() * (z2 - z1)); w.rotation.y = Math.random() * 6; grp.add(w);
+        const mx = new THREE.AnimationMixer(m9), acts = {}; p.gltf.animations.forEach((c) => { acts[c.name] = mx.clipAction(c); }); const b = { g: w, mixer: mx, acts, cur: acts.Eating ? "Eating" : "Idle", t: Math.random() * 6, go: null }; if (acts[b.cur]) { acts[b.cur].play(); acts[b.cur].time = Math.random() * 3; } o.beasts.push(b); }
+      o.pen = [x1, x2, z1, z2]; }, () => {}); }
+  function tickPlot(o, dt, d) {
+    if (frameN % 45 === 0 && d < 80) plotSync(o); if (!o.beasts || !o.pen || d > 45) return;
+    for (const b of o.beasts) { b.mixer.update(dt); b.t -= dt; if (!b.go && b.t <= 0) { b.go = [o.pen[0] + Math.random() * (o.pen[1] - o.pen[0]), o.pen[2] + Math.random() * (o.pen[3] - o.pen[2])]; wildPlay(b, "Walk"); } if (b.go) { const p = b.g.position, dx = b.go[0] - p.x, dz = b.go[1] - p.z, L9 = Math.hypot(dx, dz); if (L9 < 0.2) { b.go = null; b.t = 3 + Math.random() * 9; wildPlay(b, b.acts.Eating ? "Eating" : "Idle"); } else { p.x += dx / L9 * 0.7 * dt; p.z += dz / L9 * 0.7 * dt; b.g.rotation.y = angLerp(b.g.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-dt * 4)); } } }
+  }
   function npcObj(o) {
     const n = o.n, x = o.x, z = o.z;
+    if (n.plot !== undefined) { o.obj = plotObj(o); return; }
     if (n.mycamp) o.obj = myCamp(x, z);
     else if (n.siege) o.obj = siegeGround(x, z);
     else if (n.chest || /chest|stash/.test(String(n.id || ""))) o.obj = chest(x, z);
@@ -1090,7 +1150,7 @@ function buildArea(st, api, A) {
     for (const o of npcs) {
       if (o.n.portal) continue; const d = Math.hypot(o.x - hx, o.z - hz);
       if (!o.obj && d < 70) npcObj(o);
-      else if (o.obj && d > 95) { scene.remove(o.obj); o.obj = null; o.fig = null; if (o.mark) { scene.remove(o.mark); o.mark = null; o.mk = -1; } }
+      else if (o.obj && d > 95) { scene.remove(o.obj); if (o.plotG) { (o.own || []).forEach((g9) => g9.dispose()); o.plotG = null; o.beasts = null; o.pen = null; o.pk = ""; } o.obj = null; o.fig = null; if (o.mark) { scene.remove(o.mark); o.mark = null; o.mk = -1; } }
     }
   }
   // the names of towns and villages built into the open world, high over their squares
@@ -1203,6 +1263,7 @@ function buildArea(st, api, A) {
     if (mx > 0.3 && my > 0.3) yaw = 0; else if (mx < my) yaw = ex < 0.5 ? -Math.PI / 2 : Math.PI / 2; else yaw = ey < 0.5 ? Math.PI : 0;
     heroYaw = yaw + Math.PI; me.rotation.y = heroYaw; }
   followCam(camera, me.position.x, 0, me.position.z, yaw, pitch, 6 * st.distK, 0.45, 0, true);
+  window.__vh3dLook = (y, p9) => { yaw = y; if (p9 !== undefined) pitch = p9; heroYaw = yaw + Math.PI; me.rotation.y = heroYaw; };
 
   // ---------- enemies, items, missiles, effects (pooled) ----------
   const foes = new Map(), itemMeshes = new Map(), projMeshes = new Map(), seenFx = new WeakSet();
@@ -1592,6 +1653,7 @@ function buildArea(st, api, A) {
         if (mk !== o.mk) { o.mk = mk; if (o.mark) { scene.remove(o.mark); o.mark = null; } if (mk === 1 || mk === 2) { o.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[mk], transparent: true, depthWrite: false, fog: false })); o.mark.scale.setScalar(1.1); o.mark.renderOrder = 12; scene.add(o.mark); } }
         if (n.chest && o.obj && o.obj.userData.lid) { let open = false; try { open = n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
       }
+      if (o.plotG) { if (vis) tickPlot(o, Math.min(dt, 0.1), d); o.d = 99; if (vis && d < nd) { nd = d; nearN = o; } continue; }
       if (o.mark) {
         o.mark.position.set(o.x, (n.small ? 2.3 : 2.95) + Math.sin(t * 3 + o.x) * 0.12, o.z);
         // on screen the marker stays between ~18px and ~12% of the screen height, whatever the camera distance; it fades out
