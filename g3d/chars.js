@@ -72,6 +72,10 @@ export function makeCharKit(track) {
     else if (kind === "shield") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 14).rotateX(Math.PI / 2), 0xffffff), vc(new THREE.CylinderGeometry(0.335, 0.335, 0.03, 14).rotateX(Math.PI / 2).translate(0, 0, -0.012), 0x707478), vc(new THREE.SphereGeometry(0.06, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0, 0.02), 0x9a9ea2)]);
     else if (kind === "helm") g = mergeGeometries([vc(new THREE.SphereGeometry(0.142, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.15, 1.1), 0xffffff), vc(new THREE.CylinderGeometry(0.146, 0.15, 0.03, 12).scale(1, 1, 1.1).translate(0, 0.01, 0), 0xdddddd), vc(new THREE.BoxGeometry(0.022, 0.1, 0.02).translate(0, -0.03, 0.15), 0xdddddd)]);
     else if (kind === "spike") g = mergeGeometries([geo("helm").clone(), vc(new THREE.ConeGeometry(0.05, 0.14, 6).translate(0, 0.21, 0), 0xffffff)]);
+    else if (kind === "hammer") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.018, 0.022, 0.5, 6).rotateZ(-Math.PI / 2).translate(0.2, 0, 0), 0x6a4a28), vc(new THREE.BoxGeometry(0.12, 0.24, 0.12).translate(0.45, 0, 0), 0x8a8e94)]);
+    else if (kind === "straw") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.1, 0.34, 0.07, 14), 0xe2c56a), vc(new THREE.CylinderGeometry(0.1, 0.145, 0.15, 12).translate(0, 0.09, 0), 0xe8cf7c), vc(new THREE.CylinderGeometry(0.148, 0.15, 0.035, 12).translate(0, 0.045, 0), 0x2f6a3a)]);
+    else if (kind === "flat") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.19, 0.155, 0.07, 12).translate(0, 0.05, 0), 0xffffff), vc(new THREE.BoxGeometry(0.17, 0.015, 0.1).translate(0, 0.02, 0.17), 0xcccccc)]);
+    else if (kind === "apron") g = mergeGeometries([vc(new THREE.BoxGeometry(0.3, 0.34, 0.03).translate(0, 0.06, 0.01), 0xffffff), vc(new THREE.BoxGeometry(0.42, 0.5, 0.035).translate(0, -0.34, 0.0), 0xf0f0f0), vc(new THREE.BoxGeometry(0.46, 0.05, 0.05).translate(0, -0.1, 0), 0xb0a090), vc(new THREE.BoxGeometry(0.12, 0.1, 0.03).translate(0.1, -0.3, 0.025), 0xc0c0c0)]);
     else if (kind === "lantern") g = vc(new THREE.BoxGeometry(0.1, 0.14, 0.1), 0xffffff);
     else if (kind === "bow") g = mergeGeometries([vc(new THREE.TorusGeometry(0.62, 0.018, 4, 14, Math.PI * 0.62).rotateZ(-Math.PI * 0.31 - Math.PI / 2).translate(0.62, 0.42, 0).scale(1, 0.5, 1), 0x6a4a28), vc(new THREE.BoxGeometry(0.008, 0.008, 0.008).translate(0.4, 0, 0), 0xe8e0c8)]);
     geos[kind] = track(g); return g;
@@ -97,6 +101,11 @@ function attach(bone, mesh, pos, rot) {
 // so a normal grip (blade out past the thumb, forward and up from the fist) turns the prop half a turn about the finger axis.
 // With no turn the blade came out past the little finger: a reverse grip. Bows keep their own frame.
 export const PROP = { sword: [[0, 0.085, 0], [0, Math.PI, 0]], shield: [[0, 0.06, 0.07], [0, 0, 0]], helm: [[0, 0.125, 0.008], [0, 0, 0]] };
+// a prop held square to the body (aprons, hats), whichever way the bone itself points
+function attachUp(bone, mesh, off) {
+  bone.updateWorldMatrix(true, false); const s = new THREE.Vector3(), q = new THREE.Quaternion(); bone.matrixWorld.decompose(new THREE.Vector3(), q, s); q.invert(); const k = 1 / (s.x || 1);
+  mesh.scale.setScalar(k); mesh.quaternion.copy(q); mesh.position.set(off[0], off[1], off[2]).applyQuaternion(q).multiplyScalar(k); mesh.castShadow = true; bone.add(mesh); return mesh;
+}
 export function makeChar(ck, look) {
   let base = look.base; if (!MESH[base]) base = base === "knight" ? "soldier" : base === "mage" || base === "hood" ? "woman" : "man";
   const src = LIB.root;
@@ -111,6 +120,8 @@ export function makeChar(ck, look) {
   const hand = o.getObjectByName(BONE.hand), handL = o.getObjectByName(BONE.handL), head = o.getObjectByName(BONE.head);
   if (look.weapon && look.weapon !== "mug" && hand) attach(hand, new THREE.Mesh(ck.geo(look.weapon), ck.vcMat(0xffffff, look.weapon !== "spear")), PROP.sword[0], look.weapon === "bow" ? [0, 0, 0] : PROP.sword[1]);
   if (look.shieldKind && handL) attach(handL, new THREE.Mesh(ck.geo("shield"), ck.vcMat(look.shield || 0x6a4a2a, false)), PROP.shield[0], PROP.shield[1]);
+  if (look.hat && head) attachUp(head, new THREE.Mesh(ck.geo(look.hat), ck.vcMat(look.hatc || 0xffffff, false)), [0, 0.19, 0]);
+  const chest = look.apron ? o.getObjectByName("Chest") || o.getObjectByName("Torso") : null; if (chest) attachUp(chest, new THREE.Mesh(ck.geo("apron"), ck.vcMat(look.apron, false)), [0, 0, 0.17]);
   if (look.helm && head) attach(head, new THREE.Mesh(ck.geo(look.helm === "spike" ? "spike" : "helm"), ck.vcMat(look.metal || 0x8a8e94, true)), [PROP.helm[0][0], PROP.helm[0][1] - (base === "woman" ? 0.012 : 0), PROP.helm[0][2]], PROP.helm[1]);
   if (look.lantern && handL) attach(handL, new THREE.Mesh(ck.geo("lantern"), new THREE.MeshBasicMaterial({ color: look.lantern })), [0, 0.12, 0], null);
   const mixer = new THREE.AnimationMixer(o);

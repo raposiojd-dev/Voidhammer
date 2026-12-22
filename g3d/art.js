@@ -162,13 +162,16 @@ export function makeArt(track, quality) {
 }
 
 // ---------- ground: two textures blended by noise and a per-vertex aBlend (paths, yards), with optional puddles ----------
-export function groundMat(art, a, b, puddles) {
+// c (optional): a third texture for paved ground, mixed over b by a per-vertex aCob (town streets on the open world)
+export function groundMat(art, a, b, puddles, c) {
   const tA = art.tex(a), tB = art.tex(b);
   const nA = art.normal(a), nB = art.normal(b), rel = !!(nA && nB);
   const m = new THREE.MeshStandardMaterial(Object.assign({ map: tA, vertexColors: true, roughness: 1, metalness: 0 }, rel ? { normalMap: nA } : {}));
   m.defines = { VH_MACRO: "" };
   m.color.setScalar(tA.userData.gain);
+  const tC = c ? art.tex(c) : null;
   m.onBeforeCompile = (sh) => {
+    if (tC) { sh.uniforms.mapC = { value: tC }; sh.uniforms.gainC = { value: tC.userData.gain / tA.userData.gain }; }
     sh.uniforms.mapB = { value: tB }; if (rel) sh.uniforms.normB = { value: nB }; sh.uniforms.gainB = { value: tB.userData.gain / tA.userData.gain }; sh.uniforms.pud = { value: puddles ? 1 : 0 };
     sh.vertexShader = "attribute float aBlend;\nvarying float vBlend;\n" + sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vBlend = aBlend;");
     sh.fragmentShader = (rel ? "uniform sampler2D normB;\n" : "") + "uniform sampler2D mapB;\nuniform float gainB, pud;\nvarying float vBlend;\nfloat gh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), f.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), f.x), f.y); }\n" + sh.fragmentShader
@@ -179,11 +182,14 @@ export function groundMat(art, a, b, puddles) {
   diffuseColor *= mix(gA, gB, gk);
   float pd = pud * smoothstep(0.8, 0.86, gn(vMapUv * 1.1 + 7.3)) * clamp(gk * 1.5, 0.0, 1.0);
   diffuseColor.rgb *= 1.0 - pd * 0.5;`)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.15, pd);")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.34, pd);")
       // both layers' relief, eased off in puddles and with distance (where it would only shimmer)
       .replace("#include <normal_fragment_maps>", rel ? "vec3 mapN = mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(normB, vNormalMapUv * 0.83 + 0.37).xyz, gk) * 2.0 - 1.0;\n  mapN.xy *= normalScale * (1.0 - pd * 0.9) * exp(-length(vViewPosition) * 0.03);\n  normal = normalize(tbn * mapN);" : "#include <normal_fragment_maps>");
   };
-  m.customProgramCacheKey = () => "vh-ground-" + (puddles ? 1 : 0) + (rel ? "n" : "");
+  if (tC) { const f0 = m.onBeforeCompile; m.onBeforeCompile = (sh) => { f0(sh);
+    sh.vertexShader = "attribute float aCob;\nvarying float vCob;\n" + sh.vertexShader.replace("  vBlend = aBlend;", "  vBlend = aBlend; vCob = aCob;");
+    sh.fragmentShader = "uniform sampler2D mapC;\nuniform float gainC;\nvarying float vCob;\n" + sh.fragmentShader.replace("  float gnz =", "  gB = mix(gB, texture2D(mapC, vMapUv * 0.83 + 0.37) * gainC, vCob);\n  float gnz ="); }; }
+  m.customProgramCacheKey = () => "vh-ground-" + (tC ? "c" : "") + (puddles ? 1 : 0) + (rel ? "n" : "");
   return m;
 }
 

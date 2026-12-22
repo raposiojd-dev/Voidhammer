@@ -289,7 +289,7 @@ function makeStage(loadText, opts) {
       } else if (av < 1 / 55 && pr < cap) { pr = Math.min(cap, pr * 1.1); renderer.setPixelRatio(pr); resize(); }
       slowAcc = 0; slowN = 0; } }
     VH_TIME.value = t / 1000;
-    { let br = 1; try { br = window.__vhBright || 1; } catch (e) {} renderer.toneMappingExposure = 1.2 * br * (grade === "cave" ? 1.2 : 1); } // Brightness setting (Save game sheet); caves get a little extra
+    { let br = 1; try { br = window.__vhBright || 1; } catch (e) {} renderer.toneMappingExposure = (EXPO[grade] || 1.3) * br; } // Brightness setting (Save game sheet); caves get a little extra
     if (gfx === "high" && !postFail && !postAuto) {
       if (!post) { try { post = makePost(renderer); post.setGrade(grade, gradeOpt); } catch (e) { postFail = true; post = null; } }
       if (post) { try { post.render(scene, camera); } catch (e) { postFail = true; renderer.setRenderTarget(null); renderer.render(scene, camera); } }
@@ -627,13 +627,15 @@ class Batch {
 }
 
 // cold Realms keep their own light (Spiritveil is silver); the rest get a warmer, lower key light
-const SUN = [36, 30, 24]; // where the sun stands from whatever it lights
+// how bright each Realm's daylight sits: the dark-stoned Realms need more of it before faces and doorways read on a phone
+const EXPO = { ember: 1.95, metal: 2.1, stone: 1.6, storm: 1.65, spirit: 1.7, shadow: 1.95, light: 1.05, frost: 1.1, cave: 1.55 };
+const SUN = [30, 44, 26]; // where the sun stands from whatever it lights
 const COLD = { spirit: 1, shadow: 1, frost: 1, storm: 1 };
 function lights(stage, P, center, span, opts) {
   const { scene } = stage;
   const cold = opts && opts.cold;
   // cool sky fill, so torch and lamp pools read warm against blue-grey shade
-  const hemi = new THREE.HemisphereLight(cold ? P.hemi : mix(P.hemi, 0x8a9ac0, 0.4), shade(P.ground, 0.45), opts && opts.dim ? 0.75 : 1.0); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(cold ? P.hemi : mix(P.hemi, 0x8a9ac0, 0.4), shade(P.ground, 0.7), opts && opts.dim ? 1.15 : 1.55); scene.add(hemi);
   const sun = new THREE.DirectionalLight(cold ? P.sun : mix(P.sun, 0xffc890, 0.3), (P.sunI || 2) * (opts && opts.dim ? 0.7 : 1.15));
   // a lower sun than before: longer shadows, and one lit and one shaded side on every wall, rock and face
   const so = (opts && opts.sun) || SUN; sun.position.set(center.x + so[0], so[1], center.z + so[2]); scene.userData.vhSun = sun; sun.target.position.copy(center);

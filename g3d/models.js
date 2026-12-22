@@ -103,7 +103,7 @@ export function modelMats(track, gfx) {
 
 // ---------- biomes: which trees grow in which Realm ----------
 const BIOME = {
-  ember: { trees: ["autumn1", "autumn2", "pine1", "dead1", "broad3"], w: [3, 3, 2, 1, 1], bush: ["bush1", "bush2"], rock: ["rock1", "rock2"], tint: 0xffe2c0 },
+  ember: { trees: ["autumn1", "autumn2", "pine1", "dead1", "broad3"], w: [3, 3, 2, 1, 1], bush: ["bush1", "bush2"], rock: ["rock1", "rock2"], tint: 0xb07a50 },
   stone: { trees: ["pine1", "pine2", "pine3", "broad2"], w: [3, 3, 2, 1], bush: ["bush1"], rock: ["rock1", "rock2", "rockmoss"], tint: 0xf0f2e8 },
   storm: { trees: ["pine2", "pine3", "broad1", "broad2"], w: [3, 2, 2, 2], bush: ["bush1", "bush2"], rock: ["rockmoss", "rock2"], tint: 0xe4f0e8 },
   light: { trees: ["birch1", "birch2", "broad1", "broad2"], w: [3, 2, 2, 2], bush: ["bush2", "bush1"], rock: ["rock1", "rock2"], tint: 0xfff4d0 },

@@ -142,8 +142,8 @@ export function makePost(renderer) {
     setGrade(key, opt) {
       const g = GRADE[key] || GRADE.none, u = mComp.uniforms, town = !!(opt && opt.town), warm = g.gain[0] > g.gain[2] + 0.02;
       const s = town ? (warm ? 0.25 : 0.5) : 0.7, k = (v) => v.map((x) => 1 + (x - 1) * s), trim = town && warm ? [0.98, 1.0, 1.035] : [1, 1, 1];
-      u.gain.value.fromArray(k(g.gain).map((x, i) => x * trim[i])); u.lift.value.fromArray(g.lift.map((x) => x * (town ? 0.1 : 0.5))); u.hi.value.fromArray(k(g.hi));
-      u.sat.value = town ? Math.min(1, 1 + (g.sat - 1) * s) * 0.97 : 1 + (g.sat - 1) * 0.7; u.con.value = town ? 0.3 : 0.18;
+      u.gain.value.fromArray(k(g.gain).map((x, i) => x * trim[i])); u.lift.value.fromArray(g.lift.map((x) => x * (town ? 0.35 : 0.6))); u.hi.value.fromArray(k(g.hi));
+      u.sat.value = town ? Math.min(1, 1 + (g.sat - 1) * s) * 0.97 : 1 + (g.sat - 1) * 0.7; u.con.value = town ? 0.16 : 0.14;
     },
     resize() { size(); },
     dims() { size(); return [W, H]; },

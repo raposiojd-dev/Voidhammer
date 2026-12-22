@@ -27,6 +27,8 @@
     " #vh3d .b3-ordbtn,#vh3d .b3-ordbtn.k2left{left:50%!important;transform:translateX(-50%)!important;bottom:calc(.7rem + env(safe-area-inset-bottom,0px))!important;padding:.55rem 1.2rem;font-size:.8rem;min-height:48px}",
     " #vh3d .b3-fan{bottom:calc(4.4rem + env(safe-area-inset-bottom,0px))!important;max-height:70vh;overflow:auto}",
     " #vh3d .b3-fan button{min-height:44px}",
+    // battle: the two strength bars keep to the middle, clear of your own health and the group list on the left
+    " #vh3d .v3-bars{max-width:min(25rem,48vw)}",
     // the thumb arc: action buttons bottom-right, clear of the home bar and the notch
     " #vh3d .b3-btns{right:calc(.8rem + var(--vh-sr,env(safe-area-inset-right,0px)));bottom:calc(.7rem + var(--vh-sb,env(safe-area-inset-bottom,0px)))}",
     " #vh3d .b3-btns [data-b=atk]{width:5rem;height:5rem}#vh3d .b3-btns [data-b=blk]{width:4rem;height:4rem}#vh3d .b3-btns [data-b=shoot],#vh3d .b3-btns [data-b=cast]{width:3.6rem;height:3.6rem}",

@@ -5615,7 +5615,10 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     // so you walk in from the road with no gate. A settlement that is closed to you keeps its gate and its message.
     sp.houses = []; sp.hk = []; sp.hsid = []; sp.tnames = []; sp.stamps = [];
     if (OVK > 1) SP.forEach(function (q) {
-      var aid = null; try { aid = areaIdFor(q.id); } catch (e) {} if (!aid) return;
+      var aid = null, early = false; try { aid = areaIdFor(q.id); } catch (e) {}
+      // a town whose own story hasn't opened yet still stands there, street for street, with its everyday people in it (it used
+      // to be a toy marker on the grass); its named people and quests arrive when the story does
+      if (!aid) { aid = SITEAREA[q.id]; early = !!aid; if (!aid) return; }
       var ts = null; try { ts = getSpec(aid); } catch (e) {}
       // a settlement whose walk-in is a story place (Millbrook's road, Redbank's Hollow, Ironwatch's yard...): build the town itself
       // into the land, and put the story place's gate just outside it
@@ -5629,19 +5632,20 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       q.cx = ox + (ts.spawn ? ts.spawn[0] : ts.w >> 1); q.cy = oy + (ts.spawn ? ts.spawn[1] : ts.h >> 1) - 2;
       var kinds = []; try { kinds = ts.hk || ovHKinds(ts); } catch (e) {}
       (ts.houses || []).forEach(function (h, i) { if (!h || h[2] <= 0) return; sp.houses.push([h[0] + ox, h[1] + oy, h[2], h[3]]); sp.hk.push(kinds[i] || ""); sp.hsid.push(q.id); });
-      (ts.exits || []).forEach(function (e) {
+      if (!early) (ts.exits || []).forEach(function (e) {
         var to; try { to = e.to; } catch (x) { return; } if (!to || to === "world" || to === "overland" || /^cave\d/.test(to)) return;
         var ne = { x: e.x + ox, y: e.y + oy, w: e.w, h: e.h, rx: e.x + ox, ry: e.y + oy + 2, tx: e.tx, ty: e.ty, lock: e.lock };
         Object.defineProperty(ne, "to", { get: function () { try { return e.to; } catch (x) { return to; } }, enumerable: true }); sp.exits.push(ne);
       });
-      (ts.npcs || []).forEach(function (n) {
+      var folk = ts.npcs || []; if (early) { try { var gs9 = genSpec("g:" + q.id); folk = (gs9.npcs || []).filter(function (n) { return n.id !== "statue"; }).map(function (n) { return Object.assign({}, n); }); } catch (e) { folk = []; } }
+      folk.forEach(function (n) {
         if (n.gate || n.chest || n.id === "rvboard" || /chest|stash/.test(String(n.id || ""))) return;
-        sp.npcs.push(Object.assign({}, n, { id: aid + ":" + n.id, x: n.x + ox, y: n.y + oy, town: q.id }));
+        sp.npcs.push(Object.assign({}, n, { id: (early ? "g:" + q.id : aid) + ":" + n.id, x: n.x + ox, y: n.y + oy, town: q.id }));
       });
       // the town's own chests and your home chest, exactly where they stand when you enter from the map (same keys, same loot)
       try {
         OVW.tb = OVW.tb || {}; OVW.tg = OVW.tg || {}; var TB = OVW.tb[aid]; if (!TB || !OVW.tg[aid]) { var TBa = buildArea0(aid); TB = OVW.tb[aid] = (TBa.npcs || []).filter(function (n) { return n.chest || n.id === "homechest"; }); OVW.tg[aid] = (TBa.g || []).map(function (r) { return r.slice(); }); }
-        TB.forEach(function (n) { sp.npcs.push(Object.assign({}, n, { id: aid + ":" + n.id, x: n.x + ox, y: n.y + oy, town: q.id })); });
+        if (!early) TB.forEach(function (n) { sp.npcs.push(Object.assign({}, n, { id: aid + ":" + n.id, x: n.x + ox, y: n.y + oy, town: q.id })); });
       } catch (e) {}
       var walled = q.s.type !== "village", shut = walled && (hostileSite(q.s) || wanted(q.s.owner) >= 50);
       if (walled) {
@@ -5816,9 +5820,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         });
       });
       function clearR(cx, cy, rad2) { for (var yy = -rad2; yy <= rad2; yy++) for (var xx = -rad2; xx <= rad2; xx++) { var px2 = cx + xx, py2 = cy + yy; if (px2 > 0 && py2 > 0 && px2 < N - 1 && py2 < N - 1 && g[py2][px2] !== 1) g[py2][px2] = 0; } }
-      P.camps.forEach(function (cm) { clearR(cm.x, cm.y, cm.big ? 7 : 3); }); P.chests.forEach(function (cm) { clearR(cm.x, cm.y, 1); }); P.wf.forEach(function (cm) { clearR(cm.x, cm.y, 1); }); P.qc.forEach(function (cm) { if (cm) clearR(cm.x, cm.y, 3); }); P.rt.forEach(function (z) { clearR(z.g.x, z.g.y, 1); clearR(z.a.x, z.a.y, 4); });
+      P.camps.forEach(function (cm) { clearR(cm.x, cm.y, cm.big ? 9 : 4); if (cm.big) for (var yy = -8; yy <= 8; yy++) for (var xx = -8; xx <= 8; xx++) { var d8 = Math.hypot(xx, yy), a8 = Math.atan2(yy, xx); if (Math.abs(d8 - 7) > 0.56 || [1.5708, -2.618, -0.5236].some(function (q8) { return Math.abs(Math.atan2(Math.sin(a8 - q8), Math.cos(a8 - q8))) < 0.36; })) continue; if (g[cm.y + yy] && g[cm.y + yy][cm.x + xx] !== 1) put(cm.x + xx, cm.y + yy, 5); } }); P.chests.forEach(function (cm) { clearR(cm.x, cm.y, 1); }); P.wf.forEach(function (cm) { clearR(cm.x, cm.y, 1); }); P.qc.forEach(function (cm) { if (cm) clearR(cm.x, cm.y, 3); }); P.rt.forEach(function (z) { clearR(z.g.x, z.g.y, 1); clearR(z.a.x, z.a.y, 4); });
       (sp.qsites || []).forEach(function (z) { clearR(z.x, z.y, 4); }); (sp.portals || []).forEach(function (z) { clearR(z.x, z.y, 4); });
-      P.caves.forEach(function (cv) { clearR(cv.x, cv.y, 3); var yy, xx; for (yy = -2; yy <= -1; yy++) for (xx = -1; xx <= 2; xx++) g[cv.y + yy][cv.x + xx] = 7; g[cv.y][cv.x - 1] = 7; g[cv.y][cv.x + 2] = 7; });
+      P.caves.forEach(function (cv) { clearR(cv.x, cv.y, 6); var yy, xx; for (yy = -5; yy <= -1; yy++) for (xx = -3; xx <= 4; xx++) if (g[cv.y + yy] && Math.hypot((xx - 0.5) / 3.9, (yy + 2) / 3.2) < 1.05) g[cv.y + yy][cv.x + xx] = 5; g[cv.y][cv.x - 1] = 7; g[cv.y][cv.x + 2] = 7; });
       // reachability
       function bfs(sx2, sy2) {
         var vis = new Uint8Array(N * N), qu = new Int32Array(N * N), h2 = 0, t2 = 0, dirs = [1, -1, N, -N]; vis[sy2 * N + sx2] = 1; qu[t2++] = sy2 * N + sx2;
@@ -6431,7 +6435,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       out.push({ k: "e" + e.id, x: (e.x - co[0]) * k, y: (e.y - co[1]) * k, n: e.n, kind: e.kind, col: e.fac && FAC[e.fac] ? FAC[e.fac].col : e.kind === "void" ? "#9a88c4" : "#b2503c", name: nm, hostile: hostile, talk: !hostile && e.kind === "lord" ? "lordtalk:" + e.id : "" });
     });
     (S.caravans || []).forEach(function (c) { if (!near(c)) return; out.push({ k: "c" + c.id, x: (c.x - co[0]) * k, y: (c.y - co[1]) * k, n: c.n, kind: "caravan", col: FAC[c.fac].col, name: "Caravan · " + cvName(c), hostile: false, talk: "car:" + c.id }); });
-    OVW.ev.locals.forEach(function (l) { out.push({ k: "l" + l.id, x: l.x, y: l.y, n: l.n, kind: l.kind === "patrol" ? "lord" : "folk", sub: l.kind, col: l.kind === "patrol" && FAC[l.fac] ? FAC[l.fac].col : "#8a7a5a", name: l.name, hostile: false, talk: "ovev:" + l.id }); });
+    OVW.ev.locals.forEach(function (l) { out.push({ k: "l" + l.id, x: l.x, y: l.y, n: l.n, kind: l.kind === "patrol" ? "lord" : "folk", sub: l.kind, col: l.kind === "patrol" && FAC[l.fac] ? FAC[l.fac].col : "#8a7a5a", name: l.name, hostile: false, talk: "ovev:" + l.id, folk: l.n, scene: l.scene || (l.kind === "cart" ? "wagon" : l.kind === "refugees" ? "rest" : l.kind === "trader" ? "pack" : ""), solo: l.solo }); });
     (S.allies || []).forEach(function (h, i) { if (h.away || !near(h)) return; out.push({ k: "h" + i, x: (h.x - co[0]) * k, y: (h.y - co[1]) * k, n: h.n, kind: "ally", col: "#f0d060", name: String(h.name || "Ally").split(",")[0], hostile: false, talk: "" }); });
     return out;
   };
@@ -6548,11 +6552,12 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     }
     return gdSg.apply(this, arguments);
   }; }, 0);
+  window.__ovEv = { kinds: function () { return Object.keys(EVN).concat(["ambush", "wolves", "void"]); }, spawn: function (k) { var sp3 = ovSpotAhead(8, 12), E3 = EV3[k]; if (!sp3) return null; var l = { id: ++OVW.ev.n, kind: k, x: sp3[0], y: sp3[1], name: EVN[k][0], n: E3 ? E3.n : 3, fac: cellFac(OVW.cell), done: 0, scene: E3 && E3.s, solo: E3 && E3.solo }; OVW.ev.locals.push(l); return l; }, dlg: function (l) { return ovEvDlg(l); }, tick: function () { ovEvent(); return OVW.ev.locals.length; } };
   window.__ovLone = { start: function (sid) { var s = site(sid); if (s) ovLoneStart(s); return OVW.lone; }, state: function () { return OVW.lone; } };
   // ================= Roadside life: something happening every minute or so of walking =================
   // Ambushes from the trees, Void-touched stragglers, pilgrims with news, a cart in a ditch, pedlars, refugees, a Realm patrol
   // with a tip about the nearest camp. They appear ahead of you, last while you're near, and are gone when you've walked on.
-  OVW.ev = { t: 25, n: 0, locals: [] };
+  OVW.ev = { t: 7, n: 0, locals: [], foe: 0, last: [] };
   var EVN = {
     pilgrim: ["A pilgrim on the road", "A copyist walking home", "Two pilgrims and a goat", "A tinker with a handcart", "A shepherd and her dog"],
     cart: ["A cart in the ditch", "A farmer with a broken wheel"],
@@ -6560,6 +6565,44 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     refugees: ["Refugees from the grey", "A family with everything on their backs"],
     patrol: ["A road patrol"]
   };
+  // ---- 23 Dec: twenty-four more things that can be happening beside the road (John: "triple the world events") ----
+  // w: how often; n: how many people; s: the scene drawn round them (g3d/area3d.js); t: what they say; c: what you can do.
+  // A choice returns the line you read. "done" keeps it to once each. No games of chance for money, and no dearer than a day's bread.
+  function evSay(x) { setTimeout(function () { aToast(x); }, 50); }
+  function evPay(n) { if (S.crowns < n) { evSay("You don't have " + n + " crowns."); return false; } S.crowns -= n; return true; }
+  function evGrain(n) { if (S.grain < n) { evSay("You don't have " + n + " grain."); return false; } S.grain -= n; return true; }
+  function evGood(l, n, why) { try { opAdd(l.fac, n, why); } catch (e) {} }
+  function evXp(n) { try { return addXp(n); } catch (e) { return n; } }
+  function evFoes(l, types, n, far) { var tm = (1 + 0.8 * tier()) * lvScale(); for (var i = 0; i < n; i++) { var ty = types[i % types.length], d = ET[ty]; if (!d) continue; var a = i / n * 6.283, x = l.x + Math.cos(a) * (far || 60), y = l.y + Math.sin(a) * (far || 60); if (!boxFree(AR, x, y)) { x = l.x; y = l.y; } AR.en.push({ type: ty, d: d, x: x, y: y, hx: x, hy: y, hp: d.hp * tm, hpm: d.hp * tm, cd: 1, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1 + Math.random(), rp: undefined, amb: l.id }); } }
+  function evLeft(l) { return AR.en.filter(function (e) { return e.amb === l.id && !e.dead && !e.gone; }).length; }
+  function evTip(kind) { var P = AR.sp.P, o = ovNearest(kind === "cave" ? P.caves.filter(function (c) { return !c.lair; }) : kind === "chest" ? P.chests : P.camps.filter(function (c) { return !c.done; })); if (o) OVW.tip = o; return o; }
+  var EV3 = {
+    soldier: { w: 3, n: 1, s: "rest", nm: ["A wounded soldier", "A spearman off the line"], t: "“It's gone through clean. I've been telling it that since morning.” He has a belt tied round his thigh, and the belt is wet.", d: "“I can feel my foot. I'd forgotten I had opinions about it.”", c: [["Bind it properly (5 grain for the poultice)", function (l) { if (!evGrain(5)) return; l.done = 1; evGood(l, 3, "tending a soldier"); evSay("He swears the whole way through, politely. +" + evXp(18) + " xp, and his Realm will hear of it."); }], ["Leave him your water and go"]] },
+    toll: { w: 3, n: 3, foe: 1, s: "rope", nm: ["Men with a rope across the road"], t: "“Road tax.” There is no road tax. There is a rope, and there are three of them, and the one in front has practised saying it.", d: "The rope is coiled in the ditch. Nobody's holding it now.", c: [["Pay them 15 crowns", function (l) { if (!evPay(15)) return; l.done = 1; evSay("They lift the rope. One of them says “mind how you go”, and seems to mean it."); }], ["Cut the rope", function (l) { l.gone = 1; evFoes(l, ["bandit", "bandit", "slinger"], 3, 26); evSay("“Oh, you had to,” says the one in front."); }], ["Ask what the money's for", function (l) { if (Math.random() < 0.5) { l.done = 1; evGood(l, 2, "talking down a toll"); evSay("He opens his mouth and nothing comes. They were millers until spring. He takes the rope down himself. +" + evXp(25) + " xp."); } else { l.gone = 1; evFoes(l, ["bandit", "bandit", "slinger"], 3, 26); evSay("“For asking less,” he says, and draws."); } }]] },
+    robbery: { w: 4, n: 2, foe: 1, s: "wagon", nm: ["A wagon under attack"], init: function (l) { evFoes(l, ["bandit", "slinger", "bandit", "bandit"], 3 + Math.min(3, tier() + 1), 44); }, t: function (l) { return evLeft(l) ? "“Not now! Behind you!”" : "“I counted six of them. My wife says four. We'll have settled it by the next town.” The driver's hands won't stop."; }, d: "“Still four,” says his wife.", c: [["Take what they're offering", function (l) { if (evLeft(l)) { evSay("They're still coming."); return; } l.done = 1; var c = 30 + Math.floor(Math.random() * 30); S.crowns += c; evGood(l, 4, "saving a wagon"); evSay("+" + c + " crowns and +" + evXp(35) + " xp. They'll tell it at every inn from here."); }], ["Tell them to keep it", function (l) { if (evLeft(l)) { evSay("They're still coming."); return; } l.done = 1; evGood(l, 8, "saving a wagon for nothing"); evSay("The driver looks at the purse, then at you. He writes your name on the wagon board. +" + evXp(45) + " xp."); }]] },
+    baker: { w: 3, n: 2, s: "oven", nm: ["A roadside baker", "A woman with a clay oven"], t: "“Flat bread, hot stone, six crowns. If you want it round, go to a town.”", d: "“Back again? It hasn't got any rounder.”", c: [["Buy a flatbread (6 crowns)", function () { if ((cp().bread || 0) >= 9) { evSay("You can't carry any more bread."); return; } if (!evPay(6)) return; cp().bread = (cp().bread || 0) + 1; evSay("It burns your fingers. +1 bread."); }], ["Give her 5 grain for the next batch", function (l) { if (!evGrain(5)) return; l.done = 1; cp().bread = Math.min(9, (cp().bread || 0) + 2); evSay("She weighs it in her palm and gives you two loaves back. +2 bread."); }], ["Another time"]] },
+    tinker: { w: 3, n: 1, s: "grind", nm: ["A knife-grinder", "A tinker with a wheel"], t: "“Who did this edge? No, don't tell me, I'll only go and find him.”", d: "“Two minutes, that'll last. Go and hit something.”", c: [["Have your blade ground (12 crowns)", function (l) { if (!evPay(12)) return; l.done = 1; AR.p.buffT = AR.t + 150; evSay("It comes off the wheel singing. You hit harder for a while."); }], ["Leave it dull"]] },
+    healer: { w: 2, n: 1, s: "rest", nm: ["A bonesetter on her rounds", "A walking surgeon"], t: "“Sit. No, there. You're favouring the left and pretending you aren't.”", d: "“Sleep on the other side,” she says, and she's packing already.", c: [["Sit", function (l) { l.done = 1; AR.p.hp = AR.p.max; evSay("She's rough and she's right. You're whole again. She won't take coin for it."); }], ["Say you're fine"]] },
+    singer: { w: 2, n: 1, s: "fire", nm: ["A singer with no audience", "A piper resting his feet"], t: "“I've a long sad one and a short rude one.”", d: "You can still hear it a hundred paces on.", c: [["The long sad one (3 crowns)", function (l) { if (!evPay(3)) return; l.done = 1; evSay("It's about a ferryman who forgot which bank he lived on. You sit longer than you meant to. +" + evXp(20) + " xp."); }], ["The short rude one (3 crowns)", function (l) { if (!evPay(3)) return; l.done = 1; AR.p.hp = Math.min(AR.p.max, AR.p.hp + 2); evSay("It rhymes “garrison” with something it shouldn't. You feel better."); }], ["Neither"]] },
+    child: { w: 2, n: 1, s: "", nm: ["A boy with one shoe"], t: function (l) { return "“I'm not lost. The goat's lost.” There's no goat. He's been crying, and he'd rather you didn't mention it."; }, d: "He's got both shoes on now. He waves with the wrong hand, because the other one is holding the goat.", c: [["Look for the goat with him", function (l) { l.done = 1; evGood(l, 3, "finding a lost goat"); evSay("It was behind the hedge the whole time, eating the other shoe. +" + evXp(25) + " xp."); }], ["Give him bread and walk him to the road", function (l) { if (!(cp().bread > 0)) { evSay("You've no bread left."); return; } cp().bread--; l.done = 1; evGood(l, 5, "seeing a child home"); evSay("He eats it in four bites and tells you the goat's name in strict confidence."); }], ["Point him home"]] },
+    burial: { w: 2, n: 4, s: "grave", nm: ["A family at a graveside"], t: "“The ground's like iron and there's only the two of us with backs left.” The spade is a good one. It was his.", d: "They've put his hat on the marker.", c: [["Take the spade", function (l) { l.done = 1; evGood(l, 4, "helping at a burial"); evSay("It takes until your hands open up. Someone tells a story about him falling in a trough, and they all laugh, and then they don't. +" + evXp(30) + " xp."); }], ["Stand with them a while", function (l) { l.done = 1; evSay("Nobody asks who you are. When it's done the old woman squeezes your arm as she passes. +" + evXp(12) + " xp."); }], ["Leave them be"]] },
+    tree: { w: 2, n: 3, s: "logs", nm: ["Carters at a fallen tree"], t: "“We've been debating it since noon.” There's one axe, and three men with views about it.", d: "“Told you it'd go left,” says one of them. It went right.", c: [["Pick up the axe", function (l) { l.done = 1; S.wood = (S.wood || 0) + 6; evGood(l, 2, "clearing the road"); evSay("It goes on the fortieth stroke. They split it with you. +6 timber."); }], ["Go around"]] },
+    mason: { w: 2, n: 2, s: "stones", nm: ["Two masons with a cracked load"], t: "“Every one of these was square this morning.” The cart has no back to it any more.", d: "“That one's square,” she says. It isn't.", c: [["Help restack it", function (l) { l.done = 1; S.stone = (S.stone || 0) + 6; evSay("They won't haul the broken ones, so those are yours. +6 stone."); }], ["Wish them luck"]] },
+    hunter: { w: 3, n: 2, s: "hides", nm: ["Hunters breaking camp", "A trapper and her daughter"], t: "“Venison, twelve crowns the haunch. It was running yesterday, so don't let anyone tell you it's fresh today.”", d: "“Roast it slow,” the daughter calls after you.", c: [["Buy a haunch (12 crowns, 14 grain's worth of meals)", function (l) { if (!evPay(12)) return; l.done = 1; S.grain += 14; evSay("+14 grain. Your men will be unbearable about it."); }], ["Ask what they've seen", function (l) { var o = evTip("cave"); if (o) evSay("“Hole in the hill, " + ovDir(o) + ". The dogs wouldn't go near.” It's on your minimap."); }], ["Move on"]] },
+    mapper: { w: 2, n: 1, s: "table", nm: ["A mapmaker in a bad mood"], t: "“That hill has moved. Hills don't do that. I've drawn it three times.” There's a cache marked in the margin, and a finger over it.", d: "“If the hill moves again, I want to know about it.”", c: [["Buy the page (14 crowns)", function (l) { if (!evPay(14)) return; l.done = 1; var o = evTip("chest"); evSay(o ? "“There. Buried, " + ovDir(o) + ".” It's on your minimap." : "The page is mostly corrections."); }], ["Tell him the hill's fine"]] },
+    lads: { w: 2, n: 2, s: "", nm: ["Two farm lads with one spear"], t: "“We're joining up.” “We're thinking about it.” “We've thought.” The spear is a hayfork with ideas.", d: "They wave. The one with the hayfork nearly takes the other one's eye out.", c: [["Take them on (+2 followers)", function (l) { if (T() + 2 > capNow()) { evSay("Your column is full."); return; } l.done = 1; l.gone = 1; S.from.exile = (S.from.exile || 0) + 2; evSay("They fall in at the back, arguing about whose turn it is with the hayfork. +2 followers."); }], ["Send them home to their mother", function (l) { l.done = 1; evGood(l, 2, "sending lads home"); evSay("They go slowly for ten paces, and then very fast. +" + evXp(15) + " xp."); }]] },
+    camp: { w: 3, n: 1, s: "shelter", nm: ["An empty camp"], solo: 1, t: "The fire's warm. There are three bowls out, and one's still full.", d: "You've been through it. The third bowl has gone cold.", c: [["Search the bedrolls", function (l) { l.done = 1; if (Math.random() < 0.4) { evFoes(l, ["bandit", "bandit", "slinger"], 3, 70); evSay("They hadn't gone far."); return; } var c = 12 + Math.floor(Math.random() * 26); S.crowns += c; evSay("+" + c + " crowns, sewn into a hem. Someone was saving for something."); }], ["Eat the full one", function (l) { l.done = 1; AR.p.hp = Math.min(AR.p.max, AR.p.hp + 3); evSay("Barley and leeks. It's very good. You look over your shoulder the whole way down."); }], ["Leave it as it is"]] },
+    cairn: { w: 2, n: 1, s: "cairn", solo: 1, nm: ["A travellers' cairn"], t: "A heap of stones taller than you are. Everyone who passes adds one and says a name. There are coins pushed into the gaps.", d: "Your stone is still on top.", c: [["Add a stone and say a name", function (l) { l.done = 1; evSay("You say it out loud. It's easier than you thought, and then it isn't. +" + evXp(22) + " xp."); }], ["Take the coins", function (l) { l.done = 1; var c = 10 + Math.floor(Math.random() * 14); S.crowns += c; try { log("I took the coins from a travellers' cairn. Elyndra wrote down how many.", "ely"); } catch (e) {} evSay("+" + c + " crowns. Elyndra writes down how many."); }], ["Walk on"]] },
+    well: { w: 2, n: 1, s: "well", solo: 1, nm: ["An old roadside well"], t: "The rope's new and the bucket's old. Someone has scratched GOOD on the stone, and someone else has scratched MOSTLY.", d: "The bucket's still swinging.", c: [["Drink", function (l) { l.done = 1; if (Math.random() < 0.85) { AR.p.hp = AR.p.max; evSay("Cold enough to hurt. You're whole again."); } else { AR.p.hp = Math.max(1, AR.p.hp - 1); evSay("MOSTLY had a point."); } }], ["Fill it back up and go"]] },
+    horse: { w: 2, n: 1, s: "horse", nm: ["A rider without a horse"], t: "“She's not mean. She's just finished for the day.” Forty paces off, a mare looks at you both and goes back to the grass.", d: "“She likes you,” the rider says. She doesn't sound pleased.", c: [["Walk up slowly with a handful of grain (3 grain)", function (l) { if (!evGrain(3)) return; l.done = 1; var c = 18 + Math.floor(Math.random() * 14); S.crowns += c; evSay("She takes the grain, then your sleeve. The rider pays you " + c + " crowns and an apology on her behalf."); }], ["Wish her luck"]] },
+    duel: { w: 2, n: 2, s: "", nm: ["A young swordsman and his brother"], t: "“First touch. No blood, no money. I just need to know if I'm any good.” The brother shakes his head at you behind his back.", d: "He's practising the thing you showed him. He's still dropping his elbow.", c: [["Show him", function (l) { l.done = 1; evSay("You touch him twice before he's finished bowing. Then you show him why. +" + evXp(28) + " xp."); }], ["Let him win", function (l) { l.done = 1; evGood(l, 2, "a kindness on the road"); evSay("He lights up like a window. The brother mouths thank you. +" + evXp(14) + " xp."); }], ["Decline"]] },
+    copyist: { w: 2, n: 2, s: "table", nm: ["Copyists collecting words"], t: "“What did your grandmother call this?” It's a bit of bread with the corner torn off. They've a whole page of answers.", d: "“We found four more after you left,” they say. “Four!”", c: [["Tell them", function (l) { l.done = 1; evSay("They write it down, and then they write down how you said it. +" + evXp(24) + " xp."); }], ["Ask why they want it", function (l) { evSay("“Because someone will stop saying it,” she says, “and I'd like to have been rude enough to ask.”"); }], ["You never asked her"]] },
+    herd: { w: 2, n: 2, s: "sheep", nm: ["A drover and forty opinions"], t: "“Don't make eye contact with the white one.” The road is full of cattle, and none of them has anywhere to be.", d: "The white one watches you go.", c: [["Help drive them over", function (l) { l.done = 1; S.grain += 8; evGood(l, 2, "helping a drover"); evSay("It takes a while and costs you a boot-lace. He gives you a cheese. +8 grain."); }], ["Wait it out"]] },
+    guards: { w: 2, n: 5, s: "fire", nm: ["Levy men at a cookfire"], t: "“Sit if you're sitting.” They've been marched up and marched back, and nobody's told them why.", d: "“If you see our captain,” says one, “you didn't see us.”", c: [["Share their fire", function (l) { l.done = 1; AR.p.hp = Math.min(AR.p.max, AR.p.hp + 3); var o = evTip("camp"); evSay(o ? "They talk about boots, mostly. One of them saw smoke " + ovDir(o) + ". It's on your minimap." : "They talk about boots, mostly."); }], ["Give them 8 grain", function (l) { if (!evGrain(8)) return; l.done = 1; evGood(l, 4, "feeding a levy"); evSay("Nobody says anything for a bit. Then they all talk at once. +" + evXp(16) + " xp."); }], ["Keep walking"]] },
+    deserters: { w: 2, n: 5, foe: 1, s: "rest", nm: ["Five men in three uniforms"], t: "Their hands are open and well away from their belts. “We're not going back. We're not robbing anyone either. We just want to get past you.”", d: "They've gone quiet. One of them nods.", c: [["Step aside", function (l) { l.done = 1; evSay("They go by one at a time, each one thanking you as if you'd done something. +" + evXp(15) + " xp."); }], ["Offer them a place (+5 followers)", function (l) { if (T() + 5 > capNow()) { evSay("Your column is full."); return; } l.done = 1; l.gone = 1; S.from.exile = (S.from.exile || 0) + 5; evSay("They look at one another for a long time. +5 followers."); }], ["Order them back to their lords", function (l) { l.gone = 1; evFoes(l, ["bandit", "scout", "bandit", "slinger"], 4, 30); evSay("“No,” says the oldest, quite gently."); }]] },
+    den: { w: 2, n: 1, foe: 1, s: "bones", solo: 1, nm: ["A den under the roots"], init: function (l) { evFoes(l, ["hound"], 3 + Math.min(3, tier() + 1), 34); }, t: function (l) { return evLeft(l) ? "Something in there is breathing faster than you are." : "Bones, mostly sheep. A child's tin whistle, chewed at one end."; }, d: "It's only a hole now.", c: [["Reach in", function (l) { if (evLeft(l)) { evSay("Not while they're still standing."); return; } l.done = 1; var c = 16 + Math.floor(Math.random() * 20); S.crowns += c; evGood(l, 3, "clearing a den"); evSay("A purse with the strap bitten through. +" + c + " crowns, +" + evXp(20) + " xp."); }], ["Leave the whistle where it is"]] }
+  };
+  Object.keys(EV3).forEach(function (k) { EVN[k] = EV3[k].nm; });
   function ovSpotAhead(min, max) {
     var a = AR, f = a.p.face || { x: 0, y: 1 }, L = Math.hypot(f.x, f.y) || 1, tries = 0;
     while (tries++ < 30) {
@@ -6571,8 +6614,15 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function ovEvent() {
     var a = AR, f = cellFac(OVW.cell), R = FAC[f] ? FAC[f].name : "the Realm", roll = Math.random(), spot = ovSpotAhead(22, 34); if (!spot) return;
     var id = ++OVW.ev.n, kind;
+    // three in four are one of the newer ones, never the same thing twice in six, and no two fights close together
+    if (Math.random() < 0.75) {
+      var ks3 = Object.keys(EV3).filter(function (k) { return OVW.ev.last.indexOf(k) < 0 && !(EV3[k].foe && OVW.ev.foe > 0); }), tw = 0; ks3.forEach(function (k) { tw += EV3[k].w; }); var rv = Math.random() * tw, k3 = null; ks3.some(function (k) { rv -= EV3[k].w; if (rv <= 0) { k3 = k; return true; } return false; });
+      if (k3) { var E3 = EV3[k3], l3 = { id: id, kind: k3, x: spot[0], y: spot[1], name: E3.nm[Math.floor(Math.random() * E3.nm.length)], n: E3.n, fac: f, done: 0, ev3: 1, scene: E3.s, solo: E3.solo || 0 }; OVW.ev.last.push(k3); if (OVW.ev.last.length > 6) OVW.ev.last.shift(); if (E3.foe) OVW.ev.foe = 45; OVW.ev.locals.push(l3); if (E3.init) try { E3.init(l3); } catch (e) {} return; }
+    }
+    if (OVW.ev.foe > 0) roll = 0.36 + roll * 0.64; // still catching your breath from the last fight
     if (roll < 0.22) kind = "ambush"; else if (roll < 0.3) kind = "wolves"; else if (roll < 0.36 && lvl() >= 3) kind = "void"; else if (roll < 0.52) kind = "pilgrim"; else if (roll < 0.63) kind = "cart"; else if (roll < 0.75) kind = "trader"; else if (roll < 0.85) kind = "refugees"; else kind = "patrol";
     if (kind === "ambush" || kind === "void" || kind === "wolves") {
+      OVW.ev.foe = 45;
       var n = (kind === "wolves" ? 4 : 3) + Math.floor(Math.random() * 3), tm = (1 + 0.8 * tier()) * lvScale();
       for (var i = 0; i < n; i++) {
         var ty = kind === "void" ? (i % 2 ? "inkspit" : "inkling") : kind === "wolves" ? "hound" : (Math.random() < 0.3 ? "slinger" : "bandit"), d = ET[ty]; if (!d) continue;
@@ -6586,9 +6636,10 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     OVW.ev.locals.push({ id: id, kind: kind, x: spot[0], y: spot[1], name: nm, n: kind === "refugees" ? 6 : kind === "patrol" ? 8 : kind === "pilgrim" ? 2 : 3, fac: f, done: 0 });
   }
   function ovLocalsTick(dt, moving) {
-    if (moving) { OVW.ev.t -= dt; if (OVW.ev.t <= 0) { OVW.ev.t = 18 + Math.random() * 22; try { ovEvent(); } catch (e) {} } }
+    if (moving) { OVW.ev.t -= dt; if (OVW.ev.t <= 0) { OVW.ev.t = 6 + Math.random() * 7; if (OVW.ev.locals.length < 9 && !ovInTown(AR.p.x / ATS, AR.p.y / ATS)) try { ovEvent(); } catch (e) { if (window.console) console.error(e); } } }
+    if (OVW.ev.foe > 0) OVW.ev.foe -= dt;
     // people walked past are left behind; ambushers you outran give up
-    var a = AR; OVW.ev.locals = OVW.ev.locals.filter(function (l) { return Math.hypot(l.x - a.p.x, l.y - a.p.y) < 170 * ATS; });
+    var a = AR; OVW.ev.locals = OVW.ev.locals.filter(function (l) { return !l.gone && Math.hypot(l.x - a.p.x, l.y - a.p.y) < 170 * ATS; });
     if (Math.random() < dt * 0.2) a.en = a.en.filter(function (e) { return !e.amb || e.dead || e.aggro || Math.hypot(e.x - a.p.x, e.y - a.p.y) < 160 * ATS; });
   }
   function ovNearest(list) { var co = cellOrg(OVW.cell), bd = 1e9, b = null; list.forEach(function (o) { var d = Math.hypot(o.x * OT + co[0] - S.px, o.y * OT + co[1] - S.py); if (d < bd) { bd = d; b = o; } }); return b; }
@@ -6596,6 +6647,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function ovEvDlg(l) {
     var R = FAC[l.fac] ? FAC[l.fac].name : "the Realm", P = AR.sp.P, Lr = window.VHPLACELORE || {}, near = AR.sp.SP.slice().sort(function (p1, p2) { return Math.hypot(p1.cx * ATS - AR.p.x, p1.cy * ATS - AR.p.y) - Math.hypot(p2.cx * ATS - AR.p.x, p2.cy * ATS - AR.p.y); })[0];
     var rum = near && Lr[near.id] && Lr[near.id].rumour;
+    if (EV3[l.kind]) { var E3 = EV3[l.kind], tx = l.done ? E3.d : E3.t; return { n: l.name, t: typeof tx === "function" ? tx(l) : tx, c: l.done ? [{ t: "Go well." }] : E3.c.map(function (q) { return { t: q[0], fn: q[1] ? function () { q[1](l); } : undefined }; }) }; }
     if (l.kind === "pilgrim") {
       var cv = ovNearest(P.caves.filter(function (c) { return !c.lair; })), camp = ovNearest(P.camps);
       return { n: l.name, t: "“" + (rum ? String(rum).replace(/^[“"\s]+|[”"\s]+$/g, "") : "Long road. Mind yourself after dark.") + "”", c: [
@@ -18366,6 +18418,7 @@ setInterval(function () {
       leave: function () { if (AR && !AR.dlg && !sheet) leaveArea(); },
       useInfo: function () { if (!AR || AR.dlg) return null; var tk = nearTalk(); if (!tk) return null; return { l: useLabel(tk) || "Talk", n: tk.npc ? (tk.npc.chest ? "" : tk.npc.name || "") : (tk.en && tk.en.d ? tk.en.d.name : ""), person: tk.npc ? useIsPerson(tk.npc) : true }; },
       target: function () { try { return cp().on && AR ? targetPos() : null; } catch (e) { return null; } },
+      townTh: function (aid) { try { var sp = getSpec(aid); return d2Theme(ATH[sp.th], sp.th); } catch (e) { return null; } },
       exitName: function (e) { try { var to = e.to; if (!to || to === "world") return "The map"; var sp = getSpec(to); return sp ? sp.name : ""; } catch (x) { return ""; } },
       siteLook: function (id) { var s = site(id); return s ? { name: s.name, col: ownerCol(s), type: s.type, sub: s.owner && FAC[s.owner] ? FAC[s.owner].name : "walk in" } : null; },
       regTint: function (ri) { try { if (!ri || !AR.sp.RN) return null; var rc = RCOL[AR.sp.RN[ri - 1]]; return rc ? "rgb(" + rc + ")" : null; } catch (e) { return null; } },
