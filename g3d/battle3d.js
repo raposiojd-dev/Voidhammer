@@ -679,7 +679,7 @@ function buildBattle(st, api, info, done) {
     if (!over) {
       const pf = pW / p0w, ef = eW / e0w;
       if (SG) { const r = SG.outcome(units, defendP); if (r) finish(r); }
-      if (!over) { if (ef < 0.2 || eW <= 0) finish("win"); else if (pf < 0.2 || pW <= 0) finish("lose"); else if (t0 > (siegeOn ? 600 : 300)) finish(pf / Math.max(0.01, ef) >= 1 ? (siegeOn && !defendP ? "lose" : "win") : "lose"); }
+      if (!over) { if (ef < 0.2 || eW <= e0w * 0.03) finish("win"); else if (pf < 0.2 || pW <= p0w * 0.03) finish("lose"); else if (t0 > (siegeOn ? 600 : 300)) finish(pf / Math.max(0.01, ef) >= 1 ? (siegeOn && !defendP ? "lose" : "win") : "lose"); }
     } else { overT += dt; if (overT > 2.2) report(); }
     if (over === "win") for (const u of units) if (u.side === "e" && fighting(u)) u.rout = true;
     if (over === "lose") for (const u of units) if (u.side === "p" && fighting(u) && !u.hero) u.rout = true;

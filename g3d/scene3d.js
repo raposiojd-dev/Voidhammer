@@ -683,7 +683,7 @@ class Batch {
 
 // cold Realms keep their own light (Spiritveil is silver); the rest get a warmer, lower key light
 // how bright each Realm's daylight sits: the dark-stoned Realms need more of it before faces and doorways read on a phone
-const EXPO = { ember: 1.95, metal: 2.1, stone: 1.6, storm: 1.65, spirit: 1.7, shadow: 1.95, light: 1.05, frost: 1.1, cave: 1.55 };
+const EXPO = { ember: 2.2, metal: 2.1, stone: 1.6, storm: 1.65, spirit: 1.7, shadow: 2.7, light: 1.05, frost: 1.1, cave: 1.55 };
 const SUN = [30, 44, 26]; // where the sun stands from whatever it lights
 const COLD = { spirit: 1, shadow: 1, frost: 1, storm: 1 };
 function lights(stage, P, center, span, opts) {

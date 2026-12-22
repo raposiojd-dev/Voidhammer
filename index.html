@@ -1013,6 +1013,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       if (v.build && !vil && !lordOf(v)) { v.build.left--; if (v.build.left <= 0) { v.has = v.has || {}; v.has[v.build.id] = true; has = v.has; toast("The " + HOLDB[v.build.id].name.replace(/^Your /, "").toLowerCase() + " at " + v.name + " is finished."); ecoDone(v); v.build = null; } }
       if (v._up && !v.build) { v.lv = v.lv || {}; v.lv[v._up] = Math.min(2, (v.lv[v._up] || 0) + 1); delete v._up; }
       if (v.gsat) for (k in v.gsat) v.gsat[k] *= 0.97;
+      // hunger is real, but it isn't the end of the world: after some lean days the nearest town sends wagons, and people drift back once there's bread
+      if (vil) { if (v.stock <= 0) { v.hd = (v.hd || 0) + 1; if (v.hd >= 4 + nhash(v.id) % 4) { v.hd = 0; v.stock = Math.min(capOf(v), cons(v) * 9); } } else { if (v.hd > 0) v.hd -= 0.25; var pp9 = v.W + v.I + v.D; if (v.pop0 && pp9 < v.pop0 * 0.95 && Math.random() < 0.5) { if (v.W < v.W0) v.W++; else v.D++; } } }
       var G = v.goods || (v.goods = {}), any = 0, sold = 0, room = 0;
       if (mine) {
         var rent = 0; for (id in has) { if (ECO[id]) { var o = ecoOut(v, id); if (O9(id)) { any = 1; room += 30 * lvOf(v, id); for (k in o) G[k] = (G[k] || 0) + o[k]; } else for (k in o) if (RES[k] && RES[k].f) ecoPut(v, k, o[k] * 0.5); } if (HINC[id] && !lordOf(v) && O9(id)) rent += HINC[id] * (0.6 + 0.008 * prospOf(v)); }

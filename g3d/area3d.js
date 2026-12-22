@@ -627,7 +627,7 @@ function buildArea(st, api, A) {
     const freeAt = (x, z, r9, any) => {
       const tx = Math.floor(x / T), tz = Math.floor(z / T), t = at(tx, tz); if (t !== 0 && t !== 9 && t !== 1 && t !== 8) return false; if (covered[tz * W + tx]) return false;
       for (const q of npcAt) if (Math.hypot(q[0] - x, q[1] - z) < r9 + 0.9) return false; for (const q of doors) if (Math.hypot(q.x - x, q.z - z) < r9 + 1.6) return false; if (!any) for (const q of exAt) if (Math.hypot(q[0] - x, q[1] - z) < r9 + 3) return false; for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < r9 + q[2]) return false; return true; };
-    for (const n of mine) { const k = TRADE(n); if (!k) continue; const [x, z] = pos(n); if (k === "smith") { forge(grp, x, z - 0.4, F); tradeSign(grp, k, x + 2.6, z - 0.2); put(x - 1.5, z - 1.5, 1.2); } else if (k === "seller") { stall(grp, x, z + 0.95, F); tradeSign(grp, k, x + 1.9, z + 1.3); put(x, z + 1.2, 1.3); } else tradeSign(grp, k, x + 1.2, z - 0.5); }
+    for (const n of mine) { const k = TRADE(n); if (!k) continue; const [x, z] = pos(n); if (k === "smith") { const fl = npcAt.slice(mine.length).some((q) => Math.hypot(q[0] - x + 1.5, q[1] - z + 1.0) < 3.4) ? 3.2 : 0; forge(grp, x + fl, z - 0.4, F); tradeSign(grp, k, x + (fl ? -1.4 : 2.6), z - 0.2); put(x - 1.5 + fl, z - 1.5, 1.2); } else if (k === "seller") { stall(grp, x, z + 0.95, F); tradeSign(grp, k, x + 1.9, z + 1.3); put(x, z + 1.2, 1.3); } else tradeSign(grp, k, x + 1.2, z - 0.5); }
     if (mm && pack("village")) {
       const PB = new Batch(kit), cw = Math.min(tw.w, 36), chh = Math.min(tw.h, 28), pz = tw.plaza;
       { const px = pz ? x0 + (pz[0] + pz[2] / 2) * T : x0 + cw * T / 2, qz = pz ? z0 + (pz[1] + pz[3] / 2) * T : z0 + chh * T / 2; for (let k = 0; k < 40; k++) { const a = k * 2.4, r9 = k * 0.45, wx = px + Math.cos(a) * r9, wz = qz + Math.sin(a) * r9; if (freeAt(wx, wz, 1.3)) { modelProp(PB, "well", mm.solid, wx, 0, wz, 1.9, pr() * 6); put(wx, wz, 1.3); break; } } }
@@ -1066,6 +1066,13 @@ function buildArea(st, api, A) {
   }
   // ---------- building plots and fields: staked ground, a frame going up inside its scaffold, then the farm or workshop itself ----------
   const lotOf = (n) => { const tw = TOWNS.find((q) => n.hx9 * PX / T >= q.ox - 1 && n.hy9 * PX / T >= q.oy - 1 && n.hx9 * PX / T <= q.ox + q.w + 1 && n.hy9 * PX / T <= q.oy + q.h + 1); if (!tw) return null; const L = over ? ((sp.stamps.find((z) => z._sid === tw.sid) || {}).ts || {}).lots : sp.lots, l = L && L.find((z) => z.k === n.plot); return l ? { l, tw } : null; };
+  // a clump of standing crop: seven thin stalks with leaves, each carrying an ear
+  function stalks() {
+    const p = [], n = [], c = [], r = rng("stalks"), tri = (a, b, d, k) => { for (const q of [a, b, d]) { p.push(q[0], q[1], q[2]); n.push(0.15, 0.95, 0.25); c.push(k * q[3], k * q[3], k * q[3]); } };
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + r(), d = 0.25 + r() * 0.75, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.78 + r() * 0.24, lx = x + (r() - 0.5) * 0.7, lz = z + (r() - 0.5) * 0.7, w = 0.045, cx = Math.cos(a + 1.3), cz = Math.sin(a + 1.3);
+      tri([x - cx * w, 0, z - cz * w, 0.45], [x + cx * w, 0, z + cz * w, 0.45], [lx, h, lz, 0.95], 1); const y0 = h * 0.72; const ex = x + (lx - x) * 0.72, ez = z + (lz - z) * 0.72; for (const [ux, uz] of [[cx, cz], [-cz, cx]]) { tri([ex - ux * 0.11, y0 + 0.1, ez - uz * 0.11, 1], [ex + ux * 0.11, y0 + 0.1, ez + uz * 0.11, 1], [lx, h + 0.08, lz, 1.15], 1.05); tri([ex - ux * 0.11, y0 + 0.1, ez - uz * 0.11, 1], [ex + ux * 0.11, y0 + 0.1, ez + uz * 0.11, 1], [ex, y0 - 0.02, ez, 0.8], 1); }
+      if (i % 2) tri([x, h * 0.25, z, 0.6], [x + cx * 0.05, h * 0.32, z + cz * 0.05, 0.6], [x + cz * 0.8, h * 0.5, z - cx * 0.8, 0.8], 0.95); }
+    const g9 = new THREE.BufferGeometry(); g9.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g9.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); g9.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); return g9; }
   function plotObj(o) {
     const q = lotOf(o.n), grp = new THREE.Group(); grp.userData.hillBaked = 1; o.lot = q; o.pk = ""; o.plotG = grp; scene.add(grp); if (q) plotSync(o); return grp; }
   function plotSync(o) {
@@ -1086,13 +1093,13 @@ function buildArea(st, api, A) {
       if (field) {
         fence(1.3); const x1 = X0 + 0.9, x2 = X0 + w - 0.9, shed = id === "farm" || id === "barley" || id === "cattle" || id === "sheep"; const xs = shed ? X0 + 4.4 : x1;
         const strip = (z, f) => { M.box(dirt, (xs + x2) / 2, 0.07, z, x2 - xs, 0.13, 0.42, 0, 0x4e3626); for (let x = xs + 0.25; x < x2 - 0.1; x += f.gap) f.put(x + (pr() - 0.5) * 0.12, z + (pr() - 0.5) * 0.12); };
-        const crop = (c1, c2, h9, w9) => ({ gap: 0.3, put: (x, z) => { const h = h9 * (0.8 + pr() * 0.4); BHp.push([x, z, h, w9, pr() < 0.5 ? c1 : c2]); } }), BHp = [];
+        const crop = (c1, c2, h9, w9) => ({ gap: 0.24, put: (x, z) => { const h = h9 * (0.8 + pr() * 0.4); BHp.push([x, z, h, w9, pr() < 0.5 ? c1 : c2]); } }), BHp = [];
         if (id === "farm") for (let k = 0; k < rows; k++) strip(Z0 + 0.9 + k * (d - 1.8) / (rows - 1), crop(0xd8b048, 0xe6c868, 0.85, 0.16));
         else if (id === "barley") for (let k = 0; k < rows; k++) strip(Z0 + 0.9 + k * (d - 1.8) / (rows - 1), crop(0xc8b878, 0xa8b060, 0.7, 0.15));
         else if (id === "greens") for (let k = 0; k < rows; k++) strip(Z0 + 0.9 + k * (d - 1.8) / (rows - 1), k % 3 === 0 ? { gap: 0.62, put: (x, z) => MP("bush1", x, z, 0.3, pr() * 6, 0.08, [0x7fc060, 0x9ad070][Math.floor(pr() * 2)]) } : crop(0x4f9a3c, 0x7ab84e, k % 3 === 1 ? 0.45 : 0.3, 0.2));
         else if (id === "orchard") { const n = 3 + L9 * 2; for (let i = 0; i < n; i++) for (const j of [0.28, 0.76]) { const x = x1 + (i + 0.5) * (x2 - x1) / n, z = Z0 + d * j; MP("broad1", x, z, 2.7 + pr() * 0.6, pr() * 6, 0, 0xc8d8a0); for (let k = 0; k < 5; k++) M.add("cyl", cl, x + (pr() - 0.5) * 1.5, 1.6 + pr() * 0.8, z + (pr() - 0.5) * 1.3, 0.13, 0.13, 0.13, 0, 0xc8321e); } MP("crate", x2 - 0.5, Z0 + d - 0.7, 0.55, 0.3); M.add("cyl", mBeam, x1 + 1, 1.1, Z0 + d * 0.5, 0.07, 2.4, 0.07, 0, 0xa07c4c, 0.35); }
         else herdIn(o, id, L9, xs + 0.8, x2 - 0.6, Z0 + 0.8, Z0 + d - 0.8, grp);
-        if (BHp.length) { const g9 = kit.g.sheaf || (kit.g.sheaf = st.track(new THREE.ConeGeometry(0.5, 1, 4).translate(0, 0.5, 0))), im = new THREE.InstancedMesh(g9, kit.mat(0xffffff, { roughness: 0.95 }), BHp.length), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e9 = new THREE.Euler(), c9 = new THREE.Color(); BHp.forEach((q9, i) => { qq.setFromEuler(e9.set((pr() - 0.5) * 0.3, pr() * 6, (pr() - 0.5) * 0.3)); m4.compose(v3h.set(q9[0], 0.1, q9[1]).clone(), qq, new THREE.Vector3(q9[3], q9[2], q9[3])); im.setMatrixAt(i, m4); im.setColorAt(i, c9.set(q9[4]).multiplyScalar(0.8 + pr() * 0.35)); }); im.castShadow = true; im.receiveShadow = true; grp.add(im); }
+        if (BHp.length) { const g9 = kit.g.sheaf || (kit.g.sheaf = st.track(stalks())), im = new THREE.InstancedMesh(g9, kit.mat(0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }), BHp.length), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), e9 = new THREE.Euler(), c9 = new THREE.Color(); BHp.forEach((q9, i) => { qq.setFromEuler(e9.set((pr() - 0.5) * 0.3, pr() * 6, (pr() - 0.5) * 0.3)); m4.compose(v3h.set(q9[0], 0.1, q9[1]).clone(), qq, new THREE.Vector3(q9[3], q9[2], q9[3])); im.setMatrixAt(i, m4); im.setColorAt(i, c9.set(q9[4]).multiplyScalar(0.8 + pr() * 0.35)); }); im.castShadow = true; im.receiveShadow = true; grp.add(im); }
         if (shed) { const sx = X0 + 2.3, sz = Z0 + 2.2; M.box(mPlank, sx, 1.1, sz, 3.0, 2.2, 2.6, 0, 0x8a5a38); M.add("prism", thatch, sx, 2.2, sz, 3.4, 1.5, 3.5, Math.PI / 2, 0xb89a58); M.box(mPlank, sx, 0.9, sz + 1.33, 1.2, 1.8, 0.06, 0, 0x4a2e1c); MP("hay", X0 + 1.1, Z0 + d - 1.3, 0.8, 0.4); MP("hay", X0 + 2.0, Z0 + d - 1.0, 0.7, 1.4); if (id === "farm" || id === "barley") { MP("cart", X0 + 3.6, Z0 + d - 1.6, 1.8, 1.2); M.box(mBeam, x2 - 1.4, 0.9, cz, 0.08, 1.8, 0.08, 0, 0x6a4a2a); M.box(cl, x2 - 1.4, 1.35, cz, 1.0, 0.45, 0.14, 0, 0x7a3a2c); M.add("cyl", cl, x2 - 1.4, 1.85, cz, 0.3, 0.3, 0.3, 0, 0xd8c080); } }
       } else {
         // a workshop or hall: the building at the back of its lot, its trade spread out in front
@@ -1412,7 +1419,7 @@ function buildArea(st, api, A) {
     else if (k === "m") { inp.keys = {}; api.leave(); }
     else if (k === "escape") { if (api.inDlg()) api.closeDlg(); else st.menu.toggle(); }
   };
-  if (!hintShown) { setTimeout(() => { if (!api.inDlg()) st.msg(st.coarse ? "Left thumb: move · drag on the right: look · the big buttons strike and talk" : "WASD to move · drag to look · E to talk · Space to strike", 5); }, 1200); try { localStorage.setItem("vh3d-hint-area", "1"); } catch (e) {} }
+  if (!hintShown) { setTimeout(() => { if (!api.inDlg()) st.msg(st.coarse ? "Left thumb: move · drag on the right: look · the big buttons strike and talk" : "WASD to walk · mouse to look · click to strike · Space to dodge · C to crouch · E to use", 5); }, 1200); try { localStorage.setItem("vh3d-hint-area", "1"); } catch (e) {} }
 
   // ---------- per-frame sync ----------
   const v3 = new THREE.Vector3();
@@ -1676,7 +1683,7 @@ function buildArea(st, api, A) {
         if (mk !== o.mk) { o.mk = mk; if (o.mark) { scene.remove(o.mark); o.mark = null; } if (mk === 1 || mk === 2) { o.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[mk], transparent: true, depthWrite: false, fog: false })); o.mark.scale.setScalar(1.1); o.mark.renderOrder = 12; scene.add(o.mark); } }
         if (n.chest && o.obj && o.obj.userData.lid) { let open = false; try { open = n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
       }
-      if (o.plotG) { if (vis) tickPlot(o, Math.min(dt, 0.1), d); o.d = 99; if (vis && d < nd) { nd = d; nearN = o; } continue; }
+      if (o.plotG) { o.plotG.visible = vis && d < (st.coarse ? 52 : 90); if (vis) tickPlot(o, Math.min(dt, 0.1), d); o.d = 99; if (vis && d < nd) { nd = d; nearN = o; } continue; }
       if (o.mark) {
         o.mark.position.set(o.x, (n.small ? 2.3 : 2.95) + Math.sin(t * 3 + o.x) * 0.12, o.z);
         // on screen the marker stays between ~18px and ~12% of the screen height, whatever the camera distance; it fades out

@@ -6,7 +6,7 @@ import * as THREE from "./three.module.min.js";
 
 // per-Realm grade: gain (multiplies), lift (adds to the shadows), saturation, and a warm/cold split for highlights
 export const GRADE = {
-  ember:  { gain: [1.03, 0.99, 0.95],  lift: [0.008, 0.01, 0.022],  sat: 1.02, hi: [1.05, 0.99, 0.91] },
+  ember:  { gain: [1.0, 0.99, 0.98],  lift: [0.01, 0.012, 0.022],  sat: 0.9, hi: [1.05, 0.99, 0.91] },
   stone:  { gain: [1.0, 0.99, 0.97],  lift: [0.008, 0.008, 0.012], sat: 0.94, hi: [1.02, 1.0, 0.96] },
   storm:  { gain: [0.95, 0.99, 1.06], lift: [0.0, 0.008, 0.02],   sat: 0.96, hi: [0.98, 1.0, 1.05] },
   light:  { gain: [1.05, 1.02, 0.94], lift: [0.02, 0.016, 0.006], sat: 1.04, hi: [1.04, 1.02, 0.94] },
