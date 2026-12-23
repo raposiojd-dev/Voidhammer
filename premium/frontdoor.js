@@ -343,19 +343,20 @@
   var GFXN = { low: "Smoothest, and kindest to the battery.", medium: "Shadows, grass and mist.", high: "Everything on: glow, reflections and colour grading." };
   function gfxNow() { try { var v = localStorage.getItem("vh3d-gfx"); if (GFXN[v]) return v; } catch (e) {} return "high"; }
   function tabs(attr, list, on) { return '<div class="fd-tabs" role="tablist">' + list.map(function (d) { return '<button class="fd-tab" role="tab" data-' + attr + '="' + d[0] + '" aria-selected="' + (on === d[0]) + '">' + d[1] + "</button>"; }).join("") + "</div>"; }
-  // a small picture of what the chosen guide puts on your screen
+  // what the chosen guide puts on your screen, shown on the road to a keep: the painting is John's, the marks are the game's own
   function guideArt(g) {
-    var f = g === "full", m = f || g === "marker", mp = m || g === "map", ch = "";
-    [[0, 1], [1, .8], [2, .64], [3, .51], [4, .41], [5, .33]].forEach(function (q) { var y = 262 - q[0] * 24 + q[0] * q[0] * 1.1, x = 196 + Math.sin(q[0] * .6) * 13, k = q[1]; ch += '<path d="M' + (x - 15 * k) + " " + (y + 6 * k) + " L" + x + " " + (y - 6 * k) + " L" + (x + 15 * k) + " " + (y + 6 * k) + '" style="animation-delay:' + (q[0] * .13) + 's"/>'; });
-    return '<svg class="fd-gart" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="' + esc(GUIDES[g][1]) + '"><defs><linearGradient id="ggs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1420"/><stop offset=".55" stop-color="#6a3524"/><stop offset="1" stop-color="#d98a45"/></linearGradient><linearGradient id="ggp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a" stop-opacity="0"/><stop offset="1" stop-color="#ffcf6a" stop-opacity=".95"/></linearGradient></defs>' +
-      '<rect width="400" height="170" fill="url(#ggs)"/><path d="M0 140 L40 104 L78 128 L128 84 L176 126 L214 102 L262 132 L312 90 L356 122 L400 98 V180 H0Z" fill="#33201c"/><path d="M0 154 Q90 136 200 146 T400 144 V300 H0Z" fill="#2a2116"/><path d="M0 178 Q120 160 260 170 T400 168 V300 H0Z" fill="#211a11"/><path d="M118 300 Q176 226 196 186 Q208 162 224 148 L232 148 Q222 170 224 190 Q234 236 296 300Z" fill="#54402a"/>' +
-      '<g fill="#17110d"><path d="M206 147 v-19 l9 -8 l9 8 v19z"/><path d="M226 147 v-27 h8 v-7 l5 -7 l5 7 v7 h7 v27z"/><path d="M60 214 l16 -58 l16 58z M66 196 l10 -44 l10 44z"/><path d="M330 226 l20 -70 l20 70z M337 204 l13 -56 l13 56z"/></g>' +
-      '<g class="' + (m ? "on" : "off") + '"><rect x="221" y="6" width="16" height="142" fill="url(#ggp)"/><g transform="translate(229 74)"><path d="M0 -13 L13 0 L0 13 L-13 0Z" fill="#1a0e02" stroke="#ffcf3a" stroke-width="3"/><path d="M0 -5 L5 0 L0 5 L-5 0Z" fill="#fff"/><text y="29" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="700" fill="#ffe7a8" stroke="#1a0e02" stroke-width="3" paint-order="stroke">240 m</text></g></g>' +
-      '<g class="gch ' + (f ? "on" : "off") + '" fill="none" stroke="#ffb52e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' + ch + "</g>" +
-      '<g transform="translate(196 262)"><ellipse cy="25" rx="19" ry="5" fill="#000" opacity=".5"/><path d="M-11 24 L-14 -6 Q0 -17 14 -6 L11 24Z" fill="#7e2620"/><circle cy="-17" r="8" fill="#2a1a12"/><path d="M-9 24 v8 M9 24 v8" stroke="#1a120c" stroke-width="6"/></g>' +
-      '<g transform="translate(342 54)"><circle r="31" fill="#3a4a2c" stroke="#c9953f" stroke-width="3"/><path d="M-26 12 Q-4 2 6 -10 T24 -16" stroke="#a58a5a" stroke-width="5" fill="none"/><path d="M-3 13 L0 5 L3 13 L0 11Z" fill="#fff"/><g class="' + (mp ? "on" : "off") + '"><path d="M10 -22 L18 -14 L10 -6 L2 -14Z" fill="#ffcf3a" stroke="#1a0e02" stroke-width="2"/></g></g>' +
-      '<g transform="translate(40 18)"><rect width="158" height="25" rx="2" fill="rgba(0,0,0,.6)"/><rect width="3" height="25" fill="#ffc23a"/><text x="13" y="16.500" font-family="Cinzel,serif" font-size="10.500" font-weight="600" fill="#fff0cc">Speak to Elder Mara</text></g></svg>';
+    var P = [[.605, 1.0], [.565, .885], [.535, .785], [.53, .7], [.545, .63], [.572, .572], [.6, .528], [.622, .494]], ch = "", m = 9;
+    function at(t) { var n = P.length - 1, i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i, q = function (k, j) { var a = P[Math.max(0, i - 1)][j], b = P[i][j], c = P[i + 1][j], d = P[Math.min(n, i + 2)][j]; return .5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k * k * k); }; return [q(f, 0) * 1000, q(f, 1) * 1000]; }
+    for (var i = m - 1; i >= 0; i--) { var t = .03 + i / m * .94, p = at(t), q = at(Math.min(1, t + .03)), k = Math.max(.1, (p[1] - 425) / 520), w = 47 * k, h = 30 * k, dx = (q[0] - p[0]) * .5, th = 15 * k;
+      ch += '<path d="M' + [p[0] - w, p[1] + h * .5] + " L" + [p[0] + dx, p[1] - h * .5] + " L" + [p[0] + w, p[1] + h * .5] + " L" + [p[0] + w * .94, p[1] + h * .5 + th] + " L" + [p[0] + dx * .4, p[1] - h * .5 + th * 1.15] + " L" + [p[0] - w * .94, p[1] + h * .5 + th] + 'Z" style="animation-delay:' + (i * .14).toFixed(2) + 's"/>'; }
+    return '<div class="fd-gsq"><img alt="" src="premium/guide/road.webp"><i class="fd-gfire a"></i><i class="fd-gfire b"></i><svg class="fd-gart" viewBox="0 0 1000 1000" role="img" aria-label="' + esc(GUIDES[g][1]) + '"><defs>' +
+      '<linearGradient id="ggp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc861" stop-opacity="0"/><stop offset=".6" stop-color="#ffd27a" stop-opacity=".5"/><stop offset="1" stop-color="#fff0c4" stop-opacity=".95"/></linearGradient><linearGradient id="ggw" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="ggm"><rect x="590" y="0" width="100" height="470" fill="url(#ggw)"/></mask>' +
+      '<radialGradient id="ggr"><stop offset="0" stop-color="#ffcf70" stop-opacity=".75"/><stop offset="1" stop-color="#ff9a30" stop-opacity="0"/></radialGradient><linearGradient id="ggc" gradientUnits="userSpaceOnUse" x1="0" y1="480" x2="0" y2="1000"><stop offset="0" stop-color="#ffe9ae"/><stop offset="1" stop-color="#ffb234"/></linearGradient><filter id="ggb" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter></defs>' +
+      '<g data-g="trail"><g class="gch glow" fill="#ff9a22" filter="url(#ggb)">' + ch + '</g><g class="gch" fill="url(#ggc)">' + ch + "</g></g>" +
+      '<g data-g="mark"><ellipse cx="640" cy="468" rx="120" ry="30" fill="url(#ggr)"/><rect class="gpil" x="590" y="0" width="100" height="470" fill="url(#ggp)" mask="url(#ggm)"/><rect class="gpil" x="634" y="40" width="12" height="430" fill="url(#ggp)"/><g transform="translate(640 250)"><g class="gdia"><path d="M0 -36 L36 0 L0 36 L-36 0Z" fill="rgba(20,10,2,.78)" stroke="#ffcf5a" stroke-width="6"/><path d="M0 -14 L14 0 L0 14 L-14 0Z" fill="#fff3cf"/></g><text y="78" text-anchor="middle" class="gdist">240 m</text></g></g></svg></div>' +
+      '<div class="fd-gobj">Speak to Elder Mara</div><div class="fd-gmap"><img alt="" src="premium/guide/map.webp"><b></b><i></i></div>';
   }
+  function showGuide(g) { var h = $("#fd-guide"); if (!h.firstChild) h.innerHTML = guideArt(g); h.setAttribute("data-g", g); }
   // the first abilities on your Realm's own skill tree, straight from the game's skill data
   function firstArts(id) {
     try {
@@ -380,7 +381,7 @@
       root = el("div", "fd-screen"); root.id = "fd-cc";
       root.innerHTML = '<div class="fd-bd" id="fd-bd"></div><header class="fd-cc-top"><button class="fd-btn fd-btn--icon" data-cc="back" aria-label="Back">' + icon("left") + '</button><div class="fd-steps" id="fd-steps"></div><span style="width:2.6rem"></span></header>' +
         '<div class="fd-cc-main"><section class="fd-stage"><div class="fd-water" id="fd-water"></div><div class="fd-guide" id="fd-guide"></div><div class="fd-pv" id="fd-pv"></div><div class="fd-pv-wait">Forging</div>' +
-        '<div class="fd-crest-hero" id="fd-crest-hero"></div><div class="fd-dragtip">Drag to spin. Tap for a move.</div>' +
+        '<div class="fd-crest-hero" id="fd-crest-hero"></div><div class="fd-dragtip">Drag to look around. Tap for a move.</div>' +
         '<button class="fd-btn fd-btn--icon fd-arrow l" data-cc="prev" aria-label="Previous Realm">' + icon("left") + '</button><button class="fd-btn fd-btn--icon fd-arrow r" data-cc="next-realm" aria-label="Next Realm">' + icon("right") + '</button>' +
         '<div class="fd-plate"><b id="fd-plate-name"></b><span id="fd-plate-sub"></span></div></section>' +
         '<section class="fd-pane" id="fd-pane"></section></div>' +
@@ -447,14 +448,14 @@
     $("#fd-plate-name").textContent = CC.step === 3 && CC.pname.trim() ? CC.pname.trim() : r.name;
     $("#fd-plate-sub").textContent = CC.step < 2 ? r.people + " · " + r.art : r.name + " · " + road.name;
     root.querySelectorAll(".fd-arrow").forEach(function (a) { a.hidden = CC.step !== 1; });
-    root.setAttribute("data-step", CC.step); $("#fd-guide").innerHTML = CC.step === 0 ? guideArt(CC.guide) : "";
+    root.setAttribute("data-step", CC.step); if (CC.step === 0) showGuide(CC.guide); else $("#fd-guide").innerHTML = "";
     var bd = $("#fd-bd"); if (CC.step > 0 && bd.getAttribute("data-r") !== r.id) { bd.setAttribute("data-r", r.id); var im = el("i"); im.style.backgroundImage = "url(g3d/assets/backdrops/" + r.id + ".webp)"; bd.appendChild(im); setTimeout(function () { while (bd.children.length > 1) bd.firstChild.remove(); }, 900); }
     $("#fd-next").innerHTML = CC.step < 3 ? "Next" : "Begin your story";
     $("#fd-back").textContent = CC.step === 0 ? "Title" : "Back";
     var h = "";
     if (CC.step === 0) {
       h += '<div class="fd-pane-in"><h1 class="fd-h1">How do you want to play?</h1>' +
-        '<div class="fd-field"><label>Finding your way</label><div class="fd-guides">' + Object.keys(GUIDES).map(function (g) { return '<button class="fd-gopt" data-guide="' + g + '" aria-pressed="' + (g === CC.guide) + '"><b>' + GUIDES[g][0] + "</b><span>" + GUIDES[g][1] + "</span></button>"; }).join("") + "</div></div>" +
+        '<div class="fd-field"><label>Finding your way</label><div class="fd-guides">' + Object.keys(GUIDES).map(function (g) { return '<button class="fd-gopt" data-guide="' + g + '" aria-pressed="' + (g === CC.guide) + '"><b>' + GUIDES[g][0] + "</b></button>"; }).join("") + '</div><p class="fd-diffnote fd-gnote">' + GUIDES[CC.guide][1] + "</p></div>" +
         '<div class="fd-field"><label>Difficulty</label>' + tabs("diff", [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]], CC.diff) + '<p class="fd-diffnote">' + DIFFN[CC.diff] + "</p></div>" +
         '<div class="fd-field"><label>Graphics</label>' + tabs("gfx", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], CC.gfx) + '<p class="fd-diffnote">' + GFXN[CC.gfx] + "</p></div>" +
         '<p class="fd-diffnote">You can change the guide and the graphics later, in the Menu. Difficulty stays for this game.</p></div>';
