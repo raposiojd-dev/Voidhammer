@@ -25,7 +25,7 @@ export function patchShaders() {
   const L = THREE.ShaderLib;
   const noise = "varying vec3 vVhW;\nfloat vhH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vhN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vhH(i), vhH(i + vec2(1.0, 0.0)), f.x), mix(vhH(i + vec2(0.0, 1.0)), vhH(i + vec2(1.0, 1.0)), f.x), f.y); }\n";
   const vcode = "#include <fog_vertex>\n  { vec4 vhw = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  vhw = instanceMatrix * vhw;\n  #endif\n  vVhW = (modelMatrix * vhw).xyz; }";
-  const hfog = "#include <fog_fragment>\n#ifdef USE_FOG\n  { float vhf = exp(-max(vVhW.y, 0.0) * 0.42) * (1.0 - exp(-vFogDepth * 0.028)) * 0.5; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(vhf, 0.0, 0.5)); }\n#endif";
+  const hfog = "#include <fog_fragment>\n#ifdef USE_FOG\n  { float vhf = exp(-max(vVhW.y - min(cameraPosition.y - 5.0, 0.0), 0.0) * 0.42) * (1.0 - exp(-vFogDepth * 0.028)) * 0.5; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(vhf, 0.0, 0.5)); }\n#endif";
   // haze lit by the sun: distance fog warms towards the light (lit materials only; it reads the scene's own sun)
   const sfog = hfog.replace("#include <fog_fragment>", "#ifdef USE_FOG\n  float vhff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);\n  vec3 vhfc = fogColor;\n  #if NUM_DIR_LIGHTS > 0\n  { float vhs = max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.0); vhfc += directionalLights[0].color * (vhs * vhs * vhs * 0.10 + pow(vhs, 24.0) * 0.16); }\n  #endif\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vhfc, vhff);\n#endif").replace("fogColor, clamp(vhf", "vhfc, clamp(vhf");
   const macro = "#include <map_fragment>\n#ifdef VH_MACRO\n  { vec2 mp = vVhW.xz * 0.09 + vVhW.y * 0.06; float mn = vhN(mp) * 0.6 + vhN(mp * 3.7 + 1.7) * 0.4; diffuseColor.rgb *= 0.86 + 0.28 * mn; }\n#endif\n#ifdef VH_GRAIN\n  { vec2 gp = vec2(vVhW.x + vVhW.z, vVhW.y * 1.7 + vVhW.z * 0.3); diffuseColor.rgb *= 0.8 + 0.24 * vhN(gp * 5.3) + 0.16 * vhN(gp * 19.0); }\n#endif";
@@ -212,6 +212,7 @@ function unitGeo(kind) {
   else if (kind === "cyl6") g = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
   else if (kind === "cyl24") g = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
   else if (kind === "cone") g = new THREE.ConeGeometry(0.5, 1, 10);
+  else if (kind === "taper") g = new THREE.CylinderGeometry(0.34, 0.5, 1, 8);
   else if (kind === "prism") { // x in [-0.5, 0.5], y in [0, 1], ridge along z
     const v = [-0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5, -0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, -0.5];
     const idx = [0, 1, 2, 5, 3, 4, 3, 0, 2, 3, 2, 4, 1, 5, 4, 1, 4, 2, 3, 5, 1, 3, 1, 0];
