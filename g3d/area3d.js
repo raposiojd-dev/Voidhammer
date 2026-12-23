@@ -64,6 +64,8 @@ function styleOnce() {
 #area.v3on #atoast{transition:opacity .5s}#area.v3on #atoast.v3-tfade{opacity:0!important}
 @media (orientation:landscape) and (max-height:520px){#area.v3on #atoast{top:calc(.55rem + env(safe-area-inset-top,0px));max-width:min(21rem,40vw);padding:.3rem .6rem!important;font-size:.72rem!important;line-height:1.3!important}}
 #area.v3on #aobj.v3-objon{opacity:1;transform:none;transition:opacity .25s,transform .25s}
+#area.v3on #aobj{opacity:.92;transform:none;font-size:.74rem!important;color:#fff0cc;border-left-color:#ffc23a;padding-left:1.35rem;position:relative}#area.v3on #aobj:before{content:'';position:absolute;left:.5rem;top:50%;width:.42rem;height:.42rem;margin-top:-.21rem;background:#ffc23a;transform:rotate(45deg)}#aobj .aoc{font-style:normal}#area.v3on #aobj:not(.v3-objon) b,#area.v3on #aobj:not(.v3-objon) .aoc{display:none}
+#vh3d .v3-goal{position:absolute;left:0;top:0;z-index:5;width:0;height:0;pointer-events:none;will-change:transform;text-align:center;font:700 .7rem 'IBM Plex Mono',monospace;color:#ffe7a8;text-shadow:0 1px 2px #000,0 0 6px #000}#vh3d .v3-goal[hidden]{display:none}#vh3d .v3-goal svg{position:absolute;left:-22px;top:-22px;width:44px;height:44px;overflow:visible;filter:drop-shadow(0 2px 4px #000c)}#vh3d .v3-goal .di{fill:#1a0f04;stroke:#ffc23a;stroke-width:2.4}#vh3d .v3-goal .pt{fill:#ffc23a}#vh3d .v3-goal .ar{fill:#ffc23a;display:none}#vh3d .v3-goal.off .ar{display:inline}#vh3d .v3-goal b,#vh3d .v3-goal span{position:absolute;left:-6rem;width:12rem;white-space:nowrap}#vh3d .v3-goal b{top:15px;font:700 .68rem 'Cinzel',Georgia,serif;letter-spacing:.03em}#vh3d .v3-goal span{top:30px;font-size:.66rem;color:#fff}#vh3d .v3-goal.off b{display:none}#vh3d .v3-goal.off span{top:16px}
 #vh3d .v3-nm{color:#f4e3b8;font:600 .74rem 'Cinzel',Georgia,serif;letter-spacing:.04em;border-color:#8a6a30aa;background:#0c0906b8}
 `;
   document.head.appendChild(st);
@@ -1364,11 +1366,56 @@ function buildArea(st, api, A) {
   const orbMat = st.track(new THREE.MeshBasicMaterial({ color: 0xffb070 })), boltMat = st.track(new THREE.MeshBasicMaterial({ color: 0xc8a8ff }));
   const waveRing = new THREE.Mesh(st.track(new THREE.RingGeometry(0.85, 1, 40)), new THREE.MeshBasicMaterial({ color: 0xc8b0ff, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); waveRing.rotation.x = -Math.PI / 2; waveRing.visible = false; scene.add(waveRing);
   // the objective: a soft pillar of light where the quest wants you
-  // a short glow that fades upward (an alpha ramp), seen only from a distance: close by, the Talk pill and the marker say enough
-  const bAlpha = (() => { const c = document.createElement("canvas"); c.width = 2; c.height = 64; const x = c.getContext("2d"), gr = x.createLinearGradient(0, 64, 0, 0); gr.addColorStop(0, "#fff"); gr.addColorStop(1, "#000"); x.fillStyle = gr; x.fillRect(0, 0, 2, 64); return st.track(new THREE.CanvasTexture(c)); })();
-  const beacon = new THREE.Mesh(st.track(new THREE.CylinderGeometry(0.3, 0.5, 7, 10, 1, true)), new THREE.MeshBasicMaterial({ color: 0xffe0a0, alphaMap: bAlpha, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
-  beacon.position.y = 3.5; beacon.visible = false; scene.add(beacon); let beaconOn = false;
-  let beaconLab = labelSprite(st, " ", ""), beaconTxt = " "; beaconLab.visible = false; scene.add(beaconLab);
+  // your goal: a pillar of light you can see over the rooftops, a marker on the screen that never leaves it, and a trail on the ground
+  const bAlpha9 = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 64; const x = c.getContext("2d"), q = x.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, "#000"); q.addColorStop(0.55, "#999"); q.addColorStop(1, "#fff"); x.fillStyle = q; x.fillRect(0, 0, 4, 64); return st.track(new THREE.CanvasTexture(c)); })();
+  const beacon = new THREE.Mesh(st.track(new THREE.CylinderGeometry(0.5, 0.5, 1, 12, 1, true)), st.track(new THREE.MeshBasicMaterial({ color: 0xff9a14, alphaMap: bAlpha9, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, fog: false })));
+  beacon.renderOrder = 40; beacon.frustumCulled = false; beacon.visible = false; beacon.userData.hillBaked = 1; scene.add(beacon); let beaconOn = false;
+  const goalEl = document.createElement("div"); goalEl.className = "v3-goal"; goalEl.hidden = true; goalEl.innerHTML = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><g class="ar"><path d="M19 0L9 -7V7z"/></g><path class="di" d="M0-10L10 0L0 10L-10 0z"/><path class="pt" d="M0-4.6L4.6 0L0 4.6L-4.6 0z"/></svg><b></b><span></span>'; st.root.appendChild(goalEl);
+  const goalAr = goalEl.querySelector(".ar"), goalNm = goalEl.querySelector("b"), goalD = goalEl.querySelector("span"), gV = new THREE.Vector3(); let goal = null;
+  function goalScreen() { // pinned over the goal when you can see it, sliding along the edge with an arrow when you can't
+    const show = goal && !api.inDlg() && !api.sheetOpen(); if (goalEl.hidden === !!show) goalEl.hidden = !show; if (!show) return;
+    const W9 = root.clientWidth, H9 = root.clientHeight, dx = goal.x - HX9, dz = goal.z - HZ9, d = Math.hypot(dx, dz);
+    gV.set(goal.x, hgt(goal.x, goal.z) + (d > 40 ? 5 : 2.9), goal.z).applyMatrix4(camera.matrixWorldInverse); const back = gV.z > -0.1; gV.applyMatrix4(camera.projectionMatrix); let sx = (gV.x * 0.5 + 0.5) * W9, sy = (0.5 - gV.y * 0.5) * H9; const cx = W9 / 2, cy = H9 / 2; if (back) { sx = W9 - sx; sy = H9 + 400; }
+    const port = H9 > W9, L = port ? 40 : 64, R = port ? W9 - 40 : W9 - 64, Tt = port ? 170 : 104, B = port ? H9 - 260 : H9 - 128, off = back || sx < L || sx > R || sy < Tt - 60 || sy > B; let ang = 0;
+    if (off) { const vx = sx - cx, vy = sy - cy, k = Math.min(vx > 0 ? (R - cx) / vx : vx < 0 ? (L - cx) / vx : 1e9, vy > 0 ? (B - cy) / vy : vy < 0 ? (Tt - cy) / vy : 1e9); sx = cx + vx * k; sy = cy + vy * k; if (back) { sx = vx < 0 ? L : R; sy = port ? H9 * 0.4 : H9 * 0.42; } if (sx > W9 - 250 && sy > H9 - 250) { sy = H9 - 250 < Tt ? Tt : H9 - 250; if (sx < R - 90) sx = R; } ang = back ? (vx < 0 ? 180 : 0) : Math.atan2(vy, vx) * 180 / Math.PI; } // behind you: whichever way is the shorter turn; and never over the fighting buttons else sy = Math.max(sy, port ? 120 : 44);
+    goalEl.style.transform = "translate(" + sx.toFixed(1) + "px," + sy.toFixed(1) + "px)"; goalEl.classList.toggle("off", off); if (off) goalAr.setAttribute("transform", "rotate(" + ang.toFixed(0) + ")");
+    goalEl.style.opacity = off ? 1 : clamp((d - 2.2) / 2.5, 0, 1); const t9 = d < 995 ? Math.max(1, Math.round(d < 60 ? d : d / 5) * (d < 60 ? 1 : 5)) + " m" : (d / 1000).toFixed(1) + " km"; if (goalD.textContent !== t9) goalD.textContent = t9; if (goalNm.textContent !== goal.lab) goalNm.textContent = goal.lab;
+  }
+  // the trail: a search over the walkable ground, a few hundred steps a frame so it never costs a stutter. Roads are cheaper, so it keeps to them
+  window.__vhA3G = () => ({ route: route && route.P.length, none: route && route.none, lost: route && route.lost, srch: srch && srch.hp.length, beam: beacon.visible && [beacon.scale.x, beacon.scale.y, beacon.material.opacity], chev: chevs.filter((m) => m.visible).length });
+  let HX9 = 0, HZ9 = 0, route = null, srch = null, srchT = 0;
+  const okT = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const t = g[y][x]; return !(t >= 2 && t <= 7); };
+  function openNear(x, y) { for (let q = 0; q < 9; q++) for (let b = -q; b <= q; b++) for (let a = -q; a <= q; a++) if (Math.max(Math.abs(a), Math.abs(b)) === q && okT(x + a, y + b)) return [x + a, y + b]; return null; }
+  function routeAsk(hx, hz) {
+    const s = openNear(Math.floor(hx / T), Math.floor(hz / T)); let ex = Math.floor(goal.x / T), ey = Math.floor(goal.z / T); if (!s) return; const far = Math.hypot(ex - s[0], ey - s[1]); if (far > 620) { ex = Math.round(s[0] + (ex - s[0]) * 620 / far); ey = Math.round(s[1] + (ey - s[1]) * 620 / far); }
+    const e = openNear(ex, ey); if (!e) return; const pad = far > 90 ? 110 : 60, x0 = Math.max(0, Math.min(s[0], e[0]) - pad), y0 = Math.max(0, Math.min(s[1], e[1]) - pad), x1 = Math.min(W, Math.max(s[0], e[0]) + pad), y1 = Math.min(H, Math.max(s[1], e[1]) + pad), w = x1 - x0, h = y1 - y0;
+    srch = { x0, y0, w, h, s: (s[1] - y0) * w + s[0] - x0, e: (e[1] - y0) * w + e[0] - x0, ex: e[0] - x0, ey: e[1] - y0, G: new Float32Array(w * h), D: new Uint8Array(w * h), hp: [], gx: goal.x, gz: goal.z, n: 0 }; srch.G[srch.s] = 1; srch.hp.push(0, srch.s);
+  }
+  const DX8 = [1, -1, 0, 0, 1, 1, -1, -1], DY8 = [0, 0, 1, -1, 1, -1, 1, -1];
+  function hPush(A9, f, v) { let i = A9.length; A9.push(f, v); while (i > 0) { const q = ((i / 2 - 1) >> 1) * 2; if (A9[q] <= f) break; A9[i] = A9[q]; A9[i + 1] = A9[q + 1]; i = q; } A9[i] = f; A9[i + 1] = v; }
+  function hPop(A9) { const v = A9[1], lv = A9.pop(), lf = A9.pop(), n = A9.length; if (n) { let i = 0; for (;;) { let c = i * 2 + 2; if (c >= n) break; if (c + 2 < n && A9[c + 2] < A9[c]) c += 2; if (A9[c] >= lf) break; A9[i] = A9[c]; A9[i + 1] = A9[c + 1]; i = c; } A9[i] = lf; A9[i + 1] = lv; } return v; }
+  function routeStep(n) {
+    const q = srch; let done = false;
+    for (; n > 0 && q.hp.length; n--) {
+      const c = hPop(q.hp); if (q.D[c] & 128) continue; q.D[c] |= 128; if (c === q.e) { done = true; break; } const cx = c % q.w, cy = (c / q.w) | 0, g0 = q.G[c];
+      for (let d = 0; d < 8; d++) { const x = cx + DX8[d], y = cy + DY8[d]; if (x < 0 || y < 0 || x >= q.w || y >= q.h) continue; const j = y * q.w + x; if (q.D[j] & 128) continue; const X = x + q.x0, Y = y + q.y0; if (!okT(X, Y)) continue; if (d > 3 && (!okT(X, cy + q.y0) || !okT(cx + q.x0, Y))) continue;
+        const t = g[Y][X], g1 = g0 + (d > 3 ? 1.414 : 1) * (t === 1 || t === 9 ? 1 : 1.4); if (q.G[j] && q.G[j] <= g1) continue; q.G[j] = g1; q.D[j] = d + 1; const hx = Math.abs(x - q.ex), hy = Math.abs(y - q.ey); hPush(q.hp, g1 + (Math.max(hx, hy) + 0.414 * Math.min(hx, hy)) * 1.25, j); }
+    }
+    if (done) { const P9 = []; let c = q.e; while (c !== q.s) { P9.push([(c % q.w + q.x0 + 0.5) * T, (((c / q.w) | 0) + q.y0 + 0.5) * T]); const d = (q.D[c] & 127) - 1; c -= DY8[d] * q.w + DX8[d]; } P9.reverse(); for (let k = 0; k < 2; k++) for (let i = 1; i < P9.length - 1; i++) { P9[i][0] = (P9[i - 1][0] + P9[i][0] * 2 + P9[i + 1][0]) / 4; P9[i][1] = (P9[i - 1][1] + P9[i][1] * 2 + P9[i + 1][1]) / 4; } route = { P: P9, i: 0, gx: q.gx, gz: q.gz }; srch = null; }
+    else if (!q.hp.length) { route = { P: [], i: 0, gx: q.gx, gz: q.gz, none: 1 }; srch = null; }
+  }
+  const NCH = 14, chevG = st.track(new THREE.BufferGeometry()); chevG.setAttribute("position", new THREE.Float32BufferAttribute([-0.34, 0, -0.2, 0, 0, 0.16, 0, 0, 0.42, -0.34, 0, -0.2, 0, 0, 0.42, -0.34, 0, 0.06, 0.34, 0, -0.2, 0, 0, 0.42, 0, 0, 0.16, 0.34, 0, -0.2, 0.34, 0, 0.06, 0, 0, 0.42], 3));
+  const chevs = []; for (let i = 0; i < NCH; i++) { const m = new THREE.Mesh(chevG, st.track(new THREE.MeshBasicMaterial({ color: 0xffa012, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))); m.rotation.order = "YXZ"; m.visible = false; m.userData.hillBaked = 1; scene.add(m); chevs.push(m); }
+  function trailTick(t, hx, hz) {
+    if (srch) { const t0 = performance.now(); do routeStep(400); while (srch && performance.now() - t0 < 2.2); }
+    if (goal && !srch && (srchT -= 1) <= 0 && (!route || Math.hypot(route.gx - goal.x, route.gz - goal.z) > 6 || route.lost)) { srchT = 70; routeAsk(hx, hz); }
+    const R9 = goal && route && !route.none ? route : null, gd = goal ? Math.hypot(goal.x - hx, goal.z - hz) : 0; let used = 0;
+    if (R9 && gd > 5) {
+      let b = R9.i, bd = 1e9; for (let i = Math.max(0, R9.i - 12); i < Math.min(R9.P.length, R9.i + 40); i++) { const d = Math.hypot(R9.P[i][0] - hx, R9.P[i][1] - hz); if (d < bd) { bd = d; b = i; } } R9.i = b; R9.lost = bd > 11 || (b >= R9.P.length - 4 && gd > 16);
+      if (!R9.lost) { let s = -((t * 1.5) % 1.7) + 1.7, i = b, acc = 0; while (used < NCH && i < R9.P.length - 1) { const a = R9.P[i], c = R9.P[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 0.01; if (acc + l >= s) { const f = (s - acc) / l, x = a[0] + (c[0] - a[0]) * f, z = a[1] + (c[1] - a[1]) * f, m = chevs[used], ux = (c[0] - a[0]) / l, uz = (c[1] - a[1]) / l; m.position.set(x, hgt(x, z) + 0.1, z); m.rotation.y = Math.atan2(ux, uz); m.rotation.x = -Math.atan((hgt(x + ux * 0.5, z + uz * 0.5) - hgt(x - ux * 0.5, z - uz * 0.5))); m.material.opacity = 0.85 * clamp(s / 2.4, 0, 1) * clamp((NCH * 1.7 - s) / 8, 0, 1); m.visible = true; used++; s += 1.7; } else { acc += l; i++; } } }
+    }
+    for (let i = used; i < NCH; i++) chevs[i].visible = false;
+  }
 
   // particles (ash, snow, motes) and the Void glow on the horizon
   const fx = cave ? particles(st, "dust", 120, 40, 6) : particles(st, P.fx, info.realm === "frost" ? 400 : 200, 70, info.realm === "storm" ? 18 : 12, P.fxc); scene.add(fx);
@@ -1444,7 +1491,7 @@ function buildArea(st, api, A) {
   if (toastEl) st.track({ dispose: () => toastEl.classList.remove("v3-tfade") });
   if (big) st.track({ dispose: () => { for (const c of live.values()) dropChunk(c); live.clear(); } });
   const objShow = (secs) => { objT = performance.now() + (secs || 6) * 1000; if (objEl) objEl.classList.add("v3-objon"); };
-  const objPoke = (e) => { e.stopPropagation(); objShow(6); };
+  const objPoke = (e) => { e.stopPropagation(); objShow(6); if (e.currentTarget === objEl) { e.preventDefault(); setTimeout(() => api.quests(), 30); } };
   if (objEl) { st.listen(objEl, "pointerdown", objPoke); st.listen(heartsEl, "pointerdown", objPoke); st.track({ dispose: () => objEl.classList.remove("v3-objon") }); }
   setTimeout(() => { const kk = st.$(".v3-keys"); if (kk) kk.style.cssText += ";transition:opacity 1s;opacity:0"; }, 14000);
   st.$(".v3-keys").innerHTML = "WASD walk · Shift run · mouse look · click strike · Space dodge<br>C crouch · E use · R shoot · Q cast · T lock on · M map · Esc menu";
@@ -1815,16 +1862,14 @@ function buildArea(st, api, A) {
     if (over) { const c9 = p.climb; gripEl.hidden = !(c9 && c9.ph === "up"); if (c9 && c9.ph === "up") gripEl.firstChild.style.width = Math.max(0, c9.grip) + "%"; else if (c9 && c9.ph === "top" && !c9.told) { c9.told = 1; st.msg("Forward drops you inside. Back takes you down again. Wait here as long as you like.", 4); } }
     // the Use button: talk / open / enter / parley from the sim, or a door into the town's menus
     if (frameN % 2 === 0) { refreshUse(hx, hz); useBtn.hidden = !useAct || paused; }
-    // the objective beacon
-    if (frameN % 20 === 1) {
-      const tp = api.target();
-      if (tp && !inDlg) {
-        beaconOn = true; beacon.visible = true; beacon.position.set(tp.x * PX, 3.5, (tp.y + 8) * PX); const lab = tp.lab || "";
-        if (lab !== beaconTxt) { beaconTxt = lab; scene.remove(beaconLab); const nl = labelSprite(st, lab || "Here", "your objective"); beaconLab = nl; scene.add(nl); }
-        beaconLab.position.set(tp.x * PX, 3.9, (tp.y + 8) * PX); beaconLab.visible = !!lab;
-      } else { beaconOn = false; beacon.visible = false; beaconLab.visible = false; }
-    }
-    if (beacon.visible) { const d = Math.hypot(beacon.position.x - hx, beacon.position.z - hz); beacon.material.opacity = 0.08 * clamp((d - 7) / 12, 0, 1); beacon.visible = beacon.material.opacity > 0.003; beaconLab.material.opacity = clamp((d - 3) / 4, 0, 1) * clamp((camera.position.distanceTo(beaconLab.position) - 5) / 4, 0, 1); }
+    // your goal, wherever the story (or the quest you follow) has it
+    HX9 = hx; HZ9 = hz;
+    if (frameN % 12 === 1) { const tp = api.target(); goal = tp ? { x: tp.x * PX, z: (tp.y + 8) * PX, lab: tp.lab || "Your goal" } : null; beaconOn = !!goal; }
+    if (goal && !inDlg) { // beyond the draw distance the pillar stands on the same bearing, nearer and to scale
+      const d = Math.hypot(goal.x - hx, goal.z - hz), q = Math.min(1, 300 / Math.max(1, d)), k9 = Math.max(1.1, d * q / 42), x = hx + (goal.x - hx) * q, z = hz + (goal.z - hz) * q, h9 = 40 + d * q * 0.3; beacon.visible = d > 5; beacon.scale.set(k9, h9, k9);
+      beacon.position.set(x, hgt(x, z) + h9 / 2 - 1 - d * q * 0.05, z); beacon.material.opacity = (0.62 + 0.08 * Math.sin(t * 2.2)) * clamp((d - 5) / 9, 0, 1);
+    } else beacon.visible = false;
+    trailTick(t, hx, hz); goalScreen();
 
     // culling: far chunks off
     if (big && frameN % 6 === 0) streamChunks(hx, hz, 2);

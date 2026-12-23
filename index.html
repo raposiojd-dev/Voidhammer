@@ -5355,7 +5355,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var key = h + "|" + lab + "|" + ob + "|" + a.sp.name + "|" + S.crowns + "|" + hasB + "|" + (cp().arrows || 0);
     if (key === aHud) return; aHud = key;
     $("ahearts").innerHTML = h; $("aatk").textContent = "Strike"; var ub = $("ause"); if (ub) { var ul = useLabel(tk); ub.hidden = !ul; if (ul && ub.textContent !== ul) ub.textContent = ul; } $("abow").hidden = !hasB; $("abow").innerHTML = "Shoot<small>" + (cp().arrows || 0) + "</small>";
-    $("aobj").innerHTML = "<b>" + a.sp.name + '</b><i class="aos"> · </i>' + ob + " · " + clockTxt();
+    $("aobj").innerHTML = "<b>" + a.sp.name + '</b><i class="aos"> · </i>' + ob + '<i class="aoc"> · ' + clockTxt() + "</i>";
   }
   function areaFrame(t) {
     if (!AR) { aRun = false; return; } var dt = Math.min(0.05, (t - aLast) / 1000 || 0); aLast = t;
@@ -5405,8 +5405,28 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     while (q.length) { var c = q.shift(), sp = getSpec(c[0]); if (!sp) continue; var nb = (sp.exits || []).map(function (e) { return e.to; }).concat((sp.npcs || []).filter(function (n) { return n.gate && (!n.vis || n.vis()); }).map(function (n) { return n.gate; })); for (var i = 0; i < nb.length; i++) { var t = nb[i]; if (t === "world" || seen[t] || !AREAS[t]) continue; seen[t] = 1; var first = c[1] || t; if (t === to) return first; q.push([t, first]); } }
     return null;
   }
+  // where the story wants you in the open world: the person themselves, the door or trail into the quest's own ground, the town,
+  // or the Realm Bridge when the place lies on another continent
+  function overTarget(o, a) {
+    if (o.wild) return o.wild; if (!o.site) return null;
+    var sp = a.sp, near = function (L, x, y) { var b = null, bd = 1e9; L.forEach(function (q) { var d = Math.hypot(x(q) - a.p.x, y(q) - a.p.y); if (d < bd) { bd = d; b = q; } }); return b; };
+    var oq = sp.byId[o.site];
+    if (!oq) { var z = near(sp.portals || [], function (q) { return q.x * ATS; }, function (q) { return q.y * ATS; }); return z ? { x: z.x * ATS + 8, y: z.y * ATS + 8, lab: "Realm Bridge" } : null; }
+    if (o.area) {
+      if (o.npc) { var n = a.npcs.filter(function (q) { return q.id === o.area + ":" + o.npc && (!q.vis || q.vis()); })[0]; if (n) return { x: n.px, y: n.py - 8, lab: n.name }; }
+      var hub = SITEAREA[o.site], way = [o.area]; try { var h9 = hub && hub !== o.area ? areaHop(hub, o.area) : null; if (h9 && h9 !== o.area) way.push(h9); } catch (e) {}
+      for (var i = 0; i < way.length; i++) {
+        var gt = a.npcs.filter(function (q) { return q.gate === way[i] && (!q.vis || q.vis()); })[0]; if (gt) return { x: gt.px, y: gt.py - 8, lab: getSpec(way[i]).name };
+        var L = (sp.exits || []).filter(function (e) { return e.to === way[i] && !(e.lock && e.lock()); }), st = L.filter(function (e) { return e.story; }), ex = near(st.length ? st : L, function (e) { return e.x * ATS; }, function (e) { return e.y * ATS; });
+        if (ex) return { x: (ex.x + ex.w / 2) * ATS, y: (ex.y + ex.h / 2) * ATS, lab: getSpec(way[i]).name };
+      }
+      var qz = (sp.qsites || []).filter(function (q) { return q.q && q.q.zone === o.area; })[0]; if (qz) return { x: (qz.x + 1) * ATS, y: qz.y * ATS, lab: qz.q.zname };
+    }
+    return { x: oq.cx * ATS + 8, y: oq.cy * ATS, lab: oq.s.name };
+  }
   function targetPos() {
-    var o = objective(), a = AR; if (a.sp.writ) { var wb = a.en.filter(function (e) { return e.d && e.d.boss && !e.dead && !e.gone; })[0]; var ww = writById(a.sp.writ); if (wb) return { x: wb.x, y: wb.y, lab: ww ? ww.nm : "Target" }; var wx = a.sp.exits[0]; return { x: (wx.x + 1) * ATS, y: wx.y * ATS, lab: "Out" }; } if (a.sp.over && o.wild) return o.wild; if (a.sp.over) { var oq = o.site && a.sp.byId[o.site]; return oq ? { x: oq.cx * ATS + 8, y: oq.cy * ATS, lab: oq.s.name } : null; } if (!o.area) return null;
+    var o = objective(), a = AR; if (a.sp.writ) { var wb = a.en.filter(function (e) { return e.d && e.d.boss && !e.dead && !e.gone; })[0]; var ww = writById(a.sp.writ); if (wb) return { x: wb.x, y: wb.y, lab: ww ? ww.nm : "Target" }; var wx = a.sp.exits[0]; return { x: (wx.x + 1) * ATS, y: wx.y * ATS, lab: "Out" }; } if (a.sp.over) return overTarget(o, a);
+    if (!o.area) { if (!o.site && !o.wild) return null; o = { area: "world" }; }
     if (a.id === o.area) {
       var best = null, bd = 1e9;
       if (o.npc) a.npcs.forEach(function (n) { if (n.id === o.npc) best = { x: n.px, y: n.py - 8, lab: n.name }; });
@@ -5418,7 +5438,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var hop = areaHop(a.id, o.area), ex = null;
     var gt = hop && a.npcs.filter(function (n) { return n.gate === hop && (!n.vis || n.vis()); })[0]; if (gt) return { x: gt.px, y: gt.py - 8, lab: getSpec(hop).name };
     var exd = 1e9; (a.sp.exits || []).forEach(function (e) { if (hop ? e.to === hop : e.to === "world") { var dd2 = Math.hypot((e.x + e.w / 2) * ATS - a.p.x, (e.y + e.h / 2) * ATS - a.p.y); if (dd2 < exd) { exd = dd2; ex = e; } } });
-    return ex ? { x: (ex.x + ex.w / 2) * ATS, y: (ex.y + ex.h / 2) * ATS, lab: ex.to === "world" ? "Map" : getSpec(ex.to).name, exit: 1 } : null;
+    return ex ? { x: (ex.x + ex.w / 2) * ATS, y: (ex.y + ex.h / 2) * ATS, lab: ex.to === "world" ? "Way out" : getSpec(ex.to).name, exit: 1 } : null;
   }
   function drawGuide(g, VW, VH, cx, cy) {
     var t = targetPos(); if (!t) return; var a = AR, sx = t.x - cx, sy = t.y - cy, pulse = Math.sin(a.t * 5), m = 12;
@@ -6293,11 +6313,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     }
     a.npcs.forEach(function (n) { if (n.mk && (!n.vis || n.vis())) { var mq = n.mk(); if (mq && pulse) { var p = P(n.x, n.y); g.fillStyle = mq === 1 ? "#ffd84a" : "#9fd8ff"; g.fillRect(p[0] - 2.5, p[1] - 2.5, 5, 5); } } });
     // followed quests and the main objective: a gold diamond (an arrow on the rim when it is off this map)
-    var marks = []; try { marks = (window.__ovTargets ? window.__ovTargets() : []).map(function (q) { return [q.x / ATS, q.y / ATS, "#ffc860"]; }); var tp = targetPos(); if (tp) marks.push([tp.x / ATS, tp.y / ATS, "#ffffff"]); } catch (e) {}
+    var marks = []; try { marks = (window.__ovTargets ? window.__ovTargets() : []).map(function (q) { return [q.x / ATS, q.y / ATS, "#ffc860"]; }); var tp = targetPos(); if (tp) marks.push([tp.x / ATS, tp.y / ATS, "#ffcf3a", 1]); } catch (e) {}
     marks.forEach(function (m) {
       var p = P(m[0], m[1]), dx = p[0] - 70, dy = p[1] - 70, dd = Math.hypot(dx, dy);
       if (dd > 62) { p = [70 + dx / dd * 62, 70 + dy / dd * 62]; }
-      g.save(); g.translate(p[0], p[1]); g.rotate(0.785); g.fillStyle = "#000"; g.fillRect(-4.5, -4.5, 9, 9); g.fillStyle = m[2]; g.fillRect(-3.5, -3.5, 7, 7); g.restore();
+      g.save(); g.translate(p[0], p[1]); g.rotate(0.785); if (m[3]) { var z9 = pulse ? 7.5 : 6; g.fillStyle = "#1a0e02"; g.fillRect(-z9 - 1.5, -z9 - 1.5, z9 * 2 + 3, z9 * 2 + 3); g.fillStyle = "#fff"; g.fillRect(-z9, -z9, z9 * 2, z9 * 2); g.fillStyle = m[2]; g.fillRect(-z9 + 1.8, -z9 + 1.8, z9 * 2 - 3.6, z9 * 2 - 3.6); g.restore(); return; } g.fillStyle = "#000"; g.fillRect(-4.5, -4.5, 9, 9); g.fillStyle = m[2]; g.fillRect(-3.5, -3.5, 7, 7); g.restore();
     });
     // you: an arrow along your heading
     var me = P(px, py), f = a.p.face || { x: 0, y: 1 }, an = Math.atan2(f.y, f.x);
@@ -18821,6 +18841,7 @@ setInterval(function () {
       use: function () { window.aUsePress = true; },
       leave: function () { if (AR && !AR.dlg && !sheet) leaveArea(); },
       useInfo: function () { if (!AR || AR.dlg) return null; var tk = nearTalk(); if (!tk) return null; return { l: useLabel(tk) || "Talk", n: tk.npc ? (tk.npc.chest ? "" : tk.npc.name || "") : (tk.en && tk.en.d ? tk.en.d.name : ""), person: tk.npc ? useIsPerson(tk.npc) : true }; },
+      quests: function () { try { openSheet("quest"); } catch (e) {} },
       target: function () { try { return cp().on && AR ? targetPos() : null; } catch (e) { return null; } },
       // what stands on a building plot: nothing yet, a frame going up, or a finished farm or workshop and its level
       plot: function (sid, k) { try { var v = site(sid); if (!v) return null; var id = plotsOf(v)[k]; if (!id) return { s: "empty" }; var st = bState(v, id), up = v._up === id && v.build; return { id: id, s: st.s, p: Math.round((up ? 0 : st.p) * 10) / 10, lv: lvOf(v, id) || 1, up: !!up, name: bTable(v)[id].name, left: Math.ceil(st.left || 0) }; } catch (e) { return null; } },
@@ -19019,7 +19040,7 @@ setInterval(function () {
     // test and debug hooks (read-only views plus the two entry points)
     window.__vh = { S: function () { return S; }, useLabel: function (tk) { return useLabel(tk); }, B: function () { return B; }, sheet: function () { return sheet; }, site: site, T: T, startWalk: startWalk, startFight: startFight, scene: function () { return cur || (A3 ? { kind: "area", ctl: A3 } : null); },
       ovw: function () { return { cellOrg: cellOrg, inIsland: inIsland, elevAtW: elevAtW, landOk: landOk, cellAt: cellAt }; },
-      buildArea: function (id) { return buildArea0(id); }, lootT: { gen: function (r, l) { return genItem(r, null, l, 1); }, txt: function (i) { return itemTxt(i); }, kill: function (t) { var d = ET[t], e = { type: t, d: d, x: AR.p.x + 60, y: AR.p.y, hx: 0, hy: 0, hp: 1, hpm: 1, cd: 1, kx: 0, ky: 0, flash: 0 }; AR.en.push(e); killEn(e); }, dlg: function (id) { return getDlg(id); }, icon: function (i) { return iconKind(i); }, cap: function () { return [packCap(), breadCap(), packN()]; } }, AR: function () { return AR; }, spec: function (id) { return getSpec(id); }, caveTo: caveTo, caves: function () { try { return ovPoi().caves.map(function (c, k) { return { id: "cave" + k, name: c.name }; }); } catch (e) { return []; } }, writs: function (sid) { return vqOpen(sid); }, area3d: function () { return A3; }, a3on: function () { return a3on; }, startArea: function (id) { startArea(id); return !!AR; }, dlg: function () { return AR && AR.dlg; }, cp: function () { return cp(); },
+      buildArea: function (id) { return buildArea0(id); }, goalT: function () { return { o: objective(), t: targetPos() }; }, lootT: { gen: function (r, l) { return genItem(r, null, l, 1); }, txt: function (i) { return itemTxt(i); }, kill: function (t) { var d = ET[t], e = { type: t, d: d, x: AR.p.x + 60, y: AR.p.y, hx: 0, hy: 0, hp: 1, hpm: 1, cd: 1, kx: 0, ky: 0, flash: 0 }; AR.en.push(e); killEn(e); }, dlg: function (id) { return getDlg(id); }, icon: function (i) { return iconKind(i); }, cap: function () { return [packCap(), breadCap(), packN()]; } }, AR: function () { return AR; }, spec: function (id) { return getSpec(id); }, caveTo: caveTo, caves: function () { try { return ovPoi().caves.map(function (c, k) { return { id: "cave" + k, name: c.name }; }); } catch (e) { return []; } }, writs: function (sid) { return vqOpen(sid); }, area3d: function () { return A3; }, a3on: function () { return a3on; }, startArea: function (id) { startArea(id); return !!AR; }, dlg: function () { return AR && AR.dlg; }, cp: function () { return cp(); },
       battleWith: function (n, kind) { var e = kind ? null : (S.enemies.filter(function (x) { return x.kind === "bandit"; })[0] || S.enemies[0]); if (kind) { e = { id: 990000 + Math.floor(Math.random() * 9999), kind: kind, n: n || 10, q: 1, x: S.px + 40, y: S.py, cool: 0 }; S.enemies.push(e); } if (!e) return false; if (n) e.n = n; startBattle(e); return true; },
       give: function (n) { S.from.merc = (S.from.merc || 0) + n; return T(); }, pref: pref,
       k2: function () { return K2; }, k2a: function () { return k2a; }, openSheet: function (k, id) { return openSheet(k, id); },
