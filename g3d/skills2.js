@@ -663,7 +663,7 @@
       hud = { el, castBtn, mode, onCast, open: trayOpen(), btns: [], last: "" };
       const tr = el.querySelector(".k2tray");
       for (let i = 0; i < 3; i++) { const b = document.createElement("button"); b.className = "k2ab"; b.setAttribute("data-k2slot", i); b.innerHTML = '<i class="k2ic"></i><i class="k2cd"></i><b class="k2key"></b><em class="k2cost"></em>'; tr.appendChild(b); hud.btns.push(b); }
-      if (mode === "area") { const lb = document.createElement("button"); lb.className = "k2ledger"; lb.textContent = "Change"; lb.setAttribute("data-k2change", "1"); tr.appendChild(lb); hud.ledger = lb; }
+      
       const down = (e) => { const b = e.target.closest("[data-k2slot],[data-k2change]"); if (!b) return; e.stopPropagation(); e.preventDefault(); if (b.hasAttribute("data-k2change")) { openLoadout(); return; } onCast(+b.getAttribute("data-k2slot")); };
       el.addEventListener("pointerdown", down);
       hud.down = down;
@@ -675,13 +675,11 @@
     function layout() {
       if (!hud || !hud.castBtn) return;
       const cb = hud.castBtn.getBoundingClientRect(), pr = hud.el.parentNode.getBoundingClientRect();
-      if (!cb.width) return;
-      const cx = cb.left + cb.width / 2 - pr.left, cy = cb.top + cb.height / 2 - pr.top, phone = pr.width < 600, sz = phone ? 56 : 62;
-      const OFF = [[-74, 16], [-62, -58], [2, -84]];
-      hud.btns.forEach((b, i) => { b.style.width = b.style.height = sz + "px"; b.style.left = (cx + OFF[i][0] * (sz / 56) - sz / 2) + "px"; b.style.top = (cy + OFF[i][1] * (sz / 56) - sz / 2) + "px"; b.classList.toggle("on", hud.open); });
-      const W = pr.width, H = pr.height, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-      hud.btns.forEach((b) => { b.style.left = cl(parseFloat(b.style.left), 6, W - sz - 6) + "px"; b.style.top = cl(parseFloat(b.style.top), 52, H - sz - 6) + "px"; });
-      if (hud.ledger) { hud.ledger.style.left = cl(cx - 150 * (sz / 56) - 32, 6, W - 70) + "px"; hud.ledger.style.top = cl(cy - 40 * (sz / 56) - 22, 52, H - 50) + "px"; hud.ledger.classList.toggle("on", hud.open); }
+      hud.castBtn.classList.toggle("noart", !equipped().some(Boolean)); if (!cb.width && equipped().some(Boolean)) return;
+      // abilities fan out on a second ring, centred on Strike, so the thumb never leaves its corner
+      const sk9 = hud.mode === "battle" ? hud.castBtn.parentNode.querySelector("[data-b=atk]") : document.getElementById("aatk"), sb = sk9 && sk9.getBoundingClientRect(), c0 = sb && sb.width ? sb : cb, sz = 54;
+      const cx = c0.left + c0.width / 2 - pr.left, cy = c0.top + c0.width / 2 - pr.top, Rr = hud.mode === "battle" ? 164 : 156, eq9 = equipped(), W = pr.width, H = pr.height, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      hud.btns.forEach((b, i) => { const an = [161, 131, 101][i] * Math.PI / 180; b.style.width = b.style.height = sz + "px"; b.style.left = cl(cx + Math.cos(an) * Rr - sz / 2, 6, W - sz - 6) + "px"; b.style.top = cl(cy - Math.sin(an) * Rr - sz / 2, 6, H - sz - 6) + "px"; b.classList.toggle("on", hud.open && !!eq9[i]); });
       // the price sits with the other status readouts, top left, under the morale lines (battle) or the objective (on foot)
       const pe = hud.el.querySelector(".k2price"), ref = hud.mode === "battle" ? hud.el.parentNode.querySelector(".b3-groups") : document.getElementById("aobj");
       const rb = ref && ref.getBoundingClientRect(); pe.style.left = "12px"; pe.style.right = "auto"; pe.style.bottom = "auto"; pe.style.alignItems = "flex-start";

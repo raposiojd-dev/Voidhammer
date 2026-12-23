@@ -608,8 +608,26 @@ window.__vhGame = function () { (function () {
     steel: { name: "Steel swords", base: 45, note: "Forged true. Holds an edge through a campaign" },
     plate: { name: "Plate harness", base: 70, note: "Fitted plate. Blades slide off it" },
     longbows: { name: "Longbows", base: 32, note: "Yew and horn. Reaches past the shield wall" },
-    shards: { name: "Void-glass", base: 14, note: "Cold to hold. Alchemists pay well" }
+    shards: { name: "Void-glass", base: 14, note: "Cold to hold. Alchemists pay well" },
+    // valuables: no use in a fight, only worth what a town will give you
+    trinkets: { name: "Trinkets", base: 7, note: "Buckles, beads, a lucky button. Traders take them by the handful" },
+    silver: { name: "Silver cups", base: 18, note: "Somebody's good table, once" },
+    furs: { name: "Winter furs", base: 24, note: "Thick pelts, well cured" },
+    books: { name: "Old books", base: 30, note: "Water-stained, and still worth a clerk's wages" },
+    gems: { name: "Cut gems", base: 60, note: "Small, bright and easy to hide in a boot" }
   };
+  var VALU = ["trinkets", "silver", "furs", "books", "gems"];
+  function valuePick(lv) { var x = Math.random() + 0.07 * (lv || 0); return x < 0.45 ? "trinkets" : x < 0.7 ? "silver" : x < 0.86 ? "furs" : x < 0.97 ? "books" : "gems"; }
+  // goods off the dead and out of chests: {iron: 2, silver: 1}. Goods go to your stores, valuables in with the spare gear
+  function lootBundle(kind, n, lv) {
+    var o = {}, tb = kind === "void" ? ["cloth", "iron", "wool"] : kind === "metal" ? ["iron", "iron", "iron", "cloth", "ale"] : kind === "beast" ? ["meat", "hides", "hides"] : ["iron", "hides", "cloth", "ale", "meat", "fruit", "wool", "wood"];
+    for (var i = 0; i < n; i++) { var k = Math.random() < 0.3 ? valuePick(lv) : pick(tb); o[k] = (o[k] || 0) + 1; }
+    return o;
+  }
+  function takeBundle(o) {
+    var t = []; Object.keys(o).forEach(function (k) { if (LOOT[k]) { S.loot[k] = (S.loot[k] || 0) + o[k]; t.push(lootPhrase(o[k], LOOT[k].name)); } else { S[k] = (S[k] || 0) + o[k]; t.push(o[k] + " " + RES[k].n.toLowerCase()); } });
+    S.salvage = lootCount(); return t.join(", ");
+  }
   Object.assign(LOOT, ovLootNew());
   if (!S.loot) S.loot = {};
   if (!S.gear) S.gear = {};
@@ -1134,12 +1152,19 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var tab = bTable(v), hs = v.has || {}, act = v.type === "village" ? "build" : "hbuild", h = "", grp = [["Halls and defences", function (k) { return !canGrow(k); }], ["Farms", isField], ["Workshops", function (k) { return ECO[k] && !ECO[k].field; }]];
     grp.forEach(function (g) { var ks = Object.keys(tab).filter(function (k) { return g[1](k) && !hs[k] && !(v.build && v.build.id === k) && !(tab[k].town && v.type !== "town"); }); if (!ks.length) return; h += '<div class="sec">' + g[0] + "</div>";
       ks.forEach(function (k) { var b = tab[k], how = ecoHow(v, k), why = ecoWhy(v, k, 1, how), nt = how === "gift" ? "" : ecoNeedTxt(k, 1); h += row(b.name.replace(/^Your /, "") + ": " + b.desc.replace(/^Yours\. /, ""), (how === "job" ? "<b>They pay you " + commission(v, k) + " crowns.</b> You bring " + (nt || "nothing but your hands") : (how === "gift" ? b.cost + " crowns from the village chest, and the deed is yours" : b.cost + " crowns" + (nt ? ", " + nt : "") + (how === "mine" ? ". On your own ground, so it's yours" : ""))) + " · " + b.days + " days" + (v.type === "village" ? " · " + b.jobs + " idle men" : "") + (why ? "<br>" + why : ""), how === "job" ? "Take job" : "Build", act, v.id, k, !!why); }); }); return h; }
+  function storesHtml() {
+    var c = cp(), cell = function (n, v) { return '<div style="display:flex;justify-content:space-between;gap:.5rem;padding:.3rem .1rem;border-bottom:1px solid #3a3226' + (v ? "" : ";opacity:.5") + '"><span>' + n + "</span><b>" + v + "</b></div>"; }, grid = function (a) { return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:0 1rem">' + a.join("") + "</div>"; };
+    var gear = Object.keys(LOOT).filter(function (k) { return (S.loot[k] || 0) >= 1; });
+    return '<div class="sec">Stores</div>' + grid([cell("Grain", Math.floor(S.grain || 0))].concat(RESK.map(function (k) { return cell(RES[k].n, Math.floor(S[k] || 0)); }))) +
+      '<div class="sec">On you</div>' + grid([cell("Pack slots", packN() + " / " + packCap()), cell("Bread", (c.bread || 0) + " / " + breadCap()), cell("Arrows", c.arrows || 0)]) +
+      (gear.length ? '<div class="sec">Spare gear and valuables</div>' + grid(gear.map(function (k) { return cell(LOOT[k].name, Math.floor(S.loot[k])); })) : "");
+  }
   function ecoSheet() {
     var e = S.eco || {}, y = e.y || { i: {}, o: {} }, sum = function (o) { return Object.keys(o).reduce(function (a, k) { return a + o[k]; }, 0); }, I = sum(y.i), O = sum(y.o), h = '<h2>Money and stores</h2><p class="sub">Yesterday, and where it leaves you</p>', ln = function (o, sg) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).map(function (k) { return '<div class="row"><div class="rd">' + k + '</div><b style="color:' + (sg > 0 ? "#9bc27a" : "#e0644a") + '">' + (sg > 0 ? "+" : "−") + Math.round(o[k]) + "</b></div>"; }).join(""); };
     var net = I - O, dl = net < 0 ? Math.floor(S.crowns / -net) : 0; h += "<p>" + Math.floor(S.crowns) + " crowns. " + (I + O < 1 ? "Nothing came in or went out yesterday." : net >= 0 ? "You're gaining about " + Math.round(net) + " a day." : "You're losing about " + Math.round(-net) + " a day. That lasts " + dl + " day" + (dl === 1 ? "" : "s") + ".") + " Feeding the column takes " + eatDay().toFixed(1) + " grain a day, and you have " + Math.floor(S.grain) + ".</p>";
     if (e.hist && e.hist.length > 3) { var mx = Math.max.apply(null, e.hist.concat([10])), n = e.hist.length; h += '<svg viewBox="0 0 240 54" style="width:100%;height:54px;display:block" role="img" aria-label="Crowns over the last ' + n + ' days"><polyline fill="none" stroke="#e3b45a" stroke-width="2" points="' + e.hist.map(function (q, i) { return (i * 240 / (n - 1)).toFixed(1) + "," + (50 - q / mx * 44).toFixed(1); }).join(" ") + '"/></svg><p class="dim-t">Crowns over the last ' + n + " days. The top of the line is " + mx + ".</p>"; }
     if (I > 0) h += '<div class="sec">Came in</div>' + ln(y.i, 1); if (O > 0) h += '<div class="sec">Went out</div>' + ln(y.o, -1);
-    h += '<div class="sec">In your packs</div><p>' + RESK.map(function (k) { return RES[k].n + " <b>" + Math.floor(S[k] || 0) + "</b>"; }).join(" · ") + "</p>";
+    h += storesHtml();
     var L = S.sites.filter(function (v) { return Object.keys(v.has || {}).some(function (k) { return owned(v, k); }) || Object.keys(v.land || {}).length || v.owner === "player"; }); if (L.length) { h += '<div class="sec">Your places</div>'; L.forEach(function (v) { var w = Object.keys(v.has || {}).filter(function (k) { return owned(v, k); }), nl = Object.keys(v.land || {}).length; h += row(v.name + " · " + prospWord(prospOf(v)), (w.length ? w.map(function (id) { return bTable(v)[id].name.replace(/^Your /, "") + (canGrow(id) ? " " + "●".repeat(lvOf(v, id)) : ""); }).join(", ") : "No buildings yet") + (nl ? ". " + nl + " plot" + (nl > 1 ? "s" : "") + " of ground" : "") + ". " + (v.stock <= 0 ? "Out of grain." : "Grain " + Math.floor(v.stock) + " of " + Math.floor(capOf(v)) + "."), "Open", "ecosite", v.id, "", false); }); }
     else h += '<p class="dim-t">You own nothing yet. Take work, put crowns by, then buy a plot of ground or the deed to a building. That\'s when money starts coming in while you\'re somewhere else.</p>'; return h; }
   function ecoAct(a, x, y) {
@@ -1418,7 +1443,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (win) {
       var loot = Math.round(DF.loot * B.en0 * (B.kind === "void" || B.kind === "rift" ? 3 : 1.6) * (1 + 0.15 * (S.skills.scavenger || 0)) * (1 + 0.08 * Math.min(1, (S.gear.blades || 0) / Math.max(1, B.t0))));
       var gotXp = addXp(B.en0 * (B.kind === "void" ? 5 : 3)); S.vxp = (S.vxp || 0) + Math.max(1, Math.round(B.en0 * 0.5));
-      var lootTxt = addLoot(loot, B.kind === "rift" ? "void" : B.kind), vd = B.kind === "void" || B.kind === "rift", sv = DF.loot * (1 + 0.15 * (S.skills.scavenger || 0) + 0.15 * sk("combatpay")),
+      var lootTxt = addLoot(Math.round(loot * 1.25), B.kind === "rift" ? "void" : B.kind) + ", " + takeBundle(lootBundle(B.kind === "void" || B.kind === "rift" ? "void" : B.fac === "metal" ? "metal" : "", Math.max(2, Math.min(40, Math.round(B.en0 * 0.3 * DF.loot))), tier() + (B.kind === "lord" ? 2 : 0))), vd = B.kind === "void" || B.kind === "rift", sv = DF.loot * (1 + 0.15 * (S.skills.scavenger || 0) + 0.15 * sk("combatpay")),
         purse = Math.max(3, Math.round(B.en0 * (vd ? rnd(0.8, 1.5) : rnd(1.2, 2.4)) * sv)), grainTake = Math.max(2, Math.round(B.en0 * (vd ? rnd(0.3, 0.6) : rnd(0.7, 1.3)) * sv));
       S.crowns += purse; S.grain += grainTake;
       if (e) S.enemies = S.enemies.filter(function (x) { return x.id !== e.id; });
@@ -3567,10 +3592,10 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var ICONC = {}, invSel = "";
   function iconKind(it) {
     var n = (it.bn || "").toLowerCase();
-    if (it.slot === "w") return /axe/.test(n) ? "axe" : /mace|cudgel|hammer/.test(n) ? "mace" : "sword";
+    if (it.slot === "w") return /axe/.test(n) ? "axe" : /mace|cudgel|hammer|maul|pick|star/.test(n) ? "mace" : "sword";
     if (it.slot === "a") return "armor";
-    if (it.slot === "k") return /hood/.test(n) ? "hood" : /boot|greave/.test(n) ? "boots" : "cloak";
-    return /long|war|great|wyrm|storm|horn/.test(n) ? "longbow" : "bow";
+    if (it.slot === "k") return /hood/.test(n) ? "hood" : /boot|greave|sabaton/.test(n) ? "boots" : "cloak";
+    return /long|war|great|wyrm|storm|horn|laminate/.test(n) ? "longbow" : "bow";
   }
   function itemIcon(it) {
     var kind = iconKind(it), t = Math.min(5, it.t || 1), key = kind + "|" + t + "|" + it.rar;
@@ -4140,23 +4165,25 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var WB = { blades: 0.5, steel: 1.5 }, ARMR = { mail: 0.25, plate: 0.45, kit: 0.1 }, BOWS = { bows: { dmg: 1, sp: 120, cd: 0.7, life: 1.0 }, longbows: { dmg: 2, sp: 160, cd: 0.9, life: 1.3 } };
   var SLOT = { blades: "w", steel: "w", mail: "a", plate: "a", bows: "r", longbows: "r", kit: "k" }, RANK = { blades: 1, steel: 2, mail: 1, plate: 2, bows: 1, longbows: 2, kit: 1 };
   var RAR = [{ n: "Common", c: "#e8e8e8", m: 1 }, { n: "Magic", c: "#6f93ff", m: 1.25 }, { n: "Rare", c: "#ffe14a", m: 1.55 }, { n: "Legendary", c: "#ff8a1f", m: 2 }, { n: "Set", c: "#4fe06a", m: 1.7 }, { n: "Mythic", c: "#b04bff", m: 3 }];
-  var PRE = { cdr: "Swift", gold: "Gilded", life: "Hungering", vig: "Stalwart", spd: "Fleet", free: "Thrifty", boss: "Giantbane" };
+  var PRE = { cdr: "Swift", gold: "Gilded", life: "Hungering", vig: "Stalwart", spd: "Fleet", free: "Thrifty", boss: "Giantbane", dmg: "Keen", blk: "Warded", find: "Lucky" };
   var NOUN = { blades: "Sword", steel: "Steel Sword", mail: "Mail Shirt", plate: "Plate Harness", bows: "Bow", longbows: "Longbow", kit: "Cloak" };
-  var RN1 = ["Gloom", "Ember", "Bone", "Thorn", "Wraith", "Storm", "Dusk", "Grim", "Ash", "Hollow"], RN2 = { w: ["Edge", "Fang", "Reaver", "Brand"], a: ["Guard", "Mantle", "Carapace", "Bulwark"], r: ["Wail", "Arc", "Sting", "Song"], k: ["Wraps", "Treads", "Mantle", "Shroud"] };
+  var RN1 = ["Gloom", "Ember", "Bone", "Thorn", "Wraith", "Storm", "Dusk", "Grim", "Ash", "Hollow", "Rime", "Slag", "Lantern", "Granite", "Gale", "Cinder", "Tallow", "Iron"], RN2 = { w: ["Edge", "Fang", "Reaver", "Brand"], a: ["Guard", "Mantle", "Carapace", "Bulwark"], r: ["Wail", "Arc", "Sting", "Song"], k: ["Wraps", "Treads", "Mantle", "Shroud"] };
   var LEGN = { w: ["Cinderbrand", "The Quiet Hours", "Lanternblade", "Nobody’s Regret"], a: ["Mantle of the First Forge", "Cinderfall Harness", "The Unbroken Coat"], r: ["Stormreach Wail", "Kaelren’s Spare Arrow"], k: ["Elyndra’s Remembrance Cloak", "Boots of the Long Road"] };
-  var AFFP = { w: ["cdr", "gold", "life", "vig"], a: ["vig", "spd", "gold", "life"], r: ["free", "cdr", "gold", "spd"], k: ["spd", "vig", "gold"] };
+  var AFFP = { w: ["cdr", "gold", "life", "vig", "dmg"], a: ["vig", "spd", "gold", "life", "blk"], r: ["free", "cdr", "gold", "spd", "dmg"], k: ["spd", "vig", "gold", "blk", "find"] };
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
-  function affVal(a, r) { return a === "cdr" ? 0.05 + 0.04 * r : a === "gold" ? 0.1 * r : a === "life" ? 0.12 * r : a === "vig" ? (r >= 3 ? 2 : 1) : a === "spd" ? 0.03 * r : a === "boss" ? 0.18 * r : 0.07 * r; }
-  function affTxt(a, v) { return a === "cdr" ? "−" + Math.round(v * 100) + "% attack time" : a === "gold" ? "+" + Math.round(v * 100) + "% crowns" : a === "life" ? "heal " + v.toFixed(2) + " on a kill" : a === "vig" ? "+" + v + " heart" + (v > 1 ? "s" : "") : a === "spd" ? "+" + Math.round(v * 100) + "% speed" : a === "boss" ? "+" + Math.round(v * 100) + "% damage to bosses" : Math.round(v * 100) + "% free arrows"; }
+  function affVal(a, r) { return a === "cdr" ? 0.05 + 0.04 * r : a === "gold" ? 0.1 * r : a === "life" ? 0.12 * r : a === "vig" ? (r >= 3 ? 2 : 1) : a === "spd" ? 0.03 * r : a === "boss" ? 0.18 * r : a === "dmg" ? 0.05 * r : a === "blk" ? 0.02 * r : a === "find" ? 0.03 * r : 0.07 * r; }
+  function affTxt(a, v) { return a === "cdr" ? "−" + Math.round(v * 100) + "% attack time" : a === "gold" ? "+" + Math.round(v * 100) + "% crowns" : a === "life" ? "heal " + v.toFixed(2) + " on a kill" : a === "vig" ? "+" + v + " heart" + (v > 1 ? "s" : "") : a === "spd" ? "+" + Math.round(v * 100) + "% speed" : a === "boss" ? "+" + Math.round(v * 100) + "% damage to bosses" : a === "dmg" ? "+" + Math.round(v * 100) + "% strike" : a === "blk" ? "blocks " + Math.round(v * 100) + "% more" : a === "find" ? "+" + Math.round(v * 100) + "% better loot" : Math.round(v * 100) + "% free arrows"; }
   var WT = {
-    w: [{ n: "Rusted Blade", t: 1, v: 0.4 }, { n: "Cudgel", t: 1, v: 0.45 }, { n: "Shortsword", t: 1, v: 0.6 }, { n: "Hand Axe", t: 1, v: 0.7 }, { n: "Spiked Mace", t: 2, v: 0.9 }, { n: "Longsword", t: 2, v: 1.0 }, { n: "Cavalry Sabre", t: 2, v: 1.1 }, { n: "Falchion", t: 2, v: 1.2 }, { n: "War Axe", t: 2, v: 1.25 }, { n: "Bastard Sword", t: 3, v: 1.4 }, { n: "Flanged Mace", t: 3, v: 1.4 }, { n: "Flamberge", t: 3, v: 1.55 }, { n: "Claymore", t: 4, v: 1.7 }, { n: "Battle Axe", t: 4, v: 1.75 }, { n: "Warhammer", t: 4, v: 1.8 }, { n: "Greatsword", t: 4, v: 1.9 }, { n: "Runeblade", t: 5, v: 2.1 }],
-    a: [{ n: "Padded Coat", t: 1, v: 0.15 }, { n: "Leather Jerkin", t: 1, v: 0.2 }, { n: "Brigandine", t: 2, v: 0.28 }, { n: "Mail Shirt", t: 2, v: 0.3 }, { n: "Scale Hauberk", t: 3, v: 0.36 }, { n: "Lamellar Coat", t: 3, v: 0.4 }, { n: "Half Plate", t: 4, v: 0.46 }, { n: "Plate Harness", t: 4, v: 0.5 }, { n: "Ember Plate", t: 5, v: 0.56 }],
-    r: [{ n: "Hunting Bow", t: 1, d: 1, cd: 0.75, sp: 120, life: 1 }, { n: "Shortbow", t: 1, d: 1, cd: 0.55, sp: 130, life: 0.9 }, { n: "Self Bow", t: 1, d: 1.1, cd: 0.7, sp: 125, life: 1 }, { n: "Recurve Bow", t: 2, d: 1.3, cd: 0.65, sp: 150, life: 1.1 }, { n: "Hornbow", t: 2, d: 1.5, cd: 0.7, sp: 150, life: 1.1 }, { n: "Longbow", t: 3, d: 2, cd: 0.9, sp: 160, life: 1.3 }, { n: "Warbow", t: 3, d: 2.3, cd: 1.0, sp: 165, life: 1.3 }, { n: "Stormbow", t: 4, d: 2.1, cd: 0.6, sp: 175, life: 1.3 }, { n: "Greatbow", t: 4, d: 2.8, cd: 1.1, sp: 180, life: 1.5 }, { n: "Wyrmbow", t: 5, d: 3, cd: 0.8, sp: 190, life: 1.6 }],
-    k: [{ n: "Hood", t: 1, v: 0.06 }, { n: "Travel Cloak", t: 1, v: 0.08 }, { n: "Leather Boots", t: 1, v: 0.08 }, { n: "Greaves", t: 2, v: 0.12 }, { n: "Wolfskin Mantle", t: 3, v: 0.14 }, { n: "Shadowweave Cloak", t: 4, v: 0.18 }, { n: "Stormwalker Boots", t: 5, v: 0.2 }]
+    w: [{ n: "Dirk", t: 1, v: 0.5 }, { n: "Woodcutter’s Axe", t: 1, v: 0.65 }, { n: "Arming Sword", t: 2, v: 1.05 }, { n: "Morning Star", t: 2, v: 1.0 }, { n: "Bearded Axe", t: 2, v: 1.15 }, { n: "War Pick", t: 3, v: 1.45 }, { n: "Estoc", t: 3, v: 1.5 }, { n: "Twin-headed Axe", t: 3, v: 1.55 }, { n: "Headsman’s Sword", t: 4, v: 1.8 }, { n: "Forge Hammer", t: 4, v: 1.85 }, { n: "Rune-cut Axe", t: 5, v: 2.1 }, { n: "Glass-edged Sword", t: 5, v: 2.15 }, { n: "Anvil Maul", t: 5, v: 2.15 }, { n: "Rusted Blade", t: 1, v: 0.4 }, { n: "Cudgel", t: 1, v: 0.45 }, { n: "Shortsword", t: 1, v: 0.6 }, { n: "Hand Axe", t: 1, v: 0.7 }, { n: "Spiked Mace", t: 2, v: 0.9 }, { n: "Longsword", t: 2, v: 1.0 }, { n: "Cavalry Sabre", t: 2, v: 1.1 }, { n: "Falchion", t: 2, v: 1.2 }, { n: "War Axe", t: 2, v: 1.25 }, { n: "Bastard Sword", t: 3, v: 1.4 }, { n: "Flanged Mace", t: 3, v: 1.4 }, { n: "Flamberge", t: 3, v: 1.55 }, { n: "Claymore", t: 4, v: 1.7 }, { n: "Battle Axe", t: 4, v: 1.75 }, { n: "Warhammer", t: 4, v: 1.8 }, { n: "Greatsword", t: 4, v: 1.9 }, { n: "Runeblade", t: 5, v: 2.1 }],
+    a: [{ n: "Hide Coat", t: 1, v: 0.18 }, { n: "Ring Shirt", t: 2, v: 0.29 }, { n: "Splint Coat", t: 3, v: 0.38 }, { n: "Coat of Plates", t: 3, v: 0.41 }, { n: "Fluted Plate", t: 4, v: 0.49 }, { n: "Rimeglass Harness", t: 5, v: 0.55 }, { n: "Granite Plate", t: 5, v: 0.57 }, { n: "Padded Coat", t: 1, v: 0.15 }, { n: "Leather Jerkin", t: 1, v: 0.2 }, { n: "Brigandine", t: 2, v: 0.28 }, { n: "Mail Shirt", t: 2, v: 0.3 }, { n: "Scale Hauberk", t: 3, v: 0.36 }, { n: "Lamellar Coat", t: 3, v: 0.4 }, { n: "Half Plate", t: 4, v: 0.46 }, { n: "Plate Harness", t: 4, v: 0.5 }, { n: "Ember Plate", t: 5, v: 0.56 }],
+    r: [{ n: "Yew Bow", t: 2, d: 1.4, cd: 0.7, sp: 150, life: 1.1 }, { n: "Laminate Bow", t: 3, d: 2.1, cd: 0.8, sp: 165, life: 1.3 }, { n: "Siege Longbow", t: 4, d: 2.9, cd: 1.15, sp: 185, life: 1.5 }, { n: "Gale Warbow", t: 5, d: 2.7, cd: 0.65, sp: 195, life: 1.6 }, { n: "Hunting Bow", t: 1, d: 1, cd: 0.75, sp: 120, life: 1 }, { n: "Shortbow", t: 1, d: 1, cd: 0.55, sp: 130, life: 0.9 }, { n: "Self Bow", t: 1, d: 1.1, cd: 0.7, sp: 125, life: 1 }, { n: "Recurve Bow", t: 2, d: 1.3, cd: 0.65, sp: 150, life: 1.1 }, { n: "Hornbow", t: 2, d: 1.5, cd: 0.7, sp: 150, life: 1.1 }, { n: "Longbow", t: 3, d: 2, cd: 0.9, sp: 160, life: 1.3 }, { n: "Warbow", t: 3, d: 2.3, cd: 1.0, sp: 165, life: 1.3 }, { n: "Stormbow", t: 4, d: 2.1, cd: 0.6, sp: 175, life: 1.3 }, { n: "Greatbow", t: 4, d: 2.8, cd: 1.1, sp: 180, life: 1.5 }, { n: "Wyrmbow", t: 5, d: 3, cd: 0.8, sp: 190, life: 1.6 }],
+    k: [{ n: "Oilskin Cloak", t: 1, v: 0.08 }, { n: "Fur Hood", t: 2, v: 0.11 }, { n: "Marching Boots", t: 2, v: 0.12 }, { n: "Wicklit Cloak", t: 3, v: 0.15 }, { n: "Iron Sabatons", t: 3, v: 0.15 }, { n: "Rime Boots", t: 4, v: 0.18 }, { n: "Emberweave Cloak", t: 5, v: 0.2 }, { n: "Hood", t: 1, v: 0.06 }, { n: "Travel Cloak", t: 1, v: 0.08 }, { n: "Leather Boots", t: 1, v: 0.08 }, { n: "Greaves", t: 2, v: 0.12 }, { n: "Wolfskin Mantle", t: 3, v: 0.14 }, { n: "Shadowweave Cloak", t: 4, v: 0.18 }, { n: "Stormwalker Boots", t: 5, v: 0.2 }]
   };
-  var LEGX = { w: ["Dawnsplitter", "Voidcutter", "The Last Verdict"], r: ["Wyrm’s Breath"], a: ["Plate of the Nine"], k: ["Cloak of Quiet Steps"] };
+  var LEGX = { w: ["Dawnsplitter", "Voidcutter", "The Last Verdict", "Old Grumble’s Tooth", "The Seventy-eighth Stone", "Second Shift"], r: ["Wyrm’s Breath", "The Letting Ledge", "Longest Reach"], a: ["Plate of the Nine", "Coat of a Thousand Rivets", "The Toll-keeper’s Coat"], k: ["Cloak of Quiet Steps", "The Sweeper’s Mantle", "Boots off the Boot Post"] };
   Object.keys(LEGX).forEach(function (k) { LEGN[k] = LEGN[k].concat(LEGX[k]); });
-  function packCap() { return 12 + 4 * (cp().packup || 0) + 3 * sk("strongback"); }
+  var SATCH = [90, 200, 360, 650, 1100, 1800]; // each bigger satchel: 6 more slots, 2 more loaves
+  function packCap() { return 24 + 6 * (cp().packup || 0) + 4 * sk("strongback"); }
+  function breadCap() { return 12 + 2 * (cp().packup || 0); }
   function packN() { var e = eqq(); return (cp().items || []).filter(function (i) { return e[i.slot] !== "#" + i.uid; }).length; }
   function genItem(rar, slot, lv, force) {
     if (!force) rar = gateRar(rar);
@@ -4190,7 +4217,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function maxHp() { return 5 + (cp().hearts || 0) + (cp().qhp || 0) + sk("ironhide") + Math.round(affSum("vig")) + setAgg().hp + sk("hardened") + Math.round(skfx("hearts")); }
   function rcol(it) { return RAR[it.rar].c; }
   function rname(it) { return '<span style="color:' + rcol(it) + '">' + it.name + "</span>"; }
-  function rollRar(boss) { var x = Math.min(0.999, Math.random() + 0.04 * tier() + 0.03 * sk("fortune")); if (Math.random() < (boss ? 0.035 : 0.006) * (1 + 0.4 * tier())) return 4; if (boss) return x < 0.4 ? 1 : x < 0.88 ? 2 : 3; return x < 0.6 ? 0 : x < 0.92 ? 1 : x < 0.992 ? 2 : 3; }
+  function rollRar(boss) { var x = Math.min(0.999, Math.random() + 0.04 * tier() + 0.03 * sk("fortune") + affSum("find")); if (Math.random() < (boss ? 0.035 : 0.006) * (1 + 0.4 * tier())) return 4; if (boss) return x < 0.4 ? 1 : x < 0.88 ? 2 : 3; return x < 0.6 ? 0 : x < 0.92 ? 1 : x < 0.992 ? 2 : 3; }
   function giveItem1(it, silent) {
     var c = cp(); if (!c.items) c.items = []; var e = eqq(), auto = !e[it.slot];
     if (!auto && packN() >= packCap()) { if (!silent && AR && AR.t - (AR._ft || -9) > 2.5) { AR._ft = AR.t; aToast("Pack full (" + packN() + "/" + packCap() + "). Open Gear to sell or drop something.", "#ff6a5a"); } return false; }
@@ -4208,8 +4235,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function eqq() { var c = cp(); if (!c.eq) c.eq = { w: "", a: "", r: "", k: "" }; if (c.arrows === undefined) c.arrows = 0; return c.eq; }
   function upLv(sl) { var c = cp(); if (!c.up) c.up = { w: 0, a: 0, r: 0 }; return c.up[sl] || 0; }
   function gearEff() { return Math.min(1.4, 0.45 + 0.08 * (lvl() - 1)); }
-  function atkDmg() { var e = eqq(); return (1 + setAgg().dmg + 0.12 * sk("cutthroat") + 0.1 * sk("hammerhand") + 0.1 * sk("hollowstrength") + skfx("dmg")) * (0.8 + (cp().dmg || 0) + (sk("blademaster") >= 2 ? 1 : 0) + (eIt("w") ? eIt("w").wb * ovMf(eIt("w")) : (WB[eKey("w")] || 0)) * gearEff() + 0.5 * upLv("w")); }
-  function armRed() { var e = eqq(); return Math.min(0.7 + (setAgg().blk >= 0.2 ? 0.1 : 0), setAgg().blk + 0.04 * sk("temper") + ((eIt("a") ? eIt("a").ar * ovMf(eIt("a")) : (ARMR[eKey("a")] || 0)) + (eIt("k") ? eIt("k").ar * ovMf(eIt("k")) : (ARMR[eKey("k")] || 0))) * Math.min(1.2, gearEff()) + 0.05 * upLv("a")); }
+  function atkDmg() { var e = eqq(); return (1 + affSum("dmg") + setAgg().dmg + 0.12 * sk("cutthroat") + 0.1 * sk("hammerhand") + 0.1 * sk("hollowstrength") + skfx("dmg")) * (0.8 + (cp().dmg || 0) + (sk("blademaster") >= 2 ? 1 : 0) + (eIt("w") ? eIt("w").wb * ovMf(eIt("w")) : (WB[eKey("w")] || 0)) * gearEff() + 0.5 * upLv("w")); }
+  function armRed() { var e = eqq(); return Math.min(0.7 + (setAgg().blk >= 0.2 ? 0.1 : 0), setAgg().blk + affSum("blk") + 0.04 * sk("temper") + ((eIt("a") ? eIt("a").ar * ovMf(eIt("a")) : (ARMR[eKey("a")] || 0)) + (eIt("k") ? eIt("k").ar * ovMf(eIt("k")) : (ARMR[eKey("k")] || 0))) * Math.min(1.2, gearEff()) + 0.05 * upLv("a")); }
   function equipItem(k) {
     var e = eqq(), sl = SLOT[k]; if (!sl || (S.loot[k] || 0) < 1) return; var old = e[sl];
     if (old && old.charAt(0) !== "#") S.loot[old] = (S.loot[old] || 0) + 1; S.loot[k]--; e[sl] = k; S.salvage = lootCount(); if (AR) { AR.p.max = maxHp(); AR.p.hp = Math.min(AR.p.hp, AR.p.max); }
@@ -4231,9 +4258,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
           c0.spec[sid].forEach(function (it) { var pv = itemValue(it); out.push({ t: it.name + " (" + RAR[it.rar].n + ") · " + itemTxt(it) + " · " + pv + " crowns", col: rcol(it), cost: pv, req: function () { return packN() < packCap() || !eqq()[it.slot]; }, fn: function () { c0.spec[sid] = c0.spec[sid].filter(function (q) { return q !== it; }); giveItem(it, true); equipIfBetter(it); }, go: id }); });
           return;
         }
-        if (k === "pack") { var pl = cp().packup || 0; if (pl < 3) { var pc = [90, 200, 360][pl]; out.push({ t: "Bigger satchel: " + packCap() + " to " + (packCap() + 4) + " pack slots · " + pc + " crowns", cost: pc, fn: function () { cp().packup = pl + 1; aToast("Pack size " + packCap() + "."); }, go: id }); } return; }
-        if (k === "bread") { out.push({ t: "Loaf of bread · 8 crowns (eat it in a fight to heal)", cost: 8, fn: function () { cp().bread = Math.min(9, (cp().bread || 0) + 1); }, go: id }); return; }
-        if (k === "sell") { var val = 0; ["blades", "mail", "bows", "kit"].forEach(function (q) { val += Math.floor((S.loot[q] || 0) * lootPrice(q, st)); }); if (val > 0) out.push({ t: "Sell spare swords, mail, bows and boots · about " + val + " crowns", fn: function () { var g = 0; ["blades", "mail", "bows", "kit"].forEach(function (q) { g += Math.floor((S.loot[q] || 0) * lootPrice(q, st)); S.loot[q] = 0; }); S.crowns += g; S.salvage = lootCount(); aToast("Sold for " + g + " crowns."); }, go: id }); return; }
+        if (k === "pack") { var pl = cp().packup || 0; if (pl < SATCH.length) { var pc = SATCH[pl]; out.push({ t: "Bigger satchel: " + packCap() + " to " + (packCap() + 6) + " pack slots, " + breadCap() + " to " + (breadCap() + 2) + " loaves · " + pc + " crowns", cost: pc, fn: function () { cp().packup = pl + 1; aToast("Pack size " + packCap() + "."); }, go: id }); } return; }
+        if (k === "bread") { out.push({ t: "Loaf of bread · 8 crowns (eat it in a fight to heal)", cost: 8, fn: function () { cp().bread = Math.min(breadCap(), (cp().bread || 0) + 1); }, go: id }); return; }
+        if (k === "sell") { var val = 0; ["blades", "mail", "bows", "kit"].concat(VALU).forEach(function (q) { val += Math.floor((S.loot[q] || 0) * lootPrice(q, st)); }); if (val > 0) out.push({ t: "Sell spare swords, mail, bows, boots and valuables · about " + val + " crowns", fn: function () { var g = 0; ["blades", "mail", "bows", "kit"].concat(VALU).forEach(function (q) { g += Math.floor((S.loot[q] || 0) * lootPrice(q, st)); S.loot[q] = 0; }); S.crowns += g; S.salvage = lootCount(); aToast("Sold for " + g + " crowns."); }, go: id }); return; }
         if (k === "arrows") { out.push({ t: "10 arrows · 8 crowns", cost: 8, fn: function () { cp().arrows = (cp().arrows || 0) + 10; }, go: id }); return; }
         if (k === "shards") { var pg = Math.round(LOOT.shards.base * 2.2); out.push({ t: "Void-glass (spell fuel) · " + pg + " crowns", cost: pg, fn: function () { S.loot.shards = (S.loot.shards || 0) + 1; S.salvage = lootCount(); }, go: id }); return; }
         var pr = buyPrice(k, st), n = Math.floor(sh[k] || 0);
@@ -4292,8 +4319,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       var cr = 20 + Math.floor(Math.random() * 40 * lv); S.crowns += cr; var n = 2 + (Math.random() < 0.5 ? 1 : 0) + (lv >= 2 && Math.random() < 0.5 ? 1 : 0) + (lv >= 3 ? 1 : 0), i;
       for (i = 0; i < n; i++) { var x = Math.random(), tb = lv >= 3 ? [0, 0.2, 0.75] : lv === 2 ? [0.05, 0.5, 0.9] : [0.2, 0.75, 0.97], rr = x < tb[0] ? 0 : x < tb[1] ? 1 : x < tb[2] ? 2 : 3; if (lv >= 2 && Math.random() < 0.012 * lv) rr = 4; if (i === 0 && lv >= 2 && rr < 1) rr = 1; AR.items.push({ x: AR.p.x + (i - (n - 1) / 2) * 11, y: AR.p.y + 3 + (i % 2) * 4, t: "item", item: genItem(rr, null, lv) }); }
       if (lv >= 2) { cp().arrows = (cp().arrows || 0) + 6; } if (Math.random() < 0.5) { S.loot.shards = (S.loot.shards || 0) + 1; S.salvage = lootCount(); }
+      var cb9 = takeBundle(lootBundle("", 3 + lv, lv)); aToast("In the chest: " + cr + " crowns, " + cb9 + ".", "#e8d08a");
       AR.floats.push({ x: AR.p.x, y: AR.p.y - 18, t: 1.2, s: "+" + cr });
-      if (Math.random() < 0.3) { cp().bread = Math.min(9, (cp().bread || 0) + 1); AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.6, s: "+1 bread", col: "#e8d08a" }); aToast("Bread in the chest. Still warm. You tuck it away for a fight.", "#e8d08a"); } } }] }; }
+      if (Math.random() < 0.3) { cp().bread = Math.min(breadCap(), (cp().bread || 0) + 1); AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.6, s: "+1 bread", col: "#e8d08a" }); aToast("Bread in the chest. Still warm. You tuck it away for a fight.", "#e8d08a"); } } }] }; }
     if (m[0] === "shop") return (DLG[id] = shopNode(id, st.id, town ? ["longbows", "bows", "kit", "arrows", "shards", "bread", "pack", "sell"] : ["bows", "kit", "arrows", "bread", "pack", "sell"], (PP(id) ? (ppMet(id), PP(id).name) : nm) + ", trader of " + st.name, PP(id) ? "“" + PP(id).greet + "”" : "“Bread, arrows, boots, and whatever you are carrying that I can use. Prices are what they are.”"));
     if (m[0] === "wares") return (DLG[id] = shopNode(id, st.id, town ? ["special", "steel", "blades", "plate", "mail"] : ["special", "blades", "mail"], nm + "'s wares", "“Iron and mail. Not pretty. It holds.”"));
     if (m[0] === "smith") return (DLG[id] = smithNode(id, st.id, (PP(id) ? (ppMet(id), PP(id).name) : TNAMES[(nhash(id) + 3) % TNAMES.length]) + ", smith of " + st.name, PP(id) ? "“" + PP(id).greet + "”" : town ? "“A real forge. Bring me salvage and crowns and I will make your kit better than it was.”" : "“A village forge. I can do the simple work: sharpen, rivet, patch.”", town ? 5 : 3, "wares:" + st.id));
@@ -4955,6 +4983,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       var best = null, bd = 1e9; spots.forEach(function (c) { var d = Math.hypot(c[0] - n.x, c[1] - n.y); if (d < bd && !kept.some(function (k) { return Math.abs(k[0] - c[0]) < 5 && Math.hypot(k[0] - c[0], k[1] - c[1]) < 5; })) { bd = d; best = c; } });
       if (best) { n.x = best[0]; n.y = best[1]; } kept.push([n.x, n.y]);
     });
+    // a few chests put by in yards and corners
+    sp.chests = (sp.chests || []).slice(); for (var cn = 0, ct = 0, cw9 = vil ? 2 : 4; cn < cw9 && ct < 400; ct++) { var cx9 = 6 + Math.floor(rr() * (NW - 12)), cy9 = 6 + Math.floor(rr() * (NH - 12)); if (!free(cx9 - 1, cy9 - 1, 3, 3) || sp.chests.some(function (q) { return Math.hypot(q[0] - cx9, q[1] - cy9) < 22; })) continue; occ[cy9 * NW + cx9] = 6; sp.chests.push([cx9, cy9, vil ? 1 : 2]); cn++; }
     return sp;
   }
   window.__ovGrow = ovGrow;
@@ -4970,7 +5000,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     function ok(t) { return !(t >= 2 && t <= 7); }
     function flood(i) { seen[i] = 1; q = [i]; while (q.length) { var c = q.pop(), x = c % W, y = (c / W) | 0; for (var d = 0; d < 4; d++) { var X = x + DX[d], Y = y + DY[d], j = Y * W + X; if (X < 0 || Y < 0 || X >= W || Y >= H || seen[j] || !ok(g[Y][X])) continue; seen[j] = 1; q.push(j); } } }
     flood(sp.spawn[1] * W + sp.spawn[0]);
-    (sp.houses || []).forEach(function (h) { if (h && h[2] > 0) tg.push([h[0] + (h[2] >> 1), h[1] + h[3]]); }); (sp.npcs || []).forEach(function (n) { tg.push([n.x, n.y]); }); (sp.lots || []).forEach(function (z) { tg.push([z.x + (z.w >> 1), z.y + z.h]); });
+    (sp.houses || []).forEach(function (h) { if (h && h[2] > 0) tg.push([h[0] + (h[2] >> 1), h[1] + h[3]]); }); (sp.npcs || []).forEach(function (n) { tg.push([n.x, n.y]); }); (sp.lots || []).forEach(function (z) { tg.push([z.x + (z.w >> 1), z.y + z.h]); }); (sp.chests || []).forEach(function (c) { tg.push([c[0], c[1]]); });
     tg.forEach(function (t) {
       var a = t[1] * W + t[0]; if (t[0] < 1 || t[1] < 1 || t[0] >= W - 1 || t[1] >= H - 1) return; for (var d = 0; d < 4; d++) if (seen[a + DX[d] + DY[d] * W]) return; if (seen[a]) return;
       var from = new Int32Array(N).fill(-1), qq = [a], hd = 0, end = -1; from[a] = a;
@@ -5166,7 +5196,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (Math.random() < 0.3 || e.d.boss) AR.items.push({ x: e.x, y: e.y, t: "heart" });
     if (Math.random() < 0.35) AR.items.push({ x: e.x + 5, y: e.y + 2, t: "arrow" });
     if (e.type === "scout" && Math.random() < 0.3) { S.loot.shards = (S.loot.shards || 0) + 1; S.salvage = lootCount(); AR.floats.push({ x: e.x, y: e.y - 24, t: 1, s: "+glass" }); }
-    var dch = (e.d.boss ? 1 : e.type === "scout" ? 0.2 : 0.14) + 0.04 * sk("lucky");
+    if (e.d.boss || Math.random() < 0.38) { var bt9 = takeBundle(lootBundle(/ink|unwritten|void|barrow/.test(e.type) ? "void" : /wraith|iron|scout|quill|dravik|sable/.test(e.type) ? "metal" : "", e.d.boss ? 5 : 1 + (Math.random() < 0.35 ? 1 : 0), tier() + (e.d.boss ? 3 : 0))); if (e.d.boss) aToast("From " + e.d.name + ": " + bt9 + ".", "#e8d08a"); else AR.floats.push({ x: e.x - 8, y: e.y - 18, t: 1.3, s: "+" + bt9, col: "#d8c290" }); }
+    if (e.d.boss) AR.items.push({ x: e.x + 8, y: e.y + 4, t: "item", item: genItem(rollRar(true), null, tier() * 2) });
+    var dch = (e.d.boss ? 1 : e.type === "scout" ? 0.3 : 0.22) + 0.04 * sk("lucky");
     if (Math.random() < dch) {
       var rr = rollRar(!!e.d.boss);
       if (rr === 0) { var bk = pick(["blades", "mail", "bows", "kit"]); S.loot[bk] = (S.loot[bk] || 0) + 1; S.salvage = lootCount(); AR.floats.push({ x: e.x, y: e.y - 30, t: 1.2, s: "+" + LOOT[bk].name, col: RAR[0].c }); }
@@ -5323,7 +5355,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var key = h + "|" + lab + "|" + ob + "|" + a.sp.name + "|" + S.crowns + "|" + hasB + "|" + (cp().arrows || 0);
     if (key === aHud) return; aHud = key;
     $("ahearts").innerHTML = h; $("aatk").textContent = "Strike"; var ub = $("ause"); if (ub) { var ul = useLabel(tk); ub.hidden = !ul; if (ul && ub.textContent !== ul) ub.textContent = ul; } $("abow").hidden = !hasB; $("abow").innerHTML = "Shoot<small>" + (cp().arrows || 0) + "</small>";
-    $("aobj").innerHTML = "<b>" + a.sp.name + '</b><i class="aos"> · </i>' + ob + " · " + S.crowns + " crowns · " + clockTxt();
+    $("aobj").innerHTML = "<b>" + a.sp.name + '</b><i class="aos"> · </i>' + ob + " · " + clockTxt();
   }
   function areaFrame(t) {
     if (!AR) { aRun = false; return; } var dt = Math.min(0.05, (t - aLast) / 1000 || 0); aLast = t;
@@ -6328,8 +6360,8 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var cell = OVW.cell; S.felled = S.felled || {}; var F = S.felled[cell] = S.felled[cell] || {}; F[s.x + "," + s.y] = [S.day, s.t];
     AR.g[s.y][s.x] = s.t === 2 ? 10 : 11; try { if (window.__vh3dTile) window.__vh3dTile(s.x, s.y); } catch (e) {}
     var n, msg;
-    if (s.t === 2) { n = 2 + Math.floor(Math.random() * 3); S.wood = (S.wood || 0) + n; msg = "Timber! +" + n + " timber (" + S.wood + ")."; if (Math.random() < 0.08) { var c = cp(); c.bread = Math.min(9, (c.bread || 0) + 1); msg += " A forager's bundle in the roots: +1 bread."; } }
-    else { n = 1 + Math.floor(Math.random() * 3); S.stone = (S.stone || 0) + n; msg = "The rock splits. +" + n + " stone (" + S.stone + ")."; if (Math.random() < 0.1) { var cr = 10 + Math.floor(Math.random() * 20); S.crowns += cr; msg += " A seam of copper: +" + cr + " crowns."; } }
+    if (s.t === 2) { n = 2 + Math.floor(Math.random() * 3); S.wood = (S.wood || 0) + n; msg = "Timber! +" + n + " timber (" + S.wood + ")."; if (Math.random() < 0.15) { S.fruit = (S.fruit || 0) + 1; msg += " +1 fruit from the branches."; } if (Math.random() < 0.08) { var c = cp(); c.bread = Math.min(breadCap(), (c.bread || 0) + 1); msg += " A forager's bundle in the roots: +1 bread."; } }
+    else { n = 1 + Math.floor(Math.random() * 3); S.stone = (S.stone || 0) + n; msg = "The rock splits. +" + n + " stone (" + S.stone + ")."; if (Math.random() < 0.22) { S.iron = (S.iron || 0) + 1; msg += " +1 iron in the seam."; } if (Math.random() < 0.02) { S.loot.gems = (S.loot.gems || 0) + 1; S.salvage = lootCount(); msg += " Something in the dust catches the light: a gem."; } if (Math.random() < 0.1) { var cr = 10 + Math.floor(Math.random() * 20); S.crowns += cr; msg += " A seam of copper: +" + cr + " crowns."; } }
     AR.floats.push({ x: AR.p.x, y: AR.p.y - 28, t: 1.3, s: s.t === 2 ? "+" + n + " timber" : "+" + n + " stone", col: "#e8d08a" }); aToast(msg); try { sfx("hit"); } catch (e) {}
   };
   // ---- hunting (13 Nov): strike or shoot the animals you see in the open; butcher them for meat and hides ----
@@ -6375,14 +6407,39 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     try {
       if (!ovLive() || !$("area")) { resP.hidden = true; return; } if (resP.parentNode !== $("area")) $("area").appendChild(resP);
       var w = S.wood || 0, st = S.stone || 0, mt = S.meat || 0, hd = S.hides || 0, free = !AR.dlg && !sheet, ok = w >= 8 && free && !ovInTown(Math.floor(AR.p.x / ATS), Math.floor(AR.p.y / ATS));
-      resP.hidden = !(free && (w || st || mt || hd)); campB.hidden = !ok;
-      var bits = []; if (w) bits.push("Timber " + w); if (st) bits.push("Stone " + st); if (mt) bits.push("Meat " + mt); if (hd) bits.push("Hides " + hd); resT.textContent = bits.join(" · ");
+      resP.hidden = !ok; campB.hidden = !ok; resT.hidden = true;
+      
       // sit just under the Realm meters when they show
       var ms = [].filter.call(document.querySelectorAll(".k2m"), function (e) { return e.offsetParent; }), bot = 0, lft = null;
       ms.forEach(function (e) { var r = e.getBoundingClientRect(); if (r.bottom > bot) bot = r.bottom; if (lft === null || r.left < lft) lft = r.left; });
+      if (!bot && $("aobj")) { var ro = $("aobj").getBoundingClientRect(); bot = ro.bottom; lft = ro.left; }
       if (bot) { var ar = $("area").getBoundingClientRect(); resP.style.top = Math.round(bot - ar.top + 5) + "px"; resP.style.left = Math.round(lft - ar.left) + "px"; }
     } catch (x) {}
   }, 700);
+  // the purse: crowns, grain and stores, under your hearts the whole time you walk, in town or out. Tap it for the full count
+  (function () {
+    var I = { crowns: ["#e8c04a", '<circle cx="8" cy="8" r="6" fill="#e8c04a"/><circle cx="8" cy="8" r="3.6" fill="none" stroke="#8a6418" stroke-width="1.3"/>'], grain: ["#e0c47a", '<path d="M8 15V5" stroke="#b08a3a" stroke-width="1.4"/><path d="M8 1c2 2 2 3.500 0 5-2-1.500-2-3 0-5zM8 6c3-1 4 0 4 2-2 1-3.500.5-4-2zm0 0C5 5 4 6 4 8c2 1 3.500.5 4-2zm0 4c3-1 4 0 4 2-2 1-3.500.5-4-2zm0 0c-3-1-4 0-4 2 2 1 3.500.5 4-2z" fill="#e0c47a"/>'],
+      wood: ["", '<path d="M1 6h10v5H1z" fill="#8a5a2e"/><circle cx="11.500" cy="8.500" r="3" fill="#d8a868"/><circle cx="11.500" cy="8.500" r="1.300" fill="#8a5a2e"/>'], stone: ["", '<path d="M2 13l1-6 5-4 5 3 1 7z" fill="#9a9a9e"/><path d="M3 7l5-4 5 3-5 3z" fill="#c4c4c8"/>'], iron: ["", '<path d="M3 6h8l3 6H1z" fill="#7a8490"/><path d="M3 6h8l1 2H2z" fill="#b8c2cc"/>'], wool: ["", '<circle cx="6" cy="8" r="4" fill="#e8e4d8"/><circle cx="10.500" cy="8.500" r="3.500" fill="#cfcabb"/>'], hides: ["", '<path d="M4 2l4 1.500L12 2l2 3-2 2 1 6-5-1-5 1 1-6-2-2z" fill="#a8703c"/>'], cloth: ["", '<path d="M2 4h9v9H2z" fill="#9a4a5a"/><path d="M11 4c4 0 4 5 0 5z" fill="#c4707e"/>'],
+      meat: ["", '<path d="M3 9c0-4 4-7 8-5s2 8-3 8c-3 0-5-1-5-3z" fill="#b84a3a"/><path d="M4 11l-3 3" stroke="#e8e0d0" stroke-width="2"/>'], veg: ["", '<path d="M8 15C2 11 3 5 8 1c5 4 6 10 0 14z" fill="#6aa04a"/><path d="M8 14V4" stroke="#3a6a2a"/>'], fruit: ["", '<circle cx="8" cy="9.500" r="5" fill="#c8503a"/><path d="M8 5c0-2 1-3 3-3" stroke="#5a8a3a" stroke-width="1.600" fill="none"/>'], ale: ["", '<path d="M3 5h7v9H3z" fill="#c88a30"/><path d="M3 3h7v3H3z" fill="#f0ead8"/><path d="M10 7h3v5h-3" stroke="#c88a30" stroke-width="1.500" fill="none"/>'],
+      pack: ["", '<path d="M3 6h10v8H3z" fill="#8a6238"/><path d="M5 6c0-5 6-5 6 0" stroke="#b88a52" stroke-width="1.500" fill="none"/><path d="M3 9h10" stroke="#5a3c1e"/>'] };
+    var NM = { crowns: "Crowns", grain: "Grain", pack: "Pack slots used" }, el = document.createElement("button"), was = {}, key = "";
+    el.id = "apurse"; el.hidden = true; el.type = "button";
+    var cs = document.createElement("style"); cs.textContent = "#apurse{display:flex;flex-wrap:wrap;gap:.12rem .5rem;width:max-content;max-width:min(14.5rem,44vw);min-height:0;margin:.1rem 0 .15rem env(safe-area-inset-left,0px);padding:.3rem .5rem;border:0;border-left:2px solid #c8a24a;border-radius:0 4px 4px 0;background:rgba(12,9,6,.62);color:#f2e6c8;font:600 .7rem/1.25 ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;text-shadow:0 1px 2px #000;pointer-events:auto;cursor:pointer;touch-action:manipulation;text-align:left}#apurse[hidden]{display:none}#apurse span{display:inline-flex;align-items:center;gap:.22rem;transition:color .5s}#apurse span.up{color:#a8e07a;transition:none}#apurse span.dn{color:#ff9a7a;transition:none}#apurse span.full{color:#ff9a7a}#apurse .big{font-size:.82rem;color:#ffe08a}#apurse svg{flex:none}"; document.head.appendChild(cs);
+    function short(n) { n = Math.floor(n || 0); return n >= 100000 ? Math.floor(n / 1000) + "k" : n >= 10000 ? (Math.floor(n / 100) / 10) + "k" : String(n); }
+    el.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    el.addEventListener("click", function (e) { e.stopPropagation(); openSheet("eco"); });
+    function tick() {
+      try {
+        var h = $("ahearts"); if (!AR || !h || AR.dlg || sheet) { el.hidden = true; return; } if (el.parentNode !== h.parentNode) h.parentNode.insertBefore(el, h.nextSibling); el.hidden = false;
+        var L = [["crowns", S.crowns], ["grain", S.grain]]; RESK.forEach(function (k) { if ((S[k] || 0) >= 1) L.push([k, S[k]]); }); var pn = packN(), pc = packCap(), k9 = L.map(function (q) { return q[0] + Math.floor(q[1] || 0); }).join() + pn + "/" + pc; if (k9 === key) return; key = k9;
+        var ic9 = function (k, z) { return '<svg viewBox="0 0 16 16" width="' + z + '" height="' + z + '" aria-hidden="true">' + I[k][1] + "</svg>"; };
+        el.innerHTML = L.map(function (q) { var v = Math.floor(q[1] || 0), o = was[q[0]], d = o === undefined ? 0 : v - o; was[q[0]] = v; return '<span class="' + (q[0] === "crowns" ? "big " : "") + (d > 0 ? "up" : d < 0 ? "dn" : "") + '">' + ic9(q[0], q[0] === "crowns" ? 15 : 13) + short(v) + "</span>"; }).join("") + '<span class="' + (pn >= pc ? "full" : "") + '">' + ic9("pack", 13) + pn + "/" + pc + "</span>";
+        el.setAttribute("aria-label", L.map(function (q) { return (NM[q[0]] || RES[q[0]].n) + " " + Math.floor(q[1] || 0); }).join(", ") + ", pack " + pn + " of " + pc + ". Open money and stores.");
+        setTimeout(function () { [].forEach.call(el.children, function (c) { c.classList.remove("up", "dn"); }); }, 900);
+      } catch (x) {}
+    }
+    setInterval(tick, 300);
+  })();
   // the camp, and selling what you carry to caravans and pedlars
   // installed after every other dialogue hook, so it sees the caravans' and pedlars' menus
   setTimeout(function () { var gdSurv = getDlg;
@@ -6391,8 +6448,8 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       var pz = id.split(":"), cell = +pz[1], i = +pz[2], L = (S.mycamps || {})[cell] || [], m = L[i]; if (!m) return { n: "Your camp", t: "Cold ashes. Someone's been through.", c: [{ t: "Go." }] };
       return { n: "Your camp", t: "A tent, a ring of stones and a fire that takes a moment to coax back. It's quiet out here.", c: [
         { t: "Rest until morning", fn: function () { AR.p.hp = AR.p.max; OVW.h = 6.5; setTimeout(function () { aToast("You sleep by the fire and wake stiff and whole. Morning."); }, 50); } },
-        { t: "Cook a meal (5 grain → 1 bread)", fn: function () { if (S.grain < 5) { aToast("You need 5 grain."); return; } var c = cp(); if ((c.bread || 0) >= 9) { aToast("Your pack can't hold more bread."); return; } S.grain -= 5; c.bread = (c.bread || 0) + 1; setTimeout(function () { aToast("Flatbread on a hot stone. +1 bread."); }, 50); } },
-        { t: "Roast meat on the fire (2 meat → 1 bread)" + ((S.meat || 0) ? " · " + S.meat + " meat" : ""), fn: function () { if ((S.meat || 0) < 2) { aToast("You need 2 meat. Hunt in the open: strike or shoot an animal, then butcher it."); return; } var c = cp(); if ((c.bread || 0) >= 9) { aToast("Your pack can't hold more food."); return; } var n = Math.min(Math.floor(S.meat / 2), 9 - (c.bread || 0)); S.meat -= n * 2; c.bread = (c.bread || 0) + n; setTimeout(function () { aToast("Meat on sticks over the fire. +" + n + " food (it heals like bread)."); }, 50); } },
+        { t: "Cook a meal (5 grain → 1 bread)", fn: function () { if (S.grain < 5) { aToast("You need 5 grain."); return; } var c = cp(); if ((c.bread || 0) >= breadCap()) { aToast("Your pack can't hold more bread."); return; } S.grain -= 5; c.bread = (c.bread || 0) + 1; setTimeout(function () { aToast("Flatbread on a hot stone. +1 bread."); }, 50); } },
+        { t: "Roast meat on the fire (2 meat → 1 bread)" + ((S.meat || 0) ? " · " + S.meat + " meat" : ""), fn: function () { if ((S.meat || 0) < 2) { aToast("You need 2 meat. Hunt in the open: strike or shoot an animal, then butcher it."); return; } var c = cp(); if ((c.bread || 0) >= breadCap()) { aToast("Your pack can't hold more food."); return; } var n = Math.min(Math.floor(S.meat / 2), breadCap() - (c.bread || 0)); S.meat -= n * 2; c.bread = (c.bread || 0) + n; setTimeout(function () { aToast("Meat on sticks over the fire. +" + n + " food (it heals like bread)."); }, 50); } },
         { t: "Pack up the camp (+4 timber back)", fn: function () { L.splice(i, 1); S.wood = (S.wood || 0) + 4; AR.npcs = AR.npcs.filter(function (q) { return !q.mycamp; }); try { if (window.__vh3dDropCamps) window.__vh3dDropCamps(); L.forEach(function (m2, j) { var n2 = Object.assign(ovCampNpc(cell, j, m2), { px: m2.x * ATS + 8, py: m2.y * ATS + 14 }); AR.npcs.push(n2); if (window.__vh3dAddNpc) window.__vh3dAddNpc(n2); }); } catch (e) {} setTimeout(function () { aToast("Packed. The fire's out. Walk on and the land will have you back in your camps next time."); }, 50); } },
         { t: "Leave it." }] };
     }
@@ -6890,7 +6947,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     soldier: { w: 3, n: 1, s: "rest", nm: ["A wounded soldier", "A spearman off the line"], t: "“It's gone through clean. I've been telling it that since morning.” He has a belt tied round his thigh, and the belt is wet.", d: "“I can feel my foot. I'd forgotten I had opinions about it.”", c: [["Bind it properly (5 grain for the poultice)", function (l) { if (!evGrain(5)) return; l.done = 1; evGood(l, 3, "tending a soldier"); evSay("He swears the whole way through, politely. +" + evXp(18) + " xp, and his Realm will hear of it."); }], ["Leave him your water and go"]] },
     toll: { w: 3, n: 3, foe: 1, s: "rope", nm: ["Men with a rope across the road"], t: "“Road tax.” There is no road tax. There is a rope, and there are three of them, and the one in front has practised saying it.", d: "The rope is coiled in the ditch. Nobody's holding it now.", c: [["Pay them 15 crowns", function (l) { if (!evPay(15)) return; l.done = 1; evSay("They lift the rope. One of them says “mind how you go”, and seems to mean it."); }], ["Cut the rope", function (l) { l.gone = 1; evFoes(l, ["bandit", "bandit", "slinger"], 3, 26); evSay("“Oh, you had to,” says the one in front."); }], ["Ask what the money's for", function (l) { if (Math.random() < 0.5) { l.done = 1; evGood(l, 2, "talking down a toll"); evSay("He opens his mouth and nothing comes. They were millers until spring. He takes the rope down himself. +" + evXp(25) + " xp."); } else { l.gone = 1; evFoes(l, ["bandit", "bandit", "slinger"], 3, 26); evSay("“For asking less,” he says, and draws."); } }]] },
     robbery: { w: 4, n: 2, foe: 1, s: "wagon", nm: ["A wagon under attack"], init: function (l) { evFoes(l, ["bandit", "slinger", "bandit", "bandit"], 3 + Math.min(3, tier() + 1), 44); }, t: function (l) { return evLeft(l) ? "“Not now! Behind you!”" : "“I counted six of them. My wife says four. We'll have settled it by the next town.” The driver's hands won't stop."; }, d: "“Still four,” says his wife.", c: [["Take what they're offering", function (l) { if (evLeft(l)) { evSay("They're still coming."); return; } l.done = 1; var c = 30 + Math.floor(Math.random() * 30); S.crowns += c; evGood(l, 4, "saving a wagon"); evSay("+" + c + " crowns and +" + evXp(35) + " xp. They'll tell it at every inn from here."); }], ["Tell them to keep it", function (l) { if (evLeft(l)) { evSay("They're still coming."); return; } l.done = 1; evGood(l, 8, "saving a wagon for nothing"); evSay("The driver looks at the purse, then at you. He writes your name on the wagon board. +" + evXp(45) + " xp."); }]] },
-    baker: { w: 3, n: 2, s: "oven", nm: ["A roadside baker", "A woman with a clay oven"], t: "“Flat bread, hot stone, six crowns. If you want it round, go to a town.”", d: "“Back again? It hasn't got any rounder.”", c: [["Buy a flatbread (6 crowns)", function () { if ((cp().bread || 0) >= 9) { evSay("You can't carry any more bread."); return; } if (!evPay(6)) return; cp().bread = (cp().bread || 0) + 1; evSay("It burns your fingers. +1 bread."); }], ["Give her 5 grain for the next batch", function (l) { if (!evGrain(5)) return; l.done = 1; cp().bread = Math.min(9, (cp().bread || 0) + 2); evSay("She weighs it in her palm and gives you two loaves back. +2 bread."); }], ["Another time"]] },
+    baker: { w: 3, n: 2, s: "oven", nm: ["A roadside baker", "A woman with a clay oven"], t: "“Flat bread, hot stone, six crowns. If you want it round, go to a town.”", d: "“Back again? It hasn't got any rounder.”", c: [["Buy a flatbread (6 crowns)", function () { if ((cp().bread || 0) >= breadCap()) { evSay("You can't carry any more bread."); return; } if (!evPay(6)) return; cp().bread = (cp().bread || 0) + 1; evSay("It burns your fingers. +1 bread."); }], ["Give her 5 grain for the next batch", function (l) { if (!evGrain(5)) return; l.done = 1; cp().bread = Math.min(breadCap(), (cp().bread || 0) + 2); evSay("She weighs it in her palm and gives you two loaves back. +2 bread."); }], ["Another time"]] },
     tinker: { w: 3, n: 1, s: "grind", nm: ["A knife-grinder", "A tinker with a wheel"], t: "“Who did this edge? No, don't tell me, I'll only go and find him.”", d: "“Two minutes, that'll last. Go and hit something.”", c: [["Have your blade ground (12 crowns)", function (l) { if (!evPay(12)) return; l.done = 1; AR.p.buffT = AR.t + 150; evSay("It comes off the wheel singing. You hit harder for a while."); }], ["Leave it dull"]] },
     healer: { w: 2, n: 1, s: "rest", nm: ["A bonesetter on her rounds", "A walking surgeon"], t: "“Sit. No, there. You're favouring the left and pretending you aren't.”", d: "“Sleep on the other side,” she says, and she's packing already.", c: [["Sit", function (l) { l.done = 1; AR.p.hp = AR.p.max; evSay("She's rough and she's right. You're whole again. She won't take coin for it."); }], ["Say you're fine"]] },
     singer: { w: 2, n: 1, s: "fire", nm: ["A singer with no audience", "A piper resting his feet"], t: "“I've a long sad one and a short rude one.”", d: "You can still hear it a hundred paces on.", c: [["The long sad one (3 crowns)", function (l) { if (!evPay(3)) return; l.done = 1; evSay("It's about a ferryman who forgot which bank he lived on. You sit longer than you meant to. +" + evXp(20) + " xp."); }], ["The short rude one (3 crowns)", function (l) { if (!evPay(3)) return; l.done = 1; AR.p.hp = Math.min(AR.p.max, AR.p.hp + 2); evSay("It rhymes “garrison” with something it shouldn't. You feel better."); }], ["Neither"]] },
@@ -7346,7 +7403,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       { id: "strays", origin: "wanderer", name: "Stray Dog Luck", per: "+10% chance to get away", max: 3, req: "roadwise", desc: "Nobody quite manages to catch you." }] },
     { branch: "Hands in the Soil", origin: "farmer", blurb: "Only the Farmer. Work you can eat.", items: [
       { id: "harvest", origin: "farmer", name: "Harvest Hand", per: "+1 grain a day, and more for bigger columns", max: 3, desc: "Your men lend a hand in the fields they pass." },
-      { id: "strongback", origin: "farmer", name: "Strong Back", per: "+3 pack slots", max: 3, req: "harvest", desc: "You have carried worse than this." },
+      { id: "strongback", origin: "farmer", name: "Strong Back", per: "+4 pack slots", max: 3, req: "harvest", desc: "You have carried worse than this." },
       { id: "hardened", origin: "farmer", name: "Field Hardened", per: "+1 heart", max: 2, req: "harvest", desc: "Weather and work have made you hard to hurt." }] },
     { branch: "The Merchant's Way", origin: "trader", blurb: "Only the Trader.", items: [
       { id: "counting", origin: "trader", name: "Counting House", per: "+2 crowns a day, plus more for bigger columns", max: 3, desc: "Coin finds its way to you while you sleep." },
@@ -15861,7 +15918,7 @@ function ovLairChestNode(id, ix) {
   return { n: "Hoard", t: "A lair hoard. Whatever it kept, it kept for something worth killing.", c: [{ t: "Open it.", fn: function () {
     if (cp().f[key]) { aToast("Empty."); return; } cp().f[key] = 1; var d = ovLairDepth(AR.lair.st), cr = 90 + d * 60 + Math.floor(Math.random() * 70 * d); S.crowns += cr;
     ovLairDrop(AR.p.x, AR.p.y, 1, 1);
-    if (Math.random() < 0.4) { cp().bread = Math.min(9, (cp().bread || 0) + 1); AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.4, s: "+1 bread", col: "#e8d08a" }); }
+    if (Math.random() < 0.4) { cp().bread = Math.min(breadCap(), (cp().bread || 0) + 1); AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.4, s: "+1 bread", col: "#e8d08a" }); }
     if (Math.random() < 0.5) { S.loot.shards = (S.loot.shards || 0) + 1; S.salvage = lootCount(); }
     AR.floats.push({ x: AR.p.x, y: AR.p.y - 18, t: 1.2, s: "+" + cr });
   } }] };
@@ -15885,7 +15942,7 @@ function killEn(e) {
       setTimeout(function () { if (AR && AR.lair) try { dlgOpen("lore:" + AR.lair.n + ":2"); } catch (er) {} }, 1700);
       setTimeout(function () { if (AR) aToast(AR.lair.cv.boss + " falls. The lair will fill again. Come back for more.", "#ff9a3c"); }, 600);
     } else if (AR.lair && e.d.lm) ovLairDrop(e.x, e.y, 0.5, 1);
-    else if (!e.d.boss && !e.yield && Math.random() < 0.04) { var cc = cp(); if ((cc.bread || 0) < 9) { cc.bread = (cc.bread || 0) + 1; AR.floats.push({ x: e.x, y: e.y - 14, t: 1.3, s: "+1 bread", col: "#e8d08a" }); } }
+    else if (!e.d.boss && !e.yield && Math.random() < 0.04) { var cc = cp(); if ((cc.bread || 0) < breadCap()) { cc.bread = (cc.bread || 0) + 1; AR.floats.push({ x: e.x, y: e.y - 14, t: 1.3, s: "+1 bread", col: "#e8d08a" }); } }
   } catch (er) { if (window.console) console.error(er); }
 }
 
@@ -15908,7 +15965,7 @@ function killEn(e) {
       if (!S || !AR) { btn.hidden = true; return; }
       var c = cp(); if (!c.f.breadgift) { c.f.breadgift = 1; c.bread = (c.bread || 0) + 3; setTimeout(function () { if (AR) aToast("You have 3 loaves of bread. Eat one mid-fight to heal.", "#e8d08a"); }, 2200); }
       mount(); var n = c.bread || 0, show = !AR.dlg && !AR.sp.over ? true : !AR.dlg; btn.hidden = !show;
-      var lab = "Bread " + n; var sp = btn.firstChild; if (sp && sp.textContent !== lab) sp.textContent = lab;
+      var lab = "Bread " + n; var sp = btn.firstChild; if (sp && sp.textContent !== lab) sp.textContent = lab; var nb = btn.querySelector("i"); if (!nb) { nb = document.createElement("i"); nb.style.display = "none"; btn.appendChild(nb); } if (nb.textContent !== String(n)) nb.textContent = n; btn.setAttribute("aria-label", "Eat bread, " + n + " left"); btn.classList.toggle("whole", AR.p.hp >= AR.p.max - 0.01);
       btn.classList.toggle("cd", n < 1 || (AR.breadCd || 0) > AR.t);
     } catch (e) {}
   }, 200);
@@ -15932,6 +15989,38 @@ function killEn(e) {
     "@media (orientation:landscape){html body #vh3d.v3-area .v3-use{left:42%!important;max-width:30vw!important}}"
   ].join("\n");
   document.head.appendChild(st);
+})();
+// ---- one clean arc (23 Dec): Strike in the corner, everything else the same size on a single ring round it. No words on the
+// buttons, only a count where one matters. Cast shows once you have an ability to cast, Bread once you are hurt, Crouch sits by the walking thumb
+(function () {
+  var st = document.createElement("style"); st.id = "vh-arc"; st.textContent = [
+    "html body #area.v3on #aatk{right:calc(16px + var(--vh-sr))!important;bottom:calc(16px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:88px!important;height:88px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #vh3d.v3-area .v3-dodge,html body #vh3d.v3-area.v3-tray .v3-dodge{right:calc(124px + var(--vh-sr))!important;bottom:calc(23px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #area.v3on #abow{right:calc(101px + var(--vh-sr))!important;bottom:calc(95px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #area.v3on #acast{right:calc(33px + var(--vh-sr))!important;bottom:calc(125px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #area.v3on #abread{right:calc(190px + var(--vh-sr))!important;bottom:calc(19px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:50px!important;height:50px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #area.v3on #aatk>span.lb,html body #area.v3on #acast>span.lb,html body #area.v3on #abread>span{display:none!important}",
+    "html body #area.v3on #abow>span.lb{font-size:0!important;padding:0!important;border:0!important;background:none!important;position:static!important}",
+    "html body #area.v3on #abow small,html body #area.v3on #abread i{display:block!important;font-style:normal;position:absolute!important;right:-3px;bottom:-2px;min-width:17px;height:17px;margin:0!important;padding:0 4px!important;border-radius:9px;background:#0a0806!important;border:1px solid #8a6a30!important;color:#f3e6c6;font:700 10px/15px ui-monospace,Menlo,monospace!important;letter-spacing:0!important;text-align:center;box-sizing:border-box}",
+    "html body #area.v3on #abread:before{width:100%}",
+    "html body #area.v3on #abread.whole{display:none!important}",
+    "html body #vh3d.v3-area .v3-rb{background:url(img/btn_frame.webp) center/100% 100% no-repeat,radial-gradient(circle at 40% 32%,#3c3226 0%,#120d08 62%)!important;border:0!important;box-shadow:0 5px 10px rgba(0,0,0,.6)!important}",
+    "html body #vh3d.v3-area .v3-rb svg{width:27px;height:27px}",
+    "html body #vh3d.v3-area .v3-crouch,html body #vh3d.v3-area.v3-tray .v3-crouch{left:calc(158px + env(safe-area-inset-left,0px))!important;right:auto!important;top:auto!important;bottom:calc(14px + var(--vh-sb))!important;width:46px!important;height:46px!important;margin:0!important;opacity:.6}",
+    "html body #vh3d.v3-area .v3-crouch.on{opacity:1}",
+    "@media (orientation:portrait){html body #vh3d.v3-area .v3-crouch,html body #vh3d.v3-area.v3-tray .v3-crouch{left:14px!important;bottom:calc(150px + var(--vh-sb))!important}html body #area.v3on #abread{visibility:visible!important}}",
+    "html body #vh3d .b3-btns{position:absolute;inset:0!important;display:block!important;pointer-events:none;z-index:6}html body #vh3d .b3-btns button{position:absolute!important;pointer-events:auto}",
+    "html body #vh3d .b3-btns [data-b=atk]{right:calc(16px + var(--vh-sr))!important;bottom:calc(16px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:88px!important;height:88px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #vh3d .b3-btns [data-b=blk]{right:calc(131px + var(--vh-sr))!important;bottom:calc(16px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #vh3d .b3-btns .b3-dge{right:calc(124px + var(--vh-sr))!important;bottom:calc(74px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #vh3d .b3-btns [data-b=shoot]{right:calc(86px + var(--vh-sr))!important;bottom:calc(118px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #vh3d .b3-btns [data-b=cast]{right:calc(30px + var(--vh-sr))!important;bottom:calc(133px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body #vh3d .b3-btns [data-b=atk]>span,html body #vh3d .b3-btns [data-b=cast]>span,html body #vh3d .b3-btns [data-b=blk]>span{display:none!important}",
+    "html body #vh3d .b3-btns [data-b=shoot]>span{font-size:0!important;padding:0!important;border:0!important;background:none!important;position:static!important}html body #vh3d .b3-btns [data-b=shoot] small,html body #vh3d .b3-btns [data-b=shoot] b{display:block;position:absolute!important;right:-3px;bottom:-2px;min-width:17px;height:17px;margin:0!important;padding:0 4px!important;border-radius:9px;background:#0a0806!important;border:1px solid #8a6a30!important;color:#f3e6c6;font:700 10px/15px ui-monospace,Menlo,monospace!important;letter-spacing:0!important;text-align:center;box-sizing:border-box}",
+    "html body #vh3d .b3-btns .b3-dge{background:url(img/btn_frame.webp) center/100% 100% no-repeat,radial-gradient(circle at 40% 32%,#3c3226 0%,#120d08 62%)!important;border:0!important;box-shadow:0 5px 10px rgba(0,0,0,.6)!important}",
+    "html body #vh3d .b3-btns .b3-use{left:50%!important;right:auto!important;transform:translateX(-50%);bottom:calc(5.2rem + var(--vh-sb))!important}",
+    "html body #area.v3on #acast.noart,html body #vh3d .b3-btns [data-b=cast].noart{display:none!important}"
+  ].join("\n"); document.head.appendChild(st);
 })();
 function ovEatBread() {
   if (!AR || AR.dlg || !S) return; var c = cp(), p = AR.p;
@@ -18930,7 +19019,7 @@ setInterval(function () {
     // test and debug hooks (read-only views plus the two entry points)
     window.__vh = { S: function () { return S; }, useLabel: function (tk) { return useLabel(tk); }, B: function () { return B; }, sheet: function () { return sheet; }, site: site, T: T, startWalk: startWalk, startFight: startFight, scene: function () { return cur || (A3 ? { kind: "area", ctl: A3 } : null); },
       ovw: function () { return { cellOrg: cellOrg, inIsland: inIsland, elevAtW: elevAtW, landOk: landOk, cellAt: cellAt }; },
-      buildArea: function (id) { return buildArea0(id); }, AR: function () { return AR; }, spec: function (id) { return getSpec(id); }, caveTo: caveTo, caves: function () { try { return ovPoi().caves.map(function (c, k) { return { id: "cave" + k, name: c.name }; }); } catch (e) { return []; } }, writs: function (sid) { return vqOpen(sid); }, area3d: function () { return A3; }, a3on: function () { return a3on; }, startArea: function (id) { startArea(id); return !!AR; }, dlg: function () { return AR && AR.dlg; }, cp: function () { return cp(); },
+      buildArea: function (id) { return buildArea0(id); }, lootT: { gen: function (r, l) { return genItem(r, null, l, 1); }, txt: function (i) { return itemTxt(i); }, kill: function (t) { var d = ET[t], e = { type: t, d: d, x: AR.p.x + 60, y: AR.p.y, hx: 0, hy: 0, hp: 1, hpm: 1, cd: 1, kx: 0, ky: 0, flash: 0 }; AR.en.push(e); killEn(e); }, dlg: function (id) { return getDlg(id); }, icon: function (i) { return iconKind(i); }, cap: function () { return [packCap(), breadCap(), packN()]; } }, AR: function () { return AR; }, spec: function (id) { return getSpec(id); }, caveTo: caveTo, caves: function () { try { return ovPoi().caves.map(function (c, k) { return { id: "cave" + k, name: c.name }; }); } catch (e) { return []; } }, writs: function (sid) { return vqOpen(sid); }, area3d: function () { return A3; }, a3on: function () { return a3on; }, startArea: function (id) { startArea(id); return !!AR; }, dlg: function () { return AR && AR.dlg; }, cp: function () { return cp(); },
       battleWith: function (n, kind) { var e = kind ? null : (S.enemies.filter(function (x) { return x.kind === "bandit"; })[0] || S.enemies[0]); if (kind) { e = { id: 990000 + Math.floor(Math.random() * 9999), kind: kind, n: n || 10, q: 1, x: S.px + 40, y: S.py, cool: 0 }; S.enemies.push(e); } if (!e) return false; if (n) e.n = n; startBattle(e); return true; },
       give: function (n) { S.from.merc = (S.from.merc || 0) + n; return T(); }, pref: pref,
       k2: function () { return K2; }, k2a: function () { return k2a; }, openSheet: function (k, id) { return openSheet(k, id); },
