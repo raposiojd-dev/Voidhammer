@@ -336,6 +336,49 @@
 }
 @media (max-width: 560px) { .fd-steps b:not(.on) span { display: none; } }
 
+/* ------- how you play, and the near full-screen character (24 Dec) ------- */
+.fd-bd { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.fd-bd i { position: absolute; inset: -4%; background: center 40% / cover no-repeat; filter: blur(3px) brightness(.5) saturate(.9); animation: fd-bd-in 800ms var(--fd-ease-out) both; }
+.fd-bd::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(7, 6, 5, .85), rgba(7, 6, 5, .1) 38%, rgba(7, 6, 5, .35)); }
+#fd-cc[data-step="0"] .fd-bd { opacity: 0; }
+@keyframes fd-bd-in { from { opacity: 0; } }
+.fd-cc-top, .fd-pane, .fd-cc-foot { z-index: 3; }
+.fd-stage::after { height: 20%; }
+.fd-stage .fd-water, .fd-stage .fd-crest-hero { display: none; }
+.fd-stage .fd-plate { display: none; }
+.fd-stage .fd-dragtip { top: auto; bottom: calc(.5rem + env(safe-area-inset-bottom, 0px)); right: 0; left: 0; text-align: center; letter-spacing: .06em; text-transform: none; font-size: .66rem; color: rgba(225, 210, 175, .75); text-shadow: 0 1px 3px #000; }
+.fd-stage .fd-plate { bottom: calc(1.55rem + env(safe-area-inset-bottom, 0px)); }
+#fd-cc[data-step="0"] .fd-pv, #fd-cc[data-step="0"] .fd-pv-wait, #fd-cc[data-step="0"] .fd-plate, #fd-cc[data-step="0"] .fd-dragtip { display: none; }
+.fd-guide { position: absolute; inset: 0; } .fd-guide:empty { display: none; }
+.fd-gart { width: 100%; height: 100%; display: block; } .fd-gart .off { opacity: 0; } .fd-gart g { transition: opacity var(--fd-t2); }
+.fd-gart .gch path { animation: fd-gch 1.5s linear infinite; } @keyframes fd-gch { 0%, 100% { opacity: .55; } 45% { opacity: 1; } }
+.fd-rm .fd-gart .gch path { animation: none; }
+.fd-guides { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; }
+.fd-gopt { display: block; text-align: left; min-height: 3rem; padding: .6rem .7rem; border-radius: 4px; cursor: pointer; text-transform: none; letter-spacing: 0; box-shadow: none; color: var(--fd-ink); border: 1px solid transparent;
+  background: linear-gradient(180deg, rgba(36, 29, 22, .85), rgba(12, 10, 8, .92)) padding-box, linear-gradient(180deg, rgba(232, 199, 126, .22), rgba(232, 199, 126, .05)) border-box; }
+.fd-gopt b { display: block; font: 600 .82rem/1.2 var(--fd-display); letter-spacing: .03em; }
+.fd-gopt span { display: block; margin-top: .25rem; font: 400 .76rem/1.35 var(--fd-ui); color: var(--fd-ink-2); }
+.fd-gopt[aria-pressed="true"] { background: linear-gradient(180deg, #46301a, #1a120b) padding-box, linear-gradient(180deg, var(--fd-gold), rgba(232, 199, 126, .3)) border-box; box-shadow: 0 0 20px rgba(255, 140, 50, .22); } .fd-gopt[aria-pressed="true"] b { color: var(--fd-gold-hi); }
+.fd-quals { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 0 0 .9rem; }
+.fd-q { padding: .65rem .7rem; border-radius: 3px; background: rgba(0, 0, 0, .42); border: 1px solid rgba(159, 208, 138, .28); } .fd-q.bad { border-color: rgba(224, 116, 90, .34); }
+.fd-q h2, .fd-arts h2 { margin: 0 0 .4rem; font: 600 .9rem/1 var(--fd-display); letter-spacing: .04em; color: var(--fd-good); } #fd-cc .fd-q.good h2 { color: var(--fd-good) !important; -webkit-text-fill-color: var(--fd-good); } #fd-cc .fd-q.bad h2 { color: #f09078 !important; -webkit-text-fill-color: #f09078; } .fd-arts h2 { color: var(--fd-gold); font-size: 1rem; }
+.fd-q ul, .fd-arts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.fd-q li { font: 400 .82rem/1.4 var(--fd-ui); color: var(--fd-ink); }
+.fd-arts { margin: 0 0 .9rem; } .fd-arts p { margin: 0 0 .55rem; font: 400 1.05rem/1.45 var(--fd-prose); color: var(--fd-ink-2); } .fd-arts p.fd-diffnote { margin: .5rem 0 0; font: 400 .78rem/1.4 var(--fd-ui); }
+.fd-arts li { display: grid; grid-template-columns: 2.3rem 1fr; gap: .65rem; align-items: center; }
+.fd-arts li i { width: 2.3rem; height: 2.3rem; display: grid; place-items: center; border-radius: 50%; color: var(--c); background: rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 1px var(--c); } .fd-arts li i svg { width: 1.35rem; height: 1.35rem; }
+.fd-arts li b { display: block; font: 600 .84rem/1.2 var(--fd-display); color: var(--fd-ink); } .fd-arts li span { display: block; margin-top: .15rem; font: 400 .78rem/1.35 var(--fd-ui); color: var(--fd-ink-2); }
+@media (orientation: portrait) { .fd-cc-main { grid-template-rows: minmax(240px, 54%) minmax(0, 1fr); } #fd-cc[data-step="0"] .fd-cc-main { grid-template-rows: 30% minmax(0, 1fr); } .fd-pane { background: linear-gradient(180deg, rgba(7, 6, 5, .5), rgba(7, 6, 5, .85) 3rem); } }
+@media (orientation: landscape) {
+  #fd-cc { grid-template-columns: minmax(0, 54fr) minmax(0, 46fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .fd-cc-main { display: contents; }
+  .fd-stage { grid-area: 1 / 1 / 4 / 2; z-index: 2; } .fd-cc-top { grid-area: 1 / 2; } .fd-pane { grid-area: 2 / 2; } .fd-cc-foot { grid-area: 3 / 2; }
+  #fd-cc::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 50%; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(7, 6, 5, 0), rgba(7, 6, 5, .86) 16%, rgba(7, 6, 5, .92)); }
+  .fd-cc-top { background: none; padding-left: .6rem; } .fd-steps b:not(.on) span { display: none; } .fd-cc-top > span { display: none; } .fd-cc-top { grid-template-columns: auto minmax(0, 1fr); }
+  .fd-pane { padding-left: .6rem; } .fd-cc-foot { padding-left: .6rem; } .fd-h1 { font-size: 1.25rem; } .fd-stage::after { height: 12%; } .fd-over { margin-top: .2rem; } .fd-cc-foot .fd-btn { padding-left: .5rem; padding-right: .5rem; letter-spacing: .1em; }
+  .fd-strip { gap: .22rem; justify-content: space-between; padding: .3rem 0 .5rem; } .fd-chip-realm { flex: 1 1 0; width: auto; min-width: 2.2rem; padding: .35rem 0; } .fd-chip-realm span { display: none; } .fd-chip-realm svg { width: 26px; height: 33px; }
+}
+
 /* =================================================================== INTRO CINEMATIC */
 #fd-intro { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #140e0b 0%, #050304 70%); cursor: pointer; }
 #fd-intro .fd-fx { z-index: 0; }

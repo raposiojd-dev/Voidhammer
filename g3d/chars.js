@@ -7,6 +7,7 @@ import * as THREE from "./three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
+import { dress, tickCloak } from "./outfit.js";
 
 // palette cells: 0 skin, 1 hair, 2 eyes, 3 eye-white, 4 cloth, 5 cloth2, 6 legs, 7 legs2, 8 boots, 9 metal, 10 dark metal,
 // 11 leather, 12 trim (buttons, buckles), 13 spare, 14 soles, 15 hood and cloak
@@ -82,7 +83,7 @@ export function makeCharKit(track) {
   }
   const vcMats = new Map();
   function vcMat(hex, metal) { const key = hex + "|" + metal; if (vcMats.has(key)) return vcMats.get(key); const m = track(new THREE.MeshStandardMaterial({ color: hex, vertexColors: true, roughness: metal ? 0.42 : 0.8, metalness: metal ? 0.4 : 0, flatShading: true })); if (metal) m.userData.vhEnv = 1; vcMats.set(key, m); return m; }
-  return { matFor, geo, vcMat };
+  return { matFor, geo, vcMat, track };
 }
 
 // attach a prop to a bone; offsets are metres along the bone's own axes, whatever the rig's unit scale
@@ -118,15 +119,16 @@ export function makeChar(ck, look) {
   o.scale.multiplyScalar((look.scale || 1) * (base === "woman" ? 0.98 : 1.03)); wrap.add(o);
   o.updateMatrixWorld(true);
   const hand = o.getObjectByName(BONE.hand), handL = o.getObjectByName(BONE.handL), head = o.getObjectByName(BONE.head);
-  if (look.weapon && look.weapon !== "mug" && hand) attach(hand, new THREE.Mesh(ck.geo(look.weapon), ck.vcMat(0xffffff, look.weapon !== "spear")), PROP.sword[0], look.weapon === "bow" ? [0, 0, 0] : PROP.sword[1]);
-  if (look.shieldKind && handL) attach(handL, new THREE.Mesh(ck.geo("shield"), ck.vcMat(look.shield || 0x6a4a2a, false)), PROP.shield[0], PROP.shield[1]);
+  let kit = null; if (look.kit) { try { kit = dress(ck, o, look.kit, look); } catch (e) { console.warn("outfit", e); } }
+  if (!kit && look.weapon && look.weapon !== "mug" && hand) attach(hand, new THREE.Mesh(ck.geo(look.weapon), ck.vcMat(0xffffff, look.weapon !== "spear")), PROP.sword[0], look.weapon === "bow" ? [0, 0, 0] : PROP.sword[1]);
+  if (!kit && look.shieldKind && handL) attach(handL, new THREE.Mesh(ck.geo("shield"), ck.vcMat(look.shield || 0x6a4a2a, false)), PROP.shield[0], PROP.shield[1]);
   if (look.hat && head) attachUp(head, new THREE.Mesh(ck.geo(look.hat), ck.vcMat(look.hatc || 0xffffff, false)), [0, 0.19, 0]);
   const chest = look.apron ? o.getObjectByName("Chest") || o.getObjectByName("Torso") : null; if (chest) attachUp(chest, new THREE.Mesh(ck.geo("apron"), ck.vcMat(look.apron, false)), [0, 0, 0.17]);
-  if (look.helm && head) attach(head, new THREE.Mesh(ck.geo(look.helm === "spike" ? "spike" : "helm"), ck.vcMat(look.metal || 0x8a8e94, true)), [PROP.helm[0][0], PROP.helm[0][1] - (base === "woman" ? 0.012 : 0), PROP.helm[0][2]], PROP.helm[1]);
-  if (look.lantern && handL) attach(handL, new THREE.Mesh(ck.geo("lantern"), new THREE.MeshBasicMaterial({ color: look.lantern })), [0, 0.12, 0], null);
+  if (!kit && look.helm && head) attach(head, new THREE.Mesh(ck.geo(look.helm === "spike" ? "spike" : "helm"), ck.vcMat(look.metal || 0x8a8e94, true)), [PROP.helm[0][0], PROP.helm[0][1] - (base === "woman" ? 0.012 : 0), PROP.helm[0][2]], PROP.helm[1]);
+  if (!kit && look.lantern && handL) attach(handL, new THREE.Mesh(ck.geo("lantern"), new THREE.MeshBasicMaterial({ color: look.lantern })), [0, 0.12, 0], null);
   const mixer = new THREE.AnimationMixer(o);
   const ch = new CharAnim(mixer, LIB.clips, look, o);
-  wrap.userData.ch = ch;
+  wrap.userData.ch = ch; if (kit && kit.cloak) ch.cloak = kit.cloak;
   ch.set("idle", 0);
   mixer.update(Math.random() * 1.5);
   return wrap;
@@ -156,6 +158,7 @@ class CharAnim {
   }
   // move: 0 still, ~1 walk, >1.2 run; atk: 1 at the start of a swing falling to 0; block: bool
   update(dt, move, atk, block, skip) {
+    if (this.cloak) tickCloak(this.cloak, dt, this.dead ? 0 : move);
     if (this.dead) { if (this.lock > 0) { this.lock -= dt; this.m.update(dt); } return; }
     if (atk > 0 && (this.prevAtk <= 0 || atk > this.prevAtk + 0.05)) { const c = this.clips[this.armed ? "Sword_Slash" : "Punch_Right"]; this.set("atk", 0.06, { once: true, restart: true, ts: c ? c.duration / 0.6 : 1.6 }); this.lock = 0.55; }
     this.prevAtk = atk;

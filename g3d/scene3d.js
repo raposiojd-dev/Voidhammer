@@ -6,6 +6,7 @@
 // The scene never changes game numbers itself: it reports back to the bridge, which runs the existing sheets and finishBattle.
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
+import { KIT_LOOK } from "./outfit.js";
 import { mountains, makeArt, Merge, paintedSky, grassField, gfxGet, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
 import { makePost } from "./post.js";
 import { loadPacks, packReady, kitModels, modelTree, setBiome } from "./models.js";
@@ -443,6 +444,7 @@ function makeMenu(root, listen, getStage) {
     h += '<h4>Settings</h4><div class="v3p-set">';
     it.toggles.forEach((t) => { h += '<button type="button" class="v3p-r' + (t.on() ? " on" : "") + '" data-mi="' + act(t) + '" role="switch" aria-checked="' + (t.on() ? "true" : "false") + '">' + svgI(t.icon) + "<span>" + esc(t.label) + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "") + '</span><i class="v3p-sw"></i></button>'; });
     h += '<div class="v3p-r wide" role="group" aria-label="Look speed">' + svgI("map") + '<span>Look speed</span><div class="v3p-seg">' + LOOKS.map((q) => '<button type="button" data-ls="' + q[1] + '" class="' + (Math.abs(CTL.sens - q[1]) < 0.01 ? "on" : "") + '">' + q[0] + "</button>").join("") + "</div></div>";
+    if (window.__vhGuide && root.classList.contains("v3-area")) { const g = window.__vhGuide(); h += '<div class="v3p-r wide" role="group" aria-label="Quest guide">' + svgI("map") + '<span>Quest guide<small>How much help you get finding the next place</small></span><div class="v3p-seg">' + [["full", "Trail"], ["marker", "Marker"], ["map", "Map"], ["off", "Off"]].map((q) => '<button type="button" data-gd="' + q[0] + '" class="' + (g === q[0] ? "on" : "") + '">' + q[1] + "</button>").join("") + "</div></div>"; }
     const mb = document.getElementById("musbtn");
     if (mb) { const on = !/off/i.test(mb.getAttribute("aria-label") || ""); h += '<button type="button" class="v3p-r' + (on ? " on" : "") + '" data-mi="' + act({ keep: true, run: () => mb.click() }) + '" role="switch" aria-checked="' + on + '">' + svgI("music") + '<span>Music</span><i class="v3p-sw"></i></button>'; }
     if (stg.hasGfx) { const g = stg.gfx; h += '<div class="v3p-r wide" role="group" aria-label="Graphics quality">' + svgI("gfx") + '<span>Graphics quality<small>Low saves battery; High adds glow and colour grading</small></span><div class="v3p-seg">' + ["low", "medium", "high"].map((q) => '<button type="button" data-gq="' + q + '" class="' + (g === q ? "on" : "") + '">' + (q[0].toUpperCase() + q.slice(1)) + "</button>").join("") + "</div></div>"; }
@@ -465,6 +467,7 @@ function makeMenu(root, listen, getStage) {
     e.stopPropagation();
     if (e.target === pn.querySelector(".v3p-scrim") || e.target.closest("[data-mx]")) { setOpen(false); return; }
     const ls = e.target.closest("[data-ls]"); if (ls) { CTL.sens = +ls.getAttribute("data-ls"); ctlSave(); render(); return; }
+    const gd = e.target.closest("[data-gd]"); if (gd) { window.__vhGuide(gd.getAttribute("data-gd")); render(); return; }
     const g = e.target.closest("[data-gq]"); if (g) { getStage().setGfx(g.getAttribute("data-gq")); render(); return; }
     const b = e.target.closest("[data-mi]"); if (!b) return; const o = acts[+b.getAttribute("data-mi")]; if (!o) return;
     if (o.on) { o.run(); render(); return; } // toggles stay open and show their new state
@@ -576,7 +579,8 @@ function labelSprite(stage, text, sub) {
   x.fillStyle = "rgba(16,12,8,0.78)"; roundRect(x, 6, 18, 500, sub ? 96 : 76, 14); x.fill();
   x.strokeStyle = "rgba(200,135,58,0.9)"; x.lineWidth = 3; x.stroke();
   x.fillStyle = "#f4e3b8"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "600 40px Cinzel, 'IM Fell English', Georgia, serif";
-  x.fillText(text, 256, sub ? 52 : 56);
+  { const w = x.measureText(text).width; if (w > 468) x.font = "600 " + Math.max(20, Math.floor(40 * 468 / w)) + "px Cinzel, 'IM Fell English', Georgia, serif"; } // long names shrink to the plate
+  x.fillText(text, 256, sub ? 52 : 56, 478);
   if (sub) { x.font = "500 22px 'IBM Plex Mono', monospace"; x.fillStyle = "#c9b48a"; x.fillText(sub, 256, 92); }
   const t = stage.track(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false }));
@@ -592,7 +596,9 @@ function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcT
 function canonLook() { try { const o = window.__vh && window.__vh.S() && window.__vh.S().opt, C = window.VH_CANON; if (!o || !o.people || !C) return null; const r = C.realm(o.people); return r && r.id === o.people ? r.look : null; } catch (e) { return null; } }
 // premium P2: the chosen people's full palette (accent, second, third, glow as hex numbers) for troops and standards
 function canonPal() { try { const o = window.__vh && window.__vh.S() && window.__vh.S().opt, C = window.VH_CANON; if (!o || !o.people || !C) return null; const r = C.realm(o.people); if (!r || r.id !== o.people) return null; const h = (x) => parseInt(String(x).replace("#", ""), 16); return { id: r.id, a: h(r.pal.a), b: h(r.pal.b), c: h(r.pal.c), glow: h(r.pal.glow), look: r.look }; } catch (e) { return null; } }
-function heroLook(banner, armed) { const c = canonLook(), h = heroLook0(banner, armed); if (!c) return h; return Object.assign(h, { cloth: c.cloth, cloth2: c.cloth2, legs: c.legs, boots: c.boots, metal: c.metal, dark: c.dark, leather: c.leather, trim: c.trim, skin: c.skin, hair: c.hair, lantern: c.lantern, helm: false }); }
+function heroLook(banner, armed) { // your Realm's soldier, as on the character select (outfit.js): armour, helm, cloak and weapon
+  const c = canonLook(), h = heroLook0(banner, armed); if (!c) return h; const id = window.__vh.S().opt.people, k = KIT_LOOK[id]; if (k) return Object.assign(h, k, { kit: id, helm: false, shieldKind: armed && k.shield ? "round" : null });
+  return Object.assign(h, { cloth: c.cloth, cloth2: c.cloth2, legs: c.legs, boots: c.boots, metal: c.metal, dark: c.dark, leather: c.leather, trim: c.trim, skin: c.skin, hair: c.hair, lantern: c.lantern, helm: false }); }
 function heroLook0(banner, armed) { return { base: "soldier", cloth: banner, cloth2: shade(banner, 0.55).getHex(), metal: 0x9a9ea4, dark: 0x4a4440, leather: 0x5a3e28, legs: 0x3a2e24, skin: 0xc89a78, hair: 0x2e2018, helm: false, weapon: "sword", shieldKind: armed ? "round" : null, shield: banner }; }
 // Kaelren in the prequel era (John, J-9): Flameborne charcoal coat, madder-red undershirt, copper buttons, dark hair, warm tawny-brown skin
 function kaelLook(armed) { return { base: "man", cloth: 0x2e2a28, cloth2: 0x9e2a2b, trim: 0xb87333, metal: 0x7a7c80, skin: 0xa0663e, hair: 0x1e1612, legs: 0x3a322c, boots: 0x2a201a, leather: 0x4a3626, weapon: "sword", shieldKind: armed ? "round" : null, shield: 0x8a5a34 }; }

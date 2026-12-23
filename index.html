@@ -2578,11 +2578,15 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     });
     (S.caravans || []).forEach(function (c) {
       var fc = FAC[c.fac] ? FAC[c.fac].col : "#d8c8a0";
+      var lw = longWagonArt(fc), lx = c.lx == null ? c.x : c.lx; if (Math.abs(c.x - lx) > 0.02) c.fx = c.x < lx ? -1 : 1; var going = Math.abs(c.x - lx) > 0.005 || Math.abs(c.y - (c.ly == null ? c.y : c.ly)) > 0.005; c.lx = c.x; c.ly = c.y;
+      if (lw) { var fw = lw.width / 4, dw = 92, dh = dw * lw.height / fw, fr = going ? Math.floor(now / 150 + c.id) % 4 : 0; ctx.save(); ctx.translate(c.x, c.y); ctx.fillStyle = "rgba(0,0,0,0.32)"; ctx.beginPath(); ctx.ellipse(0, 3, dw * 0.48, 4, 0, 0, 6.283); ctx.fill(); ctx.scale(c.fx || 1, 1); ctx.drawImage(lw, fr * fw, 0, fw, lw.height, -dw / 2, 5 - dh, dw, dh); ctx.strokeStyle = "#2a1c10"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(2, 4 - dh); ctx.lineTo(2, -6 - dh); ctx.stroke(); ctx.fillStyle = fc; ctx.beginPath(); ctx.moveTo(2, -6 - dh); ctx.lineTo(-9, -3.5 - dh + Math.sin(now / 260 + c.id)); ctx.lineTo(2, -1 - dh); ctx.fill(); ctx.restore(); }
+      else {
       ctx.save(); ctx.translate(c.x, c.y); ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(-9, 4, 18, 3);
       ctx.fillStyle = "#6a4a2a"; ctx.fillRect(-8, -5, 13, 8); ctx.fillStyle = "#e8dcc0"; ctx.beginPath(); ctx.arc(-1.5, -5, 6.5, Math.PI, 0); ctx.fill();
       ctx.fillStyle = fc; ctx.fillRect(-8, -2, 13, 2); ctx.fillStyle = "#2a1a10"; ctx.beginPath(); ctx.arc(-5, 4, 2.4, 0, 6.283); ctx.arc(3, 4, 2.4, 0, 6.283); ctx.fill();
       ctx.fillStyle = "#5a3a22"; ctx.fillRect(6, -3, 7, 5); ctx.fillRect(12, -6, 2.5, 4); ctx.restore();
-      label("Caravan ~" + c.n, c.x, c.y - 22, fc);
+      }
+      label("Caravan ~" + c.n, c.x, c.y - 36, fc);
     });
 
     S.allies.forEach(function (h, hi) {
@@ -5407,6 +5411,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   // where the story wants you in the open world: the person themselves, the door or trail into the quest's own ground, the town,
   // or the Realm Bridge when the place lies on another continent
+  // how much help you asked for at the start: full (trail, marker, pillar, map), marker, map or off
+  function guideLv() { var g = (S && S.opt && S.opt.guide) || OPT.guide; return g === "marker" || g === "map" || g === "off" ? g : "full"; }
   function overTarget(o, a) {
     if (o.wild) return o.wild; if (!o.site) return null;
     var sp = a.sp, near = function (L, x, y) { var b = null, bd = 1e9; L.forEach(function (q) { var d = Math.hypot(x(q) - a.p.x, y(q) - a.p.y); if (d < bd) { bd = d; b = q; } }); return b; };
@@ -5441,7 +5447,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return ex ? { x: (ex.x + ex.w / 2) * ATS, y: (ex.y + ex.h / 2) * ATS, lab: ex.to === "world" ? "Way out" : getSpec(ex.to).name, exit: 1 } : null;
   }
   function drawGuide(g, VW, VH, cx, cy) {
-    var t = targetPos(); if (!t) return; var a = AR, sx = t.x - cx, sy = t.y - cy, pulse = Math.sin(a.t * 5), m = 12;
+    if (guideLv() === "off" || guideLv() === "map") return; var t = targetPos(); if (!t) return; var a = AR, sx = t.x - cx, sy = t.y - cy, pulse = Math.sin(a.t * 5), m = 12;
     g.save();
     if (sx > m && sx < VW - m && sy > m + 16 && sy < VH - m && !t.exit) {
       var by = Math.round(sy - 18 + pulse * 1.5), bx = Math.round(sx);
@@ -6313,7 +6319,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     }
     a.npcs.forEach(function (n) { if (n.mk && (!n.vis || n.vis())) { var mq = n.mk(); if (mq && pulse) { var p = P(n.x, n.y); g.fillStyle = mq === 1 ? "#ffd84a" : "#9fd8ff"; g.fillRect(p[0] - 2.5, p[1] - 2.5, 5, 5); } } });
     // followed quests and the main objective: a gold diamond (an arrow on the rim when it is off this map)
-    var marks = []; try { marks = (window.__ovTargets ? window.__ovTargets() : []).map(function (q) { return [q.x / ATS, q.y / ATS, "#ffc860"]; }); var tp = targetPos(); if (tp) marks.push([tp.x / ATS, tp.y / ATS, "#ffcf3a", 1]); } catch (e) {}
+    var marks = []; try { marks = (window.__ovTargets ? window.__ovTargets() : []).map(function (q) { return [q.x / ATS, q.y / ATS, "#ffc860"]; }); var tp = guideLv() === "off" ? null : targetPos(); if (tp) marks.push([tp.x / ATS, tp.y / ATS, "#ffcf3a", 1]); } catch (e) {}
     marks.forEach(function (m) {
       var p = P(m[0], m[1]), dx = p[0] - 70, dy = p[1] - 70, dd = Math.hypot(dx, dy);
       if (dd > 62) { p = [70 + dx / dd * 62, 70 + dy / dd * 62]; }
@@ -6678,6 +6684,14 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       if (d < 16) { t.stock = Math.min(t.cap || 200, (t.stock || 0) + Math.round(c.goods / 8)); bump(t, 2); return false; }
       var q = ovNavMove(c, "x", "y", t.x, t.y, 40 * dd); c.x = q[0]; c.y = q[1]; return true;
     });
+  }
+  // the long-wagon on the campaign map: one walk sheet, its canvas band dyed in the owner's colour the first time it is seen
+  var LWA = {}, LWI = null;
+  function longWagonArt(col) {
+    if (LWA[col]) return LWA[col]; if (!LWI) { LWI = new Image(); LWI.src = "img/map/longwagon.webp"; } if (!LWI.complete || !LWI.naturalWidth) return null;
+    var cv = document.createElement("canvas"); cv.width = LWI.naturalWidth; cv.height = LWI.naturalHeight; var x = cv.getContext("2d"); x.drawImage(LWI, 0, 0);
+    try { var h = /^#[0-9a-f]{6}$/i.test(col) ? parseInt(col.slice(1), 16) : 0xd8c8a0, R = h >> 16, G = h >> 8 & 255, B = h & 255, id = x.getImageData(0, 0, cv.width, cv.height), d = id.data; for (var i = 0; i < d.length; i += 4) { var hi = Math.max(d[i], d[i + 2]), m = hi ? Math.max(0, Math.min(d[i], d[i + 2]) - d[i + 1]) / hi : 0; if (m > 0.05) { m = Math.min(1, m * 1.25); var l = hi / 235; d[i] = d[i] * (1 - m) + R * l * m; d[i + 1] = d[i + 1] * (1 - m) + G * l * m; d[i + 2] = d[i + 2] * (1 - m) + B * l * m; } } x.putImageData(id, 0, 0); } catch (e) { return null; }
+    return (LWA[col] = cv);
   }
   function carById(id) { return (S.caravans || []).filter(function (c) { return c.id === id; })[0] || null; }
   function grainPrice(f) { return 1 + (wanted(f) >= 20 ? 1 : 0); }
@@ -18842,6 +18856,7 @@ setInterval(function () {
       leave: function () { if (AR && !AR.dlg && !sheet) leaveArea(); },
       useInfo: function () { if (!AR || AR.dlg) return null; var tk = nearTalk(); if (!tk) return null; return { l: useLabel(tk) || "Talk", n: tk.npc ? (tk.npc.chest ? "" : tk.npc.name || "") : (tk.en && tk.en.d ? tk.en.d.name : ""), person: tk.npc ? useIsPerson(tk.npc) : true }; },
       quests: function () { try { openSheet("quest"); } catch (e) {} },
+      guide: function (v) { if (v && S) { S.opt = S.opt || {}; S.opt.guide = v; OPT.guide = v; try { localStorage.setItem(OPTKEY, JSON.stringify(OPT)); save(); } catch (e) {} } return guideLv(); },
       target: function () { try { return cp().on && AR ? targetPos() : null; } catch (e) { return null; } },
       // what stands on a building plot: nothing yet, a frame going up, or a finished farm or workshop and its level
       plot: function (sid, k) { try { var v = site(sid); if (!v) return null; var id = plotsOf(v)[k]; if (!id) return { s: "empty" }; var st = bState(v, id), up = v._up === id && v.build; return { id: id, s: st.s, p: Math.round((up ? 0 : st.p) * 10) / 10, lv: lvOf(v, id) || 1, up: !!up, name: bTable(v)[id].name, left: Math.ceil(st.left || 0) }; } catch (e) { return null; } },

@@ -332,6 +332,38 @@
 
   // =========================================================== CHARACTER CREATION
   var CC = null;
+  // how you want to play: asked first, and the guide and graphics can be changed later in the game's Menu
+  var GUIDES = {
+    full: ["Show me the way", "Gold arrows on the ground, a marker, a pillar of light and the map."],
+    marker: ["Point me there", "A marker with the distance, a pillar of light and the map. You find the path."],
+    map: ["Just the map", "A gold diamond on the small map, and nothing in the world."],
+    off: ["Let me explore", "Only the words of your objective. Ask around, read signs, get lost."]
+  };
+  var DIFFN = { easy: "Weaker enemies, richer loot, cheaper upkeep, and 60 crowns more to start.", normal: "The game as it was meant to be played.", hard: "Stronger enemies, thinner loot, dearer upkeep." };
+  var GFXN = { low: "Smoothest, and kindest to the battery.", medium: "Shadows, grass and mist.", high: "Everything on: glow, reflections and colour grading." };
+  function gfxNow() { try { var v = localStorage.getItem("vh3d-gfx"); if (GFXN[v]) return v; } catch (e) {} return "high"; }
+  function tabs(attr, list, on) { return '<div class="fd-tabs" role="tablist">' + list.map(function (d) { return '<button class="fd-tab" role="tab" data-' + attr + '="' + d[0] + '" aria-selected="' + (on === d[0]) + '">' + d[1] + "</button>"; }).join("") + "</div>"; }
+  // a small picture of what the chosen guide puts on your screen
+  function guideArt(g) {
+    var f = g === "full", m = f || g === "marker", mp = m || g === "map", ch = "";
+    [[0, 1], [1, .8], [2, .64], [3, .51], [4, .41], [5, .33]].forEach(function (q) { var y = 262 - q[0] * 24 + q[0] * q[0] * 1.1, x = 196 + Math.sin(q[0] * .6) * 13, k = q[1]; ch += '<path d="M' + (x - 15 * k) + " " + (y + 6 * k) + " L" + x + " " + (y - 6 * k) + " L" + (x + 15 * k) + " " + (y + 6 * k) + '" style="animation-delay:' + (q[0] * .13) + 's"/>'; });
+    return '<svg class="fd-gart" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="' + esc(GUIDES[g][1]) + '"><defs><linearGradient id="ggs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1420"/><stop offset=".55" stop-color="#6a3524"/><stop offset="1" stop-color="#d98a45"/></linearGradient><linearGradient id="ggp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a" stop-opacity="0"/><stop offset="1" stop-color="#ffcf6a" stop-opacity=".95"/></linearGradient></defs>' +
+      '<rect width="400" height="170" fill="url(#ggs)"/><path d="M0 140 L40 104 L78 128 L128 84 L176 126 L214 102 L262 132 L312 90 L356 122 L400 98 V180 H0Z" fill="#33201c"/><path d="M0 154 Q90 136 200 146 T400 144 V300 H0Z" fill="#2a2116"/><path d="M0 178 Q120 160 260 170 T400 168 V300 H0Z" fill="#211a11"/><path d="M118 300 Q176 226 196 186 Q208 162 224 148 L232 148 Q222 170 224 190 Q234 236 296 300Z" fill="#54402a"/>' +
+      '<g fill="#17110d"><path d="M206 147 v-19 l9 -8 l9 8 v19z"/><path d="M226 147 v-27 h8 v-7 l5 -7 l5 7 v7 h7 v27z"/><path d="M60 214 l16 -58 l16 58z M66 196 l10 -44 l10 44z"/><path d="M330 226 l20 -70 l20 70z M337 204 l13 -56 l13 56z"/></g>' +
+      '<g class="' + (m ? "on" : "off") + '"><rect x="221" y="6" width="16" height="142" fill="url(#ggp)"/><g transform="translate(229 74)"><path d="M0 -13 L13 0 L0 13 L-13 0Z" fill="#1a0e02" stroke="#ffcf3a" stroke-width="3"/><path d="M0 -5 L5 0 L0 5 L-5 0Z" fill="#fff"/><text y="29" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="700" fill="#ffe7a8" stroke="#1a0e02" stroke-width="3" paint-order="stroke">240 m</text></g></g>' +
+      '<g class="gch ' + (f ? "on" : "off") + '" fill="none" stroke="#ffb52e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">' + ch + "</g>" +
+      '<g transform="translate(196 262)"><ellipse cy="25" rx="19" ry="5" fill="#000" opacity=".5"/><path d="M-11 24 L-14 -6 Q0 -17 14 -6 L11 24Z" fill="#7e2620"/><circle cy="-17" r="8" fill="#2a1a12"/><path d="M-9 24 v8 M9 24 v8" stroke="#1a120c" stroke-width="6"/></g>' +
+      '<g transform="translate(342 54)"><circle r="31" fill="#3a4a2c" stroke="#c9953f" stroke-width="3"/><path d="M-26 12 Q-4 2 6 -10 T24 -16" stroke="#a58a5a" stroke-width="5" fill="none"/><path d="M-3 13 L0 5 L3 13 L0 11Z" fill="#fff"/><g class="' + (mp ? "on" : "off") + '"><path d="M10 -22 L18 -14 L10 -6 L2 -14Z" fill="#ffcf3a" stroke="#1a0e02" stroke-width="2"/></g></g>' +
+      '<g transform="translate(40 18)"><rect width="158" height="25" rx="2" fill="rgba(0,0,0,.6)"/><rect width="3" height="25" fill="#ffc23a"/><text x="13" y="16.500" font-family="Cinzel,serif" font-size="10.500" font-weight="600" fill="#fff0cc">Speak to Elder Mara</text></g></svg>';
+  }
+  // the first abilities on your Realm's own skill tree, straight from the game's skill data
+  function firstArts(id) {
+    try {
+      var K = window.VHSK2, A = { ember: ["ember"], light: ["light"], shadow: ["shadow"], storm: ["storm"], frost: ["frost"], stone: ["stone"], spirit: ["veil"], metal: ["metal"], march: ["ember", "stone"] }[id], out = [];
+      A.forEach(function (t) { out = out.concat(K.N.filter(function (n) { return n.tree === t && n.kind === "a"; }).slice(0, A.length > 1 ? 2 : 4)); });
+      return { tree: A.map(function (t) { return K.TREE[t]; }), arts: out };
+    } catch (e) { return { tree: [], arts: [] }; }
+  }
   function realmVars(r, root) {
     var s = (root || document.documentElement).style;
     s.setProperty("--fd-r-a", r.pal.a); s.setProperty("--fd-r-b", r.pal.b); s.setProperty("--fd-r-c", r.pal.c); s.setProperty("--fd-r-glow", r.pal.glow); s.setProperty("--fd-r-ink", r.pal.ink);
@@ -341,14 +373,14 @@
     var NG = B.NG(); if (!NG) NG = B.NG(Object.assign({}, B.OPT()));
     CC = {
       step: 0, people: NG.people || "ember", road: NG.road || "soldier", pname: NG.pname || "",
-      bname: NG.bname === undefined ? "The Free Company" : NG.bname, bcol: NG.bcol || "#c8873a", diff: NG.diff || "normal", pv: null
+      bname: NG.bname === undefined ? "The Free Company" : NG.bname, bcol: NG.bcol || "#c8873a", diff: NG.diff || "normal", guide: GUIDES[NG.guide] ? NG.guide : "full", gfx: gfxNow(), pv: null
     };
     var root = $("#fd-cc");
     if (!root) {
       root = el("div", "fd-screen"); root.id = "fd-cc";
-      root.innerHTML = '<header class="fd-cc-top"><button class="fd-btn fd-btn--icon" data-cc="back" aria-label="Back">' + icon("left") + '</button><div class="fd-steps" id="fd-steps"></div><span style="width:2.6rem"></span></header>' +
-        '<div class="fd-cc-main"><section class="fd-stage"><div class="fd-water" id="fd-water"></div><div class="fd-pv" id="fd-pv"></div><div class="fd-pv-wait">Forging</div>' +
-        '<div class="fd-crest-hero" id="fd-crest-hero"></div><div class="fd-dragtip">Drag to turn</div>' +
+      root.innerHTML = '<div class="fd-bd" id="fd-bd"></div><header class="fd-cc-top"><button class="fd-btn fd-btn--icon" data-cc="back" aria-label="Back">' + icon("left") + '</button><div class="fd-steps" id="fd-steps"></div><span style="width:2.6rem"></span></header>' +
+        '<div class="fd-cc-main"><section class="fd-stage"><div class="fd-water" id="fd-water"></div><div class="fd-guide" id="fd-guide"></div><div class="fd-pv" id="fd-pv"></div><div class="fd-pv-wait">Forging</div>' +
+        '<div class="fd-crest-hero" id="fd-crest-hero"></div><div class="fd-dragtip">Drag to spin. Tap for a move.</div>' +
         '<button class="fd-btn fd-btn--icon fd-arrow l" data-cc="prev" aria-label="Previous Realm">' + icon("left") + '</button><button class="fd-btn fd-btn--icon fd-arrow r" data-cc="next-realm" aria-label="Next Realm">' + icon("right") + '</button>' +
         '<div class="fd-plate"><b id="fd-plate-name"></b><span id="fd-plate-sub"></span></div></section>' +
         '<section class="fd-pane" id="fd-pane"></section></div>' +
@@ -360,7 +392,7 @@
       menuSounds(root);
       document.addEventListener("keydown", function (e) {
         if (!CC || root.hidden || (e.target && e.target.tagName === "INPUT")) return;
-        if (e.key === "Escape") { e.preventDefault(); ccBack(); } else if (CC.step === 0 && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); stepRealm(e.key === "ArrowRight" ? 1 : -1); }
+        if (e.key === "Escape") { e.preventDefault(); ccBack(); } else if (CC.step === 1 && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); stepRealm(e.key === "ArrowRight" ? 1 : -1); }
       });
     }
     root.hidden = false;
@@ -369,7 +401,7 @@
   }
   function loadPreview() {
     var host = $("#fd-pv"); if (!host || CC.pv) { updatePreview(); return; }
-    var url = new URL("premium/preview3d.js", document.baseURI).href;
+    var url = new URL("premium/portrait3d.js", document.baseURI).href;
     import(url).then(function (m) {
       if (!CC || CC.pv) return;
       var pv = m.createPreview(host);
@@ -378,7 +410,7 @@
     }).catch(function (e) { console.warn("preview", e); previewFailed(); });
   }
   function previewFailed() { var w = $("#fd-water"); if (w) w.style.opacity = ".9"; var p = $(".fd-pv-wait"); if (p) p.hidden = true; }
-  function updatePreview() { if (!CC || !CC.pv) return; var r = C.realm(CC.people); CC.pv.setLook(r.look, r.pal); }
+  function updatePreview() { if (!CC || !CC.pv) return; var r = C.realm(CC.people); CC.pv.setLook(r.look, r.pal, r.id); CC.pv.onTap = function () { cue("clang"); }; }
   function stepRealm(d) {
     var ids = C.REALMS.map(function (r) { return r.id; }), i = ids.indexOf(CC.people);
     CC.people = ids[(i + d + ids.length) % ids.length]; cue("select", ids.indexOf(CC.people)); renderCC(); updatePreview();
@@ -403,7 +435,7 @@
   }
   function lname(q) { var n = ""; try { n = B.lootName(q); } catch (e) {} return (n || q).toLowerCase(); }
   function stepsHtml() {
-    var L = [["I", "Your people"], ["II", "Your road"], ["III", "Your name"]];
+    var L = [["I", "How you play"], ["II", "Your people"], ["III", "Your road"], ["IV", "Your name"]];
     return L.map(function (s, i) { return '<b class="' + (i === CC.step ? "on" : i < CC.step ? "done" : "") + '"><i>' + s[0] + "</i><span>" + s[1] + "</span></b>"; }).join("");
   }
   function renderCC(first) {
@@ -412,18 +444,26 @@
     $("#fd-steps").innerHTML = stepsHtml();
     $("#fd-water").innerHTML = crest(r.id, "", initials(CC.pname));
     $("#fd-crest-hero").innerHTML = crest(r.id, "", initials(CC.pname));
-    $("#fd-plate-name").textContent = CC.step === 2 && CC.pname.trim() ? CC.pname.trim() : r.name;
-    $("#fd-plate-sub").textContent = CC.step === 0 ? r.people + " · " + r.art : CC.step === 1 ? r.name + " · " + road.name : r.name + " · " + road.name;
-    root.querySelectorAll(".fd-arrow").forEach(function (a) { a.hidden = CC.step !== 0; });
-    $("#fd-next").innerHTML = CC.step < 2 ? "Next" : "Begin your story";
+    $("#fd-plate-name").textContent = CC.step === 3 && CC.pname.trim() ? CC.pname.trim() : r.name;
+    $("#fd-plate-sub").textContent = CC.step < 2 ? r.people + " · " + r.art : r.name + " · " + road.name;
+    root.querySelectorAll(".fd-arrow").forEach(function (a) { a.hidden = CC.step !== 1; });
+    root.setAttribute("data-step", CC.step); $("#fd-guide").innerHTML = CC.step === 0 ? guideArt(CC.guide) : "";
+    var bd = $("#fd-bd"); if (CC.step > 0 && bd.getAttribute("data-r") !== r.id) { bd.setAttribute("data-r", r.id); var im = el("i"); im.style.backgroundImage = "url(g3d/assets/backdrops/" + r.id + ".webp)"; bd.appendChild(im); setTimeout(function () { while (bd.children.length > 1) bd.firstChild.remove(); }, 900); }
+    $("#fd-next").innerHTML = CC.step < 3 ? "Next" : "Begin your story";
     $("#fd-back").textContent = CC.step === 0 ? "Title" : "Back";
     var h = "";
     if (CC.step === 0) {
+      h += '<div class="fd-pane-in"><h1 class="fd-h1">How do you want to play?</h1>' +
+        '<div class="fd-field"><label>Finding your way</label><div class="fd-guides">' + Object.keys(GUIDES).map(function (g) { return '<button class="fd-gopt" data-guide="' + g + '" aria-pressed="' + (g === CC.guide) + '"><b>' + GUIDES[g][0] + "</b><span>" + GUIDES[g][1] + "</span></button>"; }).join("") + "</div></div>" +
+        '<div class="fd-field"><label>Difficulty</label>' + tabs("diff", [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]], CC.diff) + '<p class="fd-diffnote">' + DIFFN[CC.diff] + "</p></div>" +
+        '<div class="fd-field"><label>Graphics</label>' + tabs("gfx", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], CC.gfx) + '<p class="fd-diffnote">' + GFXN[CC.gfx] + "</p></div>" +
+        '<p class="fd-diffnote">You can change the guide and the graphics later, in the Menu. Difficulty stays for this game.</p></div>';
+    } else if (CC.step === 1) {
       h += '<div class="fd-strip" role="listbox" aria-label="Realms">' + C.REALMS.map(function (q) { return '<button class="fd-chip-realm" data-realm="' + q.id + '" aria-pressed="' + (q.id === r.id) + '" style="--c:' + q.pal.a + ";--g:" + q.pal.glow + '">' + crest(q.id, "", "") + "<span>" + q.name + "</span></button>"; }).join("") + "</div>";
       h += '<div class="fd-pane-in"><div class="fd-over">Your people</div><h1 class="fd-h1">' + r.name + '</h1><p class="fd-meta"><b>' + r.people + "</b> · " + r.art + " · " + r.home + '</p>' +
-        '<p class="fd-oneline">' + esc(r.line) + '</p><p class="fd-blurb">' + esc(r.blurb) + '</p><p class="fd-motto">' + esc(r.motto) + "</p>" +
+        '<p class="fd-oneline">' + esc(r.line) + '</p>' + qualHtml(r) + artsHtml(r) + '<p class="fd-blurb">' + esc(r.blurb) + '</p><p class="fd-motto">' + esc(r.motto) + "</p>" +
         '<dl class="fd-facts">' + fact("crack", "The price of " + r.art, r.price, "price") + fact("gift", "Realm gift", r.gift.text, "gift") + fact("compass", "Start", r.start) + "</dl></div>";
-    } else if (CC.step === 1) {
+    } else if (CC.step === 2) {
       h += '<div class="fd-pane-in"><div class="fd-over">Your road</div><h1 class="fd-h1">What brought you to Ashford</h1><p class="fd-meta">Each road sets your starting skills and what you carry</p><div class="fd-roads">';
       C.ROADS.forEach(function (q) {
         var on = q.id === road.id;
@@ -438,15 +478,18 @@
       });
       h += "</div></div>";
     } else {
-      var df = { easy: "Weaker enemies, richer loot, cheaper upkeep, and 60 crowns more to start.", normal: "The intended game.", hard: "Stronger enemies, thinner loot, dearer upkeep." };
       h += '<div class="fd-pane-in"><div class="fd-over">Your name</div><h1 class="fd-h1">Who the book will remember</h1>' +
         '<div class="fd-field"><label for="fd-pname">Name</label><div class="fd-input-row"><input class="fd-input" id="fd-pname" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="' + esc(r.names[0]) + '" value="' + esc(CC.pname) + '"><button class="fd-btn fd-btn--icon fd-tip" data-cc="suggest" data-tip="A ' + r.name + ' name" aria-label="Suggest a name">' + icon("dice") + "</button></div></div>" +
         '<div class="fd-field"><label for="fd-bname">Banner</label><input class="fd-input" id="fd-bname" maxlength="22" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name your banner" value="' + esc(CC.bname) + '"></div>' +
         '<div class="fd-field"><label>Banner colour</label><div class="fd-swatches">' + (B.BCOLS || ["#c8873a"]).map(function (c) { return '<button class="fd-swatch" data-col="' + c + '" style="background:' + c + '" aria-label="Banner colour ' + c + '" aria-pressed="' + (c === CC.bcol) + '"></button>'; }).join("") + "</div></div>" +
-        '<div class="fd-field"><label>Difficulty</label><div class="fd-tabs" role="tablist">' + [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]].map(function (d) { return '<button class="fd-tab" role="tab" data-diff="' + d[0] + '" aria-selected="' + (CC.diff === d[0]) + '">' + d[1] + "</button>"; }).join("") + '</div><p class="fd-diffnote">' + df[CC.diff] + "</p></div>" +
         '<div class="fd-summary fd-panel">' + bannerSvg() + "<div><b id=\"fd-sum-name\">" + esc(sumName()) + "</b><span>" + esc(r.name + " by birth. " + road.name + ".") + "</span><span>" + esc(CC.bname.trim() || "Your banner") + "</span></div></div></div>";
     }
     var pane = $("#fd-pane"); pane.innerHTML = h; if (!first) pane.scrollTop = 0;
+  }
+  function qualHtml(r) { var L = function (t, c, a) { return '<div class="fd-q ' + c + '"><h2>' + t + "</h2><ul>" + a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>"; }; return '<div class="fd-quals">' + L("Good", "good", r.good) + L("Bad", "bad", r.bad) + "</div>"; }
+  function artsHtml(r) {
+    var A = firstArts(r.id); if (!A.arts.length) return "";
+    return '<div class="fd-arts"><h2>What you can do</h2>' + A.tree.map(function (t) { return "<p>" + esc(t.fantasy) + "</p>"; }).join("") + "<ul>" + A.arts.map(function (n) { var g = ""; try { g = window.VHSK2.svgGlyph(n.glyph, 22); } catch (e) {} var c = window.VHSK2.TREE[n.tree]; return '<li style="--c:' + c.col + '"><i>' + g + "</i><div><b>" + esc(n.name) + "</b><span>" + esc(n.line || n.desc || n.txt || "") + "</span></div></li>"; }).join("") + '</ul><p class="fd-diffnote">You learn these on the Skills page as you level up.</p></div>';
   }
   function sumName() { return (CC.pname.trim() || "Unnamed") + " of " + C.realm(CC.people).home; }
   function bannerSvg() {
@@ -460,10 +503,11 @@
     var rb = t.closest(".fd-chip-realm"); if (rb) { CC.people = rb.getAttribute("data-realm"); cue("select", C.REALMS.map(function (q) { return q.id; }).indexOf(CC.people)); renderCCKeepScroll(); updatePreview(); return; }
     var ro = t.closest(".fd-road"); if (ro) { CC.road = ro.getAttribute("data-road"); cue("select", 3); renderCCKeepScroll(); var on = $('.fd-road[aria-pressed="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); return; }
     var sw2 = t.closest(".fd-swatch"); if (sw2) { CC.bcol = sw2.getAttribute("data-col"); cue("tick"); renderCCKeepScroll(); return; }
-    var df = t.closest(".fd-tab"); if (df) { CC.diff = df.getAttribute("data-diff"); cue("tick"); renderCCKeepScroll(); return; }
+    var df = t.closest(".fd-tab"); if (df) { if (df.hasAttribute("data-gfx")) CC.gfx = df.getAttribute("data-gfx"); else CC.diff = df.getAttribute("data-diff"); cue("tick"); renderCCKeepScroll(); return; }
+    var go = t.closest(".fd-gopt"); if (go) { CC.guide = go.getAttribute("data-guide"); cue("select", 2); renderCCKeepScroll(); return; }
     var b = t.closest("[data-cc]"); if (!b) return;
     var k = b.getAttribute("data-cc");
-    if (k === "next") { if (CC.step < 2) { CC.step++; cue("press"); renderCC(); } else ccBegin(); }
+    if (k === "next") { if (CC.step < 3) { CC.step++; cue("press"); renderCC(); if (CC.step === 1 && CC.pv && CC.pv.play) setTimeout(function () { if (CC && CC.pv) CC.pv.play(); }, 500); } else ccBegin(); }
     else if (k === "back") ccBack();
     else if (k === "prev") stepRealm(-1);
     else if (k === "next-realm") stepRealm(1);
@@ -486,11 +530,12 @@
     // the same world settings the game's own new-game sheet fixes (one world, one size; only difficulty is asked)
     Object.assign(NG, {
       origin: "wanderer", upb: { c: road.upb.c, a: road.upb.a, y: road.upb.y }, people: CC.people, road: CC.road, fdv: 1,
-      pname: CC.pname.trim().slice(0, 16), bname: CC.bname.slice(0, 22), bcol: CC.bcol, diff: CC.diff,
+      pname: CC.pname.trim().slice(0, 16), bname: CC.bname.slice(0, 22), bcol: CC.bcol, diff: CC.diff, guide: CC.guide,
       void: "slow", dom: "slow", map: "shattered", mode: "campaign", story: "on", size: "large"
     });
     if (NG.len === undefined || NG.len === 180) NG.len = 0;
     delete NG.fdMig;
+    try { localStorage.setItem("vh3d-gfx", CC.gfx); } catch (e) {}
     B.NG(NG);
     cue("forge");
     wipe(function () { closeCreator(); B.act("startnew"); }, lastTap.x, lastTap.y);
