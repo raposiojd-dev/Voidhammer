@@ -5263,6 +5263,30 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     el.innerHTML = h + "</div></div>";
   }
   function dlgClose() { if (!AR) return; AR.dlg = null; AR.dch = []; $("adlg").hidden = true; if (AR.dlgAfter) { var f = AR.dlgAfter; AR.dlgAfter = null; f(); } }
+  // ---- tap outside a menu or a talk to close it (John, 25 Dec) ----
+  // A talk closes by its own plain way out, so nothing is bought, promised or skipped. If every answer matters, it stays and says so
+  function dlgOut() {
+    if (!AR || !AR.dlg) return; var L = AR.dch || [], i, plain = -1, soft = -1;
+    for (i = 0; i < L.length; i++) { var c = L[i]; if (c.req && !c.req()) continue; if (c.go || c.fn || c.set || c.give || c.cost) { if (soft < 0 && !c.cost && !c.set && !c.give && !c.fn && /^(leave|not now|not yet|back|goodbye|farewell|no\b|never mind|maybe later)/i.test(String(c.t).replace(/<[^>]*>/g, ""))) soft = i; } else plain = i; }
+    if (plain >= 0) return dlgChoose(plain); if (soft >= 0) return dlgChoose(soft); if (!L.length) return dlgClose();
+    if (/^chest/.test(AR.dlg)) return dlgClose(); // still shut, still there
+    if (L.length === 1 && L[0].go && !L[0].cost && !L[0].fn && !L[0].set && !L[0].give) return dlgChoose(0);
+    var el = $("adlg"); el.classList.remove("ask9"); void el.offsetWidth; el.classList.add("ask9"); aToast("Pick an answer to go on.");
+  }
+  (function () {
+    var s = document.createElement("style"); s.textContent = "#adlg.ask9{animation:ask9 .34s}@keyframes ask9{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}@media (prefers-reduced-motion:reduce){#adlg.ask9{animation:none}}" +
+      "@media (orientation:landscape){html body .sheet{left:calc(2.6rem + env(safe-area-inset-left,0px));right:calc(2.6rem + env(safe-area-inset-right,0px))}}"; document.head.appendChild(s);
+    var seenK = "", seenT = 0, eat = 0;
+    setInterval(function () { var k = AR && AR.dlg && !$("adlg").hidden ? "d" + AR.dlg : sheet ? "s" + sheet.kind : ""; if (k !== seenK) { seenK = k; seenT = Date.now(); } }, 60);
+    document.addEventListener("pointerdown", function (e) {
+      var t = e.target; if (!t || !t.closest || e.button > 0) return;
+      if (sheet) { if (t.id !== "dim") return; }
+      else if (!AR || !AR.dlg || $("adlg").hidden || t.closest("#adlg") || !t.closest("#area,#vh3d")) return;
+      e.stopPropagation(); e.preventDefault(); eat = Date.now(); if (!seenK || Date.now() - seenT < 350) return; // the tap that opened it
+      if (sheet) closeSheet(); else dlgOut();
+    }, true);
+    ["click", "touchstart", "touchend", "mousedown"].forEach(function (n) { document.addEventListener(n, function (e) { if (Date.now() - eat < 450 && !(e.target.closest && e.target.closest("#adlg,#sheet"))) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false }); });
+  })();
   function dlgChoose(i) {
     var c = AR && AR.dlg && AR.dch[i]; if (!c) return;
     if (c.give && c.set && Object.keys(c.set).every(function (k) { return cp().f[k] === c.set[k]; })) { aToast("Already claimed."); if (c.go) dlgOpen(c.go); else dlgClose(); return; }

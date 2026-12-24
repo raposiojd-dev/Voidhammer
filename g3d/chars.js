@@ -7,7 +7,7 @@ import * as THREE from "./three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
-import { dress, tickCloak } from "./outfit.js";
+import { dress, tickCloak, skull, band } from "./outfit.js";
 
 // palette cells: 0 skin, 1 hair, 2 eyes, 3 eye-white, 4 cloth, 5 cloth2, 6 legs, 7 legs2, 8 boots, 9 metal, 10 dark metal,
 // 11 leather, 12 trim (buttons, buckles), 13 spare, 14 soles, 15 hood and cloak
@@ -28,10 +28,20 @@ export function loadChars() {
   const url = new URL("./assets/people/people.glb", import.meta.url).href;
   loading = new GLTFLoader().loadAsync(url).then((g) => {
     const clips = {}; g.animations.forEach((c) => { clips[c.name] = c; });
+    g.scene.traverse((m) => { if (m.isSkinnedMesh) smooth(m.geometry, m.name === MESH.woman ? 3 : 1); });
     LIB = { clips, root: g.scene };
     return LIB;
   });
   return loading;
+}
+// the bodies come without normals and were lit facet by facet, which made heads look cut from card. Round them, but keep the edge between colours
+function smooth(g, hair) {
+  const P = g.attributes.position, U = g.attributes.uv, I = g.index, n = P.count, key = new Map(), id = new Int32Array(n), N = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), v = new THREE.Vector3(); let sc = 0; g.computeBoundingSphere(); sc = 4000 / (g.boundingSphere.radius || 1);
+  for (let i = 0; i < n; i++) { const k = [Math.round(P.getX(i) * sc), Math.round(P.getY(i) * sc), Math.round(P.getZ(i) * sc), Math.floor(U.getX(i) * 4), Math.floor(U.getY(i) * 4)].join(); let q = key.get(k); if (q === undefined) { q = N.length; key.set(k, q); N.push(new THREE.Vector3()); } id[i] = q; }
+  for (let i = 0; i < I.count; i += 3) { const q = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; a.fromBufferAttribute(P, q[0]); b.fromBufferAttribute(P, q[1]); c.fromBufferAttribute(P, q[2]); v.copy(b).sub(a).cross(c.sub(a)); q.forEach((j) => N[id[j]].add(v)); }
+  // hair is a shell of locks: lit by its own edges it drew pale lines all over the head, so its light follows the round of the skull
+  const cell = (i) => Math.floor(U.getX(i) * 4) + 4 * Math.floor(U.getY(i) * 4), mid = new THREE.Vector3(); let hn = 0; for (let i = 0; i < n; i++) if (cell(i) === hair) { mid.add(a.fromBufferAttribute(P, i)); hn++; } mid.multiplyScalar(1 / (hn || 1));
+  const A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { v.copy(N[id[i]]).normalize(); if (cell(i) === hair) v.multiplyScalar(0.45).add(a.fromBufferAttribute(P, i).sub(mid).normalize()).normalize(); A[i * 3] = v.x; A[i * 3 + 1] = v.y; A[i * 3 + 2] = v.z; } g.setAttribute("normal", new THREE.BufferAttribute(A, 3));
 }
 export function charsReady() { return !!LIB; }
 
@@ -56,7 +66,7 @@ export function makeCharKit(track) {
     const p = paletteCanvas(base, look);
     if (mats.has(p.key)) return mats.get(p.key);
     if (!mr) mr = tex4(mrCanvas(), false, track);
-    const m = track(new THREE.MeshStandardMaterial({ map: tex4(p.cv, true, track), roughnessMap: mr, metalnessMap: mr, roughness: 1, metalness: 1, flatShading: true }));
+    const m = track(new THREE.MeshStandardMaterial({ map: tex4(p.cv, true, track), roughnessMap: mr, metalnessMap: mr, roughness: 1, metalness: 1 }));
     m.userData.vhEnv = 1; // High: lit by the painted sky too (art.js useSkyEnv)
     m.defines = { VH_RIM: "" }; // a warm rim so figures read against the ground and sky (art.js)
     mats.set(p.key, m); return m;
@@ -71,7 +81,7 @@ export function makeCharKit(track) {
     else if (kind === "knife") g = mergeGeometries([vc(new THREE.BoxGeometry(0.3, 0.035, 0.01).translate(0.22, 0, 0), 0xb8bcc0), vc(new THREE.BoxGeometry(0.12, 0.035, 0.035).translate(0.02, 0, 0), 0x3a2a1a)]);
     else if (kind === "axe") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.02, 0.02, 0.75, 6).rotateZ(-Math.PI / 2).translate(0.3, 0, 0), 0x5a3e24), vc(new THREE.BoxGeometry(0.16, 0.2, 0.02).translate(0.62, 0.09, 0), 0xa8acb0)]);
     else if (kind === "shield") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 14).rotateX(Math.PI / 2), 0xffffff), vc(new THREE.CylinderGeometry(0.335, 0.335, 0.03, 14).rotateX(Math.PI / 2).translate(0, 0, -0.012), 0x707478), vc(new THREE.SphereGeometry(0.06, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0, 0.02), 0x9a9ea2)]);
-    else if (kind === "helm") g = mergeGeometries([vc(new THREE.SphereGeometry(0.142, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.15, 1.1), 0xffffff), vc(new THREE.CylinderGeometry(0.146, 0.15, 0.03, 12).scale(1, 1, 1.1).translate(0, 0.01, 0), 0xdddddd), vc(new THREE.BoxGeometry(0.022, 0.1, 0.02).translate(0, -0.03, 0.15), 0xdddddd)]);
+    else if (kind === "helm") g = mergeGeometries([vc(skull({ r: 0.15, h: 0.168, point: 0.6, ridge: 0.018 }).translate(0, 0.004, -0.008), 0xffffff), vc(band(0.153, 0.024, 0, Math.PI * 2).translate(0, 0.014, -0.008), 0xb8b8b8), vc(band(0.15, 0.13, 1.55, Math.PI * 2 - 1.55, { flare: 0.035 }).translate(0, 0, -0.008), 0x8a8a8a), vc(new THREE.BoxGeometry(0.022, 0.095, 0.016).translate(0, -0.035, 0.172), 0xb8b8b8)]);
     else if (kind === "spike") g = mergeGeometries([geo("helm").clone(), vc(new THREE.ConeGeometry(0.05, 0.14, 6).translate(0, 0.21, 0), 0xffffff)]);
     else if (kind === "hammer") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.018, 0.022, 0.5, 6).rotateZ(-Math.PI / 2).translate(0.2, 0, 0), 0x6a4a28), vc(new THREE.BoxGeometry(0.12, 0.24, 0.12).translate(0.45, 0, 0), 0x8a8e94)]);
     else if (kind === "straw") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.1, 0.34, 0.07, 14), 0xe2c56a), vc(new THREE.CylinderGeometry(0.1, 0.145, 0.15, 12).translate(0, 0.09, 0), 0xe8cf7c), vc(new THREE.CylinderGeometry(0.148, 0.15, 0.035, 12).translate(0, 0.045, 0), 0x2f6a3a)]);
@@ -82,7 +92,7 @@ export function makeCharKit(track) {
     geos[kind] = track(g); return g;
   }
   const vcMats = new Map();
-  function vcMat(hex, metal) { const key = hex + "|" + metal; if (vcMats.has(key)) return vcMats.get(key); const m = track(new THREE.MeshStandardMaterial({ color: hex, vertexColors: true, roughness: metal ? 0.42 : 0.8, metalness: metal ? 0.4 : 0, flatShading: true })); if (metal) m.userData.vhEnv = 1; vcMats.set(key, m); return m; }
+  function vcMat(hex, metal) { const key = hex + "|" + metal; if (vcMats.has(key)) return vcMats.get(key); const m = track(new THREE.MeshStandardMaterial({ color: hex, vertexColors: true, roughness: metal ? 0.42 : 0.8, metalness: metal ? 0.4 : 0, flatShading: !metal, side: metal ? THREE.DoubleSide : THREE.FrontSide })); if (metal) m.userData.vhEnv = 1; vcMats.set(key, m); return m; }
   return { matFor, geo, vcMat, track };
 }
 
