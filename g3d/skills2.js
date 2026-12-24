@@ -132,6 +132,12 @@
     { id: "metal", name: "Synthetic Spark", sub: "Metalcrown · the Fitting", col: "#c4ccd4", col2: "#ff9a3a", glyph: "gear", art: "metal",
       fantasy: "A fitted core: bolts from the arm, an engine that does not tire, no fear at all.", price: "Humanity. The core takes the part you named, then slowly, more." }
   ];
+  TREES.unshift(
+    { id: "hp", body: 1, name: "Health", sub: "Stay on your feet", col: "#e2574c", col2: "#ffc4b4", glyph: "heart", art: null, fantasy: "Take more, heal faster, and be the last one standing in the yard.", price: "No price but the work." },
+    { id: "str", body: 1, name: "Strength", sub: "Hit harder", col: "#e98a3c", col2: "#ffdca8", glyph: "lance", art: null, fantasy: "Heavier blows, and what to do with the ones still standing.", price: "No price but the work." },
+    { id: "bow", body: 1, name: "Archery", sub: "Bow and arrow", col: "#a6c25a", col2: "#eaf6bc", glyph: "eye", art: null, fantasy: "A stronger pull, a quicker hand, more in the air at once.", price: "No price but the arrows." },
+    { id: "agi", body: 1, name: "Swiftness", sub: "Feet and hands", col: "#58c0b4", col2: "#c8fff4", glyph: "boot", art: null, fantasy: "Faster over the ground, harder to hit, and room for more in the pack.", price: "No price but the work." }
+  );
   const TREE = {}; TREES.forEach((t) => { TREE[t.id] = t; });
 
   // node kinds: a = active (phone button), p = passive, k = keystone. max ranks: actives 3, passives 3, keystones 1.
@@ -485,8 +491,124 @@
   KM("metal", "mt_ms_kept", "The Part You Kept", "heart", "They asked what you wanted to keep. You told them, and you meant it.", { cost: 0.35, leech: 0.04, dmg: -0.1 });
   KM("metal", "mt_ms_all", "All Machine", "reactor", "You told them to take the rest.", { dmg: 0.3, cd: 0.15, cost: -0.45 });
 
+  // ================================================================= the body's branches (John, 25 Dec: "perks and skills blend together in the tree") =================================================================
+  // Health, Strength, Archery and Swiftness grow from you, like the Commander's branch. Small nodes raise a number; every few steps an ability or a keystone.
+  const FXT = {
+    hearts: (v) => "+" + v + " health", regen: (v) => "Heal " + (Math.round(v * 60 * 10) / 10) + " health a minute when nothing has hit you for 3 s", ptough: (v) => pc(v) + " less damage taken",
+    pstr: (v) => "+" + pc(v) + " strike damage", pbow: (v) => "+" + pc(v) + " arrow damage", pspd: (v) => (v >= 0 ? "+" : "−") + pc(Math.abs(v)) + " move speed", pdodge: (v) => "Dodge again " + pc(v) + " sooner",
+    dodge: (v) => "+" + pc(v) + " chance that a blow misses you", ppack: (v) => "+" + v + " pack slots", pfree: (v) => pc(v) + " chance a shot costs no arrow", pcd: (v) => (v >= 0 ? "Draw the bow " + pc(v) + " faster" : "Draw the bow " + pc(-v) + " slower")
+  };
+  const fxText = (t, fx, mod, r) => Object.keys(fx || {}).map((k) => FXT[k](Math.round(fx[k] * r * 1000) / 1000)).concat(mod ? modText(t, mod, r) : []);
+  const F = (tree, tier, id, name, glyph, line, fx, mod, max) => P({ id, tree, tier, name, glyph, line, fx, mod, max: max || 3, what: (r) => fxText(tree, fx, mod, r) });
+  const FK = (tree, tier, id, name, glyph, line, fx, mod, extra) => K({ id, tree, tier, name, glyph, line, fx, mod, what: () => fxText(tree, fx, mod, 1).concat(extra || []) });
+  const LG = (tree, tier, id, name, glyph, line, leg, max, what) => P({ id, tree, tier, name, glyph, line, leg, max, what });
+  // ---- Health ----
+  F("hp", 1, "hp_hardy", "Hardy", "heart", "You have always got up again.", { hearts: 1 });
+  F("hp", 1, "hp_skin", "Thick Skin", "shield", "Most of it bounces off.", { ptough: 0.02 });
+  F("hp", 2, "hp_meals", "Good Meals", "heart", "Bread, broth, and a second bowl if there is one.", { hearts: 1 });
+  F("hp", 2, "hp_mend", "Quick to Mend", "cross", "Your grandmother healed fast too.", { regen: 0.03 });
+  F("hp", 2, "hp_scar", "Scar Tissue", "shield", "It is tougher where it broke before.", { ptough: 0.02 });
+  AM("hp", 3, "hp_wind", "Second Wind", "cross", 45, 0, "One breath. A deep one.",
+    (r) => ["Heal " + pc(0.25 + 0.05 * r) + " of your health", "Take 30% less damage for 4 s"],
+    (k, r) => { const h = k.hp(); k.C.sfx("level"); k.C.heal(0.25 + 0.05 * r); k.buff("red", 0.3, 4); k.C.fx.ring(h.x, h.z, 2.5, k.col, 0.6); k.C.fx.burst(h.x, h.z, k.col2, 18, 1.6); });
+  F("hp", 3, "hp_broad", "Broad Back", "heart", "You carried the calves when they were small, and then when they were not.", { hearts: 1 });
+  F("hp", 3, "hp_rest", "Sleeps Anywhere", "cross", "Ditch, barn, saddle.", { regen: 0.03 });
+  FK("hp", 4, "hp_ks_refuse", "Not Today", "heart", "They will tell it later and nobody will believe them.", null, null, ["A blow that would drop you leaves you at 1 health instead", "Nothing touches you for 2 s after it", "Once every 90 s, on foot"]);
+  FK("hp", 4, "hp_ks_wall", "Built Like a Door", "door", "People stop walking when they reach you.", { ptough: 0.12, pspd: -0.05 }, null);
+  F("hp", 5, "hp_oak", "Heartwood", "heart", "The middle of the tree is the last part to go.", { hearts: 2 });
+  AM("hp", 5, "hp_stand", "Take It", "anchor", 32, 0, "Let them. They get tired before you do.",
+    (r) => ["Take " + pc(0.5 + 0.05 * r) + " less damage for 5 s", "Foes within 5 yards turn on you and are slowed by half"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2stone"); k.buff("red", 0.5 + 0.05 * r, 5); k.C.foes(5, null, h).forEach((f) => k.hit(f, 0, { slow: 4, slowK: 0.5, nocombo: 1 })); k.C.fx.slam(h.x, h.z, 5, k.col); });
+  F("hp", 5, "hp_iron", "Iron Stomach", "shield", "You have eaten worse than this.", { ptough: 0.02 });
+  F("hp", 6, "hp_long", "Long Years", "heart", "You mean to have a lot of them.", { hearts: 2 });
+  F("hp", 6, "hp_blood", "Warm Blood", "fang", "Every one that falls gives you a little back.", null, { leech: 0.015 });
+  F("hp", 6, "hp_steady", "Slow Pulse", "cross", "They listen to your chest and look worried. You feel fine.", { regen: 0.04 });
+  FK("hp", 7, "hp_ms_hearth", "The Hearth Stays Lit", "coal", "Whatever else goes out.", { hearts: 6, regen: 0.06 }, null);
+  FK("hp", 7, "hp_ms_red", "Blood for Blood", "fang", "Hurt, you are worse news than you were whole.", null, { rage: 0.4, leech: 0.03 });
+  // ---- Strength ----
+  F("str", 1, "sr_arm", "Strong Arm", "lance", "Ten winters of splitting wood.", { pstr: 0.04 });
+  F("str", 1, "sr_weight", "Lean Into It", "press", "Use all of you, down to the back foot.", null, { edge: 0.1 });
+  F("str", 2, "sr_grip", "Hard Grip", "lance", "It does not turn in your hand any more.", { pstr: 0.04 });
+  F("str", 2, "sr_finish", "Finish It", "dagger", "The last blow is the kind one.", null, { low: 0.08 });
+  F("str", 2, "sr_thick", "Elbow Room", "helms", "Three of them just means three to hit.", null, { crowd: 0.02 });
+  AM("str", 3, "sr_whirl", "Whirl", "gust", 14, 0, "All the way round. Mind your friends.",
+    (r) => [str(1.7, r) + " to every foe within 3.5 yards", "They are thrown back"],
+    (k, r) => { const h = k.hp(); k.C.sfx("hit"); k.nova(3.5, 1.7 * rk(r), { tree: "str", knock: 2.5 }, k.col); k.C.fx.shake(0.25, 0.3); k.C.fx.burst(h.x, h.z, k.col2, 16, 1.6); });
+  F("str", 3, "sr_swing", "Full Swing", "lance", "From the hip, not the shoulder.", { pstr: 0.04 });
+  F("str", 3, "sr_daze", "Ring Their Bell", "burst", "A man who cannot see straight cannot parry.", null, { vstun: 0.1 });
+  FK("str", 4, "sr_ks_wild", "Red Weather", "flame", "You stop counting. So do they.", null, { rage: 0.3, strike: 0.1, ward: -0.1 });
+  FK("str", 4, "sr_ks_cold", "One Clean Cut", "dagger", "You wait. Then you do not.", null, { edge: 0.45, low: 0.15 });
+  F("str", 5, "sr_heavy", "Heavier Steel", "press", "You asked the smith for more of it.", { pstr: 0.05 });
+  AM("str", 5, "sr_split", "Splitting Blow", "press", 22, 0, "Overhead, both hands, as if there were a log under him.",
+    (r) => [str(3, r) + " to the nearest foe ahead", "Stunned for " + secs(1 + 0.25 * r) + "; those beside it take " + pc(rk(r)) + " of a strike"],
+    (k, r) => { const h = k.hp(), t = k.C.nearest(4, 0.1, h); k.C.sfx("k2stone"); const x = t ? k.C.x(t) : h.x + h.fx * 2 * k.Y, z = t ? k.C.z(t) : h.z + h.fz * 2 * k.Y; if (t) k.hit(t, 2 * rk(r), { tree: "str", stun: 1 + 0.25 * r, knock: 1, from: h }); k.blast(x, z, 2.5, rk(r), { tree: "str" }); k.C.fx.slam(x, z, 2.5, k.col); k.C.fx.shake(0.4, 0.4); });
+  F("str", 5, "sr_breath", "Catch Your Breath", "star", "There is a moment, just after one goes down.", null, { kcd: 0.6 });
+  F("str", 6, "sr_giant", "Shoulders Like a Gate", "lance", "Doorways have become a problem.", { pstr: 0.05 });
+  F("str", 6, "sr_press", "Press the Crowd", "helms", "In the middle is where you can reach the most of them.", null, { crowd: 0.03 });
+  AM("str", 6, "sr_shout", "Come On, Then", "horn", 40, 0, "Loud enough that the ones at the back hear it too.",
+    (r) => ["You hit " + pc(0.3 + 0.1 * r) + " harder for 8 s", "Foes within 6 yards flinch for 1 s"],
+    (k, r) => { const h = k.hp(); k.C.sfx("horn"); k.buff("dmg", 0.3 + 0.1 * r, 8); k.C.foes(6, null, h).forEach((f) => k.hit(f, 0, { stun: 1, nocombo: 1 })); k.C.fx.ring(h.x, h.z, 6, k.col, 0.7); k.C.fx.flash(k.col, 0.3); });
+  FK("str", 7, "sr_ms_end", "The Last Thing They Hear", "dagger", "It is a short sound.", { pstr: 0.1 }, { low: 0.45 });
+  FK("str", 7, "sr_ms_one", "A Crowd of One", "crown", "Nobody told you it was not a fair fight.", { pstr: 0.1 }, { crowd: 0.08 });
+  // ---- Archery ----
+  F("bow", 1, "bw_pull", "Stronger Pull", "lance", "Your left arm is not the same size as your right.", { pbow: 0.05 });
+  LG("bow", 1, "bw_quick", "Quick Hands", "gust", "Nock, draw, gone.", { quickdraw: 1 }, 3, (r) => ["Draw the bow " + 10 * r + "% faster"]);
+  F("bow", 2, "bw_yew", "Old Yew", "lance", "A better stave than you could afford.", { pbow: 0.05 });
+  F("bow", 2, "bw_pick", "Pick Them Up After", "coin", "Half of these have been shot before.", { pfree: 0.06 });
+  LG("bow", 2, "bw_eye", "Steady Aim", "eye", "Between one breath and the next.", { steadyaim: 1 }, 3, (r) => ["Arrows catch foes they would have just missed (+" + 5 * r + "% width)"]);
+  AM("bow", 3, "bw_pin", "Pin Them Down", "anchor", 14, 0, "Boot, cloak, ground.",
+    (r) => ["An arrow each at the 3 nearest foes within 15 yards: " + str(1.1, r), "Held for " + secs(0.6 + 0.2 * r) + ", then slowed by half for 3 s"],
+    (k, r) => { const h = k.hp(); k.C.sfx("arrow"); k.C.foes(15, null, h).slice(0, 3).forEach((f, i) => k.later(0.09 * i, () => { if (!k.C.alive(f)) return; k.C.fx.bolt(h.x, h.z, k.C.x(f), k.C.z(f), k.col2, 0.16); k.hit(f, 1.1 * rk(r), { tree: "bow", stun: 0.6 + 0.2 * r, slow: 3, slowK: 0.5 }); })); });
+  LG("bow", 3, "bw_two", "Two on the String", "drill", "It took a summer to learn and cost you a thumbnail.", { multishot: 1 }, 1, () => ["Loose 2 arrows at once", "The second hits for 70% and costs an arrow"]);
+  F("bow", 3, "bw_far", "The Long Field", "lance", "You used to shoot at the far post for bread money.", { pbow: 0.05 });
+  FK("bow", 4, "bw_ks_heavy", "Heavy Draw", "press", "Two men tried to string it. You watched politely.", { pbow: 0.3, pcd: -0.15 }, null);
+  FK("bow", 4, "bw_ks_light", "Never Runs Dry", "gust", "You stop counting arrows. They do not.", { pfree: 0.3, pcd: 0.15 }, null);
+  AM("bow", 5, "bw_through", "Straight Through", "lance", 18, 0, "The one behind him was not expecting it.",
+    (r) => ["One arrow, 18 yards, through everything in line: " + str(2.2, r)],
+    (k, r) => { const h = k.hp(), x2 = h.x + h.fx * 18 * k.Y, z2 = h.z + h.fz * 18 * k.Y; k.C.sfx("arrow"); k.C.fx.bolt(h.x, h.z, x2, z2, k.col2, 0.3); k.segHits(h.x, h.z, x2, z2, 1.1).forEach((f) => k.hit(f, 2.2 * rk(r), { tree: "bow", knock: 1.5, from: h })); });
+  LG("bow", 5, "bw_head", "Broadheads", "fang", "Wider than they need to be.", { heavydraw: 1 }, 3, (r) => ["+" + 12 * r + "% arrow damage"]);
+  F("bow", 5, "bw_legs", "Aim for the Legs", "eye", "Slow ones are easier.", null, { vslow: 0.1 });
+  AM("bow", 6, "bw_rain", "Arrow Rain", "star", 38, 0, "Straight up. Then wait.",
+    (r) => ["Arrows fall on a 5-yard circle ahead for 3 s", "Each of 8 volleys hits for " + str(0.55, r)],
+    (k, r) => { const h = k.hp(), t = k.C.nearest(16, 0.2, h), x = t ? k.C.x(t) : h.x + h.fx * 8 * k.Y, z = t ? k.C.z(t) : h.z + h.fz * 8 * k.Y; k.C.sfx("arrow"); k.C.fx.target(x, z, k.col, 1); for (let i = 0; i < 8; i++) k.later(0.5 + i * 0.35, () => { const a = Math.random() * 6.28, q = Math.random() * 4 * k.Y; k.C.fx.pillar(x + Math.cos(a) * q, z + Math.sin(a) * q, k.col, 0.2); k.blast(x, z, 5, 0.55 * rk(r), { tree: "bow", nocombo: 1 }); }); });
+  F("bow", 6, "bw_master", "Knows the Wind", "gust", "You wet a finger out of habit. You do not need to.", { pbow: 0.06 });
+  LG("bow", 6, "bw_three", "A Fistful", "drill", "Your fingers know which one is next.", { multishot: 1 }, 2, (r) => ["Loose " + [2, 3, 5][r] + " arrows at once (with Two on the String)", "The extra ones hit for 70% and cost arrows"]);
+  FK("bow", 7, "bw_ms_one", "One Arrow", "eye", "You only ever bring the one, and you go and get it.", { pbow: 0.4 }, { low: 0.15 });
+  FK("bow", 7, "bw_ms_sky", "Dark Overhead", "drill", "They look up to see what happened to the sun.", { pfree: 0.25, pcd: 0.2, pbow: 0.1 }, null);
+  // ---- Swiftness ----
+  F("agi", 1, "ag_feet", "Quick Feet", "boot", "Somebody was always chasing you.", { pspd: 0.02 });
+  F("agi", 1, "ag_roll", "Roll With It", "gust", "Go the way it pushes you.", { pdodge: 0.06 });
+  F("agi", 2, "ag_strap", "Good Straps", "coin", "Weight sits better when it does not swing.", { ppack: 4 });
+  F("agi", 2, "ag_sway", "Not Where You Were", "mask", "They hit the place you just left.", { dodge: 0.02 });
+  F("agi", 2, "ag_road", "Road Legs", "boot", "Forty miles, and then the washing-up.", { pspd: 0.02 });
+  AM("agi", 3, "ag_dash", "Through the Gap", "boot", 9, 0, "There is always one.",
+    (r) => ["Dash 7 yards; nothing touches you on the way", "Foes in the path take " + str(0.9, r)],
+    (k, r) => { k.C.sfx("k2storm"); k.C.inv(0.4); k.dash(7, { hit: 0.9 * rk(r), w: 1.4, col: k.col, opts: { tree: "agi", stun: 0.3 } }); });
+  F("agi", 3, "ag_after", "Keep Moving", "gust", "Stopping is how they get you.", null, { haste: 0.06 });
+  F("agi", 3, "ag_tuck", "Tuck and Turn", "gust", "Shoulder first. Never the elbow.", { pdodge: 0.06 });
+  FK("agi", 4, "ag_ks_ghost", "Barely There", "mask", "Ask them to describe you. Go on.", { dodge: 0.1, pspd: 0.04 }, null);
+  FK("agi", 4, "ag_ks_run", "Running Start", "lance", "Whatever you hit, you hit it at speed.", { pspd: 0.06 }, { edge: 0.35 });
+  AM("agi", 5, "ag_slip", "Slip Away", "mask", 26, 0, "One of them blinked.",
+    (r) => ["Foes lose sight of you for " + secs(1.5 + 0.25 * r), "You move " + pc(0.25 + 0.05 * r) + " faster for 5 s"],
+    (k, r) => { const h = k.hp(); k.C.sfx("k2shadow"); k.C.unseen(1.5 + 0.25 * r); k.buff("spd", 0.25 + 0.05 * r, 5); k.C.fx.echo(h.x, h.z, 1.2); k.C.fx.burst(h.x, h.z, k.col, 14, 1.2); });
+  F("agi", 5, "ag_light", "Travels Light", "boot", "You leave things behind. You go back for them later.", { pspd: 0.03 });
+  F("agi", 5, "ag_deep", "Deep Pockets", "coin", "Inside, where the lining is.", { ppack: 4 });
+  F("agi", 6, "ag_reflex", "Already Gone", "eye", "Your feet decide before you do.", { dodge: 0.02, pdodge: 0.04 });
+  F("agi", 6, "ag_ready", "Hands Free", "star", "Nothing to put down first.", null, { kcd: 0.6 });
+  F("agi", 6, "ag_wind", "Wind Behind You", "gust", "Even when there is none.", { pspd: 0.03 });
+  FK("agi", 7, "ag_ms_still", "Never Still", "gust", "They stopped trying to paint you.", { pspd: 0.1, pdodge: 0.2 }, { haste: 0.12 });
+  FK("agi", 7, "ag_ms_four", "Four of You", "echo", "There is only the one. It is a matter of timing.", { dodge: 0.14 }, { edge: 0.25 });
+
   const NODE = {}; N.forEach((n) => { NODE[n.id] = n; if (!n.tier) n.tier = 1; });
   const treeNodes = (t) => N.filter((n) => n.tree === t);
+  // ---- the star chart: every branch grows outward in rows; a star opens when one of the stars that leads to it is lit ----
+  const KEYPTS = { 4: 8, 7: 20 };
+  TREES.forEach((t) => {
+    const rows = [1, 2, 3, 4, 5, 6, 7].map((k) => treeNodes(t.id).filter((n) => n.tier === k)), hs = (i) => { const v = Math.sin((i + 1) * 91.7 + t.id.length * 13.1 + t.id.charCodeAt(0)) * 43758.5; return v - Math.floor(v) - 0.5; };
+    let c = 0; rows.forEach((row, k) => row.forEach((n, j) => { const m = row.length, big = n.kind === "k"; n.v = (j - (m - 1) / 2) * (big ? 210 : 112) + hs(c) * 26; n.u = k * 148 + (big ? 6 : (j % 2 ? 26 : -20) + hs(c + 40) * 18) + (k > 3 ? 24 : 0); c++; }));
+    rows.forEach((row, k) => row.forEach((n) => { n.up = []; if (!k) return; const near = rows[k - 1].slice().sort((a, b) => Math.abs(a.v - n.v) - Math.abs(b.v - n.v)); n.up = near.slice(0, n.kind === "k" || row.length < rows[k - 1].length ? 2 : 1).map((q) => q.id); }));
+    rows.forEach((row, k) => { if (k === 6) return; row.forEach((q) => { if (rows[k + 1].length && !rows[k + 1].some((n) => n.up.indexOf(q.id) >= 0)) { const n = rows[k + 1].slice().sort((a, b) => Math.abs(a.v - q.v) - Math.abs(b.v - q.v))[0]; if (n.up.length < 3) n.up.push(q.id); } }); });
+  });
 
   // cross-art pairings (the World Book's clash table): Spark + Half-Spark
   const PAIRS = [
@@ -511,11 +633,13 @@
       const s = S(); if (!s) return null;
       if (s !== lastS) { lastS = s; ver++; for (const k in sealed) sealed[k] = false; }
       if (!s.sk2) migrate(s);
-      const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr);
+      if (s.sk2.chart !== 1) toChart(s); const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr);
       return s.sk2;
     }
     function realmId() { let r = null; try { r = env.realm && env.realm(); } catch (e) {} return REALM_ARTS[r] ? r : "ember"; }
-    const mine = (tree) => { const s = S() && S().sk2; return tree === "cmd" || (!!s && (s.spark === tree || s.half === tree)); };
+    const mine = (tree) => { const s = S() && S().sk2; return free(tree) || (!!s && (s.spark === tree || s.half === tree || !!(s.open && s.open[tree]))); };
+    const free = (tree) => tree === "cmd" || !!(TREE[tree] && TREE[tree].body);
+    const bound = (tree) => { const s = S() && S().sk2; return !!s && !free(tree) && s.spark !== tree && s.half !== tree && !!(s.open && s.open[tree]); };
     const seam = () => { const s = S() && S().sk2; return !!s && !!s.half; };
     // your art is your people's art. Points an older save spent in another Realm's tree come straight back, free.
     function toRealm(s, realm) {
@@ -523,11 +647,19 @@
       s.realm = realm; s.spark = arts[0]; s.half = arts[1] || null;
       for (const id in s.r) { const n = NODE[id]; if (!n || !mine(n.tree)) { back += s.r[id] || 0; delete s.r[id]; } }
       s.eq = s.eq.map((id) => (id && s.r[id] ? id : null));
-      const keep = arts.map((t) => TREE[t].art);
+      const keep = arts.map((t) => TREE[t].art).concat(Object.keys(s.open || {}).map((t) => TREE[t] && TREE[t].art));
       ["m", "marks", "peak"].forEach((k) => { for (const a in s[k]) if (keep.indexOf(a) < 0) delete s[k][a]; });
       ver++;
       if (back) setTimeout(() => { try { env.toast("Your art is " + arts.map((t) => TREE[t].name).join(" and ") + ", the art of your people. " + back + " point" + (back === 1 ? " is" : "s are") + " back to spend."); env.save(); } catch (e) {} }, 1600);
     }
+    // one chart now, and the points of both old sheets in one purse: everything spent comes back, once
+    function toChart(s) {
+      const q = s.sk2; let n = 0; for (const id in q.r) n += q.r[id] || 0; for (const k in (s.perks || {})) n += s.perks[k] || 0;
+      q.r = {}; q.eq = [null, null, null]; q.open = q.open || {}; q.chart = 1; delete s.perks; ver++;
+      if (n) setTimeout(() => { try { env.toast("Skills and perks are one star chart now. All your points are back to spend."); env.save(); } catch (e) {} }, 1800);
+    }
+    // the way into another people's art, won by its Binding
+    function unlockArt(tree) { const s = st(); if (!s || !TREE[tree] || !TREE[tree].art) return false; s.open = s.open || {}; s.open[tree] = 1; ver++; env.save(); return true; }
     function migrate(s) {
       const old = s.skills || {}, start = s.skStart || {}, legacy = env.legacyIds();
       const keep = {}; let refunded = 0;
@@ -540,23 +672,24 @@
       });
       if (refunded > 0 || !s.skLegacy) s.skLegacy = Object.assign({}, old);
       s.skills = keep;
-      s.sk2 = { v: 1, r: {}, ks: {}, eq: [null, null, null], spark: null, half: null, m: {}, marks: {}, peak: {}, years: 0, seen: {}, refunded: refunded, contra: 0 };
+      s.sk2 = { v: 1, r: {}, ks: {}, eq: [null, null, null], spark: null, half: null, m: {}, marks: {}, peak: {}, years: 0, seen: {}, refunded: refunded, contra: 0, open: {}, chart: 1 };
       ver++;
       if (refunded > 0) setTimeout(() => { try { env.toast("The old skills are gone. Your " + refunded + " point" + (refunded === 1 ? " is" : "s are") + " back to spend on the Realm Arts."); } catch (e) {} }, 1200);
     }
     const R = (id) => { const s = st(); return (s && s.r[id]) || 0; };
     function spentIn(tree) { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) if (NODE[id] && NODE[id].tree === tree) n += s.r[id]; return n; }
     function spent() { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) n += s.r[id]; const sk = S().skills || {}; for (const k in sk) if (/^sil_/.test(k)) n += sk[k] || 0; return n; }
-    function points() { return Math.max(0, env.lvl() - 1 + env.bonusPts() - spent()); }
-    function role(tree) { const s = st(); if (!s) return null; if (tree === "cmd") return "cmd"; return s.spark === tree || s.half === tree ? "spark" : null; }
+    function points() { return Math.max(0, 2 * (env.lvl() - 1) + env.bonusPts() - spent()); }
+    function role(tree) { const s = st(); if (!s) return null; if (free(tree)) return "cmd"; return mine(tree) ? "spark" : null; }
     function why(n) {
       const s = st(), r = R(n.id), rl = role(n.tree);
       if (r >= n.max) return "Mastered.";
-      if (n.tree !== "cmd" && !rl) return "This art belongs to another people.";
+      if (!rl) return "Win the Binding in " + (env.realmName ? env.realmName(n.tree) : "its Realm") + " to open this art.";
       if (n.kind === "k") { const other = treeNodes(n.tree).find((q) => q.kind === "k" && q.tier === n.tier && q.id !== n.id && R(q.id) > 0); if (other) return "You chose " + other.name + ". The other road is closed until you unlearn."; }
-      const need = TIER_PTS[n.tier]; if (spentIn(n.tree) < need) return "Spend " + (need - spentIn(n.tree)) + " more point" + (need - spentIn(n.tree) === 1 ? "" : "s") + " in " + TREE[n.tree].name + ".";
+      if (r < 1 && n.tier > 1 && !n.up.some((id) => R(id) > 0)) return "Learn " + n.up.slice(0, 2).map((id) => NODE[id].name).join(" or ") + " first.";
+      const need = n.kind === "k" ? KEYPTS[n.tier] || 0 : 0; if (spentIn(n.tree) < need) return "Spend " + (need - spentIn(n.tree)) + " more point" + (need - spentIn(n.tree) === 1 ? "" : "s") + " in " + TREE[n.tree].name + ".";
       if (env.lvl() < TIER_LV[n.tier]) return "Needs level " + TIER_LV[n.tier] + ".";
-      if (points() < 1) return "No points to spend. Every level brings one.";
+      if (points() < 1) return "No points to spend. Every level brings two.";
       return "";
     }
     function learn(id) {
@@ -710,7 +843,7 @@
         }
       });
       // price meters
-      const arts = [s.spark, s.half].filter((a) => a && TREE[a] && TREE[a].art && (spentIn(a) || meter(TREE[a].art) > 0)).map((t) => TREE[t].art);
+      const arts = [s.spark, s.half].concat(Object.keys(s.open || {})).filter((a, i, L) => a && L.indexOf(a) === i && TREE[a] && TREE[a].art && (equipped().some((q) => q && NODE[q].tree === a) || meter(TREE[a].art) > 5)).slice(0, 3).map((t) => TREE[t].art);
       let h = "";
       arts.forEach((a) => {
         const v = meter(a), A = ARTS[a], sg = stageOf(v), t = TREE[TREE_OF_ART[a]], fl = floorOf(a), mx = cap(a);
@@ -727,7 +860,8 @@
       if (n.id === "fr_hold" && R("fr_ks_winter")) c *= 2;
       if (n.id === "vw_guard" && R("vw_ks_watch")) c *= 2;
       if (n.id === "sh_step" && R("sh_ks_hush")) c *= 2;
-      if (seam()) c *= 0.5; // the Quarrel: both parents' prices, each at half
+      if (bound(n.tree)) c *= 1.25; // Aetherbound: an art you were not born to answers, and charges for it
+      else if (seam() && TREE[n.tree].art) c *= 0.5; // the Quarrel: both parents' prices, each at half
       c *= Math.max(0.3, 1 - M("cost", n.tree));
       return c;
     }
@@ -742,7 +876,7 @@
     }
     const charges = (n) => (n.id === "fr_echo" && R("fr_ks_three") ? 3 : n.id === "st_step" && R("st_ks_form") ? 3 : n.id === "vw_lantern" && R("vw_ks_thin") ? 2 : 1);
     function equipped() { const s = st(); return s ? s.eq.map((id) => (id && R(id) ? id : null)) : [null, null, null]; }
-    const pairOn = (name) => { const s = st(); if (!s || !s.spark || !s.half) return false; const p = PAIRS.find((q) => q.name === name); return !!p && ((s.spark === p.a && s.half === p.b) || (s.spark === p.b && s.half === p.a)); };
+    const pairOn = (name) => { const s = st(); if (!s) return false; const p = PAIRS.find((q) => q.name === name); return !!p && mine(p.a) && mine(p.b) && spentIn(p.a) > 0 && spentIn(p.b) > 0; };
     const hasArt = (t) => { const s = st(); return !!s && (s.spark === t || s.half === t); };
 
     // ================================================================= COMBAT CORE (shared by 3D battles and town/road fights) =================================================================
@@ -760,7 +894,8 @@
       function artMul(tree) {
         let m = 1;
         const s = st(), art = TREE[tree] && TREE[tree].art;
-        if (art) { m *= 1 + 0.02 * Math.min(10, (s.marks[art] || 0)); if (seam()) m *= 0.8; }
+        if (art) { m *= 1 + 0.02 * Math.min(10, (s.marks[art] || 0)); if (bound(tree)) m *= 0.9; else if (seam()) m *= 0.8; }
+        if (tree === "bow") m *= 1 + fxStatic("pbow"); // your arrows, however you loose them
         if (tree === "ember") { m *= 1 + 0.06 * R("em_hot") * stageOf(meter("ember")); if (R("em_ks_patient")) m *= 0.8; }
         m *= 1 + bsum("habit"); m *= 1 + M("dmg", tree);
         return m;
@@ -1337,6 +1472,7 @@
     // ---------- public ----------
     return {
       st, R, points, spent, legacyMap, fxStatic, meter, pay, sheet, click, lines, equipped, tickMap, battle, area, areaFx, makeVfx,
+      mine, bound, spentIn, unlockArt, costOf, cdOf, charges, UI, TREES, NODE, env, contra, equipSlot: (i) => { st().eq[i] = null; ver++; env.save(); },
       role, why, learn, equip, respec, respecCost, mountHud, unmountHud, hudTick, toggleTray, layoutHud: layout, sealed, stageOf,
       areaCore: () => areaCore, setToast: (f) => { toastFn = f; }, setOnStage: (f) => { onStage = f; }, hudOpen: () => !!(hud && hud.open), hudMode: () => hud && hud.mode,
       ver: () => ver, bump: () => { ver++; }
