@@ -1130,8 +1130,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   // ---- cart runs: load at one town's cart yard, drive the horse and cart there yourself, unload, get paid ----
   function haulsAt(v) {
     if (!AR || !AR.sp.over) return []; var me = jobNpc(v.id, "cart"); if (!me) return []; var L = AR.npcs.filter(function (n) { return n.job === "cart" && n.town !== v.id && site(n.town) && canBuild(site(n.town)); }).map(function (n) { return { s: site(n.town), d: Math.hypot(n.px - me.px, n.py - me.py) / ATS }; }).sort(function (a, b) { return a.d - b.d; }), out = [], wv = Math.floor(S.day / 2);
-    [[0, 2], [2, 3], [5, 4]].forEach(function (z, i) { var P = L.slice(z[0], z[0] + z[1]); if (!P.length) return; var h9 = nhash("haul" + v.id + wv + i) >>> 0, q = P[h9 % P.length], k = RESK[(h9 >>> 5) % RESK.length]; out.push({ i: i, to: q.s.id, from: v.id, k: k, q: 6 + (h9 >>> 9) % 7, d: q.d, pay: Math.round((16 + q.d * 0.13) * (1 + 0.2 * (rankOf("trader") - 1))) }); }); return out; }
-  function haulPlace(sid) { var H = wk().haul, n = jobNpc(sid, "cart"); if (!H || !n) return; var J = VHTOWNS.JOBS.cart; H.x = n.px + (J.bay[0] - J.spot[0] - 0.5) * ATS; H.y = n.py + (J.bay[1] - J.spot[1] - 0.5) * ATS - 6; H.h = Math.PI / 2; H.cell = OVW.cell; }
+    [[0, 2], [2, 3], [5, 4]].forEach(function (z, i) { var P = L.slice(z[0], z[0] + z[1]); if (!P.length) return; var h9 = nhash("haul" + v.id + wv + i) >>> 0, q = P[h9 % P.length], k = RESK[(nhash("load" + i + v.id + "x" + wv * 7) >>> 3) % RESK.length]; out.push({ i: i, to: q.s.id, from: v.id, k: k, q: 6 + (h9 >>> 9) % 7, d: q.d, pay: Math.round((16 + q.d * 0.13) * (1 + 0.2 * (rankOf("trader") - 1))) }); }); return out; }
+  function haulPlace(sid) { var H = wk().haul, n = jobNpc(sid, "cart"); if (!H || !n) return; var J = VHTOWNS.JOBS.cart; H.x = n.px + (J.bay[0] - J.nodes[0][0] - 0.5) * ATS; H.y = n.py + (J.bay[1] - J.nodes[0][1] - 0.5) * ATS - 6; H.h = Math.PI / 2; H.cell = OVW.cell; }
   function haulUse() { // what the Use button offers round your cart
     var H = wk().haul, a = AR; if (!H || !H.on || !a || !a.sp.over || a.job || a.fall || H.cell !== OVW.cell) return null; var n = jobNpc(H.to, "cart"), nearD = n && Math.hypot(n.px - H.x, n.py - H.y) < 11 * ATS;
     if (a.drive) return nearD ? { l: "Unload", n: site(H.to).name, go: "unload" } : { l: "Get down", n: "leave the cart here", go: "down" };
@@ -1169,7 +1169,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function jobArrive(a) {
     var g = OVW.jobAt; OVW.jobAt = null; if (!g) return; var n = jobBoss(g.sid, g.t); if (!n) { setTimeout(function () { aToast("There's no yard for that here."); }, 300); return; }
-    a.p.x = n.px; a.p.y = n.py + 22; if (!boxFree(a, a.p.x, a.p.y)) a.p.y = n.py + 10; a.spawn = [a.p.x, a.p.y]; a.p.face = { x: 0, y: -1 };
+    a.p.x = n.px; a.p.y = n.py + 22; if (!boxFree(a, a.p.x, a.p.y)) a.p.y = n.py + 10; a.spawn = [a.p.x, a.p.y]; a.p.face = { x: 0, y: -1 }; var L9 = jobNodes(g.sid, g.t), mx = 0, my = 0; L9.forEach(function (q) { mx += q.px / L9.length; my += q.py / L9.length; }); if (L9.length) a.look = { x: mx, y: my };
     setTimeout(function () { if (AR !== a || a.dlg) return; if (g.t !== "cart" && hasTool(g.t) && !jobTask(g.sid, g.t)) jobTake(g.sid, g.t, 0); else if (!jobTask(g.sid, g.t)) { a.tkN = n; dlgOpen("job:" + g.sid + ":" + g.t); } }, 900);
   }
   function warWhy(v) { return "You're at war with " + ((FAC[v.owner] || {}).name || "their lord") + ". Nobody in " + v.name + " will deal with you until there's peace, or the town is yours."; }
@@ -2200,7 +2200,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     throne: "You sit where he sat. The reactors wake and find a new hand. The boy watches from the doorway, curious, then is gone. Now the Dominion has two heads, and Metalcrown’s engineers love nothing more than a spare. The Realms look north and see you on the Iron Throne. Whatever you meant by it, they will call it war. The Thousand-Year War begins."
   };
   function storyQueue() {
-    var st = S.story; if (!storyOn() || sheet || S.intro || S.ended) return;
+    var st = S.story; if (!storyOn() || sheet || S.intro || S.ended || (AR && (AR.job || AR.drive || AR.fall))) return;
     if (st.cur) return;
     var order = ["p0", "b1", "b2", "b3", "b4", "b5", "sf", "ss", "sh", "sv", "b6"];
     for (var i = 0; i < order.length; i++) {
@@ -5043,6 +5043,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       gard.forEach(function (z) { for (y = z[1]; y < z[1] + z[3]; y++) for (x = z[0]; x < z[0] + z[2]; x++) if (g[y] && g[y][x] === 0) { var v = q(); g[y][x] = v < 0.16 ? 2 : v < 0.45 ? 8 : 0; } });
       for (y = 1; y < NH - 1; y++) for (x = 1; x < NW - 1; x++) if ((x >= cw || y >= ch) && g[y][x] === 0) { var v2 = q(), rim = vil && (x < 4 || y < 4 || x > NW - 6 || y > NH - 6); if (v2 < (rim ? 0.22 : 0.02) && g[y - 1][x] !== 6 && occ[y * NW + x] !== 6) g[y][x] = 2; else if (v2 > 0.965 && occ[y * NW + x] !== 6) g[y][x] = 8; }
       if (!vil) for (y = 0; y < NH; y++) for (x = 0; x < NW; x++) { if (x && y && x < NW - 1 && y < NH - 1) continue; if (g[y][x] === 1 || g[y][x] === 9) continue; if (exs.some(function (e) { return x >= e.x - 1 && x <= e.x + e.w && y >= e.y - 1 && y <= e.y + e.h; })) continue; g[y][x] = 5; }
+      if (TP) TP.jobs.forEach(function (z) { for (y = z.y - 1; y < z.y + z.h + 5; y++) for (x = z.x - 2; x < z.x + z.w + 3; x++) if (g[y] && g[y][x] === 2) g[y][x] = 0; }); // nothing between you and the work
       if (TP) TP.paint(g);
     };
     if (TP) { TP.heights(H2, sq.concat(lots.map(function (z) { return [z.x, z.y, z.w, z.h]; }), sp.plaza ? [sp.plaza] : []), (sp.paths || []).concat(PT)); sp.look = TP.look;
@@ -5534,7 +5535,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return { x: oq.cx * ATS + 8, y: oq.cy * ATS, lab: oq.s.name };
   }
   function targetPos() {
-    var wg9 = workGoal(); if (wg9) return wg9;
+    if (AR.job) return null; var wg9 = workGoal(); if (wg9) return wg9;
     var o = objective(), a = AR; if (a.sp.writ) { var wb = a.en.filter(function (e) { return e.d && e.d.boss && !e.dead && !e.gone; })[0]; var ww = writById(a.sp.writ); if (wb) return { x: wb.x, y: wb.y, lab: ww ? ww.nm : "Target" }; var wx = a.sp.exits[0]; return { x: (wx.x + 1) * ATS, y: wx.y * ATS, lab: "Out" }; } if (a.sp.over) return overTarget(o, a);
     if (!o.area) { if (!o.site && !o.wild) return null; o = { area: "world" }; }
     if (a.id === o.area) {

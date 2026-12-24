@@ -1740,7 +1740,7 @@ function buildArea(st, api, A) {
   st.track({ dispose: () => { for (const o of parties.values()) scene.remove(o.grp); parties.clear(); } });
 
   // the Realm Arts' effects (g3d/skills2.js): the sim casts, these pooled meshes draw it
-  let K2v = null, work = null;
+  let K2v = null, work = null, near0 = 0;
   try { if (window.VHTOWNS && VHTOWNS.JOBS) { work = makeWork({ T, PX, st, kit, art, scene, me, A, api, root, hgt: HC ? hgt : null, wagon, stalks: () => kit.g.sheaf || (kit.g.sheaf = st.track(stalks())), stalkMat: (col) => kit.mat(col || 0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }), soft: st.track(radialTex("rgba(255,255,255,.9)", "rgba(255,255,255,0)")),
     prop: (k, h) => { if (!mm || !kit.g["m:" + k]) return null; const g = new THREE.Group(), B9 = new Batch(kit); modelProp(B9, k, mm.sway, 0, 0, 0, h, 0.6, 0xc8d8a0); B9.build(g); return g; } }); st.track({ dispose: () => work.dispose() }); } } catch (e) { console.warn("work", e); }
   try { if (api.sk2Fx) { K2v = api.sk2Fx({ THREE, scene, camera, root: st.root, glowTex: kit.glowTex, gfx: () => st.gfx, PX }); st.track({ dispose: () => K2v && K2v.dispose() }); } } catch (e) { K2v = null; }
@@ -1891,11 +1891,12 @@ function buildArea(st, api, A) {
     if (inDlg && !talkTo) { talkTo = nearN && nd < 4 ? nearN : null; dlgCamT = 0; } else if (!inDlg) talkTo = null;
     let cx = hx, cz = hz, dist = 6 * st.distK * (inp.zoom || 1), side = 0.45, pt = pitch, cy = 0;
     if (A.fall) { const f9 = A.fall; if (!f9.up) { const k9 = Math.min(1, f9.t / 2.6), e9 = k9 * k9 * (3 - 2 * k9); fallYaw = e9 * 0.5; dist = lerp(dist, 7.4, e9); pt = lerp(pitch, 0.85, e9); cy = -1.1 * e9; side = lerp(side, 0, e9); } else { const k9 = Math.min(1, Math.max(0, (f9.t - 4) / 1.7)); dist = lerp(4.2, dist, k9); pt = lerp(0.2, pitch, k9); cy = lerp(-0.9, 0, k9); fallYaw = 0; } }
+    if (A.look) { heroYaw = Math.atan2((A.look.x - A.p.x), (A.look.y - A.p.y)); yaw = heroYaw + Math.PI; A.look = null; }
     { const w9 = work && work.cam(); if (w9) { if (!w9.soft || Math.abs(inp.turn || 0) < 0.5) yaw = angLerp(yaw, w9.yaw, 1 - Math.exp(-dt * (w9.soft ? 1.6 : 4))); dist = w9.dist * st.distK; pt = w9.pt; if (w9.soft) cy = 0.9; else side = 0; } }
     if (talkTo) { dlgCamT = Math.min(1, dlgCamT + dt * 2); const ty = Math.atan2(talkTo.x - hx, talkTo.z - hz); yaw = angLerp(yaw, ty + Math.PI + 0.45, dt * 2); cx = lerp(hx, talkTo.x, 0.7); cz = lerp(hz, talkTo.z, 0.7); dist = lerp(dist, 3.4, dlgCamT); pt = lerp(pitch, 0.1, dlgCamT); side = 0.15; cy = -1.0 * dlgCamT; }
     // pull in when a building or cave wall sits between the hero and the camera
     { const bx = Math.sin(yaw) * Math.cos(pt), bz = Math.cos(yaw) * Math.cos(pt); let free = dist;
-      for (let s = 0.8; s < dist; s += 0.45) { const h = solidAtW(cx + bx * s, cz + bz * s); if (h > 0 && 1.2 + s * Math.sin(pt) < h) { free = Math.max(1.6, s - 0.4); break; } }
+      if (!A.job) for (let s = 0.8; s < dist; s += 0.45) { const h = solidAtW(cx + bx * s, cz + bz * s); if (h > 0 && 1.2 + s * Math.sin(pt) < h) { free = Math.max(1.6, s - 0.4); break; } }
       dist = Math.min(dist, free); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
@@ -1908,6 +1909,7 @@ function buildArea(st, api, A) {
     if (HC) { const gh = hgt(camera.position.x, camera.position.z) + 0.7; if (camera.position.y < gh) camera.position.y = gh; }
     if (!cave) { const hy9 = hgt(hx, hz); L.sun.position.set(hx + SUN[0], SUN[1] + hy9, hz + SUN[2]); L.sun.target.position.set(hx, hy9, hz); }
     if (K2v) K2v.tick(dt, hx, hz, heroYaw);
+    { if (!near0) near0 = camera.near; const n9 = A.job && work ? Math.max(near0, Math.min(dist - 1.8, 3.4)) : near0; if (Math.abs(camera.near - n9) > 0.01) { camera.near = n9; camera.updateProjectionMatrix(); } } // at work, nothing between you and the camera is drawn
   });
 
   return {
