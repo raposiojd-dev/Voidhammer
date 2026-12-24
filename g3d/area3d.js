@@ -783,9 +783,10 @@ function buildArea(st, api, A) {
     M.box(mStone, x, 0.15, z - 1, 2.4, 0.3, 2.4, 0.3, shade(P.stone, 0.6));
     M.build(scene, (q) => st.track(q));
     const pole = new THREE.Mesh(kit.g.cyl, kit.mat(0x4a3420)); pole.scale.set(0.1, 5, 0.1); pole.position.set(x + 1.6, 2.5, z - 2.4); scene.add(pole);
-    const fl = new THREE.Mesh(kit.g.box, kit.mat(0xe0b050, { side: THREE.DoubleSide })); fl.scale.set(1.1, 0.7, 0.04); fl.position.set(x + 2.2, 4.5, z - 2.4); scene.add(fl); o.flag = fl;
+    const fl = new THREE.Mesh(kit.g.box, kit.mat(0xe0b050, { side: THREE.DoubleSide })); fl.scale.set(1.1, 0.7, 0.04); fl.position.set(x + 2.2, 4.5, z - 2.4); scene.add(fl); o.flag = fl; o.live = [pole, fl];
     const s = labelSprite(st, e.qname || "A quest", "your quest · go in"); s.position.set(x, 6, z); scene.add(s); o.sign = s;
-    o.pool = pool(kit, scene, x, z, 0xffd070, 6, 0.5);
+    o.pool = pool(kit, scene, x, z, 0xffd070, 6, 0.5); if (o.pool && o.pool.isObject3D) o.live.push(o.pool);
+    if (e.live) for (const q of o.live) q.visible = !!e.live();
   }
   function caveMouth(o) {
     const { x, z } = o, cv = (sp.P && sp.P.caves && sp.P.caves[o.e.cave]) || {}, rr = rng("cave" + Math.round(x) + "," + Math.round(z)), lair = !!cv.lair, S9 = lair ? 1.25 : 1, grp = new THREE.Group(); grp.userData.hillBaked = 1; grp.position.y = 0;
@@ -1208,6 +1209,7 @@ function buildArea(st, api, A) {
     else if (n.gate || n.portal) o.obj = portal(x, z);
     else if (n.cell) o.obj = cage(x, z);
     else if (n.id === "rvboard" && A._rv) o.obj = rvBoard3D(x, z);
+    else if (n.bare) { o.obj = new THREE.Group(); scene.add(o.obj); }
     else if (n.draw) o.obj = signpost(x, z);
     else {
       // townsfolk wear their Realm's palette (premium/canon.js), blended with their own colours so each still reads apart
@@ -1500,7 +1502,7 @@ function buildArea(st, api, A) {
   if (objEl) { st.listen(objEl, "pointerdown", objPoke); st.listen(heartsEl, "pointerdown", objPoke); st.track({ dispose: () => objEl.classList.remove("v3-objon") }); }
   setTimeout(() => { const kk = st.$(".v3-keys"); if (kk) kk.style.cssText += ";transition:opacity 1s;opacity:0"; }, 14000);
   st.$(".v3-keys").innerHTML = "WASD walk · Shift run · mouse look · click strike · Space dodge<br>C crouch · E use · R shoot · Q cast · T lock on · M map · Esc menu";
-  let autoRun = false, useAct = null, hintShown = false;
+  let autoRun = false, useAct = null, hintShown = false, fallK = 0, fallT9 = 0, fallYaw = 0;
   try { hintShown = localStorage.getItem("vh3d-hint-area") === "1"; } catch (e) {}
   st.listen(root, "click", (e) => {
     const b = e.target.closest("[data-v]"); if (!b) return; const v = b.getAttribute("data-v"); e.stopPropagation();
@@ -1779,6 +1781,9 @@ function buildArea(st, api, A) {
     const cr9 = !!(api.sneaking && api.sneaking()); crouchK = lerp(crouchK, cr9 ? 1 : 0, 1 - Math.exp(-dt * 10)); if (cr9 !== !!rbC._on) { rbC._on = cr9; rbC.classList.toggle("on", cr9); }
     const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; const cl9 = p.climb, cy9 = cl9 ? cl9.y : 0; if (cl9) { heroYaw = Math.atan2(cl9.d[0], cl9.d[1]) + (cl9.ph === "back" ? Math.PI : 0); moveAmt = cl9.ph === "up" ? 0.8 : 0.2; } me.position.set(hx, dk * 0.22 + cy9, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
     const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(); atkPrev = p.atk || 0;
+    // going down and getting up again
+    { const f9 = A.fall, ch9 = me.userData.ch; if (f9 && !fallK) { fallK = 1; root.classList.add("v3-fall"); if (ch9) ch9.die(); fallYaw = 0; } if (f9 && f9.up && fallK === 1) { fallK = 2; fallT9 = 1.5; } if (fallK === 2) { fallT9 -= dt; if (fallT9 <= 0) { fallK = 3; if (ch9) ch9.rise(); } } if (!f9 && fallK) { if (fallK < 3 && ch9) ch9.rise(); fallK = 0; root.classList.remove("v3-fall"); }
+      if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
     animFigure(me, t, moveAmt, atkK, false, dt);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
@@ -1853,7 +1858,7 @@ function buildArea(st, api, A) {
     syncItems(t); syncProj(); syncFx();
     // exits: soft pulse; locked ones dim
     if (frameN % 15 === 0) for (const o of exits) { let lk = ""; try { lk = o.e.lock ? o.e.lock() : ""; } catch (e) {} o.locked = !!lk; if (o.veil) o.veil.material.color.set(lk ? 0xff6a5a : 0xfff0c0); if (o.sign) o.sign.material.opacity = lk ? 0.45 : 1; }
-    for (const o of exits) { if (o.veil) o.veil.material.opacity = (o.locked ? 0.06 : 0.1) + 0.06 * Math.sin(t * 3 + o.x); if (o.flag) o.flag.rotation.y = Math.sin(t * 1.7 + o.x) * 0.25; if (o.sign) { const d = Math.hypot(o.x - hx, o.z - hz); o.sign.visible = d < (over ? 70 : 40); } }
+    for (const o of exits) { if (o.veil) o.veil.material.opacity = (o.locked ? 0.06 : 0.1) + 0.06 * Math.sin(t * 3 + o.x); if (o.flag) o.flag.rotation.y = Math.sin(t * 1.7 + o.x) * 0.25; if (o.sign) { const d = Math.hypot(o.x - hx, o.z - hz); o.sign.visible = d < (over ? 70 : 40) && !(o.live && o.e.live && !o.e.live()); if (o.live && o.e.live && frameN % 15 === 0) { const on = !!o.e.live(); for (const q of o.live) q.visible = on; } } }
     // house plates: only the nearest building's plate shows, so plates never stack up or crowd the screen edge
     { let si = -1, sd = 1e9; for (let i = 0; i < signs.length; i++) { const d = Math.hypot(signs[i].position.x - hx, signs[i].position.z - hz); if (d < sd) { sd = d; si = i; } }
       for (let i = 0; i < signs.length; i++) { const s = signs[i]; s.material.opacity = i === si ? clamp(1.6 - sd / 12, 0, 1) : 0; s.visible = s.material.opacity > 0.02; } }
@@ -1882,6 +1887,7 @@ function buildArea(st, api, A) {
     // camera: over the shoulder; in a conversation, frame the speaker; never through a wall
     if (inDlg && !talkTo) { talkTo = nearN && nd < 4 ? nearN : null; dlgCamT = 0; } else if (!inDlg) talkTo = null;
     let cx = hx, cz = hz, dist = 6 * st.distK * (inp.zoom || 1), side = 0.45, pt = pitch, cy = 0;
+    if (A.fall) { const f9 = A.fall; if (!f9.up) { const k9 = Math.min(1, f9.t / 2.6), e9 = k9 * k9 * (3 - 2 * k9); fallYaw = e9 * 0.5; dist = lerp(dist, 7.4, e9); pt = lerp(pitch, 0.85, e9); cy = -1.1 * e9; side = lerp(side, 0, e9); } else { const k9 = Math.min(1, Math.max(0, (f9.t - 4) / 1.7)); dist = lerp(4.2, dist, k9); pt = lerp(0.2, pitch, k9); cy = lerp(-0.9, 0, k9); fallYaw = 0; } }
     if (talkTo) { dlgCamT = Math.min(1, dlgCamT + dt * 2); const ty = Math.atan2(talkTo.x - hx, talkTo.z - hz); yaw = angLerp(yaw, ty + Math.PI + 0.45, dt * 2); cx = lerp(hx, talkTo.x, 0.7); cz = lerp(hz, talkTo.z, 0.7); dist = lerp(dist, 3.4, dlgCamT); pt = lerp(pitch, 0.1, dlgCamT); side = 0.15; cy = -1.0 * dlgCamT; }
     // pull in when a building or cave wall sits between the hero and the camera
     { const bx = Math.sin(yaw) * Math.cos(pt), bz = Math.cos(yaw) * Math.cos(pt); let free = dist;
@@ -1891,10 +1897,10 @@ function buildArea(st, api, A) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
       if (!hillSkip.size) { [L.sky, L.band, L.range, fx, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o === L.sun.target || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
-      cy = hgt(cx, cz);
+      cy = hgt(cx, cz) + (A.fall ? cy : 0);
     }
     if (p.climb) { cy += p.climb.y; if (p.climb.ph === "up") pt = Math.min(pt, 0.2); }
-    followCam(camera, cx, cy, cz, yaw, pt, dist, side, dt);
+    followCam(camera, cx, cy, cz, yaw + (A.fall ? fallYaw : 0), pt, dist, side, dt);
     if (HC) { const gh = hgt(camera.position.x, camera.position.z) + 0.7; if (camera.position.y < gh) camera.position.y = gh; }
     if (!cave) { const hy9 = hgt(hx, hz); L.sun.position.set(hx + SUN[0], SUN[1] + hy9, hz + SUN[2]); L.sun.target.position.set(hx, hy9, hz); }
     if (K2v) K2v.tick(dt, hx, hz, heroYaw);

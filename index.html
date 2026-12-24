@@ -4773,6 +4773,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     DLG["gate_" + o.zone] = { n: o.zname, t: o.gate, c: [{ t: "Go in.", fn: function () { startArea(o.zone); } }, { t: "Not yet." }] };
     DLG["Q_" + o.id + "_1"] = { n: nm, t: o.intro, c: [{ t: o.yes || "I will do it.", set: (function () { var z = {}; z["qo_" + o.id] = 1; return z; })(), toast: "New quest: " + o.name + ".", fn: function () { try { if (!trk(o.id)) qTrack(o.id); } catch (e) {} }, go: "Q_" + o.id + "_a" }, { t: "Not now." }] };
     DLG["Q_" + o.id + "_a"] = { n: nm, t: function () { if (window.__vhK3 === false) return o.accept || "Good. " + o.zname + " is through the gate. Be careful."; return (o.accept ? o.accept.replace(/through the (gate|arch|door)[^.]*\./i, "out in the country, not far from here.") + " " : "Good. ") + o.zname + " is out in the country near " + (HUBNAME[o.hub] || "here") + ". Walk out and look for the standing stones and the gold banner. It is on your minimap."; } };
+    if (o.zone === "well") DLG["Q_" + o.id + "_a"].t = "It's the well in the square, just there. The ladder's inside. Mind the third rung.";
     DLG["Q_" + o.id + "_wait"] = { n: nm, t: o.wait || (o.zname + ". Come back when it is done.") };
     var opts = o.opts || [{ t: "Take the reward.", reward: o.reward }];
     DLG["Q_" + o.id + "_back"] = { n: nm, t: o.turn, c: opts.map(function (op, i) { return { t: op.t, fn: function () { qFinish(o, op, i); }, go: (op.text || o.end) ? "Q_" + o.id + "_end" : undefined }; }) };
@@ -4974,6 +4975,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (TP) { TP.heights(H2, sq.concat(lots.map(function (z) { return [z.x, z.y, z.w, z.h]; }), sp.plaza ? [sp.plaza] : []), (sp.paths || []).concat(PT)); sp.look = TP.look;
       if (TP.sign) { var zs = TP.sign; sp.npcs.push({ id: "lmk", name: zs.n, x: zs.x + (zs.w >> 1) + (zs.w > 9 ? 3 : 2), y: zs.y + zs.h - 1, sign: 1, draw: function () {}, d: function () { return "lmk:" + sid; }, mk: function () { return 0; } }); } }
     sp.w = NW; sp.h = NH; sp.paths = (sp.paths || []).concat(PT); sp.houses = H2; sp.coreN = nCore; sp.coreW = cw; sp.coreH = ch; sp.squares = sq; sp.hkx = hkx; sp._gw = 1; sp.lots = lots;
+    // the well in each square: a drink of cold water, and in Ashford the way down to the Old Well
+    sq.forEach(function (z, k) { if (k % 2) return; var old = sid === "ashford" && !k; sp.npcs.push({ id: "well" + k, name: old ? "The Old Well" : "The well", x: z[0] + (z[2] >> 1), y: z[1] + (z[3] >> 1) + 1, sign: 1, bare: 1, down: old ? "well" : undefined, verb: function () { return old && qSt(QMAP.well) === 2 ? "Climb down" : "Drink"; }, draw: function () {}, d: function () { return "twell:" + (old ? "old" : sid); }, mk: function () { return old && qSt(QMAP.well) === 2 ? 1 : 0; } }); });
     lots.forEach(function (z) { var kk = z.k; sp.npcs.push({ id: "plot" + kk, name: kk > 11 ? "Field" : "Building plot", x: z.x + (z.w >> 1), y: z.y + z.h, sign: 1, plot: kk, draw: function () {}, vis: function () { var q = site(sid); return !!q && canBuild(q); }, d: function () { return "plot:" + sid + ":" + kk; }, mk: function () { return 0; } }); });
     if (lots[0]) sp.npcs.push({ id: "fore", name: "Foreman Tobb", x: lots[0].x - 1, y: lots[0].y + lots[0].h, col: "#a07a3a", hair: "#6a4a2a", vis: function () { var q = site(sid); return !!q && canBuild(q); }, d: function () { return "fore:" + sid; } });
     // people: the smith and the sellers keep their places; everyone else gets room to breathe, out along the streets
@@ -5111,7 +5114,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (!aRun) { aRun = true; requestAnimationFrame(areaFrame); }
   }
   function leaveArea() {
-    if (!AR) return; ovHpSave(); checkClear(true);
+    if (!AR || AR.fall) return; ovHpSave(); checkClear(true);
     if (OVR.on) { if (AR.sp.over) { var _co = cellOrg(curCell()); S.px = _co[0] + Math.max(12, Math.min(WORLD - 12, AR.p.x * OT / ATS)); S.py = _co[1] + Math.max(12, Math.min(WORLD - 12, AR.p.y * OT / ATS)); } else if (OVR.ret) { var _co2 = cellOrg(curCell()); S.px = _co2[0] + OVR.ret.x * OT + 8; S.py = _co2[1] + OVR.ret.y * OT + 8; } OVR.on = false; }
     AR = null; $("area").hidden = true; $("adlg").hidden = true; S.speed = 0; save(); lastHud = "";
   }
@@ -5224,10 +5227,29 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function hurtP1(n) {
     var p = AR.p; if (p.inv > 0) return; n = Math.max(0.25, n * COOP.dm() * (1 - armRed()) * (1 + 0.45 * tier())); if (p.wallT > AR.t) n *= 1 - (p.wallRed || 0.4); n *= 1 - Math.min(0.6, skfx("tough")); if (Math.random() < Math.min(0.5, skfx("dodge"))) { p.inv = 0.5; AR.floats.push({ x: p.x, y: p.y - 16, t: 0.7, s: "dodge", col: "#bfe8ff" }); return; } p.hurtT = AR.t; p.adrT = AR.t + skfx("adren"); p.hp -= n; sfx("hurt"); p.inv = 0.55; p.flash = 0.25; AR.floats.push({ x: p.x + 8, y: p.y - 24, t: 0.9, s: "−" + (Math.round(n * 10) / 10), hurt: 1 });
     if (p.hp <= 0 && (AR.ward || 0) < sk("deathward")) { AR.ward = (AR.ward || 0) + 1; p.hp = p.max * 0.5; p.inv = 2; aToast("The Death-ward holds. You stand."); return; }
-    if (p.hp <= 0) { var lose = Math.floor(S.crowns * 0.1); S.crowns -= lose; aToast("You fall. Someone drags you back" + (lose ? " and takes " + lose + " crowns for the trouble." : ".")); p.hp = p.max; p.x = AR.spawn[0]; p.y = AR.spawn[1]; p.inv = 2; AR.proj = []; AR.en.forEach(function (e) { if (!e.dead && !e.gone) { e.x = e.hx; e.y = e.hy; e.hp = e.hpm; e.aggro = false; e.yield = false; } }); }
+    if (p.hp <= 0) fallStart();
+  }
+  // going down: you drop where you stood, the world closes in, and you come round somewhere safer (John, 25 Dec)
+  var FALL = { dark: 1.7, back: 3.3, up: 5.7 };
+  function fallStart() {
+    var a = AR, p = a.p; if (a.fall) return; p.hp = 0; p.atk = p.atk2 = 0; p.climb = null; p.inv = 99; a.proj = []; aPress = aShootP = aCastP = false; window.aUsePress = false; a.fall = { t: 0 }; $("atoast").hidden = true;
+    var el = document.getElementById("fallv"); if (el) el.remove(); el = document.createElement("div"); el.id = "fallv"; el.setAttribute("role", "status");
+    el.innerHTML = "<style>#fallv{position:fixed;inset:0;z-index:9990;touch-action:none;display:flex;align-items:center;justify-content:center;text-align:center}#fallv i{position:absolute;inset:0;opacity:0;transition:opacity 1.5s ease-in}#fallv .r{background:radial-gradient(ellipse at 50% 55%,transparent 26%,rgba(74,8,4,.62) 74%,rgba(20,2,2,.92))}#fallv .k{background:#050302;transition-duration:1.3s}#fallv.a .r,#fallv.b .k{opacity:1}#fallv.c i{opacity:0;transition:opacity 1.9s ease-out}#fallv p{position:relative;margin:0;padding:0 8vw;max-width:34rem;font:500 1.15rem/1.5 'Cinzel',Georgia,serif;color:#ecd9b4;opacity:0;transition:opacity .8s}#fallv.b p{opacity:1}#fallv.c p{opacity:0;transition-delay:.9s}</style><i class=r></i><i class=k></i><p></p>";
+    el.querySelector("p").textContent = "You go down."; el.addEventListener("pointerdown", function (e) { e.stopPropagation(); e.preventDefault(); if (a.fall && a.fall.t > FALL.dark + 0.9 && a.fall.t < FALL.back) a.fall.t = FALL.back; });
+    document.body.appendChild(el); requestAnimationFrame(function () { el.classList.add("a"); }); try { sfx("hurt"); if (navigator.vibrate) navigator.vibrate([60, 60, 140]); } catch (e) {}
+  }
+  function fallTick(dt) {
+    var a = AR, p = a.p, f = a.fall, el = document.getElementById("fallv"); f.t += dt; a.t += dt; aPress = aShootP = aCastP = false; window.aUsePress = false; a.floats = a.floats.filter(function (q) { q.t -= dt; return q.t > 0; });
+    if (f.t > FALL.dark && !f.k) { f.k = 1; if (el) el.classList.add("b"); }
+    if (f.t >= FALL.back && !f.up) {
+      f.up = 1; var lose = Math.floor(S.crowns * 0.1); S.crowns -= lose; if (lose) try { ecoLog("o", "The trouble of dragging you back", lose); } catch (e) {} p.hp = p.max; p.x = a.spawn[0]; p.y = a.spawn[1];
+      a.en.forEach(function (e) { if (!e.dead && !e.gone) { e.x = e.hx; e.y = e.hy; e.hp = e.hpm; e.aggro = false; e.yield = false; } });
+      if (el) { el.querySelector("p").textContent = "Someone drags you back" + (lose ? ", and takes " + lose + " crowns for the trouble." : "."); setTimeout(function () { el.classList.add("c"); }, 1100); }
+    }
+    if (f.t >= FALL.up) { a.fall = null; p.inv = 2; if (el) setTimeout(function () { el.remove(); }, 900); }
   }
   function aUpdate(dt) {
-    var a = AR, p = a.p;
+    var a = AR, p = a.p; if (a.fall) { fallTick(dt); return; }
     if (aToastT > 0) { aToastT -= dt; if (aToastT <= 0) $("atoast").hidden = true; }
     if (sheet) { aPress = aShootP = aCastP = false; return; }
     if (COOP.gB) { aPress = aShootP = aCastP = false; return; }
@@ -5252,7 +5274,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     // exits
     var tx = Math.floor(p.x / ATS), ty = Math.floor((p.y - 2) / ATS);
     for (var i = 0; i < (a.sp.exits || []).length; i++) {
-      var e = a.sp.exits[i];
+      var e = a.sp.exits[i]; if (e.live && !e.live()) continue;
       if (tx >= e.x && tx < e.x + e.w && ty >= e.y && ty < e.y + e.h) {
         var lk = e.lock ? e.lock() : "";
         if (lk) { if (!a.exitMsg || a.t - a.exitMsg > 2.5) { a.exitMsg = a.t; aToast(lk); } if (e.x === 0) p.x += 10; else if (e.x >= a.W - 1) p.x -= 10; if (e.y === 0) p.y += 10; else if (e.y >= a.H - 1) p.y -= 10; if (a.sp.over) p.y += 22; }
@@ -5425,11 +5447,11 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       if (o.npc) { var n = a.npcs.filter(function (q) { return q.id === o.area + ":" + o.npc && (!q.vis || q.vis()); })[0]; if (n) return { x: n.px, y: n.py - 8, lab: n.name }; }
       var hub = SITEAREA[o.site], way = [o.area]; try { var h9 = hub && hub !== o.area ? areaHop(hub, o.area) : null; if (h9 && h9 !== o.area) way.push(h9); } catch (e) {}
       for (var i = 0; i < way.length; i++) {
-        var gt = a.npcs.filter(function (q) { return q.gate === way[i] && (!q.vis || q.vis()); })[0]; if (gt) return { x: gt.px, y: gt.py - 8, lab: getSpec(way[i]).name };
-        var L = (sp.exits || []).filter(function (e) { return e.to === way[i] && !(e.lock && e.lock()); }), st = L.filter(function (e) { return e.story; }), ex = near(st.length ? st : L, function (e) { return e.x * ATS; }, function (e) { return e.y * ATS; });
+        var gt = a.npcs.filter(function (q) { return (q.gate === way[i] || q.down === way[i]) && (!q.vis || q.vis()); })[0]; if (gt) return { x: gt.px, y: gt.py - 8, lab: getSpec(way[i]).name };
+        var L = (sp.exits || []).filter(function (e) { return e.to === way[i] && !(e.lock && e.lock()) && !(e.live && !e.live()); }), st = L.filter(function (e) { return e.story; }), ex = near(st.length ? st : L, function (e) { return e.x * ATS; }, function (e) { return e.y * ATS; });
         if (ex) return { x: (ex.x + ex.w / 2) * ATS, y: (ex.y + ex.h / 2) * ATS, lab: getSpec(way[i]).name };
       }
-      var qz = (sp.qsites || []).filter(function (q) { return q.q && q.q.zone === o.area; })[0]; if (qz) return { x: (qz.x + 1) * ATS, y: qz.y * ATS, lab: qz.q.zname };
+      var qz = (sp.qsites || []).filter(function (q) { return q.q && q.q.zone === o.area && q.live(); })[0]; if (qz) return { x: (qz.x + 1) * ATS, y: qz.y * ATS, lab: qz.q.zname };
     }
     return { x: oq.cx * ATS + 8, y: oq.cy * ATS, lab: oq.s.name };
   }
@@ -5445,7 +5467,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (a.sp.over && o.area) { var on = o.npc ? a.npcs.filter(function (n) { return n.id === o.area + ":" + o.npc; })[0] : null; if (on) return { x: on.px, y: on.py - 8, lab: on.name };
       var hs2 = HUBSITE[o.area] || o.site, tq2 = hs2 && a.sp.byId[hs2]; if (tq2 && tq2.stamp) return { x: tq2.cx * ATS + 8, y: tq2.cy * ATS, lab: tq2.s.name }; }
     var hop = areaHop(a.id, o.area), ex = null;
-    var gt = hop && a.npcs.filter(function (n) { return n.gate === hop && (!n.vis || n.vis()); })[0]; if (gt) return { x: gt.px, y: gt.py - 8, lab: getSpec(hop).name };
+    var gt = hop && a.npcs.filter(function (n) { return (n.gate === hop || n.down === hop) && (!n.vis || n.vis()); })[0]; if (gt) return { x: gt.px, y: gt.py - 8, lab: getSpec(hop).name };
     var exd = 1e9; (a.sp.exits || []).forEach(function (e) { if (hop ? e.to === hop : e.to === "world") { var dd2 = Math.hypot((e.x + e.w / 2) * ATS - a.p.x, (e.y + e.h / 2) * ATS - a.p.y); if (dd2 < exd) { exd = dd2; ex = e; } } });
     return ex ? { x: (ex.x + ex.w / 2) * ATS, y: (ex.y + ex.h / 2) * ATS, lab: ex.to === "world" ? "Way out" : getSpec(ex.to).name, exit: 1 } : null;
   }
@@ -6027,14 +6049,16 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     });
     P.caves.forEach(function (cv, k) { sp.exits.push({ x: cv.x, y: cv.y, w: 2, h: 1, rx: cv.x, ry: cv.y + 2, cave: k, to: "cave" + k }); });
     // quest places: no more gates in town squares; each quest's place stands out in the country near the town that sent you
-    sp.qsites = [];
+    sp.qsites = []; var qAt = [];
     if (OVK > 1) QS.forEach(function (q) {
-      if (!q.zone || !AREAS[q.zone] || q.leg) return; var st = qSt(q); if (st !== 2) return;
+      if (!q.zone || !AREAS[q.zone] || q.leg) return; var st = qSt(q); if (q.zone === "well") return; // Bodkin's well is the one in Ashford's square
       var hq = byId[HUBSITE[q.gateAt || q.hub] || q.gateAt || q.hub] || byId[HUBSITE[q.hub] || q.hub]; if (!hq) return;
       var a0 = (nhash("qs" + q.id) % 628) / 100, r0 = 55 + nhash("qr" + q.id) % 40;
       var qx = Math.max(10, Math.min(N - 12, Math.round(hq.cx + Math.cos(a0) * r0))), qy = Math.max(10, Math.min(N - 12, Math.round(hq.cy + Math.sin(a0) * r0)));
-      var o = { q: q, x: qx, y: qy }; sp.qsites.push(o);
-      sp.exits.push({ x: qx, y: qy, w: 2, h: 1, rx: qx, ry: qy + 2, qsite: q.id, qname: q.zname, to: q.zone });
+      for (var k9 = 0; k9 < 40 && sp.stamps.some(function (z) { return qx > z.ox - 8 && qy > z.oy - 8 && qx < z.ox + z.ts.w + 8 && qy < z.oy + z.ts.h + 8; }); k9++) { r0 += 5; qx = Math.max(10, Math.min(N - 12, Math.round(hq.cx + Math.cos(a0) * r0))); qy = Math.max(10, Math.min(N - 12, Math.round(hq.cy + Math.sin(a0) * r0))); }
+      for (k9 = 0; k9 < 24 && qAt.some(function (z) { return Math.hypot(z[0] - qx, z[1] - qy) < 16; }); k9++) { a0 += 0.5; r0 += 3; qx = Math.max(10, Math.min(N - 12, Math.round(hq.cx + Math.cos(a0) * r0))); qy = Math.max(10, Math.min(N - 12, Math.round(hq.cy + Math.sin(a0) * r0))); } // each keeps its own ground, and the same ground every time
+      qAt.push([qx, qy]); if (st > 2) return; var live = function () { return qSt(q) === 2; }, o = { q: q, x: qx, y: qy, live: live }; sp.qsites.push(o); // it opens the moment you take the quest, wherever you are
+      sp.exits.push({ x: qx, y: qy, w: 2, h: 1, rx: qx, ry: qy + 2, qsite: q.id, qname: q.zname, to: q.zone, live: live });
     });
     sp.signs = [];
     P.chests.forEach(function (ch) { sp.chests.push([ch.x, ch.y, Math.min(4, ch.lv + (hsh2(ch.x, ch.y) < 0.3 ? 1 : 0))]); });
@@ -6380,7 +6404,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (over) {
       a.sp.P.caves.forEach(function (cv) { var p = P(cv.x, cv.y); if (on(p, 14)) pic(cv.lair ? "lair" : "cave", p, cv.lair ? 38 : 30); });
       a.sp.P.camps.forEach(function (cm) { if (cm.done) return; var p = P(cm.x, cm.y); if (!on(p, 10)) return; var z = cm.big ? 13 : 9; if (cm.big) { g.fillStyle = "rgba(190,40,20,.28)"; g.beginPath(); g.arc(p[0], p[1], 20, 0, 6.283); g.fill(); g.strokeStyle = "rgba(255,110,70,.8)"; g.lineWidth = 1.6; g.stroke(); } g.lineJoin = "round"; g.fillStyle = "#c8402c"; g.strokeStyle = "#180a06"; g.lineWidth = 3; g.beginPath(); g.moveTo(p[0], p[1] - z); g.lineTo(p[0] + z, p[1] + z * 0.75); g.lineTo(p[0] - z, p[1] + z * 0.75); g.closePath(); g.stroke(); g.fill(); g.fillStyle = "#f0907a"; g.beginPath(); g.moveTo(p[0], p[1] - z); g.lineTo(p[0] - z * 0.25, p[1] + z * 0.75); g.lineTo(p[0] - z, p[1] + z * 0.75); g.fill(); g.fillStyle = "#180a06"; g.beginPath(); g.moveTo(p[0], p[1] - z * 0.1); g.lineTo(p[0] + z * 0.32, p[1] + z * 0.75); g.lineTo(p[0] - z * 0.32, p[1] + z * 0.75); g.fill(); });
-      (a.sp.qsites || []).forEach(function (z) { var p = P(z.x, z.y); if (on(p, 6)) dot(p, 6, "#ffd060"); });
+      (a.sp.qsites || []).forEach(function (z) { if (!z.live()) return; var p = P(z.x, z.y); if (on(p, 6)) dot(p, 6, "#ffd060"); });
       a.sp.SP.slice().sort(function (u, v) { return u.cy - v.cy; }).forEach(function (q) {
         var p = P(q.cx, q.cy); if (!on(p, 34)) return; var ty = q.s.type, w = ty === "town" ? 64 : ty === "castle" ? 56 : 48, rad = q.stamp ? Math.max(q.stamp.ts.w, q.stamp.ts.h) / 2 * k : 20, dd = Math.hypot(p[0] - m, p[1] - m), al = dd < rad + 60 ? 0 : 1, col = FAC[q.s.owner] ? FAC[q.s.owner].col : "#d8c8a0";
         if (q.vh) { var vg = g.createRadialGradient(p[0], p[1], 4, p[0], p[1], 40); vg.addColorStop(0, "rgba(140,80,230,.75)"); vg.addColorStop(1, "rgba(90,40,170,0)"); g.fillStyle = vg; g.beginPath(); g.arc(p[0], p[1], 40, 0, 6.283); g.fill(); }
@@ -6885,7 +6909,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       try {
         if (id.indexOf("wq:") === 0 || id.indexOf("rt:") === 0) { var w = id[0] === "w" ? wildObj(id.slice(3)) : rtObj(id.slice(3)); if (w && typeof w.x === "number") out.push({ id: id, x: w.x * ATS + 8, y: w.y * ATS + 8, lab: w.lab || "Your quest" }); return; }
         var q = QMAP[id]; if (!q) return; var st = qSt(q);
-        if (st === 2) { var z = (sp.qsites || []).filter(function (o) { return o.q === q; })[0]; if (z) out.push({ id: id, x: (z.x + 1) * ATS, y: z.y * ATS, lab: q.zname }); return; }
+        if (st === 2) { var z = (sp.qsites || []).filter(function (o) { return o.q === q; })[0]; if (z) out.push({ id: id, x: (z.x + 1) * ATS, y: z.y * ATS, lab: q.zname }); else { var dn = AR.npcs.filter(function (n) { return n.down === q.zone; })[0]; if (dn) out.push({ id: id, x: dn.px, y: dn.py - 8, lab: q.zname }); } return; }
         if (st === 1 || st === 3) { var hq = sp.byId[HUBSITE[q.hub] || q.hub]; if (hq) out.push({ id: id, x: hq.cx * ATS + 8, y: hq.cy * ATS, lab: (st === 3 ? "Report: " : "") + (HUBNAME[q.hub] || q.hub) }); }
       } catch (e) {}
     });
@@ -7023,6 +7047,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function kitChoice(go) { return hasTool("builder") ? [] : [{ t: "Buy a builder's kit (" + TRADES.builder.tool[1] + " crowns). You need one to take jobs.", req: function () { return S.crowns >= TRADES.builder.tool[1]; }, fn: function () { buyTool("builder"); }, go: go }]; }
   setTimeout(function () { var gdT = getDlg;
     getDlg = function (id) {
+      if (id && id.indexOf("twell:") === 0) {
+        var drink = { t: "Drink.", fn: function () { AR.p.hp = AR.p.max; aToast("Cold enough to hurt your teeth. You're whole again."); } };
+        if (id === "twell:old" && qSt(QMAP.well) === 2) return { n: "The Old Well", t: DLG.gate_well.t, c: [{ t: "Climb down.", fn: function () { if (AR.sp.over) { var wx = Math.floor(AR.p.x / ATS), wy = Math.floor(AR.p.y / ATS); ovLeaving({ rx: wx, ry: wy }); } startArea("well"); } }, drink, { t: "Not yet." }] };
+        return { n: id === "twell:old" ? "The Old Well" : "The well", t: "A bucket, a rope and a long way down. The water comes up cold.", c: [drink, { t: "Leave it." }] };
+      }
       if (id && id.indexOf("tools:") === 0) { var sid = id.slice(6); return { n: "Tools of the trade", t: function () { return "“Good steel, fair price. Buy it once and it's yours for life.”<br><span style=\"opacity:.75\">You have " + Math.floor(S.crowns) + " crowns.</span>"; }, c: function () { return Object.keys(TRADES).map(function (t) { var d = TRADES[t], own = hasTool(t); return { t: "<b>" + d.n + "</b> · " + d.tool[0] + (own ? " · yours already" : " · " + d.tool[1] + " crowns"), req: function () { return !own && S.crowns >= d.tool[1]; }, fn: function () { buyTool(t); }, go: id }; }).concat([{ t: "Any work going here?", fn: function () { openWork(sid); } }, { t: "That's all." }]); } }; }
       var d = gdT.apply(this, arguments), nt = AR && AR.tkN; if (d && id && !/^tools:/.test(id) && nt && (id === AR.tkI || /^smith:/.test(id)) && ovTrade(nt) === "smith") { var c0 = d.c, sd = nt.town || (AR.id && siteOfArea(AR.id)) || "ashford"; return Object.assign({}, d, { c: function () { var L = (typeof c0 === "function" ? c0() : c0 || [{ t: "Goodbye." }]).slice(); L.splice(Math.max(0, L.length - 1), 0, { t: "Tools for a trade: sickles, axes, picks, builder's kits", go: "tools:" + sd }); return L; } }); }
       return d; }; }, 0);
@@ -7659,7 +7688,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   var FQACC = { t: "I'll build the farm.", go: "fq_acc", set: { fq1: 1 }, fn: fqSeed, toast: "New quest: The Grain Debt." };
   DLG.fq_1 = { n: "Elder Mara", t: "The carts came through, but look at the storehouse. Ashford is eating its seed corn. We have fields and not enough hands holding them. A farm in your name would change that: tenants work it, and you decide where the grain goes. The village chest will cover the cost. The chest can't pay you wages on top, so the deed is yours instead. Will you raise a farm behind Ashford?", c: [FQACC, { t: "Why me?", go: "fq_why" }, { t: "Not now." }] };
   DLG.fq_why = { n: "Elder Mara", t: "Because you are the one who opened the road, and people follow that. A farm that belongs to a stranger who walks on is just a field. One that belongs to you is a promise.", c: [FQACC, { t: "Not now." }] };
-  DLG.fq_acc = { n: "Elder Mara", t: "Good. Take the village chest's crowns. The fields are at the edge of the village, staked out and waiting. Tap Build in the corner and I'll have someone point you to one. Choose Your Farm. Ask me if you want the details." };
+  DLG.fq_acc = { n: "Elder Mara", t: "Good. Take the village chest's crowns. The fields are at the edge of the village, staked out and waiting. I've had one marked for you. Walk out to it, tap Build and choose Your Farm. Ask me if you want the details." };
   DLG.fq_wait = { n: "Elder Mara", t: function () {
     var s = fqStage();
     return s === 1 ? "The fields, child. Pick a staked one and raise the farm: 100 crowns, 5 days, four idle hands." : s === 2 ? "The crew is at work. Work beside them to save two days, or just wait. Days pass out here too, only slower." : s === 3 ? "The farm stands. Now it must be aimed. Go and stand in it, or find Your farm on Ashford's page on the big map, and set its output to feed Ashford." : "I can see the grain in the stores already. The farm is feeding Ashford. Thank you.";
@@ -7693,6 +7722,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       if (s === 4) return { text: "Tell Elder Mara the village is fed.", site: "ashford", area: "ashford", npc: "mara" };
       var inY = AR && AR.sp.yard, pk = "";
       if (v && s >= 2) { var pl = plotsOf(v); Object.keys(pl).forEach(function (k) { if (pl[k] === "farm") pk = "plot" + k; }); }
+      // out in the village itself: the marker stands on the field you want, then on your farm
+      if (AR && !inY && window.__vhK3 !== false && v) {
+        if (s === 1) { var pp = plotsOf(v), bd9 = 1e9, bk = ""; AR.npcs.forEach(function (n) { if (!(n.plot >= 12) || pp[n.plot] || (n.town && n.town !== "ashford")) return; var d9 = Math.hypot(n.px - AR.p.x, n.py - AR.p.y); if (d9 < bd9) { bd9 = d9; bk = "plot" + n.plot; } }); if (bk) return { text: "Go to the marked field, tap Build and choose Your Farm.", site: "ashford", area: "ashford", npc: bk }; }
+        else if (pk) return { text: s === 2 ? "Your farm is going up. Work beside the crew at the marked field, or wait." : "Go to your farm and set it to feed Ashford.", site: "ashford", area: "ashford", npc: pk };
+      }
       if (s === 1) return inY ? { text: "Raise a farm: talk to an empty plot's sign.", site: "ashford", area: AR.id, npc: "fore" } : { text: "Build a farm for Ashford: Build button, or the yard sign by the square.", site: "ashford", area: "ashford", npc: "yardgate" };
       if (s === 2) return { text: "Let the crew finish the farm: work beside them or wait.", site: "ashford", area: inY ? AR.id : "ashford", npc: inY ? pk : "yardgate" };
       return { text: "Set the farm's output to feed Ashford (talk to the farm in the yard, or Your farm on the map).", site: "ashford", area: inY ? AR.id : "ashford", npc: inY ? pk : "yardgate" };
@@ -14946,7 +14980,8 @@ function useLabel(tk) {
   if (tk.en) return "Parley";
   var n = tk.npc; if (n.chest) return "Open"; if (n.gate) return "Enter"; if (n.cell) return "Open";
   // things, not people: a fitting verb, never "Talk"
-  if (n.verb) return n.verb;
+  if (n.verb) return typeof n.verb === "function" ? n.verb() : n.verb;
+  if (n.plot !== undefined) { try { var pv = site(n.town || siteOfArea(AR.id)), pb = pv && plotsOf(pv)[n.plot]; return !pb ? "Build" : bState(pv, pb).s === "done" ? "Look" : "Lend a hand"; } catch (e) { return "Build"; } }
   if (!useIsPerson(n)) { var id = String(n.id || ""); if (/^plot/.test(id)) return "Build"; if (/chest|stash/.test(id)) return "Open"; if (/gate/.test(id)) return "Enter"; return "Look"; }
   return "Talk";
 }
@@ -19191,7 +19226,7 @@ setInterval(function () {
       }, 300);
     }
     // test and debug hooks (read-only views plus the two entry points)
-    window.__vh = { S: function () { return S; }, war: { days: function (n) { for (var i = 0; i < n; i++) { for (var j = 0; j < 4; j++) moveEnemies(0.25); passDays(1); } }, lv: heatLv, take: function (id, f) { captureSite(site(id), f || "player"); }, dip: dip, str: pStrength, def: function (id) { var q = site(id); return q.gar * q.wall * ovDefAdv(q); }, holds: holdings, realms: realmList, fin: ovFinReady, foes: function () { return S.enemies; } }, useLabel: function (tk) { return useLabel(tk); }, B: function () { return B; }, sheet: function () { return sheet; }, site: site, T: T, startWalk: startWalk, startFight: startFight, scene: function () { return cur || (A3 ? { kind: "area", ctl: A3 } : null); },
+    window.__vh = { S: function () { return S; }, tgt: function () { return targetPos(); }, down: function () { AR.p.inv = 0; hurtP(999); }, war: { days: function (n) { for (var i = 0; i < n; i++) { for (var j = 0; j < 4; j++) moveEnemies(0.25); passDays(1); } }, lv: heatLv, take: function (id, f) { captureSite(site(id), f || "player"); }, dip: dip, str: pStrength, def: function (id) { var q = site(id); return q.gar * q.wall * ovDefAdv(q); }, holds: holdings, realms: realmList, fin: ovFinReady, foes: function () { return S.enemies; } }, useLabel: function (tk) { return useLabel(tk); }, B: function () { return B; }, sheet: function () { return sheet; }, site: site, T: T, startWalk: startWalk, startFight: startFight, scene: function () { return cur || (A3 ? { kind: "area", ctl: A3 } : null); },
       ovw: function () { return { cellOrg: cellOrg, inIsland: inIsland, elevAtW: elevAtW, landOk: landOk, cellAt: cellAt }; },
       buildArea: function (id) { return buildArea0(id); }, goalT: function () { return { o: objective(), t: targetPos() }; }, lootT: { gen: function (r, l) { return genItem(r, null, l, 1); }, txt: function (i) { return itemTxt(i); }, kill: function (t) { var d = ET[t], e = { type: t, d: d, x: AR.p.x + 60, y: AR.p.y, hx: 0, hy: 0, hp: 1, hpm: 1, cd: 1, kx: 0, ky: 0, flash: 0 }; AR.en.push(e); killEn(e); }, dlg: function (id) { return getDlg(id); }, icon: function (i) { return iconKind(i); }, cap: function () { return [packCap(), breadCap(), packN()]; } }, AR: function () { return AR; }, spec: function (id) { return getSpec(id); }, caveTo: caveTo, caves: function () { try { return ovPoi().caves.map(function (c, k) { return { id: "cave" + k, name: c.name }; }); } catch (e) { return []; } }, writs: function (sid) { return vqOpen(sid); }, area3d: function () { return A3; }, a3on: function () { return a3on; }, startArea: function (id) { startArea(id); return !!AR; }, dlg: function () { return AR && AR.dlg; }, cp: function () { return cp(); },
       battleWith: function (n, kind) { var e = kind ? null : (S.enemies.filter(function (x) { return x.kind === "bandit"; })[0] || S.enemies[0]); if (kind) { e = { id: 990000 + Math.floor(Math.random() * 9999), kind: kind, n: n || 10, q: 1, x: S.px + 40, y: S.py, cool: 0 }; S.enemies.push(e); } if (!e) return false; if (n) e.n = n; startBattle(e); return true; },

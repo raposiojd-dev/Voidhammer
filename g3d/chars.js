@@ -159,7 +159,7 @@ class CharAnim {
   // move: 0 still, ~1 walk, >1.2 run; atk: 1 at the start of a swing falling to 0; block: bool
   update(dt, move, atk, block, skip) {
     if (this.cloak) tickCloak(this.cloak, dt, this.dead ? 0 : move);
-    if (this.dead) { if (this.lock > 0) { this.lock -= dt; this.m.update(dt); } return; }
+    if (this.dead) { if (this.lock > 0) { this.lock -= dt; this.m.update(dt); if (this.lock <= 0 && this.rising) { this.rising = false; this.dead = false; this.set("idle", 0.35); } } return; }
     if (atk > 0 && (this.prevAtk <= 0 || atk > this.prevAtk + 0.05)) { const c = this.clips[this.armed ? "Sword_Slash" : "Punch_Right"]; this.set("atk", 0.06, { once: true, restart: true, ts: c ? c.duration / 0.6 : 1.6 }); this.lock = 0.55; }
     this.prevAtk = atk;
     if (this.lock > 0) this.lock -= dt;
@@ -176,7 +176,9 @@ class CharAnim {
       this.foreL.quaternion.multiply(Q.setFromEuler(E.set(BLOCK[3] * this.blocking, BLOCK[4] * this.blocking, BLOCK[5] * this.blocking)));
     }
   }
-  die() { if (this.dead) return; this.set("die", 0.1, { once: true, ts: 1 }); this.dead = true; this.lock = 2.5; }
+  die() { if (this.dead) return; this.set("die", 0.1, { once: true, ts: 1 }); this.dead = true; this.rising = false; this.lock = 2.5; }
+  // getting up again: the fall, run backwards
+  rise(hold) { if (!this.dead) return; const a = this.act("Death"); if (!a) { this.dead = false; return; } const d = a.getClip().duration; a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = -d / 1.9; a.time = d; a.setEffectiveWeight(1); a.play(); this.cur = a; this.state = "die"; this.rising = true; this.lock = 1.9; }
   cheer() { this.set("cheer", 0.2); }
 }
 export const BLOCK = [-0.6, 0, -1.25, 0, 0, -1.3];
