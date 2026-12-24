@@ -6,6 +6,7 @@
 // One sim pixel is PX metres; one 16 px tile is T metres. Sim x runs east (+x), sim y runs south (+z).
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
+import { makeWork } from "./work.js";
 import { K3 } from "./scene3d.js";
 import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
 import { BARKS } from "./barks.js";
@@ -1643,9 +1644,9 @@ function buildArea(st, api, A) {
     return figure(kit, o);
   }
   // a long-wagon: two linked carts, a carter on the bench and a pair of heavy horses that really walk (wagon.js)
-  function wagon(col) {
-    const grp = longWagon(hex(col, 0xc8873a), 2), U = grp.userData; U.mix = [];
-    const dr = figure(kit, { cloth: 0x6a5238, cloth2: 0x3a2a1a, cloak: hex(col, 0x8a6a3a), skin: 0xc8a080, helm: "hood", hoodc: 0x4a3a2a, weapon: null }); dr.position.set(U.seat[0] - 0.25, U.seat[1] - 0.52, U.seat[2]); for (const n of ["UpperLegL", "UpperLegR"]) { const q = dr.getObjectByName(n); if (q) q.userData.sit = 1; } grp.add(dr); U.driver = dr;
+  function wagon(col, carts, empty) {
+    const grp = longWagon(hex(col, 0xc8873a), carts || 2), U = grp.userData; U.mix = [];
+    if (!empty) { const dr = figure(kit, { cloth: 0x6a5238, cloth2: 0x3a2a1a, cloak: hex(col, 0x8a6a3a), skin: 0xc8a080, helm: "hood", hoodc: 0x4a3a2a, weapon: null }); dr.position.set(U.seat[0] - 0.25, U.seat[1] - 0.52, U.seat[2]); for (const n of ["UpperLegL", "UpperLegR"]) { const q = dr.getObjectByName(n); if (q) q.userData.sit = 1; } grp.add(dr); U.driver = dr; }
     loadPack("horse").then((p) => { if (!p || !p.gltf || ctlGone()) return; U.team.forEach((t, i) => { const o = skClone(p.gltf.scene); o.traverse((m) => { if (m.isMesh) { m.material = wildMat; m.castShadow = true; m.frustumCulled = false; } }); o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o), k = 1.95 / ((bb.max.y - bb.min.y) || 1), w = new THREE.Group(); o.scale.multiplyScalar(k); o.position.y = -bb.min.y * k; w.add(o); w.position.set(t[0], 0, t[1]); grp.add(w);
       const mx = new THREE.AnimationMixer(o), A = (n) => { const c = p.gltf.animations.find((q) => q.name === n); return c ? mx.clipAction(c) : null; }, walk = A("Walk"), idle = A("Idle"); if (walk) { walk.play(); walk.time = i * 0.37; walk.setEffectiveWeight(0); } if (idle) { idle.play(); idle.time = i * 1.1; } U.mix.push({ mx, walk, idle }); }); }).catch(() => {});
     return grp;
@@ -1739,7 +1740,9 @@ function buildArea(st, api, A) {
   st.track({ dispose: () => { for (const o of parties.values()) scene.remove(o.grp); parties.clear(); } });
 
   // the Realm Arts' effects (g3d/skills2.js): the sim casts, these pooled meshes draw it
-  let K2v = null;
+  let K2v = null, work = null;
+  try { if (window.VHTOWNS && VHTOWNS.JOBS) { work = makeWork({ T, PX, st, kit, art, scene, me, A, api, root, hgt: HC ? hgt : null, wagon, stalks: () => kit.g.sheaf || (kit.g.sheaf = st.track(stalks())), stalkMat: (col) => kit.mat(col || 0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }), soft: st.track(radialTex("rgba(255,255,255,.9)", "rgba(255,255,255,0)")),
+    prop: (k, h) => { if (!mm || !kit.g["m:" + k]) return null; const g = new THREE.Group(), B9 = new Batch(kit); modelProp(B9, k, mm.sway, 0, 0, 0, h, 0.6, 0xc8d8a0); B9.build(g); return g; } }); st.track({ dispose: () => work.dispose() }); } } catch (e) { console.warn("work", e); }
   try { if (api.sk2Fx) { K2v = api.sk2Fx({ THREE, scene, camera, root: st.root, glowTex: kit.glowTex, gfx: () => st.gfx, PX }); st.track({ dispose: () => K2v && K2v.dispose() }); } } catch (e) { K2v = null; }
   const hillSkip = new Set(), hillOn = new Map();
   st.start((dt, t) => {
@@ -1769,22 +1772,22 @@ function buildArea(st, api, A) {
     // the stick pushed to its rim sprints (as in battle); Shift on a keyboard; auto-run jogs at full pace
     const rim = inp.stick.on && Math.hypot(inp.stick.x, inp.stick.y) > 0.92;
     const sprint = (k.shift || rim) ? 1.35 : 1;
-    if (paused) api.move(0, 0, 1); else if (dodgeT > 0) { dodgeT -= dt; api.move(dodgeV.x, dodgeV.z, 3.1); } else api.move(mv.amt > 0.05 ? mv.x * mv.amt : 0, mv.amt > 0.05 ? mv.z * mv.amt : 0, sprint);
+    if (paused) api.move(0, 0, 1); else if (A.job) api.move(mv.amt > 0.3 ? mv.x : 0, mv.amt > 0.3 ? mv.z : 0, 1); else if (A.drive && work) heroYaw = work.drive(mv, dt); else if (dodgeT > 0) { dodgeT -= dt; api.move(dodgeV.x, dodgeV.z, 3.1); } else api.move(mv.amt > 0.05 ? mv.x * mv.amt : 0, mv.amt > 0.05 ? mv.z * mv.amt : 0, sprint);
     if (inp.click) { inp.click = 0; if ((!st.coarse || inp.dev !== "touch") && !paused) api.strike(); }
 
     // the hero follows the sim
     const hx = p.x * PX, hz = p.y * PX, dx = (p.x - px0) * PX, dz = (p.y - py0) * PX, spd = Math.hypot(dx, dz) / Math.max(dt, 1e-3);
     if (Math.hypot(dx, dz) > 4) { me.position.set(hx, 0, hz); } // fell and was dragged back, or a new spawn
     px0 = p.x; py0 = p.y;
-    if (spd > 0.25 && Math.hypot(dx, dz) < 4) heroYaw = angLerp(heroYaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 14));
-    moveAmt = lerp(moveAmt, spd / 3.2, 0.3);
+    if (spd > 0.25 && !A.job && !A.drive && Math.hypot(dx, dz) < 4) heroYaw = angLerp(heroYaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 14));
+    moveAmt = lerp(moveAmt, A.job || A.drive ? 0 : spd / 3.2, 0.3);
     const cr9 = !!(api.sneaking && api.sneaking()); crouchK = lerp(crouchK, cr9 ? 1 : 0, 1 - Math.exp(-dt * 10)); if (cr9 !== !!rbC._on) { rbC._on = cr9; rbC.classList.toggle("on", cr9); }
     const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; const cl9 = p.climb, cy9 = cl9 ? cl9.y : 0; if (cl9) { heroYaw = Math.atan2(cl9.d[0], cl9.d[1]) + (cl9.ph === "back" ? Math.PI : 0); moveAmt = cl9.ph === "up" ? 0.8 : 0.2; } me.position.set(hx, dk * 0.22 + cy9, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
     const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(); atkPrev = p.atk || 0;
     // going down and getting up again
     { const f9 = A.fall, ch9 = me.userData.ch; if (f9 && !fallK) { fallK = 1; root.classList.add("v3-fall"); if (ch9) ch9.die(); fallYaw = 0; } if (f9 && f9.up && fallK === 1) { fallK = 2; fallT9 = 1.5; } if (fallK === 2) { fallT9 -= dt; if (fallT9 <= 0) { fallK = 3; if (ch9) ch9.rise(); } } if (!f9 && fallK) { if (fallK < 3 && ch9) ch9.rise(); fallK = 0; root.classList.remove("v3-fall"); }
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
-    animFigure(me, t, moveAmt, atkK, false, dt);
+    animFigure(me, t, moveAmt, atkK, false, dt); if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
     if (lantern) lantern.position.set(hx, 2.6, hz);
@@ -1888,6 +1891,7 @@ function buildArea(st, api, A) {
     if (inDlg && !talkTo) { talkTo = nearN && nd < 4 ? nearN : null; dlgCamT = 0; } else if (!inDlg) talkTo = null;
     let cx = hx, cz = hz, dist = 6 * st.distK * (inp.zoom || 1), side = 0.45, pt = pitch, cy = 0;
     if (A.fall) { const f9 = A.fall; if (!f9.up) { const k9 = Math.min(1, f9.t / 2.6), e9 = k9 * k9 * (3 - 2 * k9); fallYaw = e9 * 0.5; dist = lerp(dist, 7.4, e9); pt = lerp(pitch, 0.85, e9); cy = -1.1 * e9; side = lerp(side, 0, e9); } else { const k9 = Math.min(1, Math.max(0, (f9.t - 4) / 1.7)); dist = lerp(4.2, dist, k9); pt = lerp(0.2, pitch, k9); cy = lerp(-0.9, 0, k9); fallYaw = 0; } }
+    { const w9 = work && work.cam(); if (w9) { if (!w9.soft || Math.abs(inp.turn || 0) < 0.5) yaw = angLerp(yaw, w9.yaw, 1 - Math.exp(-dt * (w9.soft ? 1.6 : 4))); dist = w9.dist * st.distK; pt = w9.pt; if (w9.soft) cy = 0.9; else side = 0; } }
     if (talkTo) { dlgCamT = Math.min(1, dlgCamT + dt * 2); const ty = Math.atan2(talkTo.x - hx, talkTo.z - hz); yaw = angLerp(yaw, ty + Math.PI + 0.45, dt * 2); cx = lerp(hx, talkTo.x, 0.7); cz = lerp(hz, talkTo.z, 0.7); dist = lerp(dist, 3.4, dlgCamT); pt = lerp(pitch, 0.1, dlgCamT); side = 0.15; cy = -1.0 * dlgCamT; }
     // pull in when a building or cave wall sits between the hero and the camera
     { const bx = Math.sin(yaw) * Math.cos(pt), bz = Math.cos(yaw) * Math.cos(pt); let free = dist;
@@ -1897,7 +1901,7 @@ function buildArea(st, api, A) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
       if (!hillSkip.size) { [L.sky, L.band, L.range, fx, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o === L.sun.target || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
-      cy = hgt(cx, cz) + (A.fall ? cy : 0);
+      cy = hgt(cx, cz) + (A.fall || A.drive ? cy : 0);
     }
     if (p.climb) { cy += p.climb.y; if (p.climb.ph === "up") pt = Math.min(pt, 0.2); }
     followCam(camera, cx, cy, cz, yaw + (A.fall ? fallYaw : 0), pt, dist, side, dt);

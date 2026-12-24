@@ -112,23 +112,24 @@
     ironwatch_vf1: { r: ["fall", 6, 1], z: [["longglass", "The Long Glass", 26, 7, 0.6, 0.55, [[1, 1, 24, 4]]]] },
     steelgate_vf1: { r: ["fall", 5, 1], z: [["warmsheds", "The Warm Sheds", 20, 9, 0.6, 0.56, [[1, 1, 18, 2], [1, 5, 18, 2]]]] }
   };
-  // the places you work, one of each trade the settlement has. Tiles, from the yard's north-west corner:
-  // w,h size · at where in town · s solid ground · spot where you stand · m the master · f what you face: name -> [x, y] in tiles
+  // the places you work (John, 25 Dec): you're taken there, gather or make what the foreman asked for, and hand it in for your pay.
+  // Tiles from the yard's north-west corner. w,h size · at where in town · s solid ground · nodes where you stand (one per tree, row,
+  // rock or bench) · m the foreman · f what you face, measured from where you stand · need how much he wants · gain what one node gives
   // steps: [button, what you face, how you move, what happens]
   var JOBS = {
-    baker: { n: "The bakehouse", v: "Bake", w: 9, h: 8, at: [0.4, 0.4], s: [[1, 1, 7, 2], [1, 4, 2, 2], [5, 5, 2, 1]], spot: [4, 5], m: [7, 4], f: { oven: [2.6, 5.1], table: [6, 5.5] },
+    woodcutter: { n: "The woodcutters' field", v: "Chop", what: "timber", ask: "Fell the trees", w: 17, h: 12, at: [0.84, 0.78], s: [[1, 1, 15, 1], [3, 3, 1, 1], [8, 3, 1, 1], [13, 3, 1, 1], [5, 7, 1, 1], [10, 7, 1, 1], [14, 7, 1, 1], [1, 9, 2, 2]], nodes: [[3, 4], [8, 4], [13, 4], [5, 8], [10, 8], [14, 8]], m: [8, 10], f: { tree: [0.5, -0.5] }, need: 8, gain: 2,
+      steps: [["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "fell"]] },
+    farmer: { n: "The harvest field", v: "Harvest", what: "sheaves", ask: "Cut the barley", w: 16, h: 11, at: [0.2, 0.8], s: [], nodes: [[3, 4], [8, 4], [12, 4], [3, 8], [8, 8], [12, 8]], m: [14, 9], f: { row: [0.5, -0.4] }, need: 8, gain: 2,
+      steps: [["Cut", "row", "sweep", "cut"], ["Cut", "row", "sweep", "cut"], ["Cut", "row", "sweep", "cut"], ["Tie it up", "row", "reach", "sheaf"]] },
+    miner: { n: "The diggings", v: "Dig", what: "ore", ask: "Break the rocks", w: 14, h: 11, at: [0.84, 0.2], s: [[1, 1, 12, 3], [2, 5, 1, 1], [6, 5, 1, 1], [10, 5, 1, 1], [4, 8, 1, 1], [8, 8, 1, 1], [11, 8, 1, 1]], nodes: [[2, 6], [6, 6], [10, 6], [4, 9], [8, 9]], m: [12, 6], f: { rock: [0.5, -0.4] }, need: 8, gain: 2,
+      steps: [["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "crack"]] },
+    baker: { n: "The bakehouse", v: "Bake", what: "loaves", ask: "Bake the bread", w: 9, h: 8, at: [0.4, 0.4], s: [[1, 1, 7, 2], [1, 4, 2, 2], [5, 5, 2, 1]], nodes: [[4, 5]], m: [7, 4], f: { oven: [-1.4, 0.1], table: [2, 0.5] }, need: 12, gain: 4,
       steps: [["Knead", "table", "push", "dough"], ["Knead", "table", "push", "dough"], ["Shape it", "table", "push", "loaf"], ["Into the oven", "oven", "reach", "bake"], ["Take it out", "oven", "reach", "bread"]] },
-    farmer: { n: "The barley field", v: "Harvest", w: 13, h: 8, at: [0.2, 0.82], s: [], spot: [6, 6], m: [10, 6], f: { row: [6.5, 5.3], sheaf: [7.6, 6.3] },
-      steps: [["Cut", "row", "sweep", "cut"], ["Cut", "row", "sweep", "cut"], ["Cut", "row", "sweep", "cut"], ["Cut", "row", "sweep", "cut"], ["Tie the sheaf", "sheaf", "reach", "sheaf"]] },
-    woodcutter: { n: "The wood yard", v: "Chop", w: 13, h: 8, at: [0.84, 0.8], s: [[1, 1, 11, 1], [6, 4, 1, 1], [7, 5, 1, 1], [1, 5, 2, 2]], spot: [6, 5], m: [10, 5], f: { tree: [6.5, 4.45], block: [7.5, 5.5] },
-      steps: [["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "fell"], ["Split it", "block", "over", "split"], ["Split it", "block", "over", "split"]] },
-    miner: { n: "The diggings", v: "Dig", w: 11, h: 9, at: [0.84, 0.2], s: [[1, 1, 9, 4], [5, 5, 1, 1], [7, 6, 1, 1]], spot: [5, 6], m: [3, 7], f: { rock: [5.5, 5.4], cart: [7.4, 6.5] },
-      steps: [["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "dig"], ["Load the cart", "cart", "reach", "load"]] },
-    smith: { n: "The forge", v: "Smith", w: 9, h: 8, at: [0.64, 0.42], s: [[1, 1, 7, 2], [1, 4, 2, 2], [5, 5, 1, 1], [5, 6, 1, 1]], spot: [4, 5], m: [7, 4], f: { fire: [2.6, 5.1], anvil: [5.5, 5.5], tub: [5.5, 6.5] },
+    smith: { n: "The forge", v: "Smith", what: "blades", ask: "Forge the blades", w: 9, h: 8, at: [0.64, 0.42], s: [[1, 1, 7, 2], [1, 4, 2, 2], [5, 5, 1, 1], [5, 6, 1, 1]], nodes: [[4, 5]], m: [7, 4], f: { fire: [-1.4, 0.1], anvil: [1.5, 0.5], tub: [1.5, 1.5] }, need: 3, gain: 1,
       steps: [["Heat the iron", "fire", "reach", "heat"], ["Hammer", "anvil", "over", "forge"], ["Hammer", "anvil", "over", "forge"], ["Hammer", "anvil", "over", "forge"], ["Quench", "tub", "reach", "quench"]] },
-    weaver: { n: "The loom shed", v: "Weave", w: 9, h: 8, at: [0.62, 0.66], s: [[1, 1, 7, 2], [5, 5, 2, 1], [1, 4, 1, 2]], spot: [4, 5], m: [7, 4], f: { loom: [6, 5.5] },
+    weaver: { n: "The loom shed", v: "Weave", what: "bolts of cloth", ask: "Weave the cloth", w: 9, h: 8, at: [0.62, 0.66], s: [[1, 1, 7, 2], [5, 5, 2, 1], [1, 4, 1, 2]], nodes: [[4, 5]], m: [7, 4], f: { loom: [2, 0.5] }, need: 3, gain: 1,
       steps: [["Throw", "loom", "push", "weave"], ["Throw", "loom", "push", "weave"], ["Throw", "loom", "push", "weave"], ["Throw", "loom", "push", "weave"], ["Cut the bolt", "loom", "reach", "bolt"]] },
-    cart: { n: "The cart yard", v: "Take a load", w: 14, h: 8, at: [0.3, 0.62], s: [[1, 1, 4, 2], [1, 4, 2, 2]], spot: [4, 5], m: [4, 3], f: { pile: [2.6, 5.1], cart: [6.2, 5.6] }, bay: [8.5, 5.2],
+    cart: { n: "The cart yard", v: "Take a load", w: 14, h: 8, at: [0.3, 0.62], s: [[1, 1, 4, 2], [1, 4, 2, 2]], nodes: [[4, 5]], m: [4, 3], f: { pile: [-1.4, 0.1], cart: [2.2, 0.6] }, bay: [8.5, 5.2],
       steps: [["Load", "pile", "reach", "crate"], ["Load", "pile", "reach", "crate"], ["Load", "pile", "reach", "crate"]] }
   };
   var sm = function (k) { k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); };

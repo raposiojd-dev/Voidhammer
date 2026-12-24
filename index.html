@@ -1067,16 +1067,16 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     e.hist = (e.hist || []).concat([Math.round(S.crowns)]).slice(-24); e.y = e.t || { i: {}, o: {} }; e.t = { i: {}, o: {} };
   }
   // ================= Trades: working for a living =================
-  // Eight trades. Each needs its own tools (bought once). The yard supplies the goods, and every finished piece is paid on the spot. Three pieces fill a day.
+  // Eight trades. Each needs its own tools (bought once). The yard supplies the goods, and the foreman pays when you hand the lot in. That fills a day.
   // You climb five ranks slowly, by doing the work, and each rank pays better. Every town wants only so much of one thing at a time.
   var RANKS = ["Hand", "Journeyman", "Craftsman", "Master", "Guildmaster"], RANKN = [0, 15, 50, 120, 240];
   var TRADES = {
-    farmer: { n: "Farmer", tool: ["Sickle and sacks", 10], use: {}, pay: 12, get: { veg: 1 }, does: "Cut and tie. They pay by the sheaf and send you home with greens.", verb: "Swing", where: function (v) { return true; }, no: "" },
-    woodcutter: { n: "Woodcutter", tool: ["Felling axe", 14], use: {}, pay: 11, get: { wood: 2 }, does: "Paid by the tree, and you keep some of the timber.", verb: "Chop", where: function (v) { return true; }, no: "" },
-    miner: { n: "Miner", tool: ["Pick and lamp", 18], use: {}, pay: 12, get: { stone: 2, iron: 0.4 }, does: "Paid by the load. You keep some of the stone, and now and then a bit of iron.", verb: "Strike", where: function (v) { return v.type === "castle" || (v.type === "village" && nhash("mine" + v.id) % 2 === 0); }, no: "There's no pit here. Castles have them, and some villages." },
-    smith: { n: "Smith", tool: ["Hammer, tongs and apron", 40], use: {}, pay: 26, get: {}, does: "Shoes, nails, hinges, blades. They supply the iron and pay by the piece.", verb: "Hammer", where: function (v) { return v.type !== "village" || !!(v.has && v.has.smithy); }, no: "No forge here. Look in a town or a castle." },
-    baker: { n: "Baker", tool: ["Peel and proving bowls", 22], use: {}, pay: 20, get: {}, does: "Knead it, shape it, bake it. They supply the flour and pay by the batch.", verb: "Knead", where: function (v) { return true; }, no: "" },
-    weaver: { n: "Weaver", tool: ["Shuttle and combs", 28], use: {}, pay: 15, get: { cloth: 0.4 }, does: "They supply the wool and pay by the bolt. Now and then you keep a length of cloth.", verb: "Throw", where: function (v) { return v.type === "town" || !!(v.has && v.has.weaver); }, no: "No looms here. Look in a town." },
+    farmer: { n: "Farmer", tool: ["Sickle and sacks", 10], use: {}, pay: 12, get: { veg: 1 }, does: "Cut the barley, tie it, bring it in.", verb: "Swing", where: function (v) { return true; }, no: "" },
+    woodcutter: { n: "Woodcutter", tool: ["Felling axe", 14], use: {}, pay: 11, get: { wood: 2 }, does: "Fell trees and bring in the timber.", verb: "Chop", where: function (v) { return true; }, no: "" },
+    miner: { n: "Miner", tool: ["Pick and lamp", 18], use: {}, pay: 12, get: { stone: 2, iron: 0.4 }, does: "Break rock at the diggings and bring in the ore.", verb: "Strike", where: function (v) { return v.type === "castle" || (v.type === "village" && nhash("mine" + v.id) % 2 === 0); }, no: "There's no pit here. Castles have them, and some villages." },
+    smith: { n: "Smith", tool: ["Hammer, tongs and apron", 40], use: {}, pay: 26, get: {}, does: "Shoes, nails, hinges, blades. They supply the iron.", verb: "Hammer", where: function (v) { return v.type !== "village" || !!(v.has && v.has.smithy); }, no: "No forge here. Look in a town or a castle." },
+    baker: { n: "Baker", tool: ["Peel and proving bowls", 22], use: {}, pay: 20, get: {}, does: "Knead it, shape it, bake it. They supply the flour.", verb: "Knead", where: function (v) { return true; }, no: "" },
+    weaver: { n: "Weaver", tool: ["Shuttle and combs", 28], use: {}, pay: 15, get: { cloth: 0.4 }, does: "They supply the wool.", verb: "Throw", where: function (v) { return v.type === "town" || !!(v.has && v.has.weaver); }, no: "No looms here. Look in a town." },
     trader: { n: "Trader", tool: ["Cart, scales and a trading licence", 75], orders: 1, does: "Take an order, find the goods, get them there in time. Pays best of all, and you carry the risk.", where: function () { return true; } },
     builder: { n: "Builder", tool: ["Builder's kit", 30], builds: 1, does: "Take a commission, bring the materials, get paid when it stands. Look at the staked plots, or under Buildings.", where: function () { return true; } }
   };
@@ -1089,35 +1089,44 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function useTxt(t, big) { var u = TRADES[t].use, k = Object.keys(u || {}); return k.length ? k.map(function (q) { return u[q] * (big ? 2 : 1) + " " + (q === "grain" ? "grain" : RES[q].n.toLowerCase()) + " (you have " + Math.floor(S[q] || 0) + ")"; }).join(", ") : ""; }
   function shiftWhy(v, t, big) { var d = TRADES[t], k; if (!d.where(v)) return d.no; if (!hasTool(t)) return "You need " + d.tool[0].toLowerCase() + "."; for (k in d.use) if ((S[k] || 0) < d.use[k] * (big ? 2 : 1)) return "Not enough " + (k === "grain" ? "grain" : RES[k].n.toLowerCase()) + "."; return ""; }
   // ================= Working with your hands (John, 25 Dec) =================
-  // Every settlement has its yards: bakehouse, field, wood yard, cart yard, and a forge, diggings or looms where they fit. You walk
-  // there, tap, and do the work: each tap is one stroke. A finished piece is paid on the spot. Moving off ends the work.
+  // Take a job and you're standing on the site. Fell the trees, cut the barley, break the rocks, or work the bench until you have what
+  // the foreman asked for, carry it to him, and he pays you there and then. The cart yard sends you to another town with a load.
   function jobReady(t) { return t === "cart" || hasTool(t); }
-  function jobVerb(sid, t) { if (t === "cart") { var H = wk().haul; return H && H.to === sid ? "Deliver" : H ? "Your run" : "Take a load"; } return jobReady(t) ? VHTOWNS.JOBS[t].v : "Ask for work"; }
-  function jobNpc(sid, t) { if (!AR) return null; var here = AR.sp.over ? null : siteOfArea(AR.id); return AR.npcs.filter(function (n) { return n.job === t && (n.town || here) === sid; })[0] || null; }
-  function jobWage(v, t, lent) { return Math.max(1, Math.round(shiftPay(v, t) * (lent ? 0.5 : 1))); }
-  function jobStart(sid, t, lent, kind) {
-    var n = jobNpc(sid, t), v = site(sid); if (!n || !v || AR.fall || AR.drive) return false; if (AR.dlg) dlgClose(); var p = AR.p; p.x = n.px; p.y = n.py - 6; p.climb = null; p.atk = 0; if (wk().goal && wk().goal.sid === sid) wk().goal = null;
-    AR.job = { t: t, sid: sid, kind: kind || "", lent: lent ? 1 : 0, k: 0, busy: 0.25, act: null, ev: 0, x: n.px, y: n.py - 6, done: 0, earned: 0, day: S.day }; aPress = false; return true;
-  }
+  function jobTask(sid, t) { var k = wk().task; return k && k.sid === sid && (!t || k.t === t) ? k : null; }
+  function jobVerb(sid, t) { if (t === "cart") { var H = wk().haul; return H && H.to === sid ? "Deliver" : H ? "Your run" : "Take a load"; } return jobTask(sid, t) || jobReady(t) ? VHTOWNS.JOBS[t].v : "Ask for work"; }
+  function jobMVerb(sid, t) { var k = jobTask(sid, t); return k && k.have >= k.need ? "Hand it in" : "Talk"; }
+  function jobHere(n) { return n.town || (AR.sp.over ? null : siteOfArea(AR.id)); }
+  function jobDown(n) { return !!(AR && AR.jdown && AR.jdown[n.id] > AR.t); }
+  function jobNodes(sid, t) { return AR ? AR.npcs.filter(function (n) { return n.job === t && jobHere(n) === sid; }) : []; }
+  function jobNpc(sid, t) { return jobNodes(sid, t)[0] || null; }
+  function jobBoss(sid, t) { return AR ? AR.npcs.filter(function (n) { return n.jobm === t && jobHere(n) === sid; })[0] || null : null; }
+  function jobWage(v, t, lent) { return Math.max(1, Math.round(shiftPay(v, t) * 3 * (lent ? 0.5 : 1))); }
+  function jobTake(sid, t, lent) { var J = VHTOWNS.JOBS[t], v = site(sid); wk().task = { sid: sid, t: t, need: J.need, have: 0, lent: lent ? 1 : 0, pay: jobWage(v, t, lent) }; if (AR) AR.jdown = {}; aToast(J.ask + ". The foreman wants " + J.need + " " + J.what + " and pays " + wk().task.pay + " crowns."); }
+  function jobHand(sid, t) {
+    var k = jobTask(sid, t), v = site(sid), d = TRADES[t], got = [], q; if (!k || k.have < k.need || !v) return ""; S.crowns += k.pay; ecoLog("i", "Your own work", k.pay); var xs = k.have - k.need, raw = { woodcutter: "wood", miner: "stone", farmer: "veg" }[t];
+    for (q in d.get) { var g = d.get[q] * (1 + 0.18 * (rankOf(t) - 1)) * (k.lent ? 0.5 : 1), n = Math.floor(g) + (Math.random() < g % 1 ? 1 : 0) + (q === raw ? xs : 0); if (n) { S[q] = (S[q] || 0) + n; got.push(n + " " + RES[q].n.toLowerCase()); } }
+    AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.8, s: "+" + k.pay + " crowns", col: "#ffd76a" }); try { sfx("coin"); } catch (e) {} v.jd = v.jd || {}; v.jd[t] = Math.min(0.7, (v.jd[t] || 0) + 0.1); bump(v, 3); if (v.credit !== undefined && v.credit < 6) v.credit += 0.15; wk().task = null; addXp(4); gainRank(t, 3); passDays(1); try { save(); } catch (e) {}
+    return k.pay + " crowns" + (got.length ? ", and " + got.join(" and ") + " to keep" : ""); }
+  function jobStart(sid, t, node, kind) {
+    var n = node || jobNodes(sid, t).filter(function (q) { return !jobDown(q); })[0], v = site(sid); if (!n || !v || AR.fall || AR.drive) return false; if (AR.dlg) dlgClose(); if (t !== "cart" && !jobTask(sid, t)) jobTake(sid, t, 0);
+    var p = AR.p; p.x = n.px; p.y = n.py - 6; p.climb = null; p.atk = 0; AR.job = { t: t, sid: sid, id: n.id, kind: kind || "", k: 0, busy: 0.25, act: null, ev: 0, x: n.px, y: n.py - 6, done: 0 }; aPress = false; return true; }
   function jobSteps(j) { if (j.t !== "cart") return VHTOWNS.JOBS[j.t].steps; return j.kind === "unload" ? VHTOWNS.JOBS.cart.steps.map(function (q) { return ["Unload", "cart", q[2], "uncrate"]; }) : VHTOWNS.JOBS.cart.steps; }
   function jobHit() { var j = AR && AR.job; if (!j || j.busy > 0 || AR.dlg || sheet) return false; var st = jobSteps(j)[j.k]; j.act = { k: j.k, s: st, t: 0, hit: 0 }; j.busy = st[2] === "reach" ? 0.78 : 0.66; return true; }
-  function jobStop() { var j = AR && AR.job; if (!j) return; AR.job = null; if (j.done) aToast(j.earned ? "You finished " + j.done + (j.done > 1 ? " pieces" : " piece") + " and earned " + j.earned + " crowns." : "Done."); try { save(); } catch (e) {} }
+  function jobStop() { if (!AR || !AR.job) return; AR.job = null; try { save(); } catch (e) {} }
   function jobTick(dt) {
     var j = AR.job, p = AR.p; j.busy = Math.max(0, j.busy - dt); aShootP = aCastP = false; window.aUsePress = false; p.x = j.x; p.y = j.y;
+    if (j.over) { j.over -= dt; if (j.act) j.act.t += dt; if (j.over <= 0) jobStop(); return; }
     var v = aInput(); if (Math.hypot(v[0] || 0, v[1] || 0) > 0.45) { j.out = (j.out || 0) + dt; if (j.out > 0.16) { jobStop(); return; } } else j.out = 0;
     if (aPress) { aPress = false; jobHit(); }
-    if (j.act) { j.act.t += dt; if (!j.act.hit && j.act.t > (j.act.s[2] === "reach" ? 0.42 : 0.3)) { j.act.hit = 1; j.ev++; j.fx = j.act.s[3]; try { sfx({ dough: "step", loaf: "step", bake: "door", bread: "item", quench: "wind", heat: "wind", sheaf: "step", cut: "swing", weave: "blip", bolt: "swing", crate: "step", uncrate: "step", load: "step" }[j.fx] || "hit"); if (navigator.vibrate) navigator.vibrate(18); } catch (e) {} j.k++; if (j.k >= jobSteps(j).length) jobPaid(j); } if (j.act.t > 0.8) j.act = null; }
+    if (j.act) { j.act.t += dt; if (!j.act.hit && j.act.t > (j.act.s[2] === "reach" ? 0.42 : 0.3)) { j.act.hit = 1; j.ev++; j.fx = j.act.s[3]; try { sfx({ dough: "step", loaf: "step", bake: "door", bread: "item", quench: "wind", heat: "wind", sheaf: "step", cut: "swing", weave: "blip", bolt: "swing", crate: "step", uncrate: "step" }[j.fx] || "hit"); if (navigator.vibrate) navigator.vibrate(18); } catch (e) {} j.k++; if (j.k >= jobSteps(j).length) jobPiece(j); } if (j.act && j.act.t > 0.8) j.act = null; }
   }
-  function jobPaid(j) {
-    var v = site(j.sid), W = wk(), t = j.t; j.done++; j.k = 0; j.busy = 0.9;
-    if (t === "cart") { var H = W.haul; if (j.kind === "unload" && H) { S.crowns += H.pay; ecoLog("i", "Cart runs", H.pay); AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.8, s: "+" + H.pay + " crowns", col: "#ffd76a" }); W.haul = null; v.credit = (v.credit || 0) + 0.2; addXp(5); try { sfx("coin"); } catch (e) {} gainRank("trader", 2); AR.job = null; aToast("Delivered to " + v.name + ". " + H.pay + " crowns, in your hand."); save(); } else if (H) { H.on = 1; AR.job = null; haulPlace(j.sid); aToast("Loaded. Climb up and take it to " + site(H.to).name + "."); } return; }
-    var d = TRADES[t], pay = jobWage(v, t, j.lent), got = [], k; S.crowns += pay; j.earned += pay; ecoLog("i", "Your own work", pay);
-    for (k in d.get) { var g = d.get[k] * (1 + 0.18 * (rankOf(t) - 1)) * (j.lent ? 0.5 : 1), n = Math.floor(g) + (Math.random() < g % 1 ? 1 : 0); if (n) { S[k] = (S[k] || 0) + n; got.push("+" + n + " " + RES[k].n.toLowerCase()); } }
-    AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.6, s: "+" + pay + " crowns", col: "#ffd76a" }); if (got.length) AR.floats.push({ x: AR.p.x, y: AR.p.y - 20, t: 1.6, s: got.join("  "), col: "#dfe8c8" }); try { sfx("coin"); } catch (e) {}
-    v.jd = v.jd || {}; v.jd[t] = Math.min(0.7, (v.jd[t] || 0) + 0.04); bump(v, 1); if (v.credit !== undefined && v.credit < 6) v.credit += 0.05; addXp(1); gainRank(t, 1); j.pay = jobWage(v, t, j.lent);
-    W.n = (W.n || 0) + 1; if (W.n >= 3) { W.n -= 3; passDays(1); if (AR && AR.job) aToast("That's a full day's work."); }
-  }
-  function jobInfo() { var j = AR && AR.job; if (!j) return null; var st = jobSteps(j), v = site(j.sid); if (j.t !== "cart" && j.pay === undefined) j.pay = jobWage(v, j.t, j.lent); return { j: j, steps: st, name: VHTOWNS.JOBS[j.t].n, rank: j.t === "cart" ? "" : RANKS[rankOf(j.t) - 1], pay: j.t === "cart" ? (j.kind === "unload" && wk().haul ? wk().haul.pay + " crowns on the last crate" : "") : j.pay + " crowns" + (j.lent ? ", less the lend of tools" : "") }; }
+  function jobPiece(j) { // one tree down, one row cut, one batch out of the oven
+    var v = site(j.sid), t = j.t, W = wk(), J = VHTOWNS.JOBS[t]; j.done++; j.k = 0; j.busy = 0.9;
+    if (t === "cart") { var H = W.haul; if (j.kind === "unload" && H) { S.crowns += H.pay; ecoLog("i", "Cart runs", H.pay); AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.8, s: "+" + H.pay + " crowns", col: "#ffd76a" }); W.haul = null; v.credit = (v.credit || 0) + 0.2; addXp(5); try { sfx("coin"); } catch (e) {} gainRank("trader", 3); AR.job = null; aToast("Delivered to " + v.name + ". " + H.pay + " crowns, in your hand."); save(); } else if (H) { H.on = 1; AR.job = null; haulPlace(j.sid); aToast("Loaded. Climb up and take it to " + site(H.to).name + "."); } return; }
+    var k = jobTask(j.sid, t); if (!k) { AR.job = null; return; } k.have += J.gain; AR.floats.push({ x: AR.p.x, y: AR.p.y - 30, t: 1.5, s: "+" + J.gain + " " + J.what, col: "#e8f0c8" });
+    if (J.nodes.length > 1) { (AR.jdown = AR.jdown || {})[j.id] = AR.t + 45; j.over = 1.0; }
+    if (k.have >= k.need) { j.over = 1.0; aToast("That's enough. Take it to the foreman."); } }
+  function jobInfo() { var j = AR && AR.job; if (!j) return null; var st = jobSteps(j), J = VHTOWNS.JOBS[j.t], k = jobTask(j.sid, j.t); return { j: j, steps: st, name: J.n, pay: k ? Math.min(k.have, k.need) + " of " + k.need + " " + J.what + ", for " + k.pay + " crowns" : j.kind === "unload" && wk().haul ? wk().haul.pay + " crowns on the last crate" : "Then climb up and drive" }; }
   // ---- cart runs: load at one town's cart yard, drive the horse and cart there yourself, unload, get paid ----
   function haulsAt(v) {
     if (!AR || !AR.sp.over) return []; var me = jobNpc(v.id, "cart"); if (!me) return []; var L = AR.npcs.filter(function (n) { return n.job === "cart" && n.town !== v.id && site(n.town) && canBuild(site(n.town)); }).map(function (n) { return { s: site(n.town), d: Math.hypot(n.px - me.px, n.py - me.py) / ATS }; }).sort(function (a, b) { return a.d - b.d; }), out = [], wv = Math.floor(S.day / 2);
@@ -1130,29 +1139,39 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return Math.hypot(H.x - a.p.x, H.y - a.p.y) < 3.2 * ATS ? { l: "Drive", n: "to " + site(H.to).name, go: "up" } : null; }
   function haulAct() {
     var u = haulUse(), H = wk().haul, a = AR; if (!u) return false; if (u.go === "up") { a.drive = { h: H.h || 0, v: 0 }; a.p.x = H.x; a.p.y = H.y; aToast("Steer with the stick. Your marker shows " + site(H.to).name + "."); }
-    else { a.drive = null; if (u.go === "unload") jobStart(H.to, "cart", 0, "unload"); else { var s = Math.cos(H.h) * 1.6 * ATS, c = -Math.sin(H.h) * 1.6 * ATS; if (boxFree(a, H.x + s, H.y + c)) { a.p.x = H.x + s; a.p.y = H.y + c; } else if (boxFree(a, H.x - s, H.y - c)) { a.p.x = H.x - s; a.p.y = H.y - c; } } try { save(); } catch (e) {} } return true; }
+    else { a.drive = null; if (u.go === "unload") jobStart(H.to, "cart", null, "unload"); else { var s = Math.cos(H.h) * 1.6 * ATS, c = -Math.sin(H.h) * 1.6 * ATS; if (boxFree(a, H.x + s, H.y + c)) { a.p.x = H.x + s; a.p.y = H.y + c; } else if (boxFree(a, H.x - s, H.y - c)) { a.p.x = H.x - s; a.p.y = H.y - c; } } try { save(); } catch (e) {} } return true; }
   function haulKeep(a) { var H = wk().haul; if (!H || !H.on) return; if (H.cell !== OVW.cell || Math.hypot(H.x - a.p.x, H.y - a.p.y) > 60 * ATS) { var f = ovFind(a, Math.floor(a.p.x / ATS) + 4, Math.floor(a.p.y / ATS) + 1); H.x = f[0] * ATS + 8; H.y = f[1] * ATS + 8; H.h = Math.PI / 2; H.cell = OVW.cell; } } // the cart keeps up with you when you cross the big map
   function workGoal() {
-    var W = S.work, a = AR, n; if (!W || !a || a.job) return null; var H = W.haul;
-    if (H && H.on && a.sp.over) { n = jobNpc(H.to, "cart"); if (a.drive && n) return { x: n.px, y: n.py - 8, lab: "Deliver: " + site(H.to).name }; if (!a.drive && !W.goal && Math.hypot(H.x - a.p.x, H.y - a.p.y) < 40 * ATS) return { x: H.x, y: H.y, lab: "Your cart" }; }
-    if (W.goal) { n = jobNpc(W.goal.sid, W.goal.t); if (n) return { x: n.px, y: n.py - 8, lab: n.name }; } return null; }
+    var W = S.work, a = AR, n; if (!W || !a || a.job) return null; var H = W.haul, k = W.task;
+    if (H && H.on && a.sp.over) { n = jobNpc(H.to, "cart"); if (a.drive && n) return { x: n.px, y: n.py - 8, lab: "Deliver: " + site(H.to).name }; if (!a.drive && Math.hypot(H.x - a.p.x, H.y - a.p.y) < 40 * ATS) return { x: H.x, y: H.y, lab: "Your cart" }; }
+    if (k) { if (k.have >= k.need) { n = jobBoss(k.sid, k.t); return n ? { x: n.px, y: n.py - 8, lab: "Hand it in" } : null; } var bd = 1e9, b = null; jobNodes(k.sid, k.t).forEach(function (q) { if (jobDown(q)) return; var d = Math.hypot(q.px - a.p.x, q.py - a.p.y); if (d < bd) { bd = d; b = q; } }); return b && bd < 200 * ATS ? { x: b.px, y: b.py - 8, lab: VHTOWNS.JOBS[k.t].v } : null; } return null; }
+  function workLine() { var W = S.work, a = AR, H = W && W.haul, k = W && W.task; if (!a || !W) return ""; if (H && H.on && a.sp.over && (a.drive || Math.hypot(H.x - a.p.x, H.y - a.p.y) < 40 * ATS)) return "Drive the cart to " + site(H.to).name + " and unload. Pays " + H.pay + " crowns."; if (k && jobNpc(k.sid, k.t)) { var J = VHTOWNS.JOBS[k.t]; return k.have >= k.need ? "You have the " + J.what + ". Hand it to the foreman for " + k.pay + " crowns." : J.ask + ": " + k.have + " of " + k.need + " " + J.what + "."; } return ""; }
   function jobNode(id) {
-    var m = id.split(":"), sid = m[1], t = m[2], v = site(sid), d = TRADES[t], W = wk(); if (!v) return null;
+    var m = id.split(":"), sid = m[1], t = m[2], v = site(sid), d = TRADES[t], W = wk(), go = function (lent) { return function () { jobTake(sid, t, lent); }; }; if (!v) return null;
     if (t === "cart") {
       if (!AR.sp.over) return { n: "The cart yard", t: "“Carts load from the road side. Come round by the open country and I'll have one waiting.”", c: [{ t: "Go round to the road.", fn: function () { checkClear(); leaveArea(); setTimeout(function () { jobGo(sid, "cart"); }, 60); } }, { t: "Not now." }] };
       var H = W.haul; if (H && H.to === sid && H.on) return { n: "The carter", t: "“That's ours. Bring the cart up and we'll have it off.”", c: [{ t: "I'll fetch it." }] };
-      if (H) return { n: "The carter", t: "“You've a load on already: " + H.q + " " + RES[H.k].n.toLowerCase() + " for " + site(H.to).name + ".”", c: [H.on ? { t: "I'll get going." } : { t: "Load it now.", fn: function () { haulPlace(sid); setTimeout(function () { jobStart(sid, "cart", 0, "load"); }, 30); } }, { t: "Give it up.", fn: function () { W.haul = null; AR.drive = null; aToast("You hand the load back."); } }] };
-      var L = haulsAt(v); return { n: "The carter", t: L.length ? "“Horse and cart are ours, the goods are loaded here, and they pay you at the other end. Where to?”" : "“Nothing going out today.”", c: L.map(function (o) { return { t: o.q + " " + RES[o.k].n.toLowerCase() + " to <b>" + site(o.to).name + "</b><br><span style=\"opacity:.75;font-size:.85em\">" + Math.round(o.d * 1.35 / 10) * 10 + " m away, pays " + o.pay + " crowns</span>", fn: function () { W.haul = { from: sid, to: o.to, k: o.k, q: o.q, pay: o.pay, cell: OVW.cell }; haulPlace(sid); setTimeout(function () { jobStart(sid, "cart", 0, "load"); }, 30); } }; }).concat([{ t: "Trade on my own account.", fn: function () { openWork(sid); } }, { t: "Not today." }]) };
+      if (H) return { n: "The carter", t: "“You've a load on already: " + H.q + " " + RES[H.k].n.toLowerCase() + " for " + site(H.to).name + ".”", c: [H.on ? { t: "I'll get going." } : { t: "Load it now.", fn: function () { haulPlace(sid); setTimeout(function () { jobStart(sid, "cart", null, "load"); }, 30); } }, { t: "Give it up.", fn: function () { W.haul = null; AR.drive = null; aToast("You hand the load back."); } }] };
+      var L = haulsAt(v); return { n: "The carter", t: L.length ? "“Horse and cart are ours, the goods are loaded here, and they pay you at the other end. Where to?”" : "“Nothing going out today.”", c: L.map(function (o) { return { t: o.q + " " + RES[o.k].n.toLowerCase() + " to <b>" + site(o.to).name + "</b><br><span style=\"opacity:.75;font-size:.85em\">" + Math.round(o.d * 1.35 / 10) * 10 + " m away, pays " + o.pay + " crowns</span>", fn: function () { W.haul = { from: sid, to: o.to, k: o.k, q: o.q, pay: o.pay, cell: OVW.cell }; haulPlace(sid); setTimeout(function () { jobStart(sid, "cart", null, "load"); }, 30); } }; }).concat([{ t: "Trade on my own account.", fn: function () { openWork(sid); } }, { t: "Not today." }]) };
     }
-    var own = hasTool(t), pay = jobWage(v, t), gt = Object.keys(d.get).map(function (k) { return RES[k].n.toLowerCase(); });
-    return { n: VHTOWNS.JOBS[t].n, t: "“" + d.does + "”<br><span style=\"opacity:.75\">" + RANKS[rankOf(t) - 1] + ". " + pay + " crowns a piece" + (gt.length ? ", and a share of the " + gt.join(" and ") : "") + ".</span>", c: (own ? [{ t: "Start work.", fn: function () { setTimeout(function () { jobStart(sid, t); }, 30); } }] : [{ t: "Buy " + d.tool[0].toLowerCase() + " and start (" + d.tool[1] + " crowns). Yours for good.", req: function () { return S.crowns >= d.tool[1]; }, fn: function () { if (buyTool(t) !== false) setTimeout(function () { jobStart(sid, t); }, 30); } }, { t: "Borrow theirs, for half pay (" + jobWage(v, t, 1) + " crowns a piece).", fn: function () { setTimeout(function () { jobStart(sid, t, 1); }, 30); } }]).concat([{ t: "Not now." }]) };
+    var J = VHTOWNS.JOBS[t], k = jobTask(sid, t), who = { baker: "The baker", farmer: "The field foreman", woodcutter: "The wood foreman", miner: "The pit foreman", smith: "The forge master", weaver: "The weaver" }[t];
+    if (k && k.have >= k.need) return { n: who, t: "“" + k.need + " " + J.what + ". That's the lot. Here's your " + k.pay + ".”", c: [{ t: "Hand it in.", fn: function () { var z = jobHand(sid, t); if (z) setTimeout(function () { aToast("Paid: " + z + "."); }, 40); }, go: id + ":again" }] };
+    if (k) return { n: who, t: "“" + k.have + " so far. I need " + k.need + " " + J.what + ", then come and see me.”", c: [{ t: "Back to it." }, { t: "I'm done for today.", fn: function () { W.task = null; aToast("You put the tools down."); } }] };
+    var own = hasTool(t), ln = "I need " + J.need + " " + J.what + ". Bring them to me and I'll pay " + jobWage(v, t) + " crowns.";
+    return { n: who, t: "“" + (m[3] ? "Good work. Another lot? " : "") + ln + "”<br><span style=\"opacity:.75\">" + d.n + ", " + RANKS[rankOf(t) - 1].toLowerCase() + ".</span>", c: (own ? [{ t: "I'll do it.", fn: go(0) }] : [{ t: "Buy " + d.tool[0].toLowerCase() + " and start (" + d.tool[1] + " crowns). Yours for good.", req: function () { return S.crowns >= d.tool[1]; }, fn: function () { if (buyTool(t) !== false) jobTake(sid, t, 0); } }, { t: "Borrow yours, for half pay (" + jobWage(v, t, 1) + " crowns).", fn: go(1) }]).concat([{ t: "Not now." }]) };
   }
-  // from a town's page: walk straight to the yard, or put a marker on it if you're already out there
+  // take the job on a town's page and you're standing on the site, wherever you were
   function jobGo(sid, t) {
-    var v = site(sid), W = wk(); if (!v) return; if (!canBuild(v)) { toast(warWhy(v)); return; } if (AR) { if (jobNpc(sid, t)) { W.goal = { sid: sid, t: t }; closeSheet(true); aToast(VHTOWNS.JOBS[t].n + " is marked for you."); } else toast("Walk out to " + v.name + " first."); return; }
+    var v = site(sid); if (!v) return; if (!canBuild(v)) { toast(warWhy(v)); return; }
+    if (AR && jobBoss(sid, t)) { closeSheet(true); if (AR.dlg) dlgClose(); jobStop(); AR.drive = null; OVW.jobAt = { sid: sid, t: t }; jobArrive(AR); return; }
+    if (AR) { checkClear(); leaveArea(); if (AR) return; }
     OVW.jobAt = { sid: sid, t: t }; closeSheet(true); if (window.__ovWalkSite && window.__ovWalkSite(sid)) return; OVW.jobAt = null; toast(v.name + " is across the Between. Travel there first."); openSheet("work", sid);
   }
-  function jobArrive(a) { var g = OVW.jobAt; OVW.jobAt = null; if (!g) return; var n = jobNpc(g.sid, g.t); if (n) { wk().goal = { sid: g.sid, t: g.t }; var f = ovFind(a, Math.floor(n.px / ATS), Math.floor(n.py / ATS) + 4); a.p.x = f[0] * ATS + 8; a.p.y = f[1] * ATS + 14; a.spawn = [a.p.x, a.p.y]; } else { try { aToast("There's no yard for that here."); } catch (e) {} } }
+  function jobArrive(a) {
+    var g = OVW.jobAt; OVW.jobAt = null; if (!g) return; var n = jobBoss(g.sid, g.t); if (!n) { setTimeout(function () { aToast("There's no yard for that here."); }, 300); return; }
+    a.p.x = n.px; a.p.y = n.py + 22; if (!boxFree(a, a.p.x, a.p.y)) a.p.y = n.py + 10; a.spawn = [a.p.x, a.p.y]; a.p.face = { x: 0, y: -1 };
+    setTimeout(function () { if (AR !== a || a.dlg) return; if (g.t !== "cart" && hasTool(g.t) && !jobTask(g.sid, g.t)) jobTake(g.sid, g.t, 0); else if (!jobTask(g.sid, g.t)) { a.tkN = n; dlgOpen("job:" + g.sid + ":" + g.t); } }, 900);
+  }
   function warWhy(v) { return "You're at war with " + ((FAC[v.owner] || {}).name || "their lord") + ". Nobody in " + v.name + " will deal with you until there's peace, or the town is yours."; }
   // trade orders: each place wants something carried somewhere else. New ones every six days
   function ordersAt(v) {
@@ -1163,16 +1182,16 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function workRow(v) { var o = ordersAt(v).length; return row("Work and trades", "Farm, chop, dig, smith, bake, weave, trade or build for your living." + (o ? " " + o + " trade order" + (o > 1 ? "s" : "") + " waiting." : ""), "Find work", "wkopen", v.id, "", false); }
   function openWork(sid) { setTimeout(function () { openSheet("work", sid); }, 60); }
   function workSheet(v) {
-    if (!v) return ""; var W = wk(), h = "<h2>Work in " + v.name + '</h2><p class="sub">Piece ' + (Math.floor(W.n || 0) + 1) + " of 3 today · " + Math.floor(S.crowns) + " crowns</p>";
+    if (!v) return ""; var W = wk(), h = "<h2>Work in " + v.name + '</h2><p class="sub">' + Math.floor(S.crowns) + " crowns</p>";
     h += '<p class="dim-t">You work for wages first. Put crowns by, and buy ground or a deed when you can. Then it earns while you\'re away.</p>';
     var away9 = Object.keys(TRADES).filter(function (t) { return !TRADES[t].where(v); });
-    h += '<div class="sec">Carter</div>' + row("Take a horse and cart, load it here, and drive the goods to another town.", (W.haul ? "You've a load for " + site(W.haul.to).name + "." : "The cart's lent, the goods are supplied, and they pay you at the other end."), "Go there", "wkgo", v.id, "cart", false);
+    h += '<div class="sec">Carter</div>' + row("Take a horse and cart, load it here, and drive the goods to another town.", (W.haul ? "You've a load for " + site(W.haul.to).name + "." : "The cart's lent, the goods are supplied, and they pay you at the other end."), "Go to work", "wkgo", v.id, "cart", false);
     Object.keys(TRADES).filter(function (t) { return away9.indexOf(t) < 0; }).forEach(function (t) { var d = TRADES[t], r9 = rankOf(t), x = W.xp[t] || 0, nx = RANKN[r9], tl = d.tool, own = hasTool(t);
       h += '<div class="sec">' + d.n + "</div>"; var st9 = RANKS[r9 - 1] + (nx ? " · " + (nx - x) + (d.orders ? " to " : " more to ") + RANKS[r9].toLowerCase() : "");
       if (!own) { h += row(d.does, st9 + ". You need: " + tl[0].toLowerCase() + ", " + tl[1] + " crowns. " + (d.builds || d.orders ? "" : "Or borrow theirs for half pay."), d.builds || d.orders ? "Buy, " + tl[1] : "Go there", d.builds || d.orders ? "wktool" : "wkgo", v.id, t, (d.builds || d.orders) && S.crowns < tl[1]); return; }
       if (d.builds) { h += row(d.does, st9 + ". Each finished building counts as three.", "See jobs", "ecosite", v.id, "", false); return; }
       if (d.orders) { h += '<p class="dim-t">' + d.does + " " + st9 + ".</p>"; W.orders.forEach(function (o) { h += '<p class="dim-t">Carrying an order: ' + o.q + " " + RES[o.k].n.toLowerCase() + " to " + (site(o.to) || {}).name + ", " + Math.max(0, Math.ceil(o.by - S.day)) + " days left, " + o.pay + " crowns.</p>"; }); var L = ordersAt(v), full = W.orders.length >= 1 + r9; if (!L.length) h += '<p class="dim-t">No orders here today. New ones come in every few days.</p>'; L.forEach(function (o) { h += row(o.q + " " + RES[o.k].n.toLowerCase() + " to " + site(o.to).name + " for " + o.pay + " crowns", "Within " + o.days + " days. You have " + Math.floor(S[o.k] || 0) + ". Worth about " + Math.round(o.q * RES[o.k].p) + " at market." + (full ? " You can only carry " + (1 + r9) + " orders at your rank." : ""), "Take it", "wkorder", v.id, o.id, full); }); return; }
-      var pay = jobWage(v, t), gt = Object.keys(d.get).map(function (k) { return RES[k].n.toLowerCase(); }), dm = want9(v, t); h += row(d.does, st9 + ". " + pay + " crowns a piece" + (gt.length ? ", plus " + gt.join(" and ") : "") + "." + (dm > 0.3 ? " They've had plenty of this lately, so it pays less." : ""), "Go there", "wkgo", v.id, t, false); }); if (away9.length) h += '<div class="sec">Not in ' + v.name + "</div>" + away9.map(function (t) { return '<p class="dim-t">' + TRADES[t].n + ". " + TRADES[t].no + "</p>"; }).join(""); return h; }
+      var pay = jobWage(v, t), gt = Object.keys(d.get).map(function (k) { return RES[k].n.toLowerCase(); }), dm = want9(v, t); h += row(d.does, st9 + ". Bring the foreman " + VHTOWNS.JOBS[t].need + " " + VHTOWNS.JOBS[t].what + " for " + pay + " crowns" + (gt.length ? ", plus some " + gt.join(" and ") : "") + "." + (dm > 0.3 ? " They've had plenty of this lately, so it pays less." : ""), "Go to work", "wkgo", v.id, t, false); }); if (away9.length) h += '<div class="sec">Not in ' + v.name + "</div>" + away9.map(function (t) { return '<p class="dim-t">' + TRADES[t].n + ". " + TRADES[t].no + "</p>"; }).join(""); return h; }
   function wkAct(a, x, y) {
     var v = site(x), W = wk(), d = TRADES[y]; if (!v) return false; if (a === "wkopen") { openSheet("work", x); return true; }
     if (a === "wktool" && d && !W.tool[y] && S.crowns >= d.tool[1]) { S.crowns -= d.tool[1]; W.tool[y] = 1; ecoLog("o", "Tools", d.tool[1]); toast("Bought: " + d.tool[0].toLowerCase() + "."); }
@@ -5028,8 +5047,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     };
     if (TP) { TP.heights(H2, sq.concat(lots.map(function (z) { return [z.x, z.y, z.w, z.h]; }), sp.plaza ? [sp.plaza] : []), (sp.paths || []).concat(PT)); sp.look = TP.look;
       TP.jobs.forEach(function (z) { var J = VHTOWNS.JOBS[z.job], t = z.job;
-        sp.npcs.push({ id: "job_" + t, name: J.n, job: t, x: z.x + J.spot[0], y: z.y + J.spot[1], sign: 1, bare: 1, r: 34, draw: function () {}, verb: function () { return jobVerb(sid, t); }, d: function () { return "job:" + sid + ":" + t; }, mk: function () { return 0; } });
-        sp.npcs.push({ id: "jobm_" + t, name: { baker: "The baker", farmer: "The field hand", woodcutter: "The woodward", miner: "The pit boss", smith: "The forge master", weaver: "The weaver", cart: "The carter" }[t], jobm: t, x: z.x + J.m[0], y: z.y + J.m[1], col: "#7a5a3a", hair: "#3a2a18", d: function () { return "job:" + sid + ":" + t; }, mk: function () { return 0; } }); });
+        J.nodes.forEach(function (q, i) { sp.npcs.push({ id: "job_" + t + i, name: J.n, job: t, node: i, x: z.x + q[0], y: z.y + q[1], sign: 1, bare: 1, r: 34, draw: function () {}, vis: function () { return !jobDown(this); }, verb: function () { return jobVerb(sid, t); }, d: function () { return "job:" + sid + ":" + t; }, mk: function () { return 0; } }); });
+        sp.npcs.push({ id: "jobm_" + t, name: { baker: "The baker", farmer: "The field foreman", woodcutter: "The wood foreman", miner: "The pit foreman", smith: "The forge master", weaver: "The weaver", cart: "The carter" }[t], jobm: t, x: z.x + J.m[0], y: z.y + J.m[1], r: 34, col: "#7a5a3a", hair: "#3a2a18", verb: function () { return jobMVerb(sid, t); }, d: function () { return "job:" + sid + ":" + t; }, mk: function () { var k = jobTask(sid, t); return k && k.have >= k.need ? 2 : 0; } }); });
       if (TP.sign) { var zs = TP.sign; sp.npcs.push({ id: "lmk", name: zs.n, x: zs.x + (zs.w >> 1) + (zs.w > 9 ? 3 : 2), y: zs.y + zs.h - 1, sign: 1, draw: function () {}, d: function () { return "lmk:" + sid; }, mk: function () { return 0; } }); } }
     sp.w = NW; sp.h = NH; sp.paths = (sp.paths || []).concat(PT); sp.houses = H2; sp.coreN = nCore; sp.coreW = cw; sp.coreH = ch; sp.squares = sq; sp.hkx = hkx; sp._gw = 1; sp.lots = lots;
     // the well in each square: a drink of cold water, and in Ashford the way down to the Old Well
@@ -5327,7 +5346,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       var nx = p.x + v[0] * sp * dt, ny = p.y + v[1] * sp * dt;
       if (boxFree(a, nx, p.y)) p.x = nx; if (boxFree(a, p.x, ny)) p.y = ny;
     }
-    if (window.aUsePress) { window.aUsePress = false; if (haulAct()) return; var tku = nearTalk(); if (tku && tku.npc && tku.npc.job && tku.npc.job !== "cart" && jobReady(tku.npc.job) && canBuild(site(tku.npc.town || siteOfArea(a.id)))) { jobStart(tku.npc.town || siteOfArea(a.id), tku.npc.job); return; } if (tku) { window.__vosk = !!(tku.npc && (tku.npc.chest || tku.npc.gate || tku.npc.cell)); try { if (tku.npc) { AR.tkN = tku.npc; AR.tkI = tku.npc.d(); dlgOpen(AR.tkI); } else dlgOpen("rusk_y"); } finally { window.__vosk = false; } aPress = false; return; } }
+    if (window.aUsePress) { window.aUsePress = false; if (haulAct()) return; var tku = nearTalk(); if (tku && tku.npc && tku.npc.job && tku.npc.job !== "cart" && (jobReady(tku.npc.job) || jobTask(jobHere(tku.npc), tku.npc.job)) && canBuild(site(jobHere(tku.npc)))) { var kt = jobTask(jobHere(tku.npc), tku.npc.job); if (kt && kt.have >= kt.need) { aToast("You have enough. Hand it to the foreman."); return; } jobStart(jobHere(tku.npc), tku.npc.job, tku.npc); return; } if (tku) { window.__vosk = !!(tku.npc && (tku.npc.chest || tku.npc.gate || tku.npc.cell)); try { if (tku.npc) { AR.tkN = tku.npc; AR.tkI = tku.npc.d(); dlgOpen(AR.tkI); } else dlgOpen("rusk_y"); } finally { window.__vosk = false; } aPress = false; return; } }
     if (aPress) { aPress = false; aAttack(); }
     // exits
     if (a.drive) return;
@@ -15759,7 +15778,7 @@ function areaUnlocked(id) { if (id === "unmadecity") return true; return areaUnl
 
 // the objective says when it lies across the Between
 function objective() {
-  var o = objective0();
+  var o = objective0(); try { var wl9 = workLine(); if (wl9) return Object.assign({}, o || {}, { text: wl9 }); } catch (e) {}
   try { if (o && o.site && S && S.gates) { var s = site(o.site); if (s && cellAt(s.x, s.y) !== curCell() && !/across the Between/.test(o.text)) { o = Object.assign({}, o); o.text += " (" + ovConts()[cellAt(s.x, s.y)].n + ", across the Between: " + (ovGateOpen() ? "use the Realm Bridge)" : "you need the Gatewalker skill)"); } } } catch (e) {}
   return o;
 }
@@ -19090,7 +19109,7 @@ setInterval(function () {
       sneak: function () { var s = silS(); s.on = s.on ? 0 : 1; }, sneaking: function () { return !!silS().on; },
       use: function () { window.aUsePress = true; },
       leave: function () { if (AR && !AR.dlg && !sheet) leaveArea(); },
-      job: { load: function () { return S.work && S.work.haul; }, info: jobInfo, hit: jobHit, stop: jobStop, haul: function () { return (S.work && S.work.haul && S.work.haul.on && S.work.haul.cell === OVW.cell) ? S.work.haul : null; } },
+      job: { task: function () { return S.work && S.work.task; }, load: function () { return S.work && S.work.haul; }, info: jobInfo, hit: jobHit, stop: jobStop, haul: function () { return (S.work && S.work.haul && S.work.haul.on && S.work.haul.cell === OVW.cell) ? S.work.haul : null; } },
       useInfo: function () { if (!AR || AR.dlg || AR.job) return null; var hu = haulUse(); if (hu) return { l: hu.l, n: hu.n }; var tk = nearTalk(); if (!tk) return null; return { l: useLabel(tk) || "Talk", n: tk.npc ? (tk.npc.chest ? "" : tk.npc.name || "") : (tk.en && tk.en.d ? tk.en.d.name : ""), person: tk.npc ? useIsPerson(tk.npc) : true }; },
       quests: function () { try { openSheet("quest"); } catch (e) {} },
       guide: function (v) { if (v && S) { S.opt = S.opt || {}; S.opt.guide = v; OPT.guide = v; try { localStorage.setItem(OPTKEY, JSON.stringify(OPT)); save(); } catch (e) {} } return guideLv(); },
