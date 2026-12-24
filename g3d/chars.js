@@ -7,7 +7,7 @@ import * as THREE from "./three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
-import { dress, tickCloak, skull, band } from "./outfit.js";
+import { dress, tickCloak, skull, band, HELMED } from "./outfit.js";
 
 // palette cells: 0 skin, 1 hair, 2 eyes, 3 eye-white, 4 cloth, 5 cloth2, 6 legs, 7 legs2, 8 boots, 9 metal, 10 dark metal,
 // 11 leather, 12 trim (buttons, buckles), 13 spare, 14 soles, 15 hood and cloak
@@ -28,12 +28,15 @@ export function loadChars() {
   const url = new URL("./assets/people/people.glb", import.meta.url).href;
   loading = new GLTFLoader().loadAsync(url).then((g) => {
     const clips = {}; g.animations.forEach((c) => { clips[c.name] = c; });
-    g.scene.traverse((m) => { if (m.isSkinnedMesh) smooth(m.geometry, m.name === MESH.woman ? 3 : 1); });
+    g.scene.traverse((m) => { if (!m.isSkinnedMesh) return; smooth(m.geometry, m.name === MESH.woman ? 3 : 1); if (m.name !== MESH.woman) shorn[m.name] = shear(m.geometry); });
     LIB = { clips, root: g.scene };
     return LIB;
   });
   return loading;
 }
+// under a helm the hair is pressed flat, so the helm can fit the head instead of sitting on it like a pot (bind pose: x across, -y the face, z up)
+const shorn = {};
+function shear(g) { const h = new THREE.BufferGeometry(), P0 = g.attributes.position, F = new Float32Array(P0.count * 3); for (let i = 0; i < P0.count; i++) { F[i * 3] = P0.getX(i); F[i * 3 + 1] = P0.getY(i); F[i * 3 + 2] = P0.getZ(i); } const P = new THREE.BufferAttribute(F, 3); for (const k in g.attributes) h.setAttribute(k, k === "position" ? P : g.attributes[k]); h.setIndex(g.index); for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (z < 0.4 || Math.abs(x) > 0.2) continue; const up = Math.max(0, Math.min(1, (z - 0.51) / 0.04)), sd = y > -0.05 ? Math.max(0, Math.min(1, (z - 0.42) / 0.06)) : 0, k = 1 - Math.max(0.2 * up, 0.15 * sd); x *= k; y = 0.02 + (y - 0.02) * k; if (z > 0.53) z = 0.53 + (z - 0.53) * 0.72; P.setXYZ(i, x, y, z); } return h; }
 // the bodies come without normals and were lit facet by facet, which made heads look cut from card. Round them, but keep the edge between colours
 function smooth(g, hair) {
   const P = g.attributes.position, U = g.attributes.uv, I = g.index, n = P.count, key = new Map(), id = new Int32Array(n), N = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), v = new THREE.Vector3(); let sc = 0; g.computeBoundingSphere(); sc = 4000 / (g.boundingSphere.radius || 1);
@@ -81,7 +84,7 @@ export function makeCharKit(track) {
     else if (kind === "knife") g = mergeGeometries([vc(new THREE.BoxGeometry(0.3, 0.035, 0.01).translate(0.22, 0, 0), 0xb8bcc0), vc(new THREE.BoxGeometry(0.12, 0.035, 0.035).translate(0.02, 0, 0), 0x3a2a1a)]);
     else if (kind === "axe") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.02, 0.02, 0.75, 6).rotateZ(-Math.PI / 2).translate(0.3, 0, 0), 0x5a3e24), vc(new THREE.BoxGeometry(0.16, 0.2, 0.02).translate(0.62, 0.09, 0), 0xa8acb0)]);
     else if (kind === "shield") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 14).rotateX(Math.PI / 2), 0xffffff), vc(new THREE.CylinderGeometry(0.335, 0.335, 0.03, 14).rotateX(Math.PI / 2).translate(0, 0, -0.012), 0x707478), vc(new THREE.SphereGeometry(0.06, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, 0, 0.02), 0x9a9ea2)]);
-    else if (kind === "helm") g = mergeGeometries([vc(skull({ r: 0.15, h: 0.168, point: 0.6, ridge: 0.018 }).translate(0, 0.004, -0.008), 0xffffff), vc(band(0.153, 0.024, 0, Math.PI * 2).translate(0, 0.014, -0.008), 0xb8b8b8), vc(band(0.15, 0.13, 1.55, Math.PI * 2 - 1.55, { flare: 0.035 }).translate(0, 0, -0.008), 0x8a8a8a), vc(new THREE.BoxGeometry(0.022, 0.095, 0.016).translate(0, -0.035, 0.172), 0xb8b8b8)]);
+    else if (kind === "helm") g = mergeGeometries([vc(skull({ r: 0.122, h: 0.142, point: 0.6, ridge: 0.014 }).translate(0, 0.024, 0.004), 0xffffff), vc(band(0.125, 0.02, 0, Math.PI * 2).translate(0, 0.032, 0.004), 0xb8b8b8), vc(band(0.121, 0.115, 1.6, Math.PI * 2 - 1.6, { flare: 0.012 }).translate(0, 0.016, 0.004), 0x8a8a8a), vc(new THREE.BoxGeometry(0.018, 0.075, 0.012).translate(0, -0.008, 0.153), 0xb8b8b8)]);
     else if (kind === "spike") g = mergeGeometries([geo("helm").clone(), vc(new THREE.ConeGeometry(0.05, 0.14, 6).translate(0, 0.21, 0), 0xffffff)]);
     else if (kind === "hammer") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.018, 0.022, 0.5, 6).rotateZ(-Math.PI / 2).translate(0.2, 0, 0), 0x6a4a28), vc(new THREE.BoxGeometry(0.12, 0.24, 0.12).translate(0.45, 0, 0), 0x8a8e94)]);
     else if (kind === "straw") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.1, 0.34, 0.07, 14), 0xe2c56a), vc(new THREE.CylinderGeometry(0.1, 0.145, 0.15, 12).translate(0, 0.09, 0), 0xe8cf7c), vc(new THREE.CylinderGeometry(0.148, 0.15, 0.035, 12).translate(0, 0.045, 0), 0x2f6a3a)]);
@@ -123,7 +126,7 @@ export function makeChar(ck, look) {
   const o = skClone(src);
   const mat = ck.matFor(base, look);
   const drop = [];
-  o.traverse((m) => { if (m.isSkinnedMesh) { if (m.name !== MESH[base]) drop.push(m); else { m.material = mat; m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; } } });
+  o.traverse((m) => { if (m.isSkinnedMesh) { if (m.name !== MESH[base]) drop.push(m); else { if (shorn[m.name] && (look.kit ? HELMED[look.kit] : look.helm)) m.geometry = shorn[m.name]; m.material = mat; m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; } } });
   drop.forEach((m) => m.parent.remove(m));
   const wrap = new THREE.Group(); wrap.rotation.order = "YXZ";
   o.scale.multiplyScalar((look.scale || 1) * (base === "woman" ? 0.98 : 1.03)); wrap.add(o);
