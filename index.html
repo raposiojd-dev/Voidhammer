@@ -6281,58 +6281,127 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var c = cp(); if (e.ok) { c.ovd = c.ovd || {}; c.ovd[e.ok] = S.day; }
     if (e.wq && RTM[e.wq]) rtKill(e); else if (e.wq) { var left = 0; AR.en.forEach(function (o) { if (o !== e && !o.dead && !o.gone && o.wq === e.wq) left++; }); if (!left) { c.wqd = c.wqd || {}; c.wqd[e.wq] = 1; c.wq = c.wq || {}; c.wq[e.wq] = 2; aToast("Done. Go back to " + WQM[e.wq].who + "."); } }
   }
-  function ovBuildMini(a) {
-    var mm = document.createElement("canvas"); mm.width = mm.height = 140; var mg = mm.getContext("2d"), img = mg.createImageData(140, 140), d = img.data, W = a.W, H = a.H, M = Math.max(W, H), x, y;
-    for (y = 0; y < 140; y++) for (x = 0; x < 140; x++) {
-      var tx = Math.floor(x * M / 140), ty = Math.floor(y * M / 140), i = (y * 140 + x) * 4;
-      if (tx >= W || ty >= H) { d[i] = 12; d[i + 1] = 10; d[i + 2] = 8; d[i + 3] = 255; continue; }
-      var t = a.g[ty][tx], c3 = [74, 120, 62], ri = a.sp.reg ? a.sp.reg[ty * W + tx] : 0;
-      if (t === 3) c3 = [40, 90, 140]; else if (t === 2 || t === 10) c3 = [30, 80, 48]; else if (t === 7 || t === 11) c3 = [125, 125, 132]; else if (t === 1) c3 = [205, 175, 110]; else if (t === 4 || t === 5 || t === 6) c3 = [150, 110, 80]; else if (t === 9) c3 = [225, 205, 160];
-      else if (ri && a.sp.RN) { var rc = RCOL[a.sp.RN[ri - 1]].split(","); c3 = [c3[0] * 0.7 + rc[0] * 0.3, c3[1] * 0.7 + rc[1] * 0.3, c3[2] * 0.7 + rc[2] * 0.3]; }
-      // a town's own ground: lava reads as lava, a stone city as stone
-      var lk = !a.sp.over && a.sp.look; if (lk) { if (t === 3 && LIQC[lk.liq]) { var h6 = parseInt(LIQC[lk.liq].slice(1), 16); c3 = [h6 >> 16, h6 >> 8 & 255, h6 & 255]; } else if (lk.cap && (t === 0 || t === 2 || t === 7 || t === 8 || t === 10)) c3 = { ember: [58, 42, 36], stone: [92, 92, 84], storm: [66, 82, 92], light: [176, 160, 104], frost: [176, 208, 224], spirit: [62, 80, 72], shadow: [36, 34, 46], metal: [66, 58, 54] }[lk.cap]; }
-      d[i] = c3[0]; d[i + 1] = c3[1]; d[i + 2] = c3[2]; d[i + 3] = 255;
+  // ================= The small map (John, 25 Dec): a painted map in a bronze ring, sharp on a phone, that follows you =================
+  // The land round you is painted from the real ground (relief, shorelines, woods, roads, roofs) onto a sheet a bit bigger than the
+  // ring, a few milliseconds at a time, and painted afresh before you walk off its edge. Icons are the campaign map's own art.
+  var MMD = 288, MMR = 131, MMI = {}, mmTree = {}, mmRing = null, mmLast = 0;
+  var MMG = { ember: [126, 122, 62], stone: [124, 130, 98], storm: [92, 130, 100], light: [172, 160, 84], metal: [112, 98, 82], frost: [202, 216, 222], spirit: [98, 130, 108], shadow: [78, 76, 94], player: [116, 130, 70] };
+  var MMC = { ember: [92, 66, 52], stone: [122, 122, 110], storm: [92, 116, 122], light: [190, 170, 108], metal: [92, 80, 72], frost: [200, 216, 226], spirit: [90, 114, 102], shadow: [62, 58, 78] }; // a capital's own ground
+  var MMT = { ember: "#4e6430", stone: "#46603c", storm: "#335844", light: "#5f6a2e", metal: "#4a4636", frost: "#5d7a78", spirit: "#4a6656", shadow: "#33324a" };
+  function ovBuildMini(a) { a.mm = 1; a.mmM = Math.max(a.W, a.H); a.mp = null; a.mpj = null; }
+  function mmImg(n) { var i = MMI[n]; if (!i) { i = MMI[n] = new Image(); i.src = "img/map/" + n + ".webp"; } return i.complete && i.naturalWidth ? i : null; }
+  function mmHash(x, y) { var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }
+  function mmBlur(s, N, r) { var t = new Float32Array(N * N), w = 1 / (2 * r + 1), x, y, q; for (y = 0; y < N; y++) { q = 0; for (x = -r; x <= r; x++) q += s[y * N + Math.max(0, Math.min(N - 1, x))]; for (x = 0; x < N; x++) { t[y * N + x] = q * w; q += s[y * N + Math.min(N - 1, x + r + 1)] - s[y * N + Math.max(0, x - r)]; } } for (x = 0; x < N; x++) { q = 0; for (y = -r; y <= r; y++) q += t[Math.max(0, Math.min(N - 1, y)) * N + x]; for (y = 0; y < N; y++) { s[y * N + x] = q * w; q += t[Math.min(N - 1, y + r + 1) * N + x] - t[Math.max(0, y - r) * N + x]; } } }
+  function mmTreeArt(col, v) {
+    var k = col + v; if (mmTree[k]) return mmTree[k]; var c = document.createElement("canvas"), g = c.getContext("2d"), n = parseInt(col.slice(1), 16), R = n >> 16, G = n >> 8 & 255, B = n & 255, m = function (f) { return "rgb(" + Math.min(255, R * f | 0) + "," + Math.min(255, G * f | 0) + "," + Math.min(255, B * f | 0) + ")"; }; c.width = c.height = 24;
+    g.fillStyle = "rgba(8,10,6,.45)"; g.beginPath(); g.ellipse(14, 18, 8, 4, 0, 0, 6.283); g.fill();
+    if (v === 2) { g.fillStyle = m(0.5); g.beginPath(); g.moveTo(12, 1); g.lineTo(20, 19); g.lineTo(4, 19); g.fill(); g.fillStyle = m(1.15); g.beginPath(); g.moveTo(12, 1); g.lineTo(12, 18); g.lineTo(5, 18); g.fill(); }
+    else { g.fillStyle = m(0.45); g.beginPath(); g.arc(12, 11, 8.6, 0, 6.283); g.fill(); g.fillStyle = m(0.95); g.beginPath(); g.arc(11, 10, 6.8, 0, 6.283); g.fill(); g.fillStyle = m(1.5); g.beginPath(); g.arc(9.3 + v, 7.8, 3.2, 0, 6.283); g.fill(); }
+    return (mmTree[k] = c);
+  }
+  function* mmPaint(a, V) {
+    var sp = a.sp, over = !!sp.over, q = MMD / V, N = 480, T = N / q, x0 = a.p.x / ATS - T / 2, y0 = a.p.y / ATS - T / 2, W = a.W, H = a.H, g = a.g, x, y, i, L = N * N;
+    var wa = new Float32Array(L), ro = new Float32Array(L), fo = new Float32Array(L), rk = new Float32Array(L), bd = new Uint8Array(L), ou = new Uint8Array(L), rg = new Uint8Array(L), el = null, co = over ? cellOrg(OVW.cell >= 0 ? OVW.cell : curCell()) : null;
+    var lk = !over && sp.look, cap = (lk && lk.cap) || null, home = null; if (!over) { try { home = cap || cellFac(curCell()); } catch (e) {} }
+    for (y = 0; y < N; y++) {
+      for (x = 0; x < N; x++) {
+        i = y * N + x; var fx = x0 + x / q, fy = y0 + y / q, tx = Math.floor(fx), ty = Math.floor(fy); if (tx < 0 || ty < 0 || tx >= W || ty >= H) { ou[i] = 1; continue; }
+        var t = g[ty][tx];
+        if (t === 1 || t === 9) ro[i] = 1; else if (t === 4 || t === 5 || t === 6) bd[i] = t; else { // wild ground: wander the edges a little so nothing looks like graph paper
+          var jx = Math.sin(fy * 0.9 + fx * 0.31) * 0.8 + Math.sin(fy * 2.3) * 0.4, jy = Math.sin(fx * 0.8 - fy * 0.27) * 0.8 + Math.sin(fx * 2.1) * 0.4, ux = Math.max(0, Math.min(W - 1, Math.floor(fx + jx))), uy = Math.max(0, Math.min(H - 1, Math.floor(fy + jy))), u = g[uy][ux]; if (u === 1 || u === 9 || u > 3 && u < 7) u = t;
+          if (u === 3) wa[i] = 1; else if (u === 2 || u === 10) fo[i] = 1; else if (u === 7 || u === 11) rk[i] = 1; }
+        if (sp.reg) rg[i] = sp.reg[ty * W + tx];
+      }
+      if (y % 40 === 39) yield;
     }
-    mg.putImageData(img, 0, 0); a.mm = mm; a.mmM = M;
+    var w0 = wa.slice(); mmBlur(wa, N, 2); mmBlur(wa, N, 2); yield; mmBlur(rk, N, 3); mmBlur(rk, N, 3); yield; mmBlur(fo, N, 2); mmBlur(ro, N, 1); yield;
+    var hs = 10, HN = Math.ceil(N / hs) + 2, eg = new Float32Array(HN * HN); if (over) for (y = 0; y < HN; y++) { for (x = 0; x < HN; x++) { try { eg[y * HN + x] = elevAtW(co[0] + (x0 + x * hs / q) * OT, co[1] + (y0 + y * hs / q) * OT) || 0; } catch (e) {} } if (y % 12 === 11) yield; }
+    var hAt = function (X, Y) { var gx = X / hs, gy = Y / hs, ix = gx | 0, iy = gy | 0, u = gx - ix, v = gy - iy, p = iy * HN + ix; return (eg[p] * (1 - u) + eg[p + 1] * u) * (1 - v) + (eg[p + HN] * (1 - u) + eg[p + HN + 1] * u) * v; };
+    var cv = document.createElement("canvas"); cv.width = cv.height = N; var c = cv.getContext("2d"), im = c.createImageData(N, N), d = im.data, liq = lk && LIQC[lk.liq] ? parseInt(LIQC[lk.liq].slice(1), 16) : null, hot = lk && /lava|melt/.test(lk.liq || ""), RN = sp.RN || [], so = Math.max(2, Math.round(q * 0.9));
+    for (y = 0; y < N; y++) {
+      for (x = 0; x < N; x++) {
+        i = y * N + x; var o = i * 4; d[o + 3] = 255; if (ou[i]) { var bo = (cap && MMC[cap]) || MMG[home] || MMG.player, n9 = 0.42 + mmHash(x, y) * 0.03 + ((x + y) % 14 < 2 ? 0.05 : 0); d[o] = bo[0] * n9; d[o + 1] = bo[1] * n9; d[o + 2] = bo[2] * n9; continue; }
+        var f = rg[i] ? RN[rg[i] - 1] : home, b = (cap && MMC[cap]) || MMG[f] || MMG.player, nz = (mmHash(x, y) - 0.5) * 9 + (Math.sin(x * 0.07 + Math.sin(y * 0.05) * 2) + Math.sin(y * 0.061 + x * 0.02)) * 4, R = b[0] + nz, G = b[1] + nz, B = b[2] + nz * 0.8;
+        var x1 = x ? i - 1 : i, x2 = x < N - 1 ? i + 1 : i, y1 = y ? i - N : i, y2 = y < N - 1 ? i + N : i, F = fo[i], K = rk[i];
+        R = R * (1 - F * 0.34) ; G = G * (1 - F * 0.2); B = B * (1 - F * 0.36); if (K > 0) { var kk = Math.min(1, K * 1.5), sn = f === "frost" ? 226 : 136; R += (sn - R) * kk * 0.75; G += (sn - 4 - G) * kk * 0.75; B += (sn - 10 - B) * kk * 0.75; }
+        var sh = (rk[x2] - rk[x1] + rk[y2] - rk[y1]) * 3.4 + (fo[x2] - fo[x1] + fo[y2] - fo[y1]) * 0.5; if (over && x < N - 2 && y < N - 2) sh += (hAt(x + 2, y) - hAt(x, y) + hAt(x, y + 2) - hAt(x, y)) * 16; sh = 1 + Math.max(-0.5, Math.min(0.5, sh)); R *= sh; G *= sh; B *= sh;
+        var w = wa[i]; if (w > 0.03) { var dp = Math.max(0, Math.min(1, (w - 0.5) * 2)), wr = 74 - dp * 38, wg = 128 - dp * 52, wb = 142 - dp * 38; if (liq !== null) { var lb = hot ? 1.05 - dp * 0.1 : 1 - dp * 0.4; wr = (liq >> 16) * lb; wg = (liq >> 8 & 255) * lb; wb = (liq & 255) * lb; } if (dp > 0.35 && Math.sin(y * 0.55 + Math.sin(x * 0.11) * 2.2) > 0.93) { wr += 22; wg += 24; wb += 24; }
+          var mx = Math.max(0, Math.min(1, (w - 0.42) / 0.16)); R += (wr - R) * mx; G += (wg - G) * mx; B += (wb - B) * mx; var ink = Math.max(0, 1 - Math.abs(w - 0.46) / 0.11), fm = Math.max(0, 1 - Math.abs(w - 0.68) / 0.06) * (hot ? 0 : 0.3); R = R * (1 - ink * 0.55) + 200 * fm * 0.5; G = G * (1 - ink * 0.6) + 220 * fm * 0.5; B = B * (1 - ink * 0.6) + 220 * fm * 0.5; }
+        var r = ro[i]; if (r > 0.05 && !bd[i]) { var ed = Math.min(1, r * 3.2) * (1 - Math.max(0, Math.min(1, (r - 0.34) * 4))); R *= 1 - ed * 0.42; G *= 1 - ed * 0.46; B *= 1 - ed * 0.5; var ri = Math.max(0, Math.min(1, (r - 0.34) * 4)); R += (208 - R) * ri; G += (182 - G) * ri; B += (134 - B) * ri; }
+        if (bd[i]) { var bx = Math.floor((x0 + x / q) / 7), by = Math.floor((y0 + y / q) / 7), hh = mmHash(bx, by), wl = bd[i] === 4 && 0, lit = (!bd[x1] || !bd[y1]) ? 1.38 : (!bd[x2] || !bd[y2]) ? 0.56 : 1, rf = cap === "stone" || cap === "frost" ? [112, 116, 122] : cap === "light" ? [186, 158, 96] : cap === "metal" ? [78, 74, 74] : cap === "shadow" ? [66, 60, 84] : [142, 82, 56]; R = (rf[0] + hh * 26 - 10) * lit; G = (rf[1] + hh * 18 - 8) * lit; B = (rf[2] + hh * 14 - 6) * lit; }
+        else if (x >= so && y >= so && bd[i - so * N - so]) { R *= 0.55; G *= 0.53; B *= 0.55; }
+        d[o] = R; d[o + 1] = G; d[o + 2] = B;
+      }
+      if (y % 24 === 23) yield;
+    }
+    c.putImageData(im, 0, 0); yield;
+    // woods and crags, drawn as little trees and stones, back to front
+    var st = Math.max(1, Math.round(5 / q)), sz = Math.max(9, Math.min(15, 8.5 + q * 1.6)), cnt = 0;
+    for (y = Math.floor(y0); y < y0 + T; y += st) { for (x = Math.floor(x0); x < x0 + T; x += st) { if (x < 0 || y < 0 || x >= W || y >= H) continue; var tt = 0; for (var sy = 0; sy < st && !tt; sy++) for (var sx = 0; sx < st; sx++) { var t9 = g[y + sy] && g[y + sy][x + sx]; if (t9 === 2 || t9 === 7) { tt = t9; break; } } if (!tt) continue; var h1 = mmHash(x, y), px = (x - x0 + h1 * st) * q, py = (y - y0 + mmHash(y, x) * st) * q; var ff = sp.reg && sp.reg[y * W + x] ? RN[sp.reg[y * W + x] - 1] : home;
+        if (tt === 2) c.drawImage(mmTreeArt(MMT[ff] || "#46602f", ff === "frost" || ff === "storm" || h1 > 0.8 ? 2 : h1 > 0.4 ? 1 : 0), px - sz / 2, py - sz * 0.7, sz, sz);
+        else if (h1 > 0.45) { var e = sz * (0.34 + h1 * 0.3), cl = ff === "frost" ? ["#eef6fa", "#7f98a8"] : ff === "ember" || ff === "metal" ? ["#8d7566", "#3c302a"] : ["#b9b6aa", "#57564f"]; c.fillStyle = cl[1]; c.beginPath(); c.moveTo(px, py - e * 1.5); c.lineTo(px + e, py + e * 0.4); c.lineTo(px - e, py + e * 0.4); c.fill(); c.fillStyle = cl[0]; c.beginPath(); c.moveTo(px, py - e * 1.5); c.lineTo(px - e * 0.1, py + e * 0.3); c.lineTo(px - e * 0.95, py + e * 0.35); c.fill(); }
+        cnt++; } if (cnt > 260) { cnt = 0; yield; } }
+    // a warm wash, as if on old vellum
+    c.globalCompositeOperation = "soft-light"; c.fillStyle = "rgba(255,214,150,.42)"; c.fillRect(0, 0, N, N);
+    a.mp = { cv: cv, x0: x0, y0: y0, T: T, q: q, cx: a.p.x / ATS, cy: a.p.y / ATS };
+  }
+  function mmBezel(over) {
+    if (mmRing && mmRing.o === over) return mmRing.c; var c = document.createElement("canvas"), g = c.getContext("2d"), m = MMD / 2, i, gr; c.width = c.height = MMD;
+    gr = g.createRadialGradient(m, m, MMR * 0.62, m, m, MMR); gr.addColorStop(0, "rgba(12,7,3,0)"); gr.addColorStop(0.75, "rgba(12,7,3,.22)"); gr.addColorStop(1, "rgba(8,4,2,.82)"); g.fillStyle = gr; g.beginPath(); g.arc(m, m, MMR, 0, 6.283); g.fill();
+    gr = g.createLinearGradient(40, 0, 220, MMD); gr.addColorStop(0, "#f3d793"); gr.addColorStop(0.28, "#b07c3a"); gr.addColorStop(0.55, "#5e3c18"); gr.addColorStop(0.8, "#a87434"); gr.addColorStop(1, "#e2bd74"); g.lineWidth = 14; g.strokeStyle = "#120a05"; g.beginPath(); g.arc(m, m, MMR + 4, 0, 6.283); g.stroke(); g.lineWidth = 9; g.strokeStyle = gr; g.beginPath(); g.arc(m, m, MMR + 4, 0, 6.283); g.stroke(); g.lineWidth = 1.5; g.strokeStyle = "rgba(255,240,200,.55)"; g.beginPath(); g.arc(m, m, MMR + 7.4, 3.3, 5.4); g.stroke(); g.strokeStyle = "#1a0f07"; g.beginPath(); g.arc(m, m, MMR - 0.5, 0, 6.283); g.stroke();
+    for (i = 0; i < 16; i++) { g.save(); g.translate(m, m); g.rotate(i * Math.PI / 8); g.fillStyle = "#24140a"; g.fillRect(-1, -MMR - 7, 2, i % 4 ? 4 : 7); g.restore(); }
+    g.fillStyle = "#1a0f07"; g.strokeStyle = "#e2bd74"; g.lineWidth = 2; g.beginPath(); g.moveTo(m, 0); g.lineTo(m + 15, 15); g.lineTo(m, 31); g.lineTo(m - 15, 15); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#ffe9b4"; g.font = "700 17px Cinzel,Georgia,serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("N", m, 16);
+    if (over) { g.fillStyle = "#1a0f07"; g.strokeStyle = "#e2bd74"; g.beginPath(); g.moveTo(m - 38, MMD - 30); g.lineTo(m + 38, MMD - 30); g.lineTo(m + 46, MMD - 16); g.lineTo(m + 38, MMD - 2); g.lineTo(m - 38, MMD - 2); g.lineTo(m - 46, MMD - 16); g.closePath(); g.fill(); g.stroke(); g.fillStyle = "#ffe9b4"; g.font = "700 20px Cinzel,Georgia,serif"; g.fillText("MAP", m, MMD - 15); }
+    if (document.fonts && !document.fonts.check("700 17px Cinzel")) return c; mmRing = { c: c, o: over }; return c;
   }
   var omEl = null;
   function ovMiniTick(a) {
     if (!omEl) {
-      omEl = document.createElement("canvas"); omEl.id = "omini"; omEl.width = omEl.height = 140;
-      omEl.style.cssText = "position:absolute;right:calc(.6rem + env(safe-area-inset-right,0px));top:calc(3.4rem + env(safe-area-inset-top,0px));width:96px;height:96px;border:2px solid #8a6a30;border-radius:50%;background:#000;pointer-events:none;z-index:3;opacity:.94;box-shadow:0 2px 10px #000a";
+      omEl = document.createElement("canvas"); omEl.id = "omini"; omEl.width = omEl.height = MMD;
+      omEl.style.cssText = "position:absolute;right:calc(.6rem + env(safe-area-inset-right,0px));top:calc(3.4rem + env(safe-area-inset-top,0px));width:112px;height:112px;border:0;border-radius:50%;pointer-events:none;z-index:3;filter:drop-shadow(0 3px 7px rgba(0,0,0,.6))";
       $("area").appendChild(omEl);
     }
-    if (!a.mm && a.g && !a.sp.over) try { ovBuildMini(a); } catch (e) {}
+    if (!a.mm && a.g && !a.sp.over) ovBuildMini(a);
     var show = !!(a.mm && !a.dlg && !(a.sp.th && ATH[a.sp.th] && ATH[a.sp.th].cave)); if (omEl.hidden !== !show) omEl.hidden = !show; if (!show) return;
-    var g = omEl.getContext("2d"), over = !!a.sp.over, M = a.mmM || Math.max(a.W, a.H), Z = over ? 5 : 1, k = 140 / M * Z, px = a.p.x / ATS, py = a.p.y / ATS, pulse = Math.floor(a.t * 3) % 2;
-    // the big overland shows the country around you (zoomed); towns and dungeons show all of themselves
-    var ox = over ? 70 - px * k : 0, oy = over ? 70 - py * k : 0;
-    function P(xx, yy) { return [ox + xx * k, oy + yy * k]; }
-    g.save(); g.fillStyle = "#0c0a08"; g.fillRect(0, 0, 140, 140); g.beginPath(); g.arc(70, 70, 70, 0, 6.283); g.clip();
-    g.imageSmoothingEnabled = false; g.drawImage(a.mm, ox, oy, 140 * Z, 140 * Z);
+    var over = !!a.sp.over, M = a.mmM || Math.max(a.W, a.H), V = over ? 300 : Math.min(M * 1.06, 150), px = a.p.x / ATS, py = a.p.y / ATS, now = performance.now();
+    // paint ahead: a new sheet starts before you reach the edge of this one, 4 ms a frame
+    if (!a.mpj && (!a.mp || Math.hypot(px - a.mp.cx, py - a.mp.cy) > V * 0.2)) a.mpj = mmPaint(a, V);
+    if (a.mpj) { var t1 = now + (!a.mp ? 14 : Math.max(Math.abs(px - a.mp.cx), Math.abs(py - a.mp.cy)) > V * 0.42 ? 12 : 4); try { while (performance.now() < t1) if (a.mpj.next().done) { a.mpj = null; break; } } catch (e) { a.mpj = null; if (!a.mp) { a.mm = 0; } } }
+    if (now - mmLast < 45) return; mmLast = now;
+    var g = omEl.getContext("2d"), m = MMD / 2, k = MMD / V, beat = 0.5 + 0.5 * Math.sin(now / 190), rim = MMR - 15;
+    function P(xx, yy) { return [m + (xx - px) * k, m + (yy - py) * k]; }
+    function on(p, r) { return Math.hypot(p[0] - m, p[1] - m) < MMR + (r || 0); }
+    function dot(p, r, col) { g.fillStyle = "rgba(10,6,3,.85)"; g.beginPath(); g.arc(p[0], p[1], r + 2.4, 0, 6.283); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.283); g.fill(); g.fillStyle = "rgba(255,255,255,.45)"; g.beginPath(); g.arc(p[0] - r * 0.3, p[1] - r * 0.35, r * 0.35, 0, 6.283); g.fill(); }
+    function pic(n, p, w, al) { var im = mmImg(n); if (!im) return false; var h = w * im.naturalHeight / im.naturalWidth; g.globalAlpha = al == null ? 1 : al; g.fillStyle = "rgba(8,5,2,.42)"; g.beginPath(); g.ellipse(p[0], p[1] + h * 0.3, w * 0.52, h * 0.24, 0, 0, 6.283); g.fill(); g.drawImage(im, p[0] - w / 2, p[1] - h * 0.62, w, h); g.globalAlpha = 1; return true; }
+    g.clearRect(0, 0, MMD, MMD); g.save(); g.beginPath(); g.arc(m, m, MMR, 0, 6.283); g.clip(); g.fillStyle = "#1a130c"; g.fillRect(0, 0, MMD, MMD); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    if (a.mp) { var o9 = P(a.mp.x0, a.mp.y0); g.drawImage(a.mp.cv, o9[0], o9[1], a.mp.T * k, a.mp.T * k); }
+    // which way you face
+    var f = a.p.face || { x: 0, y: 1 }, an = Math.atan2(f.y, f.x), cg = g.createRadialGradient(m, m, 6, m, m, 84); cg.addColorStop(0, "rgba(255,240,200,.5)"); cg.addColorStop(1, "rgba(255,240,200,0)"); g.fillStyle = cg; g.beginPath(); g.moveTo(m, m); g.arc(m, m, 84, an - 0.5, an + 0.5); g.closePath(); g.fill();
     if (over) {
-      a.sp.SP.forEach(function (q) { var s2 = q.s.type === "village" ? 5 : 8, p = P(q.cx, q.cy); g.fillStyle = "#000"; g.fillRect(p[0] - s2 / 2 - 1, p[1] - s2 / 2 - 1, s2 + 2, s2 + 2); g.fillStyle = FAC[q.s.owner] ? FAC[q.s.owner].col : "#ccc"; g.fillRect(p[0] - s2 / 2, p[1] - s2 / 2, s2, s2); });
-      a.sp.P.caves.forEach(function (cv) { var p = P(cv.x, cv.y); g.fillStyle = cv.lair ? "#ff7a2a" : "#b8a8e0"; g.fillRect(p[0] - 2, p[1] - 2, 4, 4); });
-      a.sp.SP.forEach(function (q) { if (!q.vh) return; var p = P(q.cx, q.cy); g.fillStyle = "rgba(120,70,200,0.45)"; g.beginPath(); g.arc(p[0], p[1], 9, 0, 6.283); g.fill(); g.strokeStyle = "#cdb8ff"; g.lineWidth = 1.2; g.stroke(); });
-      (a.sp.portals || []).forEach(function (z) { var p = P(z.x, z.y), dx = p[0] - 70, dy = p[1] - 70, dd = Math.hypot(dx, dy); if (dd > 62) p = [70 + dx / dd * 62, 70 + dy / dd * 62]; g.strokeStyle = "#000"; g.lineWidth = 3; g.beginPath(); g.arc(p[0], p[1], 5, 0, 6.283); g.stroke(); g.strokeStyle = "#7ae0ff"; g.lineWidth = 1.8; g.stroke(); g.fillStyle = "#7ae0ff"; g.fillRect(p[0] - 1, p[1] - 1, 2, 2); });
-      (a.sp.qsites || []).forEach(function (z) { var p = P(z.x, z.y); g.fillStyle = "#ffd060"; g.beginPath(); g.arc(p[0], p[1], 3, 0, 6.283); g.fill(); });
-      a.sp.P.camps.forEach(function (cm) { if (cm.done) return; var p = P(cm.x, cm.y); if (cm.big) { g.fillStyle = "rgba(0,0,0,0.6)"; g.beginPath(); g.arc(p[0], p[1], 5, 0, 6.283); g.fill(); g.strokeStyle = "#ff6a3a"; g.lineWidth = 1.4; g.beginPath(); g.arc(p[0], p[1], 5, 0, 6.283); g.stroke(); } g.strokeStyle = "#e0503a"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(p[0] - 2.5, p[1] - 2.5); g.lineTo(p[0] + 2.5, p[1] + 2.5); g.moveTo(p[0] + 2.5, p[1] - 2.5); g.lineTo(p[0] - 2.5, p[1] + 2.5); g.stroke(); });
-      if (OVW.tip) { var tp2 = P(OVW.tip.x, OVW.tip.y); if (pulse) { g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.beginPath(); g.arc(tp2[0], tp2[1], 5, 0, 6.283); g.stroke(); } }
-      try { (window.__ovParties ? window.__ovParties() : []).forEach(function (q) { var p = P(q.x / ATS, q.y / ATS); g.fillStyle = "#000"; g.beginPath(); g.arc(p[0], p[1], 3.6, 0, 6.283); g.fill(); g.fillStyle = q.hostile ? "#ff4a3a" : q.kind === "caravan" ? "#f0d080" : q.col; g.beginPath(); g.arc(p[0], p[1], 2.6, 0, 6.283); g.fill(); }); } catch (e) {}
+      a.sp.P.caves.forEach(function (cv) { var p = P(cv.x, cv.y); if (on(p, 14)) pic(cv.lair ? "lair" : "cave", p, cv.lair ? 38 : 30); });
+      a.sp.P.camps.forEach(function (cm) { if (cm.done) return; var p = P(cm.x, cm.y); if (!on(p, 10)) return; var z = cm.big ? 13 : 9; if (cm.big) { g.fillStyle = "rgba(190,40,20,.28)"; g.beginPath(); g.arc(p[0], p[1], 20, 0, 6.283); g.fill(); g.strokeStyle = "rgba(255,110,70,.8)"; g.lineWidth = 1.6; g.stroke(); } g.lineJoin = "round"; g.fillStyle = "#c8402c"; g.strokeStyle = "#180a06"; g.lineWidth = 3; g.beginPath(); g.moveTo(p[0], p[1] - z); g.lineTo(p[0] + z, p[1] + z * 0.75); g.lineTo(p[0] - z, p[1] + z * 0.75); g.closePath(); g.stroke(); g.fill(); g.fillStyle = "#f0907a"; g.beginPath(); g.moveTo(p[0], p[1] - z); g.lineTo(p[0] - z * 0.25, p[1] + z * 0.75); g.lineTo(p[0] - z, p[1] + z * 0.75); g.fill(); g.fillStyle = "#180a06"; g.beginPath(); g.moveTo(p[0], p[1] - z * 0.1); g.lineTo(p[0] + z * 0.32, p[1] + z * 0.75); g.lineTo(p[0] - z * 0.32, p[1] + z * 0.75); g.fill(); });
+      (a.sp.qsites || []).forEach(function (z) { var p = P(z.x, z.y); if (on(p, 6)) dot(p, 6, "#ffd060"); });
+      a.sp.SP.slice().sort(function (u, v) { return u.cy - v.cy; }).forEach(function (q) {
+        var p = P(q.cx, q.cy); if (!on(p, 34)) return; var ty = q.s.type, w = ty === "town" ? 64 : ty === "castle" ? 56 : 48, rad = q.stamp ? Math.max(q.stamp.ts.w, q.stamp.ts.h) / 2 * k : 20, dd = Math.hypot(p[0] - m, p[1] - m), al = dd < rad + 60 ? 0 : 1, col = FAC[q.s.owner] ? FAC[q.s.owner].col : "#d8c8a0";
+        if (q.vh) { var vg = g.createRadialGradient(p[0], p[1], 4, p[0], p[1], 40); vg.addColorStop(0, "rgba(140,80,230,.75)"); vg.addColorStop(1, "rgba(90,40,170,0)"); g.fillStyle = vg; g.beginPath(); g.arc(p[0], p[1], 40, 0, 6.283); g.fill(); }
+        if (al) { pic(ty === "town" ? "town" : ty === "castle" ? "castle" : "village", p, w, al); var tx = p[0] + w * 0.28, tp = p[1] - w * 0.62; g.strokeStyle = "#140b05"; g.lineWidth = 3; g.beginPath(); g.moveTo(tx, tp + 26); g.lineTo(tx, tp - 2); g.stroke(); g.fillStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(tx, tp - 1); g.lineTo(tx + 19, tp + 5 + beat * 1.5); g.lineTo(tx, tp + 12); g.closePath(); g.stroke(); g.fill(); }
+      });
+      (a.sp.portals || []).forEach(function (z) { var p = P(z.x, z.y), dx = p[0] - m, dy = p[1] - m, dd = Math.hypot(dx, dy); if (dd > rim) { p = [m + dx / dd * rim, m + dy / dd * rim]; g.strokeStyle = "#0a1418"; g.lineWidth = 6; g.beginPath(); g.arc(p[0], p[1], 7, 0, 6.283); g.stroke(); g.strokeStyle = "#7ae0ff"; g.lineWidth = 3; g.stroke(); } else { g.fillStyle = "rgba(110,215,255," + (0.18 + beat * 0.16) + ")"; g.beginPath(); g.arc(p[0], p[1], 24, 0, 6.283); g.fill(); pic("gate", p, 40); } });
+      if (OVW.tip) { var tp2 = P(OVW.tip.x, OVW.tip.y); g.strokeStyle = "rgba(255,255,255," + (1 - beat) + ")"; g.lineWidth = 3; g.beginPath(); g.arc(tp2[0], tp2[1], 7 + beat * 10, 0, 6.283); g.stroke(); }
+      try { (window.__ovParties ? window.__ovParties() : []).forEach(function (q) { var p = P(q.x / ATS, q.y / ATS); if (!on(p, 8)) return; if (q.hostile) { g.fillStyle = "rgba(255,60,40," + (0.16 + beat * 0.2) + ")"; g.beginPath(); g.arc(p[0], p[1], 15, 0, 6.283); g.fill(); } dot(p, 6.4, q.hostile ? "#ff4a3a" : q.kind === "caravan" ? "#f0d080" : q.col); }); } catch (e) {}
     }
-    a.npcs.forEach(function (n) { if (n.mk && (!n.vis || n.vis())) { var mq = n.mk(); if (mq && pulse) { var p = P(n.x, n.y); g.fillStyle = mq === 1 ? "#ffd84a" : "#9fd8ff"; g.fillRect(p[0] - 2.5, p[1] - 2.5, 5, 5); } } });
-    // followed quests and the main objective: a gold diamond (an arrow on the rim when it is off this map)
-    var marks = []; try { marks = (window.__ovTargets ? window.__ovTargets() : []).map(function (q) { return [q.x / ATS, q.y / ATS, "#ffc860"]; }); var tp = guideLv() === "off" ? null : targetPos(); if (tp) marks.push([tp.x / ATS, tp.y / ATS, "#ffcf3a", 1]); } catch (e) {}
-    marks.forEach(function (m) {
-      var p = P(m[0], m[1]), dx = p[0] - 70, dy = p[1] - 70, dd = Math.hypot(dx, dy);
-      if (dd > 62) { p = [70 + dx / dd * 62, 70 + dy / dd * 62]; }
-      g.save(); g.translate(p[0], p[1]); g.rotate(0.785); if (m[3]) { var z9 = pulse ? 7.5 : 6; g.fillStyle = "#1a0e02"; g.fillRect(-z9 - 1.5, -z9 - 1.5, z9 * 2 + 3, z9 * 2 + 3); g.fillStyle = "#fff"; g.fillRect(-z9, -z9, z9 * 2, z9 * 2); g.fillStyle = m[2]; g.fillRect(-z9 + 1.8, -z9 + 1.8, z9 * 2 - 3.6, z9 * 2 - 3.6); g.restore(); return; } g.fillStyle = "#000"; g.fillRect(-4.5, -4.5, 9, 9); g.fillStyle = m[2]; g.fillRect(-3.5, -3.5, 7, 7); g.restore();
+    a.npcs.forEach(function (n) { if (n.mk && (!n.vis || n.vis())) { var mq = n.mk(); if (mq) { var p = P(n.x, n.y); if (on(p, 4)) dot(p, 5.5 + beat * 1.5, mq === 1 ? "#ffd84a" : "#9fd8ff"); } } });
+    g.restore(); g.drawImage(mmBezel(over), 0, 0);
+    // followed quests and the main objective: a gold diamond, held on the ring when it is off this map
+    var marks = []; try { marks = (window.__ovTargets ? window.__ovTargets() : []).map(function (q) { return [q.x / ATS, q.y / ATS, 0]; }); var tp = guideLv() === "off" ? null : targetPos(); if (tp) marks.push([tp.x / ATS, tp.y / ATS, 1]); } catch (e) {}
+    marks.forEach(function (q) {
+      var p = P(q[0], q[1]), dx = p[0] - m, dy = p[1] - m, dd = Math.hypot(dx, dy), off = dd > rim, z = q[2] ? 13 + beat * 2.5 : 9; if (off) p = [m + dx / dd * rim, m + dy / dd * rim];
+      if (q[2]) { var gg = g.createRadialGradient(p[0], p[1], 3, p[0], p[1], 32); gg.addColorStop(0, "rgba(255,205,80," + (0.45 + beat * 0.3) + ")"); gg.addColorStop(1, "rgba(255,170,40,0)"); g.fillStyle = gg; g.beginPath(); g.arc(p[0], p[1], 32, 0, 6.283); g.fill(); }
+      g.save(); g.translate(p[0], p[1]); if (off) { g.save(); g.rotate(Math.atan2(dy, dx)); g.fillStyle = "#ffcf3a"; g.strokeStyle = "#1a0e02"; g.lineWidth = 3; g.beginPath(); g.moveTo(z + 13, 0); g.lineTo(z + 3, -7); g.lineTo(z + 3, 7); g.closePath(); g.stroke(); g.fill(); g.restore(); }
+      g.lineJoin = "round"; g.beginPath(); g.moveTo(0, -z); g.lineTo(z, 0); g.lineTo(0, z); g.lineTo(-z, 0); g.closePath(); g.strokeStyle = "#1a0e02"; g.lineWidth = 7; g.stroke(); g.strokeStyle = "#fff6d8"; g.lineWidth = 3; g.stroke(); g.fillStyle = q[2] ? "#ffc42e" : "#d8a040"; g.fill(); g.fillStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.moveTo(0, -z + 2); g.lineTo(-z + 2, 0); g.lineTo(0, 0); g.closePath(); g.fill(); g.restore();
     });
-    // you: an arrow along your heading
-    var me = P(px, py), f = a.p.face || { x: 0, y: 1 }, an = Math.atan2(f.y, f.x);
-    g.save(); g.translate(me[0], me[1]); g.rotate(an); g.fillStyle = "#000"; g.beginPath(); g.moveTo(7, 0); g.lineTo(-5, -5); g.lineTo(-3, 0); g.lineTo(-5, 5); g.closePath(); g.fill();
-    g.fillStyle = "#fff"; g.beginPath(); g.moveTo(5.5, 0); g.lineTo(-4, -3.6); g.lineTo(-2.2, 0); g.lineTo(-4, 3.6); g.closePath(); g.fill(); g.restore();
-    g.restore();
+    // you, always on top
+    g.save(); g.translate(m, m); g.rotate(an); g.lineJoin = "round"; g.beginPath(); g.moveTo(17, 0); g.lineTo(-12, -12); g.lineTo(-6, 0); g.lineTo(-12, 12); g.closePath(); g.lineWidth = 7; g.strokeStyle = "rgba(14,8,4,.9)"; g.stroke(); g.fillStyle = "#fffaf0"; g.fill(); g.fillStyle = "#e0b660"; g.beginPath(); g.moveTo(17, 0); g.lineTo(-12, 12); g.lineTo(-6, 0); g.closePath(); g.fill(); g.restore();
   }
   var wkBtn = document.createElement("button"); wkBtn.id = "walkbtn"; wkBtn.textContent = "Walk the land (3rd person)"; wkBtn.setAttribute("aria-label", "Walk the overland");
   wkBtn.style.cssText = "position:fixed;right:calc(10px + env(safe-area-inset-right,0px));top:calc(132px + env(safe-area-inset-top,0px));z-index:60;min-height:40px;padding:.5rem .9rem;border-radius:20px;background:linear-gradient(#6a4718,#2b1c0b);border:1px solid #e3c27a;color:#f8e6b4;font:700 .72rem 'Cinzel',Georgia,serif;letter-spacing:.1em;text-transform:uppercase;box-shadow:0 0 14px rgba(224,160,70,.35);display:none";
