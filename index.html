@@ -540,7 +540,7 @@ window.__vhGame = function () { (function () {
     return NS;
   }
   function dominionSites() {
-    var cap = mkT("irontown", "Iron Throne City", 1420, 380, 45, 3.4, 4.0, "metal", "town"); cap.gar = 240; cap.gmax = 280; cap.wall = 3.2; cap.hard = 1; cap.cap = 260; cap.stock = 150;
+    var cap = mkT("irontown", "Iron Throne City", 1420, 380, 45, 3.4, 4.0, "metal", "town"); cap.gar = 900; cap.gmax = 900; cap.wall = 5; cap.hard = 2; cap.cap = 260; cap.stock = 150;
     var a = mkT("ironwatch", "Ironwatch", 1150, 570, 45, 3, 4, "metal", "castle"), b = mkT("steelgate", "Steelgate", 1700, 520, 45, 3, 4, "metal", "castle");
     a.gar = 80; b.gar = 80; a.stock = b.stock = 90;
     return [cap, a, b,
@@ -1343,7 +1343,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
 
     S.nextBandit--;
     if (S.nextBandit <= 0 && countKind("bandit") < 5) { spawnBandit(); S.nextBandit = rndInt(6, 10); }
-    if (S.day >= 60 && !S.sealed) { S.nextVoid--; if (S.nextVoid <= 0 && countKind("void") < (S.day >= 300 ? 3 : S.day >= 150 ? 2 : 1)) { spawnVoid(); S.nextVoid = rndInt(35, 55); } }
+    if (S.day >= 60 && !S.sealed) { S.nextVoid--; if (S.nextVoid <= 0 && countKind("void") < (S.day >= 300 ? 3 : S.day >= 150 ? 2 : 1) + Math.max(0, heatLv() - 1)) { spawnVoid(); S.nextVoid = Math.round(rndInt(35, 55) * (1 - 0.13 * heatLv())); } }
 
     /* no calendar ending: the story decides when it ends, and the world keeps going after */
   }
@@ -1438,7 +1438,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     loseTroops(lost); fadeSparks();
     if (B.allies && B.allies.length) allyLosses(win ? (forceWin ? (how === "burn" ? 0.1 : (1 - pr)) : (1 - pr)) : Math.min(0.85, (1 - pr) + 0.25), win);
     if (win && B.kind === "lord" && B.fac === "metal" && S.mc) { S.mc.defeats++; }
-    if (win && B.kind === "lord") { dipBattle(B.fac); ovRelief(B.eid); }
+    if (win && B.kind === "lord") { dipBattle(B.fac); ovRelief(B.eid); } else if (win && B.kind === "void") ovRelief(B.eid);
     if (win && B.kind === "lord" && false) { var my2 = genItem(5, null, 3 + tier()), c2 = cp(); if (!c2.items) c2.items = []; c2.items.push(my2); toast("The hero fell and left " + my2.name + "."); log("A fallen hero left behind " + my2.name + ", a mythic " + SLOTN[my2.slot].toLowerCase() + ".", "e"); }
     if (win) {
       var loot = Math.round(DF.loot * B.en0 * (B.kind === "void" || B.kind === "rift" ? 3 : 1.6) * (1 + 0.15 * (S.skills.scavenger || 0)) * (1 + 0.08 * Math.min(1, (S.gear.blades || 0) / Math.max(1, B.t0))));
@@ -1550,7 +1550,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function captureSite0(s, f) {
     if (f === "player" && S.dip && S.dip.vas) { vassalCapture(s); return; }
-    var old = s.owner; s.owner = f; if (f === "player" && FAC[old]) { S.realmU = S.realmU || {}; S.realmU[old] = 1; }
+    var old = s.owner; if (f === "player" && old !== "rebel" && old !== "player" && FAC[old]) s.hf = old; s.owner = f; if (f === "player" && FAC[old]) { S.realmU = S.realmU || {}; S.realmU[old] = 1; }
     S.sites.forEach(function (v) { if (v.seat === s.id) v.owner = f; });
     TERRDIRTY = true;
     dominionCaptured(s, old, f);
@@ -1582,11 +1582,12 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       var tg = S.mc.target ? targets.filter(function (s) { return s.owner === S.mc.target; }) : [];
       if (!tg.length) tg = targets.filter(function (s) { return s.owner !== "rebel" && s.owner !== "player"; });
       if (tg.length) targets = tg;
+      var mine9 = S.sites.filter(function (s) { return s.owner === "player" && s.type !== "village"; }); if (mine9.length && Math.random() < 0.16 * heatLv()) targets = mine9; // a conqueror draws the Dominion
     }
     var home = S.sites.filter(function (s) { return s.owner === e.fac && s.type !== "village"; });
     if (targets.length && Math.random() < 0.8) {
       var best = null, bs = 1e9;
-      targets.forEach(function (t) { var sc = dist(e.x, e.y, t.x, t.y) + t.gar * t.wall * 6 - (e.fac !== "metal" && t.owner === "metal" ? 350 : 0); if (sc < bs) { bs = sc; best = t; } });
+      targets.forEach(function (t) { var sc = dist(e.x, e.y, t.x, t.y) + t.gar * t.wall * 6 - (e.fac !== "metal" && t.owner === "metal" ? 350 : 0) - (t.owner === "player" ? 70 * heatLv() : 0); if (sc < bs) { bs = sc; best = t; } });
       if (best && e.n * e.q > best.gar * best.wall * 0.55) { e.dest = { x: best.x, y: best.y }; return; }
     }
     if (home.length) { var h = home[rndInt(0, home.length - 1)]; e.dest = { x: h.x + rnd(-30, 30), y: h.y + rnd(-30, 30) }; }
@@ -1603,11 +1604,11 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       if (s.stock > s.cap * 0.2) s.starved = false;
       if (s.stock <= 0) { s.unrest = (s.unrest || 0) + 1; if (s.owner === "player" && s.unrest === 5) toast("Hunger is turning to anger in " + s.name + "."); }
       else if (s.stock > s.cap * 0.1) s.unrest = Math.max(0, (s.unrest || 0) - 2);
-      if (s.owner !== "rebel" && (s.unrest || 0) >= 12 && (s.owner === "player" || holdings(s.owner).length > 1) && !(s.id === "irontown" && !S.tkw) && !(FAC[s.owner] && FAC[s.owner].cap === s.id && !S.tkw)) rebelTown(s);
+      if (s.owner !== "rebel" && (s.unrest || 0) >= 12 && (s.owner === "player" || holdings(s.owner).length > 1) && s.id !== "irontown" && !(FAC[s.owner] && FAC[s.owner].cap === s.id && !S.tkw)) rebelTown(s);
       if (s.stock > s.cap * 0.5) s.gar = Math.min(ovGM(s), s.gar + 0.3);
     });
     ovShare();
-    S.sites.forEach(function (s) { if (s.type !== "village") s.gar = Math.min(ovGM(s), s.gar + (s.owner === "player" ? 0.15 + 0.08 * sk("garrisoner") : (s.owner === "metal" ? 1.4 : 0.6))); if (s.id === "irontown" && s.owner === "metal" && !s.hard) { s.hard = 1; s.gmax = Math.max(s.gmax, 280); s.wall = Math.max(s.wall, 3.2); s.gar = Math.max(s.gar, 240); } });
+    S.sites.forEach(function (s) { if (s.type !== "village") s.gar = Math.min(ovGM(s), s.gar + (s.owner === "player" ? 0.15 + 0.08 * sk("garrisoner") : (s.owner === "metal" ? 1.4 : 0.6))); if (s.id === "irontown" && s.owner === "metal") { if (s.hard !== 2) { s.hard = 2; s.gmax = 900; s.gar = 900; } s.wall = Math.max(s.wall, 5); s.stock = Math.max(s.stock, s.cap * 0.6); s.gar = Math.min(s.gmax, s.gar + 14); } });
     var lords = S.enemies.filter(function (e) { return e.kind === "lord"; });
     lords.forEach(function (e) {
       var ownN = holdings(e.fac).length;
@@ -1664,7 +1665,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       if (hh.yard) S.vxp = (S.vxp || 0) + 0.5;
     });
     // sieges you lay
-    if (S.sieging) { var ss = site(S.sieging); if (ss && dist(S.px, S.py, ss.x, ss.y) < 60) ss.gar *= 0.965; }
+    if (S.sieging) { var ss = site(S.sieging); if (ss && dist(S.px, S.py, ss.x, ss.y) < 60 && !ovIron(ss)) ss.gar *= 0.965; }
     dominionDay(); allyDay(); S.enemies = S.enemies.filter(function (e) { return !e.dead; });
     // rifts
     if (false) { S.rifts.push(ovNewRift()); S.nextRift = S.day + 25; toast("A new grey edge has opened."); news("A new grey edge opened where the Void presses in."); }
@@ -1699,8 +1700,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         spd = 34;
         if (dp < 90 && e.cool <= 0 && !vhSafe(0)) { tx = S.px; ty = S.py; spd = 50; }
         else {
-          var best = null, bd = 1e9;
-          S.sites.forEach(function (s) { var d = dist(e.x, e.y, s.x, s.y); if (d < bd) { bd = d; best = s; } });
+          var best = e.hunt ? site(e.hunt) : null, bd = 1e9;
+          if (!best || best.owner !== "player") { best = null; S.sites.forEach(function (s) { var d = dist(e.x, e.y, s.x, s.y); if (d < bd) { bd = d; best = s; } }); }
           if (best) { tx = best.x; ty = best.y; }
         }
       }
@@ -1977,12 +1978,12 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function dominionBlock() {
     var M = S.mc; if (!M || !M.on) return "";
     var h = '<div class="sec" style="color:' + FAC.metal.col + '">The Dominion (Metalcrown)</div>', p = mcPower(), ms = holdings("metal");
-    if (M.broken) return h + "<p><b>The Iron Throne is broken.</b> The Dominion has no capital. Its lords are scattered.</p>";
+    if (M.broken && site("irontown") && site("irontown").owner !== "metal") return h + "<p><b>Iron Throne City is out of Dominion hands.</b> Nobody had ever done that. Every column Metalcrown has left is marching to take it back.</p>";
     if (!M.began && !domOpen()) return h + "<p>Iron Throne City is quiet, and the foundries burn only a little. Metalcrown has not moved in the open, and it will not until something in the Realms breaks.</p><p class=\"dim-t\">Follow the story. The Dominion waits for the Radiant Edict and what comes after it.</p>";
     if (!M.began) return h + "<p>Iron Throne City has closed its gates. The foundries burn day and night. Something is coming, in about " + Math.max(1, Math.round(M.start - S.day)) + " days.</p><p class=\"dim-t\">Use the time. Take a hold, raise an army, call heroes, close the Void’s grey edges. Once it starts, every realm they take makes them stronger.</p>";
     h += "<p><b>Dominion power ×" + p.toFixed(2) + "</b>. " + mcFellCount() + " of " + realmList().length + " realms fallen, " + ms.length + " towns and castles held" + (M.target ? ", marching on " + FAC[M.target].name : "") + ".</p>";
     var armies = S.enemies.filter(function (e) { return e.kind === "lord" && e.fac === "metal"; }), str = 0; armies.forEach(function (e) { str += e.n * e.q; });
-    h += "<p class=\"dim-t\">" + armies.length + " armies, about " + Math.round(str) + " strong together. They grow with every realm they take, and a little every day they are not stopped. Retake towns, break their lords, call heroes. Only you can break the Iron Throne itself.</p>";
+    h += "<p class=\"dim-t\">" + armies.length + " armies, about " + Math.round(str) + " strong together. They grow with every realm they take, and a little every day they are not stopped. Retake towns, break their lords, call heroes. Iron Throne City itself has never fallen.</p>";
     return h;
   }
 
@@ -2245,8 +2246,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     { t: "Battles", b: function () { return ["Lords' armies and Void creatures roam the map. Walk into one to fight. The page tells you the odds before you commit.", "You can <b>fight</b>, <b>flee</b>, or <b>Cast</b> (see magic, below). Some fights play out on the field, where you give orders and swing a sword yourself.", "Winning earns loot, battle experience and renown. Losing costs men and grain."]; } },
     { t: "Troops and gear", b: function () { return ["Open <b>Party</b>, then the <b>Troops</b> tab. Your levy can train in three paths:", "<b>Swordsmen</b> → Men-at-arms → Champions.<br><b>Archers</b> → Crossbowmen.<br><b>Half Sparks</b> → Full Sparks.", "Each step needs battle experience, crowns and gear from your backpack. Sparks are strong, but they burn out after fights, and waking a Full Spark costs one of your memories."]; } },
     { t: "Skills", b: function () { return ["Every level gives you a point. Spend it on the <b>Skills</b> page: the Realm Arts.", "Everyone learns the <b>Commander</b> tree: orders, shield walls, charges and morale. The other tree is the art of your own people: fire if you are Flameborne, frost if you are of Frostgrave.", "Every Realm art has a <b>price</b> drawn from its Realm: Temper, Numbness, Clarity, Years, Stone, Bleed, Erosion, Humanity. Push it too far and it changes you, and the marks never walk back.", "Active arts sit behind the <b>Cast</b> button in fights. Unlearning costs crowns and five days of contradiction."]; } },
-    { t: "Realms, lords and heroes", b: function () { return ["The realms fight each other, and the Dominion and the Void feed on that. Check the <b>Realms</b> page for who holds what and who is at war.", "Lords can be asked to pledge to you, and some will, if you earn it. Heroes can be hired to fight at your side. Each has a past, and they remember how you treat them.", "You can make peace with a realm, or ask two realms to make peace with each other."]; } },
-    { t: "The Dominion and the Void", b: function () { return ["Metalcrown's Dominion marches out of Iron Throne City and takes towns and castles. A realm can be pushed back to its last walls, but it never falls completely: the war is only beginning, and it will last a thousand years.", "The Void creeps in from the edge of the world. It opens <b>grey edges</b> you can close, and each one you close pushes it back.", "You can switch either off, or set how fast they move, when you start a new game."]; } }
+    { t: "Realms, lords and heroes", b: function () { return ["The realms fight each other, and the Dominion and the Void feed on that. Check the <b>Realms</b> page for who holds what and who is at war.", "Lords can be asked to pledge to you, and some will, if you earn it. Heroes can be hired to fight at your side. Each has a past, and they remember how you treat them.", "You can make peace with a realm, or ask two realms to make peace with each other.", "<b>The more towns and castles you take, the more they fear you.</b> Realms declare war on you more often, the Dominion turns your way, and past six holds the Void starts to notice you too. Sworn allies stay out of it. The <b>Realms</b> page shows how you are seen.", "There is no last battle. When the story is told, the war goes on."]; } },
+    { t: "The Dominion and the Void", b: function () { return ["Metalcrown's Dominion marches out of Iron Throne City and takes towns and castles. A realm can be pushed back to its last walls, but it never falls completely: the war is only beginning, and it will last a thousand years.", "Iron Throne City itself has never fallen, and it cannot be starved or taken alone.", "The Void creeps in from the edge of the world. It opens <b>grey edges</b> you can close, and each one you close pushes it back.", "You can switch either off, or set how fast they move, when you start a new game."]; } }
   ];
   var TUT_END = [
     { t: "Saving and the menu", b: function () { return ["The game saves on this phone every day and when you leave. Come back and tap <b>Continue</b>.", "The <b>☰</b> button holds the Ledger, the Record, the Key, graphics (Pixel or Smooth), and this guide.", "On iPhone, tap Share, then Add to Home Screen, to play full-screen."]; } }
@@ -3126,19 +3127,19 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       (noVoid() ? '<p>' + nwd(realmList().length) + ' realms are at each other’s throats, and nothing stands behind them but sky.</p>' : '<p>' + nwd(realmList().length) + ' realms are at each other’s throats. Out past the edges the Void is stirring, and lately it has started to pay attention.</p>')+
       '<p class="dim-t">Tap a place to go there. Menus pause the world. Take work, buy cheap, sell dear, and find men who will follow you. Later, take a town of your own, and close the grey edges.</p><div class="btns"><button class="solid" data-act="begin">Begin</button></div>';
   }
-  function tkwEnd() { var b = storyEndingBlock(); return b.indexOf("Thousand-Year War begins") > -1 ? "" : "<p><b style=\"font-weight:500;color:var(--amber)\">The Thousand-Year War begins.</b></p>"; }
+  function tkwEnd() { var b = storyEndingBlock(); return (b.indexOf("Thousand-Year War begins") > -1 ? "" : "<p><b style=\"font-weight:500;color:var(--amber)\">The Thousand-Year War begins.</b></p>") + "<p>Your game carries on from here. There will always be another battle, and the Void always comes back.</p>"; }
   function ch1Cta() { return '<p style="margin:14px 0 4px;padding:12px 14px;border:1px solid var(--amber);border-radius:8px;text-align:center"><b style="font-weight:500">The story continues in the novel.</b><br><span class="dim-t">Every night, something waits at the edge of the torchlight in the last city in the world. If it gets you, nobody remembers you were there.</span><br><a href="https://voidhammersaga.com/start?utm_source=game&utm_medium=ending" target="_blank" rel="noopener" style="color:var(--amber)">Read Chapter One free →</a></p>'; }
   function endingSheet() {
-    if (S.mc && S.mc.broken) {
+    if (S.mc && (S.mc.broken || (S.story && S.story.fin))) {
       return "<h2>The Iron Throne</h2><p class=\"sub\">Day " + dayN() + "</p>" +
-        "<p>You hold the Iron Throne City for one night. From its high windows the smoke over the south is thicker than the smoke over the foundries. " + (realmList().length - mcFellCount()) + " of " + realmList().length + " realms still stand. " + S.allies.length + " heroes ride under your banner. " + T() + " men follow you.</p>" +
+        "<p>" + (site("irontown") && site("irontown").owner === "metal" ? "You stand in Iron Throne City for one night. By the morning whistle it belongs to Metalcrown again." : "You hold Iron Throne City for one night.") + " From its high windows the smoke over the south is thicker than the smoke over the foundries. " + (realmList().length - mcFellCount()) + " of " + realmList().length + " realms still stand. " + S.allies.length + " heroes ride under your banner. " + T() + " men follow you.</p>" +
         storyEndingBlock() + "<p class=\"dim-t\">Every Realm was asked what it would be when the Edict came. Stormreach rode out, Flameborne burned, Stonehold shut its doors, Spiritveil wrote it all down, Shadowdeep said nothing, and Metalcrown smiled. You got to choose who lived through the first night. Nobody got to choose whether there would be a second.</p>" + tkwEnd() +
         ch1Cta() + '<div class="btns"><button class="solid" data-act="keepgoing">Keep playing</button><button data-act="again">Begin again</button></div>';
     }
     if (S.mc && S.mc.lost) {
       return "<h2>The Dominion is complete</h2><p class=\"sub\">Day " + dayN() + "</p>" +
         "<p>" + nwd(realmList().length) + " realms, one banner. Iron Throne City sends out the order that the shard has a single law now, and the law is efficiency. You are still alive, and so are the people who will not kneel.</p>" +
-        storyEndingBlock() + "<p class=\"dim-t\">You can still break the Iron Throne. It will be harder now.</p>" + tkwEnd() +
+        storyEndingBlock() + "<p class=\"dim-t\">The war does not stop because one side has won it. Take a hold back and a Realm lives again.</p>" + tkwEnd() +
         ch1Cta() + '<div class="btns"><button class="solid" data-act="keepgoing">Keep fighting</button><button data-act="again">Begin again</button></div>';
     }
     var vs = S.sites.length, kt = S.kael === "alive" ? "Kaelren rides beside you." : S.kael === "wounded" ? "Kaelren is in the surgeon’s wagon, and will ride again." : "";
@@ -3157,13 +3158,13 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       if (B.allies && B.allies.length) h += "<p class=\"dim-t\">Fighting beside you: " + B.allies.map(function (a) { return a.name.split(",")[0] + " (" + Math.round(a.n) + ")"; }).join(", ") + ".</p>";
       h += "<p>" + oddsWord() + "</p>";
       if (S.held.length) h += '<p class="magicnote"><b>✦ Magic.</b> Tap <b>Cast</b> to burn one memory and break this enemy at once, losing only a tenth of your men. The memory is gone for good. You hold ' + S.held.length + ".</p>";
-      h += '<div class="btns"><button class="solid" data-act="field">Take the field</button><button data-act="fight">Auto-resolve</button><button data-act="flee">Flee</button>' + (S.held.length ? '<button class="cast" data-act="burnpick">✦ Cast · burn a memory</button>' : "") + "</div>";
+      h += '<div class="btns"><button class="solid" data-act="field">Take the field</button><button data-act="fight">Auto-resolve</button><button data-act="flee">Flee</button>' + (S.held.length && !ovIron(site(B.siegeId)) ? '<button class="cast" data-act="burnpick">✦ Cast · burn a memory</button>' : "") + "</div>";
     } else if (B.stage === "burnpick") {
       h += "<p>The Ledger opens. Choose what to spend.</p>" + fragRows(true) + '<div class="btns"><button data-act="backask">Not yet</button></div>';
     } else if (B.stage === "vow") {
       h += "<p><b style=\"font-weight:400;color:var(--amber)\">Kaelren’s horse screams.</b> The line is breaking. He has seen a man go down, and no one is closer. In three seconds he will ride.</p>";
       h += '<div class="choices"><button data-act="vow" data-a="hold">Pin him with the warhorn. The right flank will not hear the order.</button>';
-      if (has("kael")) h += '<button data-act="vow" data-a="burn">Open the Ledger. Burn “The Night Kaelren Told Me About His Mother.”</button>';
+      if (has("kael") && !ovIron(site(B.siegeId))) h += '<button data-act="vow" data-a="burn">Open the Ledger. Burn “The Night Kaelren Told Me About His Mother.”</button>';
       h += '<button data-act="vow" data-a="ride">Let him ride.</button></div>';
     } else {
       h += '<div class="log">' + B.log.map(function (l) { return "<p>" + l + "</p>"; }).join("") + "</div>";
@@ -3282,7 +3283,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function beatN() { return (S.camp && S.camp.beat) || 0; }
   function skMax(it) { return it.max + (it.grow ? Math.min(2, beatN()) : 0); }
   function skName(id) { var n = id; SKILLS.forEach(function (b) { b.items.forEach(function (i) { if (i.id === id) n = i.name; }); }); return n; }
-  function peaceCost() { return Math.round((150 + 40 * S.sites.filter(function (q) { return q.owner === "player" && q.type !== "village"; }).length) * (1 - 0.15 * sk("diplomat"))); }
+  function peaceCost() { return Math.round((1 + 0.2 * heatLv()) * (150 + 40 * S.sites.filter(function (q) { return q.owner === "player" && q.type !== "village"; }).length) * (1 - 0.15 * sk("diplomat"))); }
   function truceCost() { return Math.round(100 * (1 - 0.15 * sk("diplomat"))); }
   function sk(id) { return (S.skills && S.skills[id]) || 0; }
   function lvl() { return Math.floor(Math.sqrt((S.xp || 0) / 25)) + 1; }
@@ -3383,7 +3384,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function realmsSheet() {
     var h = "<h2>The Realms</h2><p class=\"sub\">Day " + dayN() + "" + "</p>";
-    h += dominionBlock();
+    h += heatBlock() + dominionBlock();
     realmList().forEach(function (f) {
       var hs = holdings(f), vs = S.sites.filter(function (s) { return s.owner === f && s.type === "village"; }).length;
       var ls = S.enemies.filter(function (e) { return e.kind === "lord" && e.fac === f; }), str = 0; ls.forEach(function (e) { str += e.n * e.q; });
@@ -3407,7 +3408,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     h += '<div class="sec">The Void</div>';
     var dc = Math.round(dist(S.px, S.py, ccx(S.px), ccy(S.py)));
     if (noVoid()) h += "<p><b>There is no Void in this world.</b> Only the realms remain.</p>";
-    else if (S.sealed) h += "<p><b>The Void is sealed.</b> The edge is gone and no grey edge can open. Keep the realms at peace and it stays that way.</p>";
+    else if (S.sealed) h += "<p><b>The Void is sealed.</b> No grey edge can open for now. No seal has ever held for good, and the more you conquer the sooner this one gives.</p>";
     else h += '<p>Seal progress: ' + S.pushes + ' of ' + SEAL_AT + ' grey edges closed. Close ' + SEAL_AT + ' and the Void is driven off the map for a season. Closed grey edges can open again after two or three months, so do not take too long. Each grey edge you close makes the next one twice as strong (up to 8x). When closed ones return, the grey edges get weaker again. The next grey edge is ' + Math.min(8, Math.pow(2, S.pushes || 0)) + 'x strength. The last three grey edges hold amazing treasure, and the final one always holds a Mythic (purple) item.' + (S.riftBack && S.riftBack.length ? ' The soonest may return in about ' + Math.max(1, Math.min.apply(null, S.riftBack) - S.day) + ' days.' : '') + '</p>';
     if (!S.sealed && !noVoid()) h += ovVSummary() + S.rifts.length + " Grey edge" + (S.rifts.length === 1 ? "" : "s") + " open.</p>";
     if (!S.sealed) h += '<p class="dim-t">Push it back: close a grey edge (large fight, +80), kill Void-touched bands (+14 each), build Ward-lanterns in villages, and keep the realms at peace. Wars make it hungrier.</p>';
@@ -5402,7 +5403,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (!f.q7) return { text: "Report to Lord Dunmor. The Dominion marches.", site: "highmarch", area: "highmarch", npc: "brannoch" };
     if (!f.foundry) return { text: "Break the Steelgate foundry and Marshal Dravik.", site: "steelgate", area: "foundry", en: "dravik" };
     if (!f.q7done) return { text: "Report to Lord Dunmor.", site: "highmarch", area: "highmarch", npc: "brannoch" };
-    return { text: "The Dominion is loose. Hold the Realms, call heroes, and break the Iron Throne.", site: "irontown" };
+    if (S.story && S.story.fin) return { text: "The Thousand-Year War goes on. Hold what you can, and take back what you can't bear to lose.", site: "" };
+    if (S.mc && !S.mc.broken && ovFinReady()) return { text: "Iron Throne City is half empty tonight. Go to its gates and slip inside.", site: "irontown" };
+    return { text: "The Dominion is loose. Hold the Realms, call heroes and see two Realm sagas through while the year turns (day " + Math.floor(S.day) + " of 365).", site: "" };
   }
   function areaHop(from, to) {
     if (from === to) return null; var q = [[from, null]], seen = {}; seen[from] = 1;
@@ -6897,6 +6900,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function ovSabotage(s, k) {
     s.sab = s.sab && s.sab.until > S.day ? s.sab : { until: S.day + 10 }; if (s.sab[k]) return "Already done.";
     s.sab[k] = 1; var t;
+    if (ovIron(s)) { s.gar = Math.round(s.gar * 0.96); try { log("Sabotaged " + s.name + ".", "e"); } catch (e) {} if (AR) AR.en.forEach(function (e) { if (!e.dead && Math.hypot(e.x - AR.p.x, e.y - AR.p.y) < 260) e.aggro = true; }); return "It is done, and by the next whistle a repair gang will have undone it. The city hardly notices."; }
     if (k === "bell") return "You cut the rope and stuff the clapper with your cloak. Nobody will ring this tonight.";
     if (k === "winch") { s.sab.wall0 = s.sab.wall0 || s.wall; s.wall = Math.max(1, Math.round(s.wall * 0.55 * 100) / 100); t = "You knock the pins out of the winch and cut the counterweight rope. The gate will not hold a ram for days."; }
     else if (k === "granary") { s.stock = 0; s.gar = Math.round(s.gar * 0.85); t = "Lamp oil in the grain. They will be hungry long before you knock."; }
@@ -6910,6 +6914,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   // every town or castle that shuts its gates on you has a siege ground outside: pitch camp there and build engines, assault,
   // or take the place alone: over the wall with a rope, and every man of the garrison is waiting somewhere in the streets.
   function ovLoneStart(s) {
+    if (ovIron(s)) { aToast("Three shifts of men are awake in there. One blade will not take Iron Throne City."); return; }
     var a = AR, w = (a.sp.walls || []).filter(function (z) { return z.sid === s.id; })[0]; if (!w || !w.shut) { aToast("Its gates are open to you."); return; }
     ovLoneBegin(s, w); aToast("Pick any stretch of wall, walk up to it and climb." + (S.rope ? "" : " A rope from a caravan makes it easier.") + " After dark they see less."); }
   setInterval(function () {
@@ -9928,12 +9933,14 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function ovFoes() { try { return Math.round(realmList().length / 3) + (S.pwar && S.pwar.metal ? 1 : 0); } catch (er) { return 1; } }
   function ovGM0(s) { return s.gmax * (s.owner === "player" ? 1.5 : s.owner === "metal" && s.type !== "village" && s.id !== "irontown" ? 1.5 + 0.05 * ovFoes() : 1); }
   function ovCapK(st) { if (!st || st.id !== "irontown" || st.owner !== "metal") return 0; return S.sites.filter(function (q) { return q.owner === "metal" && q.id !== "irontown" && q.type !== "village"; }).length; }
-  function ovCapMul(st) { return st && st.id === "irontown" ? 1.4 * (1 + 0.5 * ovCapK(st)) : 1; }
+  function ovCapMul(st) { return ovIron(st) ? 1.5 * (1 + 0.5 * ovCapK(st)) : 1; }
+  // Metalcrown's own city, while Metalcrown holds it: no memory, no lone blade and no hunger will open it
+  function ovIron(st) { return !!(st && st.id === "irontown" && st.owner === "metal"); }
   function ovDefAdv(st) { return (1.35 + 0.1 * (ovSgN(st) - 1)) * ovCapMul(st); }
   function siegeBody(s) {
     var f = FAC[s.owner], reb = s.owner === "rebel", n = ovSgN(s), eff = Math.round(s.gar * s.wall * ovDefAdv(s)), my = Math.round(pStrength()), e = ovEngOf(s.id), k;
     var h = '<div class="warn"><b>' + (reb ? (s.vh ? "The Void holds " : "The rebels hold ") : f.name + " hold ") + s.name + '.</b> ' + (reb ? (s.vh ? "It came out of a grey edge and it stayed. Any lord may take it back, and it grows harder with every hold the Void keeps." : "The people rose when the grain ran out. Any lord may take it back.") : "You are at war. The gates are shut to you.") + "</div>";
-    h += "<p>The garrison is about " + Math.round(s.gar / 2) * 2 + " men behind " + n + " layers of wall (" + (n === 3 ? "outer wall, inner wall and keep" : "outer wall and inner ward") + "), worth about " + eff + " in a fight with the defenders' advantage. Your column is worth about " + my + ".</p>" + (s.id === "irontown" && s.owner === "metal" ? '<p class="dim-t"><b>The Dominion feeds its heart.</b> ' + ovCapK(s) + " other holdings send men, iron and grain to the Iron Throne, adding " + Math.round(ovCapK(s) * 50) + "% to its defence. Its walls are the strongest in the Realms even with none. Take their other towns and castles first, then come with everything you have.</p>" : "");
+    h += "<p>The garrison is about " + Math.round(s.gar / 2) * 2 + " men behind " + n + " layers of wall (" + (n === 3 ? "outer wall, inner wall and keep" : "outer wall and inner ward") + "), worth about " + eff + " in a fight with the defenders' advantage. Your column is worth about " + my + ".</p>" + (ovIron(s) ? '<p class="dim-t"><b>Nobody has ever taken Iron Throne City.</b> The foundries bake their own ration-loaves, so it cannot be starved, and a new shift climbs to the walls at every whistle. ' + ovCapK(s) + " other holdings send men and iron, adding " + Math.round(ovCapK(s) * 50) + "% to its defence. Losing here is the likeliest thing that can happen to you.</p>" + ovNightRow(s) : "");
     h += '<p class="dim-t">' + (my > eff * 1.15 ? "You are strong enough to try the walls." : my > eff * 0.7 ? "It would be close. Build engines and starve them first." : "Do not assault. You would be cut down.") + " Ready: " + e.lad + " ladders, " + e.ram + " rams, " + e.twr + " towers, " + e.cat + " catapults. Without any, your men carry two rough ladders per wall.</p>";
     h += row("Make camp and build siege engines", "Choose what to build and watch it go up. Your army eats and the garrison starves while you work. A relief army may come.", "Make camp", "sgcamp", s.id, "", T() < 1, "amber");
     h += row("Assault the walls now", "With whatever siege works you have built, or rough ladders if none. You will lose more men than in the open.", "Assault", "assault", s.id, "", T() < 3, "amber");
@@ -15671,24 +15678,24 @@ function sealVoid() {
 function ovVHeldT() { return S.sites.filter(function (q) { return q.vh && q.type !== "village"; }).length; }
 function ovVCap() { var f = cp().f, d = S.day, n = 0, sb = !cp().on;
   if (d >= 200) n = 1; if (d >= 360 && (f.edict || sb)) n = 2; if (d >= 520 && (f.coup || sb)) n = 3; if (S.tkw) n = 4;
-  return Math.min(n, Math.max(1, Math.floor(ovVCells().length / 2))); }
+  return Math.min(n, Math.max(1, Math.floor(ovVCells().length / 2))) + Math.max(0, heatLv() - 1); }
 function ovVMayTake(s) { if (!s || s.id === "irontown") return false; if (Object.keys(FAC).some(function (k) { return FAC[k].cap === s.id; })) return false;
   if (s.owner !== "player" && s.owner !== "rebel" && holdings(s.owner).length <= 2) return false; return true; }
 function ovAiMayTake(s, f) { var o = s.owner; if (f === "player" || o === "player" || o === "rebel" || !FAC[o]) return true;
-  if (holdings(o).length <= 1) return false; if (FAC[o].cap === s.id && !S.tkw) return false; return true; }
+  if (s.id === "irontown") return false; if (holdings(o).length <= 1) return false; if (FAC[o].cap === s.id && !S.tkw) return false; return true; }
 function ovFinReady() { var f = cp().f; if (S.day < 365) return false; if (!cp().on) return !!(S.mc && S.mc.began);
   var n = ["ti_5", "sv_5", "co_5", "ch_5", "dh_5", "wy_5", "gf_5"].filter(function (k) { return f["qd_" + k]; }).length;
   return !!(f.q7done && f.qd_hollowthrone && n >= 2); }
-function ovFinOk(v) { if (!v || v.id !== "irontown" || (S.mc && S.mc.broken) || ovFinReady()) return true;
-  toast(cp().on ? "Iron Throne City will not fall yet. Finish the main story, see two realm sagas through, and let the year turn (day " + Math.floor(S.day) + " of 365)." : "Iron Throne City will not fall yet. Let the Dominion march and the year turn (day " + Math.floor(S.day) + " of 365)."); return false; }
+function ovFinOk(v) { if (!ovIron(v) || (S.mc && S.mc.broken) || (S.story && S.story.fin) || ovFinReady()) return true;
+  toast("Iron Throne City will not even open its gates to fight you yet. Let the Dominion march and the year turn (day " + Math.floor(S.day) + " of 365)."); return false; }
 function ovWarSeed() { try { if (!S.mc || !S.mc.on) return; S.mc.endShown = true;
   if (!holdings("metal").length) { var sd = ["steelgate", "ironwatch"].map(function (k) { return site(k); }).filter(function (q) { return q && q.owner !== "player"; })[0]; if (!sd) sd = S.sites.filter(function (q) { return q.type !== "village" && q.owner !== "player" && q.owner !== "metal" && !q.vh && ovAiMayTake(q, "metal"); }).sort(function (a, b) { return Math.hypot(a.x - site("irontown").x, a.y - site("irontown").y) - Math.hypot(b.x - site("irontown").x, b.y - site("irontown").y); })[0]; if (sd) captureSite(sd, "metal"); }
   if (holdings("metal").length) news("The Thousand-Year War has begun. Metalcrown's columns are on every road south."); } catch (e) {} }
-function aiDay() { aiDay0(); try { ovVoidDay(); } catch (e) { if (window.console) console.error(e); } }
+function aiDay() { aiDay0(); try { heatDay(); } catch (e) { if (window.console) console.error(e); } try { ovVoidDay(); } catch (e) { if (window.console) console.error(e); } }
 function ovVoidDay() {
   if (!S || S.ended) return;
   S.voidR = VOIDMAX; var v = ovVD();
-  if (S.sealed && !S.voidTaught && !cp().f.voidsealed && !noVoid()) { if (S.sealAt == null) S.sealAt = S.day; if (S.day - S.sealAt >= 240) { S.sealed = false; S.sealAt = null; S.pushes = 0; news("The edge has started to hum again. Whatever the seal held back has found the seam."); } }
+  if (S.sealed && !noVoid()) { if (S.sealAt == null) S.sealAt = S.day; if (S.day - S.sealAt >= (cp().f.voidsealed || S.voidTaught ? 360 : 240) - 40 * heatLv()) { S.sealed = false; S.sealAt = null; S.pushes = 0; news("The edge has started to hum again. Whatever the seal held back has found the seam."); } }
   if (noVoid() || S.sealed) return;
   SEAL_AT = v.on ? 9 : 5;
   if (!v.mig) { v.mig = 1; if (!ovGateOpen()) S.rifts.forEach(function (r) { r.c = 4; delete r.x; delete r.y; }); }
@@ -15717,7 +15724,7 @@ function ovVoidDay() {
       var best = null, bd = 1e9;
       S.sites.forEach(function (s) {
         if (s.type === "village" || s.vh || cellAt(s.x, s.y) !== c || !ovVMayTake(s)) return;
-        rs.forEach(function (r) { var p = riftPos(r), d = Math.hypot(p.x - s.x, p.y - s.y); if (d < bd) { bd = d; best = s; } });
+        rs.forEach(function (r) { var p = riftPos(r), d = Math.hypot(p.x - s.x, p.y - s.y) - (s.owner === "player" && heatLv() > 1 ? 150 * heatLv() : 0); if (d < bd) { bd = d; best = s; } });
       });
       if (best) { g.tgt = best.id; g.at = S.day + 21; news("The Void is closing on " + best.name + "."); if (best.owner === "player") toast("The Void is closing on " + best.name + ". You have days."); else if (c === curCell()) toast("The Void is closing on " + best.name + "."); }
       else g.due = S.day + 60;
@@ -17645,6 +17652,67 @@ var LFACE = { "Lady Cinder": "cinder", "Lord Dunmor": "brannoch", "Lord Hald": "
   function walk(o, d) { if (!o || d > 7 || typeof o !== "object") return; Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === "string") { var n = dq(v); if (n !== v) o[k] = n; } else if (typeof v === "object") walk(v, d + 1); }); }
   try { walk(QMAP, 0); walk(DLG, 0); walk(STORY, 0); } catch (e) {}
 })();
+// ---- ovHEAT: the more you hold, the more the world comes for you (John, 24 Dec). Realms call their lords, the Dominion turns, and past
+// six holds the Void notices. It eases as you lose or give up ground, and it never ends the game.
+var HEATAT = [3, 6, 10, 15], HEATN = ["Unnoticed", "Watched", "Feared", "Hunted", "Marked"], HEATT = [
+  "One more banner on the roads. The Realms have older quarrels than you.",
+  "The Realms are counting your towns. One of them may decide to stop you before you grow.",
+  "Lords who hate each other have started talking about you. The Dominion has your name on its maps, and something past the grey edges has turned to look.",
+  "Realms set their own wars aside to fight you. The Void sends hosts against your walls.",
+  "Everything that can march is marching at you, and so is everything that can't be counted."];
+function heatN() { var n = 0; if (S && S.sites) S.sites.forEach(function (s) { if (s.owner === "player" && s.type !== "village") n++; }); return n; }
+function heatLv() { if (!S || !S.sites) return 0; var n = heatN(), l = 0; HEATAT.forEach(function (k) { if (n >= k) l++; }); var it = site("irontown"); return it && it.owner === "player" ? 4 : l; }
+function heatBlock() {
+  var n = heatN(), l = heatLv(), nx = HEATAT[l], H = S.heat || {}, pips = ""; for (var i = 0; i < 4; i++) pips += i < l ? "●" : "○";
+  return '<div class="sec" style="color:' + ["#cfc4a8", "#e0c070", "#e0a050", "#ff8a5a", "#ff6a5a"][l] + '">How the world sees you</div><p><b>' + HEATN[l] + " " + pips + "</b> " + n + (n === 1 ? " town or castle" : " towns and castles") + " under your banner. " + HEATT[l] + "</p>" +
+    (H.plot && FAC[H.plot.f] ? '<div class="warn"><b>' + FAC[H.plot.f].name + " is calling its lords.</b> War in about " + Math.max(1, Math.ceil(H.plot.at - S.day)) + " days, unless you win an alliance first.</div>" : "") +
+    (l && noVoid() ? "" : nx ? '<p class="dim-t">At ' + nx + " holds it gets worse. Sworn allies will not turn on you.</p>" : "");
+}
+function ovNightRow(s) { return ovFinReady() && S.story && S.story.on && !S.story.fin ? row("Slip inside tonight", "The armies are in the south and the walls are thinly held. You will not keep the city. You might reach the throne.", "Go in", "ovnight", s.id, "", false, "amber") : ""; }
+function heatSpot(s, r0, r1) { for (var i = 0; i < 60; i++) { var a = Math.random() * 6.283, r = r0 + Math.random() * (r1 - r0), x = s.x + Math.cos(a) * r, y = s.y + Math.sin(a) * r; if (cellAt(x, y) === cellAt(s.x, s.y) && landOk(x, y)) return [x, y]; } return null; }
+function heatHolds() { return S.sites.filter(function (s) { return s.owner === "player" && s.type !== "village"; }); }
+function heatDay() {
+  if (!S || S.ended) return; var H = S.heat || (S.heat = { lv: 0, plot: null, vn: 0, ex: 0, ir: 0 }), l = heatLv(), d = dip(), mine = heatHolds();
+  if (l > H.lv) { var t = ["", "The Realms have started counting your towns.", noVoid() ? "The Realms fear you now." : "The Realms fear you now, and the Void has noticed you.", "The Realms are putting their own wars aside to hunt you.", "Everything that can march is marching at you."][l]; news(t); toast(t); log(t, "e"); if (l > 1) { H.vn = Math.max(H.vn, S.day + 12); H.ex = Math.max(H.ex, S.day + 30); } }
+  H.lv = l;
+  // Hosts of the Void already at your walls
+  S.enemies.forEach(function (e) {
+    if (e.kind !== "void" || !e.hunt) return; var s = site(e.hunt); if (!s || s.owner !== "player") { delete e.hunt; return; } if (dist(e.x, e.y, s.x, s.y) > 36) return;
+    s.gar -= e.n * 0.07 * e.q; ovSiege(s, e); if (s.gar > 0) { e.n *= 0.985; return; }
+    delete e.hunt; s.atk = null; if (ovVMayTake(s)) ovVTake(s); else { s.gar = 12; e.dead = true; news("The Void broke on the last wall of " + s.name + "."); }
+  });
+  S.enemies = S.enemies.filter(function (e) { return !e.dead; });
+  if (S.day < (S.grace || 0)) return;
+  // the Realms: one of them makes up its mind, you hear about it, and then it marches
+  if (l && !d.vas) {
+    var R = realmList(), ok = function (f) { return !S.pwar[f] && !isAlly("player", f) && !truced("player", f) && holdings(f).length > 0; }, at = R.filter(function (f) { return S.pwar[f] && holdings(f).length > 0; }).length;
+    R.forEach(function (f) { if (ok(f) && (d.op[f] || 0) > -58) d.op[f] = (d.op[f] || 0) - [0, 0.05, 0.1, 0.16, 0.22][l]; });
+    if (H.plot && !ok(H.plot.f)) { if (isAlly("player", H.plot.f)) news(dnm(H.plot.f) + " has sent its lords home. An oath is an oath."); H.plot = null; }
+    if (H.plot && S.day >= H.plot.at) {
+      var f = H.plot.f; H.plot = null; S.pwar[f] = true; TERRDIRTY = true; opAdd(f, -10, "You took too much, too fast.");
+      news(dnm(f) + " has declared war on you."); toast(dnm(f) + " has declared war on you. You hold too much."); log(dnm(f) + " declared war on me before I grew any larger.", "e");
+      if (l > 2) R.forEach(function (g) { if (g !== f && S.pwar[g] && S.fwar[fkey(f, g)]) { S.fwar[fkey(f, g)] = false; d.truce[fkey(f, g)] = dayN() + 40; news(dnm(f) + " and " + dnm(g) + " have put their own war aside to fight you."); } });
+    } else if (!H.plot && at < [0, 1, 3, 5, 99][l] && Math.random() < [0, 1 / 80, 1 / 45, 1 / 24, 1 / 12][l]) {
+      var c = R.filter(ok).sort(function (a, b) { return (d.op[a] || 0) - (d.op[b] || 0); })[0];
+      if (c) { H.plot = { f: c, at: S.day + 6 }; news(dnm(c) + " is calling its lords against you."); toast(dnm(c) + " is calling its lords against you. You have about six days."); }
+    }
+  }
+  // the Void: a host walks out of the grey for one of your holds
+  if (l > 1 && !noVoid() && !S.sealed && mine.length && S.day >= H.vn && S.enemies.filter(function (e) { return e.hunt; }).length < l - 1) {
+    var tg = mine.filter(function (s) { return s.id !== "irontown" || mine.length === 1; }), s = tg[rndInt(0, tg.length - 1)], p = s && heatSpot(s, 170, 280);
+    if (p) { S.enemies.push({ id: S.eid++, kind: "void", name: "A Void host", hunt: s.id, x: p[0], y: p[1], n: Math.round(vRaidN() * (0.75 + 0.25 * l)), q: 1.35, cool: 0, dest: null }); news("A Void host has come out of the grey and turned toward " + s.name + "."); toast("A Void host is walking toward " + s.name + "."); }
+    H.vn = S.day + rndInt(22, 34) * (5 - l);
+  }
+  // a Realm you erased still has lords
+  if (l > 1 && S.day >= H.ex) {
+    H.ex = S.day + rndInt(28, 40) * (5 - l); var lost = mine.filter(function (s) { return s.hf && FAC[s.hf] && s.hf !== "metal" && s.id !== "irontown" && !holdings(s.hf).length && !S.enemies.some(function (e) { return e.exile === s.hf; }); });
+    if (lost.length) { var h = lost[rndInt(0, lost.length - 1)], q = heatSpot(h, 150, 240); if (q) { S.pwar[h.hf] = true; S.enemies.push({ id: S.eid++, kind: "lord", exile: h.hf, fac: h.hf, name: FAC[h.hf].lords[rndInt(0, FAC[h.hf].lords.length - 1)], x: q[0], y: q[1], n: 24 + 4 * l, q: 1.2 + 0.1 * l, cool: 0, dest: { x: h.x, y: h.y } }); news("The exiled lords of " + dnm(h.hf) + " have come back for " + h.name + "."); toast("The exiled lords of " + dnm(h.hf) + " have come back for " + h.name + "."); } }
+  }
+  // Iron Throne City in your hands: Metalcrown never stops coming for it
+  var it = site("irontown"); if (it && it.owner === "player" && mcOn() && S.day >= (H.ir || 0)) {
+    H.ir = S.day + 16; if (S.enemies.filter(function (e) { return e.iron; }).length < 3) { var z = heatSpot(it, 130, 220); if (z) { S.enemies.push({ id: S.eid++, kind: "lord", iron: 1, fac: "metal", name: FAC.metal.lords[rndInt(0, FAC.metal.lords.length - 1)], x: z[0], y: z[1], n: 160, q: 2, cool: 0, dest: { x: it.x, y: it.y } }); news("Metalcrown is coming back for Iron Throne City."); toast("Metalcrown is coming back for Iron Throne City."); } }
+  }
+}
 // ---- ovNGP: New Game+. Begin again carrying a Legacy. The world remembers, and it is harder. ----
 function ngpCyc() { try { var L = JSON.parse(localStorage.getItem("vh_legacy") || "null"); return (L && L.cyc) || 0; } catch (e) { return 0; } }
 function ngpMine() { return (S && S.ngp) || 0; }
@@ -17882,6 +17950,7 @@ setInterval(function () {
       case "vow": vow(x); save(); return;
       case "done": closeSheet(true); return;
       case "begin": S.intro = false; pausedSpeed = 3; closeSheet(true); if (!tutSeen()) openTutorial(false); else campKick(); return;
+      case "ovnight": if (ovIron(site("irontown")) && ovFinReady() && S.story && S.story.on && !S.story.fin) { S.story.cur = "fin"; openSheet("story", "fin"); } return;
       case "keepgoing": S.ended = false; if ((S.story && S.story.fin) || (S.mc && S.mc.broken)) { S.tkw = 1; ovWarSeed(); } pausedSpeed = 3; closeSheet(true); return;
       case "again": NG = null; showTitle(); return;
       case "mainmenu": showTitle(); return;
@@ -18715,7 +18784,7 @@ setInterval(function () {
     // Kaelren's vow, from inside the 3D battle. Same choices and costs as the sheet; the battle carries on in 3D.
     api.vowChoices = function () {
       var c = [{ id: "hold", t: "Pin him with the warhorn. The right flank will not hear the order." }];
-      if (has("kael")) c.push({ id: "burn", t: "Open the Ledger. Burn “The Night Kaelren Told Me About His Mother.”" });
+      if (has("kael") && !ovIron(site(B.siegeId))) c.push({ id: "burn", t: "Open the Ledger. Burn “The Night Kaelren Told Me About His Mother.”" });
       c.push({ id: "ride", t: "Let him ride." });
       return c;
     };
@@ -19053,7 +19122,7 @@ setInterval(function () {
       }, 300);
     }
     // test and debug hooks (read-only views plus the two entry points)
-    window.__vh = { S: function () { return S; }, useLabel: function (tk) { return useLabel(tk); }, B: function () { return B; }, sheet: function () { return sheet; }, site: site, T: T, startWalk: startWalk, startFight: startFight, scene: function () { return cur || (A3 ? { kind: "area", ctl: A3 } : null); },
+    window.__vh = { S: function () { return S; }, war: { days: function (n) { for (var i = 0; i < n; i++) { for (var j = 0; j < 4; j++) moveEnemies(0.25); passDays(1); } }, lv: heatLv, take: function (id, f) { captureSite(site(id), f || "player"); }, dip: dip, str: pStrength, def: function (id) { var q = site(id); return q.gar * q.wall * ovDefAdv(q); }, holds: holdings, realms: realmList, fin: ovFinReady, foes: function () { return S.enemies; } }, useLabel: function (tk) { return useLabel(tk); }, B: function () { return B; }, sheet: function () { return sheet; }, site: site, T: T, startWalk: startWalk, startFight: startFight, scene: function () { return cur || (A3 ? { kind: "area", ctl: A3 } : null); },
       ovw: function () { return { cellOrg: cellOrg, inIsland: inIsland, elevAtW: elevAtW, landOk: landOk, cellAt: cellAt }; },
       buildArea: function (id) { return buildArea0(id); }, goalT: function () { return { o: objective(), t: targetPos() }; }, lootT: { gen: function (r, l) { return genItem(r, null, l, 1); }, txt: function (i) { return itemTxt(i); }, kill: function (t) { var d = ET[t], e = { type: t, d: d, x: AR.p.x + 60, y: AR.p.y, hx: 0, hy: 0, hp: 1, hpm: 1, cd: 1, kx: 0, ky: 0, flash: 0 }; AR.en.push(e); killEn(e); }, dlg: function (id) { return getDlg(id); }, icon: function (i) { return iconKind(i); }, cap: function () { return [packCap(), breadCap(), packN()]; } }, AR: function () { return AR; }, spec: function (id) { return getSpec(id); }, caveTo: caveTo, caves: function () { try { return ovPoi().caves.map(function (c, k) { return { id: "cave" + k, name: c.name }; }); } catch (e) { return []; } }, writs: function (sid) { return vqOpen(sid); }, area3d: function () { return A3; }, a3on: function () { return a3on; }, startArea: function (id) { startArea(id); return !!AR; }, dlg: function () { return AR && AR.dlg; }, cp: function () { return cp(); },
       battleWith: function (n, kind) { var e = kind ? null : (S.enemies.filter(function (x) { return x.kind === "bandit"; })[0] || S.enemies[0]); if (kind) { e = { id: 990000 + Math.floor(Math.random() * 9999), kind: kind, n: n || 10, q: 1, x: S.px + 40, y: S.py, cool: 0 }; S.enemies.push(e); } if (!e) return false; if (n) e.n = n; startBattle(e); return true; },
