@@ -4,6 +4,7 @@
 // chests, exits, dialogue) runs exactly as before; the bridge hands this module a read-only view of it plus a few
 // input calls (move, strike, talk, shoot). So every quest, flag, number and save key is untouched.
 // One sim pixel is PX metres; one 16 px tile is T metres. Sim x runs east (+x), sim y runs south (+z).
+import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
 import { K3 } from "./scene3d.js";
 import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
@@ -1489,6 +1490,7 @@ function buildArea(st, api, A) {
   st.menuToggles = [{ label: "Auto-run", sub: "Walks on by itself; steer with the camera", icon: "auto", on: () => autoRun, run: () => { autoRun = !autoRun; if (autoRun) st.msg("Auto-run: steer with the camera. Touch the stick to take over.", 2.6); } }];
   // the objective tracker (the 2D HUD's #aobj, restyled top-left under the hearts) fades when nothing has changed for a while
   const objEl = document.getElementById("aobj"), heartsEl = document.getElementById("ahearts");
+  const vit = makeVitals(root, true), breadEl = document.getElementById("abread"); if (heartsEl) heartsEl.parentNode.insertBefore(vit.el, heartsEl); st.track({ dispose: () => { vit.dispose(); if (breadEl) breadEl.classList.remove("vt-need"); } });
   let objKey = "", objT = 0, toastK = "", toastT = 0;
   const toastEl = document.getElementById("atoast");
   if (toastEl) st.track({ dispose: () => toastEl.classList.remove("v3-tfade") });
@@ -1778,6 +1780,7 @@ function buildArea(st, api, A) {
     const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; const cl9 = p.climb, cy9 = cl9 ? cl9.y : 0; if (cl9) { heroYaw = Math.atan2(cl9.d[0], cl9.d[1]) + (cl9.ph === "back" ? Math.PI : 0); moveAmt = cl9.ph === "up" ? 0.8 : 0.2; } me.position.set(hx, dk * 0.22 + cy9, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
     const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(); atkPrev = p.atk || 0;
     animFigure(me, t, moveAmt, atkK, false, dt);
+    vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
     if (lantern) lantern.position.set(hx, 2.6, hz);
     if (lanternFill) lanternFill.position.set(hx + Math.sin(heroYaw) * 2.2, 1.8, hz + Math.cos(heroYaw) * 2.2);

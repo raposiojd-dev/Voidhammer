@@ -4,6 +4,7 @@
 // are generated in the browser (art.js). No CDN: everything is local and works offline in the PC build.
 // If the bodies fail to load, the old box people are used instead.
 // The scene never changes game numbers itself: it reports back to the bridge, which runs the existing sheets and finishBattle.
+import { makeVitals } from "./vitals.js";
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
 import { KIT_LOOK } from "./outfit.js";
@@ -1309,12 +1310,13 @@ function buildBattle(st, api, info, done) {
 
   // HUD
   st.$(".v3-hud").innerHTML = '<h3 style="text-align:center">' + esc(info.title) + '</h3><div class="v3-bars"><div class="v3-bar"><i id="v3p" style="width:100%;background:linear-gradient(90deg,#8a5a24,' + info.banner + ')"></i></div><div class="v3-ord" id="v3o">Hold the line</div><div class="v3-bar e"><i id="v3e" style="width:100%;background:linear-gradient(90deg,' + (isVoid ? "#9a7cd0" : info.ecol) + ',#4a2a1a)"></i></div></div>';
-  const hp = st.$(".v3-hp"); hp.hidden = false; hp.innerHTML = 'YOU<div class="v3-bar"><i id="v3h" style="width:100%;background:linear-gradient(90deg,#8a2a1a,#d8643a)"></i></div>' + (kael ? '<div style="margin-top:6px">KAELREN</div><div class="v3-bar"><i id="v3k" style="width:100%;background:linear-gradient(90deg,#6a2a10,#d4562c)"></i></div>' : "");
+  const hp = st.$(".v3-hp"); hp.hidden = false; hp.innerHTML = (kael ? '<div style="margin-top:6px">KAELREN</div><div class="v3-bar"><i id="v3k" style="width:100%;background:linear-gradient(90deg,#6a2a10,#d4562c)"></i></div>' : "");
+  const vit = makeVitals(st.root, false), vitV = new THREE.Vector3(); hp.prepend(vit.el); st.track({ dispose: () => vit.dispose() });
   st.$(".v3-keys").innerHTML = "WASD move · Shift run · drag or Q / E turn<br>click / Space strike · right-click / Ctrl block<br>C charge · H hold · F fall back";
   st.$(".v3-top").innerHTML = '<button data-v="flee">Fall back</button>';
   st.$(".v3-act").innerHTML = '<button data-v="charge">Charge</button><button data-v="hold" class="on">Hold</button><button data-v="block">Block</button><button data-v="atk">Strike</button>';
   st.gfxButton();
-  const elP = st.$("#v3p"), elE = st.$("#v3e"), elO = st.$("#v3o"), elH = st.$("#v3h"), elK = st.$("#v3k");
+  const elP = st.$("#v3p"), elE = st.$("#v3e"), elO = st.$("#v3o"), elK = st.$("#v3k");
   let order = "hold", t0 = 0, enemyGo = info.kind === "bandit" ? 2.5 : 4, over = null, overT = 0, paused = false, fleeAsk = 0, touchBlock = false, kdead = false, vowDone = !info.kael, heroDown = false, speedK = 1, yaw = 0, pitch = 0.5, ended = false;
   const setOrder = (o) => {
     order = o; elO.textContent = o === "charge" ? "Charge!" : "Hold the line";
@@ -1494,7 +1496,7 @@ function buildBattle(st, api, info, done) {
     if (over === "win") for (const u of units) if (u.side === "e" && fighting(u)) u.rout = true;
     if (over === "lose") for (const u of units) if (u.side === "p" && fighting(u) && !u.hero) u.rout = true;
     elP.style.width = Math.round(100 * clamp(pW / p0w, 0, 1)) + "%"; elE.style.width = Math.round(100 * clamp(eW / e0w, 0, 1)) + "%";
-    elH.style.width = Math.round(100 * clamp(hero.hp / hero.hpm, 0, 1)) + "%"; if (elK && kael) elK.style.width = Math.round(100 * clamp(kael.dead ? 0 : kael.hp / kael.hpm, 0, 1)) + "%";
+    vit.set(hero.hp, hero.hpm, dt, (el) => { vitV.set(hero.x, (hero.y || 0) + 2.35, hero.z).project(camera); if (vitV.z > 1 || Math.abs(vitV.x) > 1 || Math.abs(vitV.y) > 1) return false; el.style.transform = "translate(" + ((vitV.x * 0.5 + 0.5) * st.root.clientWidth).toFixed(1) + "px," + ((-vitV.y * 0.5 + 0.5) * st.root.clientHeight).toFixed(1) + "px)"; return true; }); if (elK && kael) elK.style.width = Math.round(100 * clamp(kael.dead ? 0 : kael.hp / kael.hpm, 0, 1)) + "%";
     // camera: over the shoulder, or a slow look over the field once you are down
     if (!heroDown) followCam(camera, hero.x, hero.f.position.y, hero.z, yaw, pitch, 8 * st.distK, 0.7, dt);
     else { let cx = 0, cz = 0, n = 0; for (const u of units) if (fighting(u)) { cx += u.x; cz += u.z; n++; } if (n) { cx /= n; cz /= n; } yaw += dt * 0.15; followCam(camera, cx, H(cx, cz), cz, yaw, 0.6, 22, 0, dt); }

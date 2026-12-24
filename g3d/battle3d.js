@@ -6,6 +6,7 @@
 // battle sheet: wounded, never killed). Sieges add walls, a gate, towers, ladders and a ram (siege3d.js builds the walls).
 // The scene never touches game numbers: it reports how much of each side is left, and the bridge feeds that to
 // finishBattle exactly as the 2D field does.
+import { makeVitals } from "./vitals.js";
 import { K3 } from "./scene3d.js";
 import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
@@ -300,7 +301,8 @@ function buildBattle(st, api, info, done) {
 
   // ---------- HUD and controls ----------
   st.$(".v3-hud").innerHTML = '<h3 style="text-align:center">' + esc(info.title) + '</h3><div class="v3-bars"><div class="v3-bar"><i id="v3p" style="width:100%;background:linear-gradient(90deg,#8a5a24,' + info.banner + ')"></i></div><div class="v3-ord" id="v3o">Hold</div><div class="v3-bar e"><i id="v3e" style="width:100%;background:linear-gradient(90deg,' + (isVoid ? "#9a7cd0" : info.ecol) + ',#4a2a1a)"></i></div></div>';
-  const hpEl = st.$(".v3-hp"); hpEl.hidden = false; hpEl.innerHTML = 'YOU<div class="v3-bar"><i id="v3h" style="width:100%;background:linear-gradient(90deg,#8a2a1a,#d8643a)"></i></div>' + (kael ? '<div style="margin-top:6px">KAELREN</div><div class="v3-bar"><i id="v3k" style="width:100%;background:linear-gradient(90deg,#6a2a10,#d4562c)"></i></div>' : "");
+  const hpEl = st.$(".v3-hp"); hpEl.hidden = false; hpEl.innerHTML = (kael ? '<div style="margin-top:6px">KAELREN</div><div class="v3-bar"><i id="v3k" style="width:100%;background:linear-gradient(90deg,#6a2a10,#d4562c)"></i></div>' : "");
+  const vit = makeVitals(st.root, false), vitV = new THREE.Vector3(); hpEl.prepend(vit.el); st.track({ dispose: () => vit.dispose() });
   st.$(".v3-keys").innerHTML = "WASD move · mouse look · click strike · right click block · Space dodge · R shoot · Q cast · E use<br>F orders: 1 Follow · 2 Hold · 3 Charge · 4 Advance · 5 Shield wall · 6 Fire / hold fire · G group · Esc menu";
   st.$(".v3-keys").classList.add("b3k"); setTimeout(() => { const kk = st.$(".v3-keys"); if (kk) kk.style.opacity = "0"; }, 15000);
   st.$(".v3-top").innerHTML = '<button data-v="flee">Fall back</button>';
@@ -315,7 +317,7 @@ function buildBattle(st, api, info, done) {
     '<div class="row"><button data-o="advance">Advance<small>4</small></button><button data-o="wall">Shield wall<small>5</small></button><button data-o="fire">Hold fire<small>6</small></button></div>';
   root.appendChild(fan);
   const grpEl = document.createElement("div"); grpEl.className = "b3-groups"; root.appendChild(grpEl);
-  const elP = st.$("#v3p"), elE = st.$("#v3e"), elO = st.$("#v3o"), elH = st.$("#v3h"), elK = st.$("#v3k"), elOG = st.$("#b3og");
+  const elP = st.$("#v3p"), elE = st.$("#v3e"), elO = st.$("#v3o"), elK = st.$("#v3k"), elOG = st.$("#b3og");
   let K2 = null;
   let sel = "all", t0 = 0, over = null, overT = 0, paused = false, fleeAsk = 0, blockHeld = false, kdead = false, vowDone = !info.kael, heroDown = false, speedK = 1, yaw = defendP ? Math.PI : 0, pitch = info.siege && !defendP ? 0.24 : 0.45, ended = false, enemyPlan = 0;
   const grpName = { all: "all", inf: "infantry", arch: "archers", cav: "cavalry" };
@@ -684,7 +686,7 @@ function buildBattle(st, api, info, done) {
     if (over === "win") for (const u of units) if (u.side === "e" && fighting(u)) u.rout = true;
     if (over === "lose") for (const u of units) if (u.side === "p" && fighting(u) && !u.hero) u.rout = true;
     elP.style.width = Math.round(100 * clamp(pW / p0w, 0, 1)) + "%"; elE.style.width = Math.round(100 * clamp(eW / e0w, 0, 1)) + "%";
-    elH.style.width = Math.round(100 * clamp(hero.hp / hero.hpm, 0, 1)) + "%"; if (elK && kael) elK.style.width = Math.round(100 * clamp(kael.dead ? 0 : kael.hp / kael.hpm, 0, 1)) + "%";
+    vit.set(hero.hp, hero.hpm, dt, (el) => { vitV.set(hero.x, (hero.y || 0) + 2.35, hero.z).project(camera); if (vitV.z > 1 || Math.abs(vitV.x) > 1 || Math.abs(vitV.y) > 1) return false; el.style.transform = "translate(" + ((vitV.x * 0.5 + 0.5) * st.root.clientWidth).toFixed(1) + "px," + ((-vitV.y * 0.5 + 0.5) * st.root.clientHeight).toFixed(1) + "px)"; return true; }); if (elK && kael) elK.style.width = Math.round(100 * clamp(kael.dead ? 0 : kael.hp / kael.hpm, 0, 1)) + "%";
     if (st.frames % 15 === 0) { const c = (g) => units.filter((u) => u.side === "p" && u.cls === g && fighting(u)).length; grpEl.innerHTML = "<b>INF</b> " + c("inf") + " · " + ORD[order.p.inf] + "<br><b>ARCH</b> " + c("arch") + " · " + ORD[order.p.arch] + (fire.p ? "" : " · hold fire") + (c("cav") ? "<br><b>CAV</b> " + c("cav") + " · " + ORD[order.p.cav] : "") + "<br><b>MORALE</b> " + Math.round(sideM.p * 100) + "% · them " + Math.round(sideM.e * 100) + "%"; }
     if (shk.x || shk.y) { camera.position.x -= shk.x; camera.position.y -= shk.y; shk.x = shk.y = 0; }
     // camera: over the shoulder, or a slow look over the field once you are down
