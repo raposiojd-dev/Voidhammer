@@ -606,7 +606,7 @@
   TREES.forEach((t) => {
     const rows = [1, 2, 3, 4, 5, 6, 7].map((k) => treeNodes(t.id).filter((n) => n.tier === k)), hs = (i) => { const v = Math.sin((i + 1) * 91.7 + t.id.length * 13.1 + t.id.charCodeAt(0)) * 43758.5; return v - Math.floor(v) - 0.5; };
     let c = 0; rows.forEach((row, k) => row.forEach((n, j) => { const m = row.length, big = n.kind === "k"; n.v = (j - (m - 1) / 2) * (big ? 210 : 112) + hs(c) * 26; n.u = k * 148 + (big ? 6 : (j % 2 ? 26 : -20) + hs(c + 40) * 18) + (k > 3 ? 24 : 0); c++; }));
-    rows.forEach((row, k) => row.forEach((n) => { n.up = []; if (!k) return; const near = rows[k - 1].slice().sort((a, b) => Math.abs(a.v - n.v) - Math.abs(b.v - n.v)); n.up = near.slice(0, n.kind === "k" || row.length < rows[k - 1].length ? 2 : 1).map((q) => q.id); }));
+    rows.forEach((row, k) => row.forEach((n) => { n.up = []; if (!k) return; const near = rows[k - 1].slice().sort((a, b) => Math.abs(a.v - n.v) - Math.abs(b.v - n.v)); n.up = near.filter((q, i) => i === 0 || (i < 2 && (n.kind === "k" || q.kind === "k" || Math.abs(q.v - n.v) < 150))).map((q) => q.id); }));
     rows.forEach((row, k) => { if (k === 6) return; row.forEach((q) => { if (rows[k + 1].length && !rows[k + 1].some((n) => n.up.indexOf(q.id) >= 0)) { const n = rows[k + 1].slice().sort((a, b) => Math.abs(a.v - q.v) - Math.abs(b.v - q.v))[0]; if (n.up.length < 3) n.up.push(q.id); } }); });
   });
 
@@ -889,7 +889,7 @@
       const later = (s, fn) => core.pend.push({ t: core.t + s, fn });
       const buff = (k, v, t) => core.buffs.push({ k, v, end: core.t + t });
       const bsum = (k) => { let s = 0; for (const b of core.buffs) if (b.k === k) s += b.v; return s; };
-      core.buff = buff; core.bsum = bsum;
+      core.later = later; core.buff = buff; core.bsum = bsum;
       const k2 = (f) => C.st(f);
       function artMul(tree) {
         let m = 1;

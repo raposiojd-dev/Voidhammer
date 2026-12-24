@@ -4,6 +4,7 @@
 // chests, exits, dialogue) runs exactly as before; the bridge hands this module a read-only view of it plus a few
 // input calls (move, strike, talk, shoot). So every quest, flag, number and save key is untouched.
 // One sim pixel is PX metres; one 16 px tile is T metres. Sim x runs east (+x), sim y runs south (+z).
+import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
 import { makeWork } from "./work.js";
@@ -1349,12 +1350,13 @@ function buildArea(st, api, A) {
 
   // ---------- enemies, items, missiles, effects (pooled) ----------
   const foes = new Map(), itemMeshes = new Map(), projMeshes = new Map(), seenFx = new WeakSet();
-  const lookCache = {};
+  const lookCache = {}, orbC = {}, orbCol = (c) => orbC[c] || (orbC[c] = st.track(new THREE.MeshBasicMaterial({ color: new THREE.Color(c) })));
   function foeLook(e) {
     const t = e.type || "", d = e.d || {}, key = t + "|" + d.col + "|" + d.band + "|" + (e.gar ? d.com ? 3 : d.cap ? 2 : 1 : 0); if (lookCache[key]) return lookCache[key];
     const cloth = hex(d.col, 0x6a4a2a), band = hex(d.band, 0xd94a3a), big = d.big ? 1.16 : 1, ranged = !!d.ranged;
     let o;
-    if (e.gar) o = { cloth: band, cloth2: 0x241c16, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], armour: true, metal: d.com ? 0xb89a5a : d.cap ? 0x8a8e96 : 0x5a5e66, tabard: band, helm: d.cap ? "spike" : "cap", weapon: ranged ? "spear" : "sword", shield: ranged || d.com ? null : band, cloak: d.cap ? band : null };
+    if (d.kit && KIT_LOOK[d.kit]) o = { cloth, cloth2: 0x2a2018, ch: Object.assign({}, KIT_LOOK[d.kit], { kit: d.kit, weapon: "sword", scale: big, shieldKind: KIT_LOOK[d.kit].shield ? "round" : null }) }; // a Realm's champion wears its Realm
+    else if (e.gar) o = { cloth: band, cloth2: 0x241c16, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], armour: true, metal: d.com ? 0xb89a5a : d.cap ? 0x8a8e96 : 0x5a5e66, tabard: band, helm: d.cap ? "spike" : "cap", weapon: ranged ? "spear" : "sword", shield: ranged || d.com ? null : band, cloak: d.cap ? band : null };
     else if (/ink|unwritten|void|hollow|herald/i.test(t)) o = { cloth, cloth2: 0x141018, skin: 0x3a2a4a, helm: "hood", hoodc: 0x16121e, eyes: VOIDC, weapon: ranged ? null : "sword", cloak: 0x241a34 };
     else if (/scout|wraith|quill|dravik|sable|ironjaw|iron|warden|reaper/i.test(t)) o = { cloth, cloth2: 0x2a2420, armour: true, metal: 0x3a3a40, tabard: band, helm: "spike", weapon: ranged ? "spear" : "sword", shield: ranged ? null : band };
     else if (/knife|shadow|assassin/i.test(t)) o = { cloth, cloth2: 0x1e1e22, helm: "hood", hoodc: shade(cloth, 0.7).getHex(), weapon: "sword" };
@@ -1529,7 +1531,7 @@ function buildArea(st, api, A) {
   inp.blocked = () => api.sheetOpen(); inp.free = () => api.inDlg();
   // ---------- dodge, crouch and lock-on ----------
   let dodgeT = 0, dodgeCd = 0, dodgeV = null, lockE = null;
-  function dodge() { if (dodgeCd > 0 || api.inDlg() || A.p.climb) return; const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(heroYaw), z: -Math.cos(heroYaw) }; dodgeT = 0.3; dodgeCd = 0.85 * (1 - 0.07 * (api.agi ? api.agi() : 0)); A.p.inv = Math.max(A.p.inv || 0, 0.34); api.sfx("swing"); }
+  function dodge() { if (dodgeCd > 0 || api.inDlg() || A.p.climb) return; const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(heroYaw), z: -Math.cos(heroYaw) }; dodgeT = 0.3; dodgeCd = 0.85 * (1 - (api.agi ? api.agi() : 0)); A.p.inv = Math.max(A.p.inv || 0, 0.34); api.sfx("swing"); }
   function lockOn() { if (lockE) { lockE = null; inp.lock = null; return; } let best = null, bs = 1e9; const fx = -Math.sin(yaw), fz = -Math.cos(yaw); for (const e of A.en) { if (e.dead || e.gone || e.yield) continue; const dx = e.x * PX - A.p.x * PX, dz = e.y * PX - A.p.y * PX, d = Math.hypot(dx, dz); if (d > 26) continue; const s = d * (1.7 - (dx * fx + dz * fz) / (d || 1)); if (s < bs) { bs = s; best = e; } } lockE = best; if (!best) st.msg("Nobody near enough to lock on to.", 1.4); }
   const rbD = document.createElement("button"), rbC = document.createElement("button"); rbD.className = "v3-rb v3-dodge"; rbD.setAttribute("aria-label", "Dodge"); rbD.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 17c3-8 9-11 15-9M15 4l4 4-5 3M4 21h7"/></svg>'; rbC.className = "v3-rb v3-crouch"; rbC.setAttribute("aria-label", "Crouch"); rbC.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="2.4"/><path d="M8 10l5 2-2 5 4 4M13 12l5-1M11 15l-5 1-1 5"/></svg>';
   root.appendChild(rbD); root.appendChild(rbC); st.listen(rbD, "pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); dodge(); }); st.listen(rbC, "pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); api.sneak && api.sneak(); });
@@ -1604,7 +1606,7 @@ function buildArea(st, api, A) {
     for (const [q, m] of projMeshes) if (live.indexOf(q) < 0) { scene.remove(m); projMeshes.delete(q); }
     for (const q of live) {
       let m = projMeshes.get(q);
-      if (!m) { m = q.own ? (q.bolt ? new THREE.Mesh(orbGeo, boltMat) : new THREE.Mesh(arrowGeo, arrowMat)) : new THREE.Mesh(orbGeo, orbMat); scene.add(m); projMeshes.set(q, m); }
+      if (!m) { m = q.own ? (q.bolt ? new THREE.Mesh(orbGeo, boltMat) : new THREE.Mesh(arrowGeo, arrowMat)) : new THREE.Mesh(orbGeo, q.col ? orbCol(q.col) : orbMat); scene.add(m); projMeshes.set(q, m); }
       m.position.set(q.x * PX, 1.25, (q.y + 6) * PX); m.rotation.y = Math.atan2(q.vx, q.vy);
     }
   }
