@@ -112,14 +112,33 @@
     ironwatch_vf1: { r: ["fall", 6, 1], z: [["longglass", "The Long Glass", 26, 7, 0.6, 0.55, [[1, 1, 24, 4]]]] },
     steelgate_vf1: { r: ["fall", 5, 1], z: [["warmsheds", "The Warm Sheds", 20, 9, 0.6, 0.56, [[1, 1, 18, 2], [1, 5, 18, 2]]]] }
   };
+  // the places you work, one of each trade the settlement has. Tiles, from the yard's north-west corner:
+  // w,h size · at where in town · s solid ground · spot where you stand · m the master · f what you face: name -> [x, y] in tiles
+  // steps: [button, what you face, how you move, what happens]
+  var JOBS = {
+    baker: { n: "The bakehouse", v: "Bake", w: 9, h: 8, at: [0.4, 0.4], s: [[1, 1, 7, 2], [1, 4, 2, 2], [5, 5, 2, 1]], spot: [4, 5], m: [7, 4], f: { oven: [2.6, 5.1], table: [6, 5.5] },
+      steps: [["Knead", "table", "push", "dough"], ["Knead", "table", "push", "dough"], ["Shape it", "table", "push", "loaf"], ["Into the oven", "oven", "reach", "bake"], ["Take it out", "oven", "reach", "bread"]] },
+    farmer: { n: "The barley field", v: "Harvest", w: 13, h: 8, at: [0.2, 0.82], s: [], spot: [6, 6], m: [10, 6], f: { row: [6.5, 5.3], sheaf: [7.6, 6.3] },
+      steps: [["Cut", "row", "sweep", "cut"], ["Cut", "row", "sweep", "cut"], ["Cut", "row", "sweep", "cut"], ["Cut", "row", "sweep", "cut"], ["Tie the sheaf", "sheaf", "reach", "sheaf"]] },
+    woodcutter: { n: "The wood yard", v: "Chop", w: 13, h: 8, at: [0.84, 0.8], s: [[1, 1, 11, 1], [6, 4, 1, 1], [7, 5, 1, 1], [1, 5, 2, 2]], spot: [6, 5], m: [10, 5], f: { tree: [6.5, 4.45], block: [7.5, 5.5] },
+      steps: [["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "chop"], ["Chop", "tree", "chopside", "fell"], ["Split it", "block", "over", "split"], ["Split it", "block", "over", "split"]] },
+    miner: { n: "The diggings", v: "Dig", w: 11, h: 9, at: [0.84, 0.2], s: [[1, 1, 9, 4], [5, 5, 1, 1], [7, 6, 1, 1]], spot: [5, 6], m: [3, 7], f: { rock: [5.5, 5.4], cart: [7.4, 6.5] },
+      steps: [["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "dig"], ["Dig", "rock", "over", "dig"], ["Load the cart", "cart", "reach", "load"]] },
+    smith: { n: "The forge", v: "Smith", w: 9, h: 8, at: [0.64, 0.42], s: [[1, 1, 7, 2], [1, 4, 2, 2], [5, 5, 1, 1], [5, 6, 1, 1]], spot: [4, 5], m: [7, 4], f: { fire: [2.6, 5.1], anvil: [5.5, 5.5], tub: [5.5, 6.5] },
+      steps: [["Heat the iron", "fire", "reach", "heat"], ["Hammer", "anvil", "over", "forge"], ["Hammer", "anvil", "over", "forge"], ["Hammer", "anvil", "over", "forge"], ["Quench", "tub", "reach", "quench"]] },
+    weaver: { n: "The loom shed", v: "Weave", w: 9, h: 8, at: [0.62, 0.66], s: [[1, 1, 7, 2], [5, 5, 2, 1], [1, 4, 1, 2]], spot: [4, 5], m: [7, 4], f: { loom: [6, 5.5] },
+      steps: [["Throw", "loom", "push", "weave"], ["Throw", "loom", "push", "weave"], ["Throw", "loom", "push", "weave"], ["Throw", "loom", "push", "weave"], ["Cut the bolt", "loom", "reach", "bolt"]] },
+    cart: { n: "The cart yard", v: "Take a load", w: 14, h: 8, at: [0.3, 0.62], s: [[1, 1, 4, 2], [1, 4, 2, 2]], spot: [4, 5], m: [4, 3], f: { pile: [2.6, 5.1], cart: [6.2, 5.6] }, bay: [8.5, 5.2],
+      steps: [["Load", "pile", "reach", "crate"], ["Load", "pile", "reach", "crate"], ["Load", "pile", "reach", "crate"]] }
+  };
   var sm = function (k) { k = k < 0 ? 0 : k > 1 ? 1 : k; return k * k * (3 - 2 * k); };
   function wob(x, s) { return Math.sin(x * 0.083 + s) * 0.6 + Math.sin(x * 0.041 + s * 2.3) * 0.4; }
 
   // o: {NW,NH,cw,ch,vil,VX,HY,VT,occ,free,mark,rr,spawn,exits}. Reserves ground now (before squares, lots and houses), paints the tiles
   // later, and lays the height grid last, once every house has its plot.
   function plan(sid, o) {
-    var d = S[sid]; if (!d) return null;
-    var NW = o.NW, NH = o.NH, wet = new Uint8Array(NW * NH), wets = [], solid = new Uint8Array(NW * NH), zones = [], quay = [], x, y, i, seed = o.rr() * 6;
+    var d = S[sid] || (o.jobs && o.jobs.length ? {} : null); if (!d) return null;
+    var NW = o.NW, NH = o.NH, wet = new Uint8Array(NW * NH), wets = [], jobs = [], solid = new Uint8Array(NW * NH), zones = [], quay = [], x, y, i, seed = o.rr() * 6;
     var walk = d.l === "ice";
     (o.npcs || []).forEach(function (n) { if (n.x > 3 && n.y > 3 && n.x < NW - 4 && n.y < NH - 4) for (var b = -2; b <= 2; b++) for (var a = -2; a <= 2; a++) { var c = (n.y + b) * NW + n.x + a; if (!o.occ[c]) o.occ[c] = 6; } });
     function inCore(x, y) { return x < o.cw + 1 && y < o.ch + 1; }
@@ -149,6 +168,13 @@
       if (sl === 1) sl = [[2, 2, w - 4, h - 4]];
       o.mark(best[0], best[1], w, h, 6); zones.push({ k: z[0], n: z[1], x: best[0], y: best[1], w: w, h: h, s: sl, o: z[7] || {} });
       sl.forEach(function (q) { for (y = best[1] + q[1]; y < best[1] + q[1] + q[3]; y++) for (x = best[0] + q[0]; x < best[0] + q[0] + q[2]; x++) solid[y * NW + x] = 1; });
+    });
+    // the working yards, each on its own ground
+    (o.jobs || []).forEach(function (k) {
+      var J = JOBS[k], w = J.w, h = J.h, best = null, bd = 1e9, tx = J.at[0] * NW - w / 2, ty = J.at[1] * NH - h / 2;
+      for (y = 5; y + h < NH - 5; y++) for (x = 5; x + w < NW - 5; x++) { var dd = Math.abs(x - tx) + Math.abs(y - ty) * 1.2; if (dd >= bd || !o.free(x - 1, y - 1, w + 2, h + 2)) continue; bd = dd; best = [x, y]; }
+      if (!best) return; o.mark(best[0], best[1], w, h, 6); var z = { k: "job", job: k, n: "", x: best[0], y: best[1], w: w, h: h, s: J.s, o: {} }; zones.push(z); jobs.push(z);
+      J.s.forEach(function (q) { for (y = best[1] + q[1]; y < best[1] + q[1] + q[3]; y++) for (x = best[0] + q[0]; x < best[0] + q[0] + q[2]; x++) solid[y * NW + x] = 1; });
     });
     var brid = {}, look = { sid: sid, cap: d.cap || "", liq: d.l || "", wall: d.wall || "", tint: d.tint, zones: zones, wet: wet, solid: solid, w: NW, h: NH, hc: null, hw: null, brid: [], relief: d.r ? d.r[0] : "" };
     function paint(g) {
@@ -184,7 +210,7 @@
       look.brid.forEach(function (c) { x = c % NW; y = (c / NW) | 0; for (var b = 0; b < 2; b++) for (var a = 0; a < 2; a++) hc[(y + b) * W1 + x + a] = Math.max(hc[(y + b) * W1 + x + a], look.hw[(y + b) * W1 + x + a] + 0.55); });
       look.hc = hc; return hc;
     }
-    return { look: look, paint: paint, heights: heights, sign: zones.filter(function (z) { return z.n; })[0] || null };
+    return { jobs: jobs, look: look, paint: paint, heights: heights, sign: zones.filter(function (z) { return z.n; })[0] || null };
   }
-  window.VHTOWNS = { S: S, plan: plan };
+  window.VHTOWNS = { S: S, plan: plan, JOBS: JOBS };
 })();
