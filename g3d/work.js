@@ -87,6 +87,10 @@ export function makeWork(c) {
   const bone = {}; for (const n of ["UpperArmL", "UpperArmR", "LowerArmL", "Torso", "WristR", "WristL", "UpperLegL", "UpperLegR", "LowerLegL", "LowerLegR"]) bone[n] = me.getObjectByName(n);
   let cur = null, cy0 = null, yaw0 = 0, tool = null, toolK = "", hid = [], wasArmed = false, evN = 0; const P = { a: 0.35, l: 0.35, tw: 0, ln: 0.08 }, tools = {};
   function turn(b, axis, ang) { if (!b || !ang) return; b.parent.getWorldQuaternion(q1); me.getWorldQuaternion(q2); va.copy(axis).applyQuaternion(q2); q3.setFromAxisAngle(va, ang); b.quaternion.premultiply(q1.clone().invert().multiply(q3).multiply(q1)); b.updateMatrixWorld(true); }
+  // the clips only write a bone when its own keys change, so a still bone would keep last frame's bend and gather it, frame on frame
+  // (John, 25 Dec: "the whole body rotates weirdly"). Put each bone back to where the clip had it before bending it again
+  const rest = new Map(); function reset() { for (const n in bone) { const b = bone[n]; if (!b) continue; let r = rest.get(b); if (!r) rest.set(b, r = { was: b.quaternion.clone(), left: null }); if (r.left && b.quaternion.equals(r.left)) b.quaternion.copy(r.was); else r.was.copy(b.quaternion); r.left = null; } }
+  function posed() { for (const [b, r] of rest) r.left = b.quaternion.clone(); }
   function hold(k) {
     if (k === toolK) return; toolK = k; if (tool) tool.visible = false; tool = null; if (!k || !bone.WristR) return;
     if (!tools[k]) { const o = new THREE.Mesh(track(mergeGeometries(TOOL[k]())), vc), s = new V(); o.castShadow = true; bone.WristR.updateWorldMatrix(true, false); bone.WristR.matrixWorld.decompose(new V(), new THREE.Quaternion(), s); const u = 1 / (s.x || 1); o.scale.setScalar(u); o.position.set(0, 0.085 * u, 0); o.rotation.set(0, Math.PI, 0); bone.WristR.add(o); tools[k] = o; } tool = tools[k]; tool.visible = true;
@@ -96,7 +100,7 @@ export function makeWork(c) {
   const KEY = { // time, right arm, left arm, twist, lean
     over: [[0, 0.5, 0.5, 0, 0.05], [0.2, 2.7, 2.5, 0.1, -0.14], [0.3, 0.72, 0.8, -0.05, 0.42], [0.42, 0.72, 0.8, -0.05, 0.4], [0.66, 0.5, 0.5, 0, 0.08]],
     chopside: [[0, 0.6, 0.6, 0, 0.05], [0.2, 2.1, 1.7, 0.75, -0.05], [0.3, 0.95, 1.0, -0.3, 0.26], [0.42, 0.95, 1.0, -0.3, 0.24], [0.66, 0.6, 0.6, 0, 0.08]],
-    sweep: [[0, 0.7, 0.4, 0, 0.3], [0.2, 0.85, 0.7, 0.85, 0.42], [0.36, 0.8, 0.5, -0.7, 0.55], [0.66, 0.7, 0.4, 0, 0.3]],
+    sweep: [[0, 0.7, 0.4, 0, 0.26], [0.2, 0.9, 0.7, 0.5, 0.36], [0.36, 0.8, 0.5, -0.45, 0.46], [0.66, 0.7, 0.4, 0, 0.26]],
     push: [[0, 0.8, 0.8, 0, 0.16], [0.18, 0.7, 0.95, 0.12, 0.08], [0.32, 1.12, 1.05, -0.1, 0.36], [0.46, 0.85, 1.1, 0.08, 0.24], [0.66, 0.8, 0.8, 0, 0.16]],
     reach: [[0, 0.5, 0.5, 0, 0.06], [0.24, 0.75, 0.75, 0.2, 0.3], [0.44, 1.35, 1.3, -0.08, 0.38], [0.6, 1.1, 1.0, 0, 0.2], [0.78, 0.5, 0.5, 0, 0.06]]
   };
@@ -133,13 +137,14 @@ export function makeWork(c) {
     },
     // called after the walk cycle has set the skeleton: lay the working pose over it
     pose(dt, yawNow) {
+      reset();
       if (cur && cy0) {
         const I = cur.act, J9 = api.job.info(), st9 = I ? I.s : J9 && J9.steps[cur.k], f = st9 && cy0.J.f[st9[1]]; let yw = yawNow; if (f) { const p = cy0.at(f); yw = Math.atan2(cy0.g.position.x + p[0] - me.position.x, cy0.g.position.z + p[1] - me.position.z); }
         yaw0 = yawNow + wrap(yw - yawNow) * (1 - Math.exp(-dt * 12)); me.rotation.y = yaw0; hold(st9 ? STEPTOOL[st9[3]] || "" : "");
         const g = I ? poseAt(st9[2], I.t) : [0.55, 0.5, 0, 0.1], k = 1 - Math.exp(-dt * (I ? 40 : 9)); P.a = mixN(P.a, g[0], k); P.l = mixN(P.l, g[1], k); P.tw = mixN(P.tw, g[2], k); P.ln = mixN(P.ln, g[3], k); me.updateMatrixWorld(true);
-        turn(bone.Torso, UPX, P.ln); turn(bone.Torso, UPY, -P.tw); turn(bone.UpperArmR, UPX, -P.a); turn(bone.UpperArmL, UPX, -P.l); turn(bone.UpperArmR, UPY, 0.24); turn(bone.UpperArmL, UPY, -0.34); return yaw0;
+        turn(bone.Torso, UPX, P.ln); turn(bone.Torso, UPY, -P.tw); turn(bone.UpperArmR, UPX, -P.a); turn(bone.UpperArmL, UPX, -P.l); turn(bone.UpperArmR, UPY, 0.24); turn(bone.UpperArmL, UPY, -0.34); posed(); return yaw0;
       }
-      if (A.drive && wag) { const s = wag.userData.seat; va.set(s[0], s[1] - 0.5, s[2]).applyQuaternion(wag.quaternion); me.position.set(wag.position.x + va.x, va.y, wag.position.z + va.z); me.rotation.y = A.drive.h; me.updateMatrixWorld(true); for (const n of ["L", "R"]) { turn(bone["UpperLeg" + n], UPX, -1.45); turn(bone["LowerLeg" + n], UPX, 1.35); turn(bone["UpperArm" + n], UPX, -0.85); } return A.drive.h; }
+      if (A.drive && wag) { const s = wag.userData.seat; va.set(s[0], s[1] - 0.5, s[2]).applyQuaternion(wag.quaternion); me.position.set(wag.position.x + va.x, va.y, wag.position.z + va.z); me.rotation.y = A.drive.h; me.updateMatrixWorld(true); for (const n of ["L", "R"]) { turn(bone["UpperLeg" + n], UPX, -1.45); turn(bone["LowerLeg" + n], UPX, 1.35); turn(bone["UpperArm" + n], UPX, -0.85); } posed(); return A.drive.h; }
       return null;
     },
     cam() { return cur && cy0 ? { yaw: 0.34, dist: cy0.tree ? 6.2 : 4.9, pt: cy0.tree ? 0.2 : 0.3 } : A.drive ? { yaw: A.drive.h + Math.PI, dist: 9.2, pt: 0.34, soft: 1 } : null; },
