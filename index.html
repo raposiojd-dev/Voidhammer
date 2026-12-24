@@ -523,7 +523,7 @@ window.__vhGame = function () { (function () {
     function scx(v) { return CX + (v - CX) * sz; }
     sites.forEach(function (q) { q.x = scx(q.x); q.y = scx(q.y); });
     enemies.forEach(function (q) { q.x = scx(q.x); q.y = scx(q.y); }); ovFeedVillages(sites);
-    var NS = {
+    var NS = { xpv: 2,
       v: 1, day: 0, tickDay: 0, speed: 0, crowns: 15 + DF.start, vets: { 2: 0, 3: 0, 4: 0 }, vxp: 0, grain: 0, salvage: 0, loot: {}, gear: {}, xp: 0, skills: {},
       from: {}, kael: "away", held: ["forge", "meal", "mother", "kill", "name"], burned: [],
       px: scx(1280), py: scx(1580), target: null, voidR: nv ? VOIDMAX : VOID0 * sz, opt: Object.assign({}, OPT), pname: String(OPT.pname || '').trim().slice(0, 16), banner: { name: (String(OPT.bname || '').trim().slice(0, 22) || 'Your banner'), col: OPT.bcol || '#c8873a' }, eid: id, nextBandit: 5, nextVoid: 12, contract: null, chosen: [], rumours: [],
@@ -567,7 +567,7 @@ window.__vhGame = function () { (function () {
     var o = OPT.origin || "wanderer", st = DF.start;
     NS.auto = { buy: false, days: 10 };
     if (o === "farmer") { var ash = byId.ashford; ash.has = { farm: true }; ash.farm = 0; NS.crowns = 60 + st; NS.grain = 10; }
-    else if (o === "trader") { NS.crowns = 150 + st; NS.grain = 40; NS.xp = 25; NS.skills = { haggler: 1 }; }
+    else if (o === "trader") { NS.crowns = 150 + st; NS.grain = 40; NS.xp = 50; NS.skills = { haggler: 1 }; }
     else if (o === "mercenary") { NS.from = { merc: 10 }; NS.crowns = 40 + st; NS.grain = 15; NS.loot = { blades: 4, kit: 4 }; }
     else if (o === "outlaw") { NS.from = { exile: 14 }; NS.crowns = 70 + st; NS.loot = { blades: 6, mail: 3, kit: 5 }; NS.pwar = { ember: true }; }
     else if (o === "smith") { NS.crowns = 50 + st; NS.grain = 12; NS.loot = { blades: 6, mail: 4, bows: 4 }; NS.held = NS.held.concat([]); }
@@ -3262,7 +3262,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     else if (sheet.kind === "magic") h = magicSheet();
     else if (sheet.kind === "tutorial") h = tutSheet();
     else if (sheet.kind === "quest") h = questSheet();
-    else if (sheet.kind === "skills") h = skillsSheet();
+    else if (sheet.kind === "skills") h = pkTabs() + (PKUI.on ? pkSheet() : skillsSheet());
     else if (sheet.kind === "deep") h = deepSheet();
     else if (sheet.kind === "hkev") h = hkEvSheet();
     else if (sheet.kind === "ledger") h = ledgerSheet(just);
@@ -3359,13 +3359,61 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function peaceCost() { return Math.round((1 + 0.2 * heatLv()) * (150 + 40 * S.sites.filter(function (q) { return q.owner === "player" && q.type !== "village"; }).length) * (1 - 0.15 * sk("diplomat"))); }
   function truceCost() { return Math.round(100 * (1 - 0.15 * sk("diplomat"))); }
   function sk(id) { return (S.skills && S.skills[id]) || 0; }
-  function lvl() { return Math.floor(Math.sqrt((S.xp || 0) / 25)) + 1; }
+  // ---- levels (John, 25 Dec: "we level up very quickly"): each one costs two to three times what it did. Old saves keep their level ----
+  function xpAt(n) { return Math.round(50 * Math.pow(Math.max(0, n), 2.15)); } // experience needed to stand at level n + 1
+  function lvlOf(xp) { var n = Math.floor(Math.pow(Math.max(0, xp || 0) / 50, 1 / 2.15)); while (xpAt(n + 1) <= xp) n++; while (n > 0 && xpAt(n) > xp) n--; return n + 1; }
+  function xpOldToNew(xp) { var n = Math.floor(Math.sqrt((xp || 0) / 25)), k = ((xp || 0) - 25 * n * n) / (25 * (2 * n + 1)); return Math.min(xpAt(n + 1) - 1, Math.ceil(xpAt(n) + k * (xpAt(n + 1) - xpAt(n)))); }
+  if (S.xpv !== 2) { S.xp = xpOldToNew(S.xp || 0); S.xpv = 2; }
+  function lvl() { return lvlOf(S.xp || 0); }
+  // ---- perks: one point a level, spent on your own body and hands. Skills are what you can do; perks are what you are made of ----
+  var PERKS = [
+    { id: "hp", n: "Health", max: 10, d: "Take more before you go down.", now: function (r) { return r ? "+" + r + " health" : "No bonus yet"; }, i: '<path d="M12 20C6 15.500 3.500 12.500 3.500 9a4.300 4.300 0 0 1 8.500-1.200A4.300 4.300 0 0 1 20.500 9c0 3.500-2.500 6.500-8.500 11z"/>' },
+    { id: "str", n: "Strength", max: 10, d: "Hit harder with your blade and your arts.", now: function (r) { return r ? "+" + 5 * r + "% damage" : "No bonus yet"; }, i: '<path d="M5 19l3-3M7 14l3 3M9 15L19 5V3h-2L8 13"/>' },
+    { id: "bow", n: "Archery", max: 10, d: "A stronger pull on the bow.", now: function (r) { return r ? "+" + 5 * r + "% arrow damage" : "No bonus yet"; }, i: '<path d="M6 3c8 3 12 8 15 15M6 3l15 15M4 20L15 9M4 20v-4M4 20h4"/>' },
+    { id: "grit", n: "Toughness", max: 10, d: "Blows hurt you less.", now: function (r) { return r ? 2 * r + "% less damage taken" : "No bonus yet"; }, i: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>' },
+    { id: "agi", n: "Agility", max: 5, d: "Move faster and dodge again sooner.", now: function (r) { return r ? "+" + 2 * r + "% speed, dodge " + 7 * r + "% sooner" : "No bonus yet"; }, i: '<path d="M4 17c3-8 9-11 15-9M15 4l4 4-5 3M4 21h7"/>' },
+    { id: "heal", n: "Recovery", max: 5, d: "Heal on your own when nothing has hit you for a few seconds.", now: function (r) { return r ? "1 health every " + Math.round(1 / (0.04 * r)) + " seconds" : "No bonus yet"; }, i: '<path d="M12 5v14M5 12h14"/>' },
+    { id: "pack", n: "Carrying", max: 5, d: "Room for more gear in your pack.", now: function (r) { return r ? "+" + 4 * r + " pack slots" : "No bonus yet"; }, i: '<path d="M6 9h12l1 11H5zM9 9V7a3 3 0 0 1 6 0v2"/>' }
+  ];
+  var PKUI = { on: false };
+  function pk(id) { return (S.perks && S.perks[id]) || 0; }
+  function pkSpent() { var n = 0; PERKS.forEach(function (p) { n += pk(p.id); }); return n; }
+  function pkPts() { var room = 0; PERKS.forEach(function (p) { room += p.max - pk(p.id); }); return Math.max(0, Math.min(room, lvl() - 1 - pkSpent())); }
+  function pkBack() { return 40 + 20 * pkSpent(); }
+  function pkRefresh() { if (AR && AR.p) { var m0 = AR.p.max; AR.p.max = maxHp(); AR.p.hp = Math.max(0.5, Math.min(AR.p.max, AR.p.hp + Math.max(0, AR.p.max - m0))); } try { save(); } catch (e) {} }
+  function pkTabs() {
+    var a = points(), b = pkPts(), t = function (on, k, n, c) { return '<button role="tab" aria-selected="' + on + '" class="' + (on ? "on" : "") + '" data-pktab="' + k + '">' + n + (c ? " <em>" + c + "</em>" : "") + "</button>"; };
+    return '<div class="pktabs" role="tablist">' + t(!PKUI.on, "arts", "Skills", a) + t(PKUI.on, "perks", "Perks", b) + "</div>"; }
+  function pkSheet() {
+    var L = lvl(), lo = xpAt(L - 1), hi = xpAt(L), xp = S.xp || 0, P = pkPts();
+    var h = '<div class="pks"><div class="pkh"><div><h2>Perks</h2><p class="sub">Level ' + L + ". " + (hi - xp) + " experience to the next. Each level brings one perk point.</p></div><div class=\"pkn" + (P ? " has" : "") + '"><b>' + P + "</b><span>point" + (P === 1 ? "" : "s") + '</span></div></div><div class="pkx"><i style="width:' + Math.max(0, Math.min(100, Math.round(100 * (xp - lo) / (hi - lo)))) + '%"></i></div>';
+    h += '<p class="pky">You now: health <b>' + maxHp() + "</b>, strike <b>" + atkDmg().toFixed(1) + "</b>, pack <b>" + packCap() + '</b></p><div class="pkg">';
+    PERKS.forEach(function (p) { var r = pk(p.id), full = r >= p.max, pips = ""; for (var i = 0; i < p.max; i++) pips += "<i" + (i < r ? ' class="on"' : "") + "></i>";
+      h += '<div class="pkc' + (r ? " has" : "") + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + p.i + "</svg><div><b>" + p.n + "</b><span>" + p.d + '</span><span class="pkv">' + p.now(r) + (full ? "" : '<u> then ' + p.now(r + 1) + "</u>") + '</span><div class="pkp">' + pips + '</div></div><button data-pk="' + p.id + '" aria-label="Raise ' + p.n + '"' + (full || !P ? " disabled" : "") + ">" + (full ? "Full" : "+1") + "</button></div>"; });
+    var c = pkBack(); return h + '</div><div class="pkr"><span>Take every perk point back and spend them again: ' + c + ' crowns.</span><button data-pkback="1"' + (pkSpent() < 1 || S.crowns < c ? " disabled" : "") + ">Take back</button></div></div>"; }
+  (function () {
+    var s = document.createElement("style"); s.textContent = [
+      ".pktabs{display:flex;gap:8px;margin:0 0 .6rem}.pktabs button{flex:0 1 11rem;min-height:44px;padding:0 1rem;border:1px solid #4a3a20;border-radius:4px;background:linear-gradient(#1c160d,#0d0a06);color:#b8a478;font:600 .95rem 'Cinzel',Georgia,serif;touch-action:manipulation}.pktabs button.on{border-color:#e0bc6a;color:#f6e6b4;background:linear-gradient(#41311a,#1a130a)}.pktabs em{display:inline-block;min-width:1.3rem;margin-left:.35rem;padding:.08rem .3rem;border-radius:9px;background:#d8a040;color:#1a1006;font:700 .72rem 'IBM Plex Mono',monospace;font-style:normal}",
+      ".pkh{display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem}.pkh h2{margin:0}.pkh .sub{margin:.1rem 0 0}.pkn{flex:none;min-width:58px;padding:.3rem .5rem;border:1px solid #4a3a20;border-radius:4px;text-align:center;color:#a89468}.pkn b{display:block;font:700 1.3rem/1.1 'Cinzel',Georgia,serif}.pkn span{font-size:.72rem}.pkn.has{border-color:#e0bc6a;color:#f6e6b4}",
+      ".pkx{height:7px;margin:.5rem 0;border:1px solid #4a3a20;border-radius:3px;background:#0d0a06;overflow:hidden}.pkx i{display:block;height:100%;background:linear-gradient(#ffd888,#c8873a)}.pky{margin:.2rem 0 .6rem;color:#c8b88c}.pky b{color:#f6e6b4}",
+      ".pkg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:8px}.pkc{display:flex;align-items:center;gap:.7rem;padding:.55rem .65rem;border:1px solid #4a3a20;border-radius:5px;background:linear-gradient(#1c160d,#0d0a06)}.pkc.has{border-color:#8a6a34}.pkc svg{flex:none;width:34px;height:34px;fill:none;stroke:#8a7648;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.pkc.has svg{stroke:#f0c870}.pkc>div{flex:1;min-width:0}.pkc b{display:block;color:#f0d898;font:600 1rem 'Cinzel',Georgia,serif}.pkc span{display:block;color:#b8a880;font-size:.86rem;line-height:1.3}.pkc .pkv{color:#f0e2b8}.pkv u{text-decoration:none;color:#a8c878}",
+      ".pkp{display:flex;gap:3px;margin-top:.35rem}.pkp i{flex:0 1 20px;height:5px;border-radius:1px;background:#3a2a1a;box-shadow:inset 0 0 0 1px #5a4326}.pkp i.on{background:linear-gradient(#ffd888,#c8873a);box-shadow:none}",
+      ".pks button{flex:none;min-width:54px;min-height:48px;padding:0 .7rem;border:1px solid #e0bc6a;border-radius:4px;background:linear-gradient(#a85a20,#5a2a10);color:#fff0c8;font:700 1rem 'Cinzel',Georgia,serif;touch-action:manipulation}.pks button:active{transform:scale(.95)}.pks button:disabled{border-color:#4a3a20;background:#14100a;color:#7a6a48}.pkr{display:flex;justify-content:space-between;align-items:center;gap:.8rem;margin-top:.9rem;padding-top:.7rem;border-top:1px solid #3a2e1a;color:#a89468;font-size:.88rem}.pkr button{font-size:.85rem}"
+    ].join("\n"); document.head.appendChild(s);
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest && e.target.closest("[data-pk],[data-pktab],[data-pkback]"); if (!t || t.disabled || !sheet || sheet.kind !== "skills") return; e.stopPropagation(); e.preventDefault();
+      if (t.hasAttribute("data-pktab")) { PKUI.on = t.getAttribute("data-pktab") === "perks"; renderSheet(); var sh = document.getElementById("sheet"); if (sh) sh.scrollTop = 0; return; }
+      if (t.hasAttribute("data-pkback")) { var c = pkBack(); if (pkSpent() < 1 || S.crowns < c) return; S.crowns -= c; S.perks = {}; pkRefresh(); toast("Your perk points are back."); }
+      else { var id = t.getAttribute("data-pk"), p = PERKS.filter(function (q) { return q.id === id; })[0]; if (!p || pkPts() < 1 || pk(id) >= p.max) return; S.perks = S.perks || {}; S.perks[id] = pk(id) + 1; try { sfx("level"); } catch (x) {} pkRefresh(); }
+      renderSheet();
+    }, true);
+  })();
   function spent() { var n = 0; Object.keys(S.skills || {}).forEach(function (k) { n += S.skills[k]; }); return n; }
   function points() { return Math.max(0, lvl() - 1 - spent() + ((S.camp && S.camp.qpts) || 0) + 3 * Math.min(3, (S.camp && S.camp.beat) || 0)); }
   function fr(k) { return Math.min(1, (S.gear[k] || 0) / Math.max(1, T())); }
   function addXpVO0(n) {
     n = Math.round(n * (1 + 0.1 * fr("bows")) * (1 + skfx("xp"))); var before = lvl(); S.xp = (S.xp || 0) + n;
-    if (lvl() > before) { toast("Level " + lvl() + ". You have a skill point."); log("Reached level " + lvl() + ".", "e"); }
+    if (lvl() > before) { toast("Level " + lvl() + ". A skill point and a perk point to spend."); log("Reached level " + lvl() + ".", "e"); }
     return n;
   }
   function isTown(s) { return s.type === "town"; }
@@ -3398,7 +3446,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return h;
   }
   function skillsSheet() {
-    var L = lvl(), xp = S.xp || 0, lo = 25 * (L - 1) * (L - 1), hi = 25 * L * L, pc = Math.round(100 * (xp - lo) / (hi - lo));
+    var L = lvl(), xp = S.xp || 0, lo = xpAt(L - 1), hi = xpAt(L), pc = Math.round(100 * (xp - lo) / (hi - lo));
     var h = "<h2>Skills</h2><p class=\"sub\">Level " + L + " · " + points() + " point" + (points() === 1 ? "" : "s") + " to spend</p>";
     h += '<div style="height:6px;background:#26211a;border-radius:3px;margin:0.4rem 0"><div style="height:6px;width:' + pc + '%;background:var(--amber);border-radius:3px"></div></div>';
     h += '<p class="dim-t">' + xp + " experience. Next level at " + hi + ". Win fights, work fields and trade to earn it.</p>";
@@ -3633,7 +3681,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   // ================= Save slots and backup =================
   var SLOTK = "voidhammer-slot-", bkCode = "", bkMsg = "";
   function slotGet(i) { try { var r = localStorage.getItem(SLOTK + i); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
-  function slotLabelOf(sv) { var c = sv.camp || {}, L = Math.floor(Math.sqrt((sv.xp || 0) / 25)) + 1; return "Day " + (Math.floor(sv.day) + 1) + " · Level " + L + (c.on ? " · Campaign" + (c.tier ? " · " + ["", "Nightmare", "Ashfall"][c.tier] : "") : " · Sandbox") + " · " + (Math.floor(sv.crowns) || 0) + " crowns"; }
+  function slotLabelOf(sv) { var c = sv.camp || {}, L = sv.xpv === 2 ? lvlOf(sv.xp || 0) : Math.floor(Math.sqrt((sv.xp || 0) / 25)) + 1; return "Day " + (Math.floor(sv.day) + 1) + " · Level " + L + (c.on ? " · Campaign" + (c.tier ? " · " + ["", "Nightmare", "Ashfall"][c.tier] : "") : " · Sandbox") + " · " + (Math.floor(sv.crowns) || 0) + " crowns"; }
   function bootFrom(json) { noSave = true; try { localStorage.setItem(KEY, json); } catch (e) { noSave = false; return false; } location.reload(); return true; }
   function mkCode() { return "VH1:" + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
   function parseCode(t) {
@@ -4260,7 +4308,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var LEGX = { w: ["Dawnsplitter", "Voidcutter", "The Last Verdict", "Old Grumble’s Tooth", "The Seventy-eighth Stone", "Second Shift"], r: ["Wyrm’s Breath", "The Letting Ledge", "Longest Reach"], a: ["Plate of the Nine", "Coat of a Thousand Rivets", "The Toll-keeper’s Coat"], k: ["Cloak of Quiet Steps", "The Sweeper’s Mantle", "Boots off the Boot Post"] };
   Object.keys(LEGX).forEach(function (k) { LEGN[k] = LEGN[k].concat(LEGX[k]); });
   var SATCH = [90, 200, 360, 650, 1100, 1800]; // each bigger satchel: 6 more slots, 2 more loaves
-  function packCap() { return 24 + 6 * (cp().packup || 0) + 4 * sk("strongback"); }
+  function packCap() { return 24 + 6 * (cp().packup || 0) + 4 * sk("strongback") + 4 * pk("pack"); }
   function breadCap() { return 12 + 2 * (cp().packup || 0); }
   function packN() { var e = eqq(); return (cp().items || []).filter(function (i) { return e[i.slot] !== "#" + i.uid; }).length; }
   function genItem(rar, slot, lv, force) {
@@ -4292,7 +4340,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function eIt(sl) { var v = eqq()[sl]; return v && v.charAt(0) === "#" ? findItem(v.slice(1)) : null; }
   function eKey(sl) { var v = eqq()[sl]; if (!v) return ""; var it = eIt(sl); return it ? it.base : (v.charAt(0) === "#" ? "" : v); }
   function affSum(a) { var t = 0; ["w", "a", "r", "k"].forEach(function (sl) { var it = eIt(sl); if (it && it.aff[a]) { if (a === "boss") it.aff.boss = Math.max(it.aff.boss, affVal("boss", AFV[it.rar])); t += it.aff[a] * ovMf(it); } }); return t + (setAgg()[a] || 0); }
-  function maxHp() { return 5 + (cp().hearts || 0) + (cp().qhp || 0) + sk("ironhide") + Math.round(affSum("vig")) + setAgg().hp + sk("hardened") + Math.round(skfx("hearts")); }
+  function maxHp() { return 5 + (cp().hearts || 0) + (cp().qhp || 0) + sk("ironhide") + Math.round(affSum("vig")) + setAgg().hp + sk("hardened") + Math.round(skfx("hearts")) + pk("hp"); }
   function rcol(it) { return RAR[it.rar].c; }
   function rname(it) { return '<span style="color:' + rcol(it) + '">' + it.name + "</span>"; }
   function rollRar(boss) { var x = Math.min(0.999, Math.random() + 0.04 * tier() + 0.03 * sk("fortune") + affSum("find")); if (Math.random() < (boss ? 0.035 : 0.006) * (1 + 0.4 * tier())) return 4; if (boss) return x < 0.4 ? 1 : x < 0.88 ? 2 : 3; return x < 0.6 ? 0 : x < 0.92 ? 1 : x < 0.992 ? 2 : 3; }
@@ -4313,7 +4361,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function eqq() { var c = cp(); if (!c.eq) c.eq = { w: "", a: "", r: "", k: "" }; if (c.arrows === undefined) c.arrows = 0; return c.eq; }
   function upLv(sl) { var c = cp(); if (!c.up) c.up = { w: 0, a: 0, r: 0 }; return c.up[sl] || 0; }
   function gearEff() { return Math.min(1.4, 0.45 + 0.08 * (lvl() - 1)); }
-  function atkDmg() { var e = eqq(); return (1 + affSum("dmg") + setAgg().dmg + 0.12 * sk("cutthroat") + 0.1 * sk("hammerhand") + 0.1 * sk("hollowstrength") + skfx("dmg")) * (0.8 + (cp().dmg || 0) + (sk("blademaster") >= 2 ? 1 : 0) + (eIt("w") ? eIt("w").wb * ovMf(eIt("w")) : (WB[eKey("w")] || 0)) * gearEff() + 0.5 * upLv("w")); }
+  function atkDmg() { var e = eqq(); return (1 + 0.05 * pk("str")) * (1 + affSum("dmg") + setAgg().dmg + 0.12 * sk("cutthroat") + 0.1 * sk("hammerhand") + 0.1 * sk("hollowstrength") + skfx("dmg")) * (0.8 + (cp().dmg || 0) + (sk("blademaster") >= 2 ? 1 : 0) + (eIt("w") ? eIt("w").wb * ovMf(eIt("w")) : (WB[eKey("w")] || 0)) * gearEff() + 0.5 * upLv("w")); }
   function armRed() { var e = eqq(); return Math.min(0.7 + (setAgg().blk >= 0.2 ? 0.1 : 0), setAgg().blk + affSum("blk") + 0.04 * sk("temper") + ((eIt("a") ? eIt("a").ar * ovMf(eIt("a")) : (ARMR[eKey("a")] || 0)) + (eIt("k") ? eIt("k").ar * ovMf(eIt("k")) : (ARMR[eKey("k")] || 0))) * Math.min(1.2, gearEff()) + 0.05 * upLv("a")); }
   function equipItem(k) {
     var e = eqq(), sl = SLOT[k]; if (!sl || (S.loot[k] || 0) < 1) return; var old = e[sl];
@@ -5262,7 +5310,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if ((cp().arrows || 0) < 1) { aToast("No arrows left. Buy more from a smith."); return; }
     if (Math.random() >= Math.min(0.5, affSum("free"))) cp().arrows--; else AR.floats.push({ x: p.x, y: p.y - 16, t: 0.8, s: "free shot", col: "#e8d8a8" }); p.cd = bw.cd * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.1 * sk("quickdraw")); p.atk2 = 0.18;
     var aim = ovAim(p, bw);
-    AR.proj.push({ x: p.x + aim.x * 6, y: p.y - 6 + aim.y * 6, vx: aim.x * bw.sp, vy: aim.y * bw.sp, life: bw.life, own: 1, dmg: (bw.dmg + 0.3 * sk("fletcher") + 0.3 * upLv("r") + (eIt("r") ? eIt("r").bd : 0)) * (0.55 + 0.45 * gearEff()) });
+    AR.proj.push({ x: p.x + aim.x * 6, y: p.y - 6 + aim.y * 6, vx: aim.x * bw.sp, vy: aim.y * bw.sp, life: bw.life, own: 1, dmg: (bw.dmg + 0.3 * sk("fletcher") + 0.3 * upLv("r") + (eIt("r") ? eIt("r").bd : 0)) * (0.55 + 0.45 * gearEff()) * (1 + 0.05 * pk("bow")) });
     ovVolley(aim);
   }
   function castBolt() {
@@ -5302,7 +5350,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     checkClear();
   }
   function hurtP1(n) {
-    var p = AR.p; if (p.inv > 0) return; n = Math.max(0.25, n * COOP.dm() * (1 - armRed()) * (1 + 0.45 * tier())); if (p.wallT > AR.t) n *= 1 - (p.wallRed || 0.4); n *= 1 - Math.min(0.6, skfx("tough")); if (Math.random() < Math.min(0.5, skfx("dodge"))) { p.inv = 0.5; AR.floats.push({ x: p.x, y: p.y - 16, t: 0.7, s: "dodge", col: "#bfe8ff" }); return; } p.hurtT = AR.t; p.adrT = AR.t + skfx("adren"); p.hp -= n; sfx("hurt"); p.inv = 0.55; p.flash = 0.25; AR.floats.push({ x: p.x + 8, y: p.y - 24, t: 0.9, s: "−" + (Math.round(n * 10) / 10), hurt: 1 });
+    var p = AR.p; if (p.inv > 0) return; n = Math.max(0.25, n * COOP.dm() * (1 - armRed()) * (1 + 0.45 * tier())); if (p.wallT > AR.t) n *= 1 - (p.wallRed || 0.4); n *= 1 - Math.min(0.6, skfx("tough")); n *= 1 - 0.02 * pk("grit"); if (Math.random() < Math.min(0.5, skfx("dodge"))) { p.inv = 0.5; AR.floats.push({ x: p.x, y: p.y - 16, t: 0.7, s: "dodge", col: "#bfe8ff" }); return; } p.hurtT = AR.t; p.adrT = AR.t + skfx("adren"); p.hp -= n; sfx("hurt"); p.inv = 0.55; p.flash = 0.25; AR.floats.push({ x: p.x + 8, y: p.y - 24, t: 0.9, s: "−" + (Math.round(n * 10) / 10), hurt: 1 });
     if (p.hp <= 0 && (AR.ward || 0) < sk("deathward")) { AR.ward = (AR.ward || 0) + 1; p.hp = p.max * 0.5; p.inv = 2; aToast("The Death-ward holds. You stand."); return; }
     if (p.hp <= 0) fallStart();
   }
@@ -5338,10 +5386,10 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (a.job) { walkClock(dt); jobTick(dt); return; }
     walkClock(dt); if (a.drive) { var hh = wk().haul; if (!hh) a.drive = null; else { hh.x = p.x; hh.y = p.y; hh.h = a.drive.h; aPress = aShootP = aCastP = false; } }
     p.atk2 = Math.max(0, (p.atk2 || 0) - dt);
-    if (p.hp < p.max && a.t - (p.hurtT || -9) > 3) p.hp = Math.min(p.max, p.hp + skfx("regen") * dt);
+    if (p.hp < p.max && a.t - (p.hurtT || -9) > 3) p.hp = Math.min(p.max, p.hp + (skfx("regen") + 0.04 * pk("heal")) * dt);
     if (aShootP) { aShootP = false; aShoot(); }
     if (aCastP) { aCastP = false; dlgOpen("cast"); return; }
-    var v = aInput(), sp = 54 * (1 + affSum("spd") + skfx("aspd")) * ((p.adrT || 0) > a.t ? 1.25 : 1) * silSpd() * (a.sp.over ? 1.35 : 1);
+    var v = aInput(), sp = 54 * (1 + affSum("spd") + skfx("aspd") + 0.02 * pk("agi")) * ((p.adrT || 0) > a.t ? 1.25 : 1) * silSpd() * (a.sp.over ? 1.35 : 1);
     if (p.climb) ovClimbTick(a, p, v, dt); else if (v[0] || v[1]) {
       p.face = Math.abs(v[0]) > Math.abs(v[1]) ? { x: Math.sign(v[0]), y: 0 } : { x: 0, y: Math.sign(v[1]) }; p.anim += dt * 9; stepSfx(dt);
       var nx = p.x + v[0] * sp * dt, ny = p.y + v[1] * sp * dt;
@@ -7691,10 +7739,10 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     fmTick();
     dipNav();
     if (!S || !S.xp && S.xp !== 0) return;
-    var L = lvl(), pts = points();
+    var L = lvl(), p1 = points(), p2 = pkPts(), pts = p1 + p2, say9 = [p1 ? p1 + " skill point" + (p1 === 1 ? "" : "s") : "", p2 ? p2 + " perk point" + (p2 === 1 ? "" : "s") : ""].filter(Boolean).join(" and ");
     if (lastLv < 0 || L < lastLv) { lastLv = L; lastPts = pts; }
-    else if (L > lastLv) { showAlert("LEVEL " + L, pts > 0 ? pts + " skill point" + (pts === 1 ? "" : "s") + " to spend. Tap here." : "Well earned."); lastLv = L; lastPts = pts; }
-    else if (pts > lastPts) { showAlert("SKILL POINT", pts + " to spend. Tap here."); lastPts = pts; }
+    else if (L > lastLv) { showAlert("LEVEL " + L, pts > 0 ? say9 + " to spend. Tap here." : "Well earned."); lastLv = L; lastPts = pts; }
+    else if (pts > lastPts) { showAlert("POINTS TO SPEND", say9 + ". Tap here."); lastPts = pts; }
     else lastPts = pts;
     var av = [], id2; for (id2 = 2; id2 <= TROOPT.length; id2++) { try { if (!promoteCheck(id2)) av.push(id2); } catch (e) {} }
     if (lastPromo === null || L < 1) lastPromo = av.slice();
@@ -12056,7 +12104,7 @@ function skWhy(it) {
   return "";
 }
 function skillsSheet() {
-  var L = lvl(), xp = S.xp || 0, lo = 25 * (L - 1) * (L - 1), hi = 25 * L * L, pc = Math.max(0, Math.min(100, Math.round(100 * (xp - lo) / (hi - lo))));
+  var L = lvl(), xp = S.xp || 0, lo = xpAt(L - 1), hi = xpAt(L), pc = Math.max(0, Math.min(100, Math.round(100 * (xp - lo) / (hi - lo))));
   var o = skOrigin(), tabs = skTabs(), P = points();
   if (skTab >= tabs.length) skTab = 0;
   var tb = tabs[skTab], lay = skLayout(tb.items), ROWH = 86;
@@ -13131,7 +13179,7 @@ function qFinish(q, opt, idx) { if (cp().f["qd_" + q.id]) { aToast("Already clai
     return '<div class="skgw">' + svg + '<div class="skg" style="grid-auto-rows:' + ROWH + 'px">' + cells + "</div></div>";
   }
   function skillsSheet() {
-    var L = lvl(), xp = S.xp || 0, lo = 25 * (L - 1) * (L - 1), hi = 25 * L * L, pc = Math.max(0, Math.min(100, Math.round(100 * (xp - lo) / (hi - lo)))), P = points(), secs = skSecs();
+    var L = lvl(), xp = S.xp || 0, lo = xpAt(L - 1), hi = xpAt(L), pc = Math.max(0, Math.min(100, Math.round(100 * (xp - lo) / (hi - lo)))), P = points(), secs = skSecs();
     if (!skSel || !skFind(skSel)) skSel = "sv_footwork";
     var h = '<div class="skt"><div class="skh"><div><h2>Skills</h2><p class="sub" style="margin:0">' + (S.pname || "You") + " · Level " + L + '</p></div><div class="skpts"><b>' + P + "</b><span>point" + (P === 1 ? "" : "s") + "</span></div></div>";
     h += '<div class="skxp"><i style="width:' + pc + '%"></i></div>';
@@ -15283,7 +15331,7 @@ function skuLines() {
   svg.setAttribute("viewBox", "0 0 " + w.clientWidth + " " + w.clientHeight); svg.style.height = w.clientHeight + "px"; svg.innerHTML = out;
 }
 function skillsSheet() {
-  var L = lvl(), xp = S.xp || 0, lo = 25 * (L - 1) * (L - 1), hi = 25 * L * L, pc = Math.max(0, Math.min(100, Math.round(100 * (xp - lo) / (hi - lo)))), P = points(), secs = skSecs(), byI = {};
+  var L = lvl(), xp = S.xp || 0, lo = xpAt(L - 1), hi = xpAt(L), pc = Math.max(0, Math.min(100, Math.round(100 * (xp - lo) / (hi - lo)))), P = points(), secs = skSecs(), byI = {};
   secs.forEach(function (s) { byI[s.i] = s; });
   var h = '<div class="skt sku"><div class="skh"><div><h2>Skills</h2><p class="sub" style="margin:0">' + (S.pname || "You") + " · Level " + L + '</p></div><div class="skpts"><b>' + P + "</b><span>point" + (P === 1 ? "" : "s") + "</span></div></div>";
   h += '<div class="skxp"><i style="width:' + pc + '%"></i></div>';
@@ -18166,7 +18214,7 @@ setInterval(function () {
       case "await": ovWaitStart(); return;
       case "agear": if (AR && !AR.dlg) { invSel = ""; openSheet("inv"); } return;
       case "atroops": if (alertEl) alertEl.style.display = "none"; if (!AR || !AR.dlg) { partyTab = "troops"; openSheet("party"); } return;
-      case "askills": if (alertEl) alertEl.style.display = "none"; if (!AR || !AR.dlg) openSheet("skills"); return;
+      case "askills": if (alertEl) alertEl.style.display = "none"; if (!AR || !AR.dlg) { PKUI.on = !points() && pkPts() > 0; openSheet("skills"); } return;
       case "adc": dlgChoose(+x); return;
       case "tutnav": tutPage += +x; break;
       case "tutdone": tutDone(); return;
@@ -19110,7 +19158,7 @@ setInterval(function () {
       sneak: function () { var s = silS(); s.on = s.on ? 0 : 1; }, sneaking: function () { return !!silS().on; },
       use: function () { window.aUsePress = true; },
       leave: function () { if (AR && !AR.dlg && !sheet) leaveArea(); },
-      job: { task: function () { return S.work && S.work.task; }, load: function () { return S.work && S.work.haul; }, info: jobInfo, hit: jobHit, stop: jobStop, haul: function () { return (S.work && S.work.haul && S.work.haul.on && S.work.haul.cell === OVW.cell) ? S.work.haul : null; } },
+      agi: function () { return pk("agi"); }, job: { task: function () { return S.work && S.work.task; }, load: function () { return S.work && S.work.haul; }, info: jobInfo, hit: jobHit, stop: jobStop, haul: function () { return (S.work && S.work.haul && S.work.haul.on && S.work.haul.cell === OVW.cell) ? S.work.haul : null; } },
       useInfo: function () { if (!AR || AR.dlg || AR.job) return null; var hu = haulUse(); if (hu) return { l: hu.l, n: hu.n }; var tk = nearTalk(); if (!tk) return null; return { l: useLabel(tk) || "Talk", n: tk.npc ? (tk.npc.chest ? "" : tk.npc.name || "") : (tk.en && tk.en.d ? tk.en.d.name : ""), person: tk.npc ? useIsPerson(tk.npc) : true }; },
       quests: function () { try { openSheet("quest"); } catch (e) {} },
       guide: function (v) { if (v && S) { S.opt = S.opt || {}; S.opt.guide = v; OPT.guide = v; try { localStorage.setItem(OPTKEY, JSON.stringify(OPT)); save(); } catch (e) {} } return guideLv(); },
