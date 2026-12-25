@@ -1195,7 +1195,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var u = haulUse(), H = wk().haul, a = AR; if (!u) return false; if (u.go === "up") { a.drive = { h: H.h || 0, v: 0 }; a.p.x = H.x; a.p.y = H.y; aToast("Steer with the stick. Your marker shows " + site(H.to).name + ". There's a bow under the seat if anyone follows."); }
     else { a.drive = null; if (u.go === "unload") jobStart(H.to, "cart", null, "unload"); else { var s = Math.cos(H.h) * 1.6 * ATS, c = -Math.sin(H.h) * 1.6 * ATS; if (boxFree(a, H.x + s, H.y + c)) { a.p.x = H.x + s; a.p.y = H.y + c; } else if (boxFree(a, H.x - s, H.y - c)) { a.p.x = H.x - s; a.p.y = H.y - c; } } try { save(); } catch (e) {} } return true; }
   // ---- bandits on the road: they ride up to the tailboard and pull goods off. Shoot them from the seat, or outrun them ----
-  function haulBow() { return AR && AR.drive ? { dmg: 1.5, sp: 190, cd: 0.6, life: 1.1 } : null; } // the carter keeps a bow under the seat
+  function haulBow() { return AR && AR.drive ? { dmg: 2.2 * lvScale(), sp: 190, cd: 0.55, life: 1.1 } : null; } // the carter keeps a bow under the seat
+  function crates(k, n) { return n + (n === 1 ? " crate of " : " crates of ") + RES[k].n.toLowerCase(); }
+  function raidAim(p, sp) { var b = null, bd = 13 * ATS; if (AR && AR.drive) AR.en.forEach(function (e) { if (!e.raid || e.dead || e.gone) return; var d = Math.hypot(e.x - p.x, e.y - p.y) - (e.carry ? 40 : 0); if (d < bd) { bd = d; b = e; } }); if (!b) return null; var ox = p.x, oy = p.y - 6, t = Math.hypot(b.x - ox, b.y - oy) / sp, dx = b.x + (b.vx9 || 0) * t - ox, dy = b.y + (b.vy9 || 0) * t - oy, m = Math.hypot(dx, dy) || 1; return { x: dx / m, y: dy / m }; }
   function raidGone(e) { e.gone = true; }
   function haulRaid(dt) {
     var a = AR, p = a.p, H = wk().haul, L = a.en.filter(function (e) { return e.raid && !e.dead && !e.gone; }); if (!H || !H.on) { L.forEach(function (e) { if (e.carry) raidGone(e); else e.raid = 0; }); return; } if (H.q0 === undefined) { H.q0 = H.q; H.pay0 = H.pay; H.arr = 24; }
@@ -1207,15 +1209,15 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
           if (made) { H.wv++; wk().raided = 1; aToast("Riders behind you, after the load! Shoot, or outrun them.", "#ff8a6a"); try { sfx("rare"); if (navigator.vibrate) navigator.vibrate([40, 60, 40]); } catch (e) {} } else H.rt = 2; } } }
     L.forEach(function (e) {
       if (!a.drive && !e.carry) return; e.cd = Math.max(0, e.cd - 0); var bx = p.x - Math.sin(h) * 3.2 * ATS + Math.cos(h) * e.side * 1.9 * ATS, by = p.y - Math.cos(h) * 3.2 * ATS - Math.sin(h) * e.side * 1.9 * ATS, dx, dy, sp, dd;
-      if (e.carry || safe) { dx = e.x - p.x; dy = e.y - p.y; sp = e.carry ? 118 : 165; dd = 999; if (Math.hypot(dx, dy) > 48 * ATS) { if (e.carry) aToast("He got away with " + goodsN(H.k, e.carry) + ".", "#ff8a6a"); raidGone(e); return; } }
+      if (e.carry || safe) { dx = e.x - p.x; dy = e.y - p.y; sp = e.carry ? 118 : 165; dd = 999; if (Math.hypot(dx, dy) > 48 * ATS) { if (e.carry) aToast("He got away with " + crates(H.k, e.carry) + ".", "#ff8a6a"); raidGone(e); return; } }
       else { dx = bx - e.x; dy = by - e.y; dd = Math.hypot(dx, dy); sp = dd > 14 * ATS ? 205 : dd > 1.2 * ATS ? 186 : 186 * dd / (1.2 * ATS); if (dd > 62 * ATS) { raidGone(e); aToast("You've lost one of them."); return; } }
-      var m = Math.hypot(dx, dy) || 1, wv = Math.sin(a.t * 1.7 + e.ph) * 0.12, ux = dx / m * Math.cos(wv) - dy / m * Math.sin(wv), uy = dx / m * Math.sin(wv) + dy / m * Math.cos(wv), sx = ux * sp * dt, sy = uy * sp * dt; e.stun = 0; e.kx = e.ky = 0;
+      var m = Math.hypot(dx, dy) || 1, ex9 = e.x, ey9 = e.y, wv = Math.sin(a.t * 1.7 + e.ph) * 0.12, ux = dx / m * Math.cos(wv) - dy / m * Math.sin(wv), uy = dx / m * Math.sin(wv) + dy / m * Math.cos(wv), sx = ux * sp * dt, sy = uy * sp * dt; e.stun = 0; e.kx = e.ky = 0;
       if (boxFree(a, e.x + sx, e.y + sy)) { e.x += sx; e.y += sy; } else if (boxFree(a, e.x + sx, e.y)) e.x += sx; else if (boxFree(a, e.x, e.y + sy)) e.y += sy; else if (boxFree(a, e.x - sy, e.y + sx)) { e.x -= sy; e.y += sx; }
-      if (e.carry || safe) return; if (dd < 2.4 * ATS) { e.grab += dt; if (e.grab > 1.5) { e.grab = 0; e.cd = 1.2; var tk = Math.min(H.q, Math.max(1, Math.round(H.q0 / 5 * (jt("trader", "a2") ? 0.5 : 1)))); H.q -= tk; e.carry = tk; H.pay = Math.round(H.pay0 * H.q / H.q0); try { sfx("hurt"); } catch (x) {} a.floats.push({ x: p.x, y: p.y - 30, t: 1.8, s: "−" + goodsN(H.k, tk), col: "#ff8a6a" }); aToast("He's got " + goodsN(H.k, tk) + "! Drop him and you get it back.", "#ff8a6a");
+      if (dt > 0) { e.vx9 = (e.x - ex9) / dt; e.vy9 = (e.y - ey9) / dt; } if (e.carry || safe) return; if (dd < 2.4 * ATS) { e.grab += dt; if (e.grab > 1.5) { e.grab = 0; e.cd = 1.2; var tk = Math.min(H.q, Math.max(1, Math.round(H.q0 / 5 * (jt("trader", "a2") ? 0.5 : 1)))); H.q -= tk; e.carry = tk; H.pay = Math.round(H.pay0 * H.q / H.q0); try { sfx("hurt"); } catch (x) {} a.floats.push({ x: p.x, y: p.y - 30, t: 1.8, s: "−" + crates(H.k, tk), col: "#ff8a6a" }); aToast("He's got " + crates(H.k, tk) + "! Drop him and you get it back.", "#ff8a6a");
           if (H.q <= 0) H.q = 0; } } else e.grab = Math.max(0, e.grab - dt * 0.6); });
     if (H.q <= 0 && !a.en.some(function (e) { return e.raid && e.carry && !e.dead && !e.gone; })) { wk().haul = null; a.drive = null; aToast("They stripped the cart bare. No load, no pay.", "#ff6a5a"); save(); }
   }
-  function raidKill(e) { var H = wk().haul; if (e.carry && H) { H.q += e.carry; H.pay = Math.round(H.pay0 * H.q / H.q0); aToast("You got the goods back: " + goodsN(H.k, e.carry) + ".", "#bfe8a0"); e.carry = 0; } gainRank("trader", 0.5); }
+  function raidKill(e) { var H = wk().haul; if (e.carry && H) { H.q += e.carry; H.pay = Math.round(H.pay0 * H.q / H.q0); aToast("You got the goods back: " + crates(H.k, e.carry) + ".", "#bfe8a0"); e.carry = 0; } gainRank("trader", 0.5); }
   // ================= A horse of your own (John, 25 Dec) =================
   var HORSES = { cob: { n: "Farm cob", p: 120, k: 1.5, t: "Steady, short in the leg, and frightened of nothing." }, road: { n: "Road horse", p: 340, k: 1.8, t: "Bred for couriers. Goes all day." }, courser: { n: "Courser", p: 820, k: 2.15, t: "The fastest thing on four legs that will let you near it." } };
   function rideCan() { var a = AR; return !!(S && S.horse && a && a.sp.over && !a.drive && !a.job && !a.fall && !a.p.climb && !a.war); }
@@ -1229,14 +1231,14 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var W = S.work, a = AR, n; if (!W || !a || a.job) return null; var H = W.haul, k = W.task;
     if (H && H.on && a.sp.over) { n = jobNpc(H.to, "cart"); if (a.drive && n) return { x: n.px, y: n.py - 8, lab: "Deliver: " + site(H.to).name }; if (!a.drive && Math.hypot(H.x - a.p.x, H.y - a.p.y) < 40 * ATS) return { x: H.x, y: H.y, lab: "Your cart" }; }
     if (k) { if (k.have >= k.need) { n = jobBoss(k.sid, k.t); return n ? { x: n.px, y: n.py - 8, lab: "Hand it in" } : null; } var bd = 1e9, b = null; jobNodes(k.sid, k.t).forEach(function (q) { if (jobDown(q)) return; var d = Math.hypot(q.px - a.p.x, q.py - a.p.y); if (d < bd) { bd = d; b = q; } }); return b && bd < 200 * ATS ? { x: b.px, y: b.py - 8, lab: VHTOWNS.JOBS[k.t].v } : null; } return null; }
-  function workLine() { var W = S.work, a = AR, H = W && W.haul, k = W && W.task; if (!a || !W) return ""; if (H && H.on && a.sp.over && (a.drive || Math.hypot(H.x - a.p.x, H.y - a.p.y) < 40 * ATS)) return "Drive the cart to " + site(H.to).name + " and unload. " + goodsN(H.k, H.q) + " aboard, " + H.pay + " crowns."; if (k && jobNpc(k.sid, k.t)) { var J = VHTOWNS.JOBS[k.t]; return k.have >= k.need ? "You have the " + jobWhat(k.t, k) + ". Hand it to the foreman." : J.ask + ": " + k.have + " of " + k.need + " " + jobWhat(k.t, k) + "."; } return ""; }
+  function workLine() { var W = S.work, a = AR, H = W && W.haul, k = W && W.task; if (!a || !W) return ""; if (H && H.on && a.sp.over && (a.drive || Math.hypot(H.x - a.p.x, H.y - a.p.y) < 40 * ATS)) return "Drive the cart to " + site(H.to).name + " and unload. " + crates(H.k, H.q) + " aboard, " + H.pay + " crowns."; if (k && jobNpc(k.sid, k.t)) { var J = VHTOWNS.JOBS[k.t]; return k.have >= k.need ? "You have the " + jobWhat(k.t, k) + ". Hand it to the foreman." : J.ask + ": " + k.have + " of " + k.need + " " + jobWhat(k.t, k) + "."; } return ""; }
   function jobNode(id) {
     var m = id.split(":"), sid = m[1], t = m[2], v = site(sid), d = TRADES[t], W = wk(), go = function (lent) { return function () { jobTake(sid, t, lent); }; }; if (!v) return null;
     if (t === "cart") {
       if (!AR.sp.over) return { n: "The cart yard", t: "“Carts load from the road side. Come round by the open country and I'll have one waiting.”", c: [{ t: "Go round to the road.", fn: function () { checkClear(); leaveArea(); setTimeout(function () { jobGo(sid, "cart"); }, 60); } }, { t: "Not now." }] };
       var H = W.haul; if (H && H.to === sid && H.on) return { n: "The carter", t: "“That's ours. Bring the cart up and we'll have it off.”", c: [{ t: "I'll fetch it." }] };
-      if (H) return { n: "The carter", t: "“You've a load on already: " + H.q + " " + RES[H.k].n.toLowerCase() + " for " + site(H.to).name + ".”", c: [H.on ? { t: "I'll get going." } : { t: "Load it now.", fn: function () { haulPlace(sid); setTimeout(function () { jobStart(sid, "cart", null, "load"); }, 30); } }, { t: "Give it up.", fn: function () { W.haul = null; AR.drive = null; aToast("You hand the load back."); } }] };
-      var L = haulsAt(v); return { n: "The carter", t: L.length ? "“Horse and cart are ours, the goods are loaded here, and they pay you at the other end. Where to?”" : "“Nothing going out today.”", c: L.map(function (o) { return { t: o.q + " " + RES[o.k].n.toLowerCase() + " to <b>" + site(o.to).name + "</b><br><span style=\"opacity:.75;font-size:.85em\">" + Math.round(o.d * 1.35 / 10) * 10 + " m away, pays " + o.pay + " crowns</span>", fn: function () { W.haul = { from: sid, to: o.to, k: o.k, q: o.q, pay: o.pay, cell: OVW.cell }; haulPlace(sid); setTimeout(function () { jobStart(sid, "cart", null, "load"); }, 30); } }; }).concat([{ t: "Trade on my own account.", fn: function () { openWork(sid); } }, { t: "Not today." }]) };
+      if (H) return { n: "The carter", t: "“You've a load on already: " + crates(H.k, H.q) + " for " + site(H.to).name + ".”", c: [H.on ? { t: "I'll get going." } : { t: "Load it now.", fn: function () { haulPlace(sid); setTimeout(function () { jobStart(sid, "cart", null, "load"); }, 30); } }, { t: "Give it up.", fn: function () { W.haul = null; AR.drive = null; aToast("You hand the load back."); } }] };
+      var L = haulsAt(v); return { n: "The carter", t: L.length ? "“Horse and cart are ours, the goods are loaded here, and they pay you at the other end. Where to?”" : "“Nothing going out today.”", c: L.map(function (o) { return { t: crates(o.k, o.q) + " to <b>" + site(o.to).name + "</b><br><span style=\"opacity:.75;font-size:.85em\">" + Math.round(o.d * 1.35 / 10) * 10 + " m away, pays " + o.pay + " crowns</span>", fn: function () { W.haul = { from: sid, to: o.to, k: o.k, q: o.q, pay: o.pay, cell: OVW.cell }; haulPlace(sid); setTimeout(function () { jobStart(sid, "cart", null, "load"); }, 30); } }; }).concat([{ t: "Trade on my own account.", fn: function () { openWork(sid); } }, { t: "Not today." }]) };
     }
     var J = VHTOWNS.JOBS[t], k = jobTask(sid, t), who = { baker: "The baker", farmer: "The field foreman", woodcutter: "The wood foreman", miner: "The pit foreman", smith: "The forge master", weaver: "The weaver" }[t];
     if (m[3] === "buy") return sellNode(id, sid, t, who);
@@ -5380,13 +5382,13 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   (function () {
     var s = document.createElement("style"); s.textContent = "#adlg.ask9{animation:ask9 .34s}@keyframes ask9{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}@media (prefers-reduced-motion:reduce){#adlg.ask9{animation:none}}" +
       "html body #sheet.cr{background:rgba(19,18,17,.97);border:0;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6);height:94%;max-height:94%}#sheet.cr #sbody{max-width:64rem;padding:12px 14px 14px;height:100%;box-sizing:border-box;font-family:Inter,-apple-system,system-ui,sans-serif;color:#f4efe4}#sheet.cr::before,#sheet.cr::after{display:none!important}html body #sheet.cr #sx{position:absolute!important;top:12px!important;right:14px!important;left:auto!important;margin:0!important;min-height:44px;padding:0 16px!important;font:500 .85rem Inter,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important;background:rgba(255,255,255,.1)!important;border:0!important;border-radius:12px!important;color:#f4efe4!important;box-shadow:none!important;z-index:4}" +
-      "#sheet.cr button{font-family:inherit;letter-spacing:0;text-transform:none;text-shadow:none;box-shadow:none;margin:0}#sheet.cr h3{margin:0;font:600 1.15rem/1.2 Inter,system-ui,sans-serif;color:#fff;letter-spacing:0;text-transform:none}#sheet.cr p{margin:0;font:400 .85rem/1.4 Inter,system-ui,sans-serif;color:#c9c2b4}#sheet.cr svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}" +
+      "#sheet.cr button{font-family:inherit;letter-spacing:0;text-transform:none;text-shadow:none;box-shadow:none;margin:0}.crl h3{min-height:40px;display:flex;align-items:center;flex:none}#sheet.cr h3{margin:0;font:600 1.15rem/1.2 Inter,system-ui,sans-serif;color:#fff;letter-spacing:0;text-transform:none}#sheet.cr p{margin:0;font:400 .85rem/1.4 Inter,system-ui,sans-serif;color:#c9c2b4}#sheet.cr svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}" +
       ".crw{display:flex;gap:14px;height:100%}.crn{flex:none;width:9.6rem;overflow-y:auto;display:flex;flex-direction:column;gap:2px;scrollbar-width:none}#sheet.cr .crn button{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 10px;border:0;border-radius:12px;background:none;color:#d9d2c4;text-align:left;font-size:.88rem;font-weight:500;line-height:1.15}#sheet.cr .crn svg{width:21px;height:21px;color:#c9a468}.crn small{display:block;margin-top:2px;font-size:.7rem;font-weight:400;color:#a59e90}#sheet.cr .crn button.on{background:rgba(255,255,255,.11);color:#fff}.crn i{margin-left:auto;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#f0b860;color:#1b1206;font:600 .72rem/20px Inter,sans-serif;text-align:center}" +
       ".crm{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.crm header{display:flex;align-items:center;gap:14px;min-height:44px;padding-right:5.4rem}.crm header p{white-space:nowrap}.crx{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.crx i{display:block;height:100%;border-radius:4px;background:#f0b860}.crm header b{font:600 .85rem Inter,sans-serif;color:#a59e90;white-space:nowrap}.crm header b.on{color:#f7c978}" +
       ".crt{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,3.6fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:6px 22px;overflow:hidden auto}.crr{grid-row:1/4;display:flex;align-items:center;position:relative}.crr::after{content:'';position:absolute;left:100%;top:26%;bottom:14%;width:11px;border-right:2px solid rgba(255,255,255,.2)}.crb{position:relative;display:flex;flex-direction:column;justify-content:center}.crb::before{content:'';position:absolute;left:-11px;top:calc(50% + 9px);width:11px;border-top:2px solid rgba(255,255,255,.2)}#sheet.cr .crb h4{margin:0 0 3px;font:500 .72rem Inter,sans-serif;color:#a59e90;letter-spacing:0;text-transform:none}.crb>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}" +
       "#sheet.cr .crk{position:relative;width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:5px 9px;border:2px solid transparent;border-radius:13px;background:rgba(255,255,255,.07);color:#eee7da;text-align:left;font-size:.8rem;font-weight:500;line-height:1.15}#sheet.cr .crk svg{width:19px;height:19px;color:#c9a468}.crb .crk+.crk::before{content:'';position:absolute;left:-16px;top:50%;width:14px;border-top:2px solid rgba(255,255,255,.2)}#sheet.cr .crk.no{color:#8d8678}#sheet.cr .crk.no svg{color:#7b7467}#sheet.cr .crk.got{background:#2c4a34;color:#dff5e2}#sheet.cr .crk.got svg{color:#8fe0a2}#sheet.cr .crk.can{background:rgba(240,184,96,.2);color:#fff}#sheet.cr .crk.can svg{color:#f7c978}#sheet.cr .crk.sel{border-color:#f0b860}#sheet.cr .crr .crk{flex-direction:column;justify-content:center;min-height:92px;text-align:center}#sheet.cr .crr .crk svg{width:26px;height:26px}" +
       ".crm footer{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px 8px 14px;border-radius:16px;background:rgba(255,255,255,.07)}.crm footer>div{flex:1;min-width:0}.crm footer b{font:600 .92rem Inter,sans-serif;color:#fff}#sheet.cr footer button{flex:none;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:.88rem;font-weight:600}#sheet.cr footer .crgo{background:#f0b860;color:#1b1206}.crg{color:#8fe0a2;font-size:.85rem;font-weight:500}.crh{max-width:12rem;font-size:.8rem;line-height:1.3;color:#f7c978;text-align:right}" +
-      ".crh9{gap:12px!important;padding-right:6rem}.crh9 b{font:600 .95rem Inter,sans-serif;color:#fff}#sheet.cr .crh9 p{margin-top:2px;font-size:.88rem;max-width:62ch}@keyframes vhteach{50%{box-shadow:0 0 0 7px rgba(240,184,96,.35)}}body.vhteach #vh3d .v3-menu{box-shadow:0 0 0 3px #f0b860;animation:vhteach 1.4s ease-in-out infinite}.crl{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-top:8px}.crp{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-radius:14px;background:rgba(255,255,255,.07)}.crp>div{flex:1;min-width:0;font-size:.92rem}.crp b{font-weight:600;color:#fff}.crp small{display:block;margin-top:2px;color:#b9b2a4;font-size:.78rem}#sheet.cr .crp button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:.84rem;font-weight:600}#sheet.cr .crp button[data-act=wkclear]{background:#f0b860;color:#1b1206}" +
+      ".crh9{gap:12px!important;padding-right:6rem}.crh9 b{font:600 .95rem Inter,sans-serif;color:#fff}#sheet.cr .crh9 p{margin-top:2px;font-size:.88rem;max-width:62ch}@keyframes vhteach{50%{box-shadow:0 0 0 7px rgba(240,184,96,.35)}}body.vhteach #vh3d .v3-menu{box-shadow:0 0 0 3px #f0b860;animation:vhteach 1.4s ease-in-out infinite}.crl{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}.crp{flex:none;display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-radius:14px;background:rgba(255,255,255,.07)}.crp>div{flex:1;min-width:0;font-size:.92rem}.crp b{font-weight:600;color:#fff}.crp small{display:block;margin-top:2px;color:#b9b2a4;font-size:.78rem}#sheet.cr .crp button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:.84rem;font-weight:600}#sheet.cr .crp button[data-act=wkclear]{background:#f0b860;color:#1b1206}" +
       "@media (orientation:portrait){.crw{flex-direction:column}.crn{width:auto;flex-direction:row;overflow:auto hidden;padding-top:44px}#sheet.cr .crn button{flex:none}.crm{overflow-y:auto}.crm header{padding-right:0}.crt{display:flex;flex-direction:column;overflow:visible;flex:none}.crr::after,.crb::before{display:none}#sheet.cr .crr .crk{flex-direction:row;min-height:52px}.crr{width:100%}.crb>div{gap:8px}#sheet.cr .crb .crk{flex-direction:column;text-align:center;min-height:72px;font-size:.74rem}.crb .crk+.crk::before{display:none}.crm footer{flex-wrap:wrap}.crp{flex-wrap:wrap}.crp>div{flex-basis:100%}}" +
       "@media (orientation:landscape){html body .sheet{left:calc(2.6rem + env(safe-area-inset-left,0px));right:calc(2.6rem + env(safe-area-inset-right,0px))}}"; document.head.appendChild(s);
     var seenK = "", seenT = 0, eat = 0;
@@ -5446,7 +5448,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var p = AR.p, bw = curBow(); if (!bw || p.cd > 0) return;
     var hq = AR.drive && wk().haul && wk().haul.arr > 0 ? wk().haul : null; if (!hq && (cp().arrows || 0) < 1) { aToast(AR.drive ? "The quiver's empty. Outrun them." : "No arrows left. Buy more from a smith."); return; }
     if (hq) hq.arr--; else if (Math.random() >= Math.min(0.7, affSum("free") + pf("pfree"))) cp().arrows--; else AR.floats.push({ x: p.x, y: p.y - 16, t: 0.8, s: "free shot", col: "#e8d8a8" }); p.cd = bw.cd * (1 - pf("pcd")) * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.1 * sk("quickdraw")); p.atk2 = 0.18;
-    var aim = ovAim(p, bw);
+    var aim = raidAim(p, bw.sp) || ovAim(p, bw);
     AR.proj.push({ x: p.x + aim.x * 6, y: p.y - 6 + aim.y * 6, vx: aim.x * bw.sp, vy: aim.y * bw.sp, life: bw.life, own: 1, dmg: (bw.dmg + 0.3 * sk("fletcher") + 0.3 * upLv("r") + (eIt("r") ? eIt("r").bd : 0)) * (0.55 + 0.45 * gearEff()) * (1 + pf("pbow")) });
     ovVolley(aim);
   }
@@ -5510,6 +5512,16 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     }
     if (f.t >= FALL.up) { a.fall = null; p.inv = 2; if (el) setTimeout(function () { el.remove(); }, 900); }
   }
+  function projTick(a, p, dt) {
+    a.proj = a.proj.filter(function (q) {
+      q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; if (solidAt(a, q.x, q.y)) return false;
+      if (q.own) {
+        var dead = false;
+        a.en.forEach(function (e, i) { if (dead || e.dead || e.gone || e.yield) return; if (q.pierce && q.hit[i]) return; if (Math.hypot(q.x - e.x, q.y - e.y) < (q.bolt ? 8 : (e.raid ? 14 : 8) + 0.4 * sk("steadyaim"))) { dmgEn(e, q.dmg, q.vx, q.vy, 100); if (q.pierce) q.hit[i] = 1; else dead = true; } });
+        return !dead && q.life > 0;
+      }
+      if (Math.hypot(q.x - p.x, q.y - 6 - (p.y - 6)) < 6) { if (q.pid) COOP.hitIds[q.pid] = 1; hurtP(Math.min(1 + Math.min(2, Math.floor((lvl() - 1) / 6)), Math.max(1, p.max * 0.2))); if (q.ba && window.__baProj) window.__baProj(q.ba); return false; } return q.life > 0; });
+  }
   function aUpdate(dt) {
     var a = AR, p = a.p; if (a.fall) { fallTick(dt); return; }
     if (aToastT > 0) { aToastT -= dt; if (aToastT <= 0) $("atoast").hidden = true; }
@@ -5535,7 +5547,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (window.aUsePress) { window.aUsePress = false; if (haulAct()) return; var tku = nearTalk(); if (tku && tku.npc && tku.npc.job && tku.npc.job !== "cart" && (jobReady(tku.npc.job) || jobTask(jobHere(tku.npc), tku.npc.job)) && canBuild(site(jobHere(tku.npc)))) { var kt = jobTask(jobHere(tku.npc), tku.npc.job); if (kt && kt.have >= kt.need) { aToast("You have enough. Hand it to the foreman."); return; } jobStart(jobHere(tku.npc), tku.npc.job, tku.npc); return; } if (tku) { window.__vosk = !!(tku.npc && (tku.npc.chest || tku.npc.gate || tku.npc.cell)); try { if (tku.npc) { AR.tkN = tku.npc; AR.tkI = tku.npc.d(); dlgOpen(AR.tkI); } else dlgOpen("rusk_y"); } finally { window.__vosk = false; } aPress = false; return; } }
     if (aPress) { aPress = false; aAttack(); }
     // exits
-    if (a.drive) return;
+    if (a.drive) { projTick(a, p, dt); return; }
     var tx = Math.floor(p.x / ATS), ty = Math.floor((p.y - 2) / ATS);
     for (var i = 0; i < (a.sp.exits || []).length; i++) {
       var e = a.sp.exits[i]; if (e.live && !e.live()) continue;
@@ -5572,14 +5584,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       } else if (e.cd <= 0) { e.cd = e.d.boss ? 0.65 : 0.85; (tg.al ? function (v) { ovAllyHurt(tg.al, v); } : tg.r ? COOP.hurtRf(tg.r) : hurtP)(Math.min(e.d.dmg + Math.min(3, Math.floor((lvl() - 1) / 5)) + (e.d.boss ? 1 + Math.min(2, Math.floor((lvl() - 1) / 8)) : 0) + (e.d.boss && tier() > 0 ? 1 : 0), Math.max(1, AR.p.max * (e.d.boss ? 0.3 : 0.2)))); }
     });
     if (!COOP.guest()) bossPass(a, dt);
-    a.proj = a.proj.filter(function (q) {
-      q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; if (solidAt(a, q.x, q.y)) return false;
-      if (q.own) {
-        var dead = false;
-        a.en.forEach(function (e, i) { if (dead || e.dead || e.gone || e.yield) return; if (q.pierce && q.hit[i]) return; if (Math.hypot(q.x - e.x, q.y - e.y) < (q.bolt ? 8 : 8 + 0.4 * sk("steadyaim"))) { dmgEn(e, q.dmg, q.vx, q.vy, 100); if (q.pierce) q.hit[i] = 1; else dead = true; } });
-        return !dead && q.life > 0;
-      }
-      if (Math.hypot(q.x - p.x, q.y - 6 - (p.y - 6)) < 6) { if (q.pid) COOP.hitIds[q.pid] = 1; hurtP(Math.min(1 + Math.min(2, Math.floor((lvl() - 1) / 6)), Math.max(1, p.max * 0.2))); if (q.ba && window.__baProj) window.__baProj(q.ba); return false; } return q.life > 0; });
+    projTick(a, p, dt);
     if (a.wave) { a.wave.t -= dt; if (a.wave.t <= 0) a.wave = null; }
   }
 
@@ -6681,6 +6686,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       if (OVW.tip) { var tp2 = P(OVW.tip.x, OVW.tip.y); g.strokeStyle = "rgba(255,255,255," + (1 - beat) + ")"; g.lineWidth = 3; g.beginPath(); g.arc(tp2[0], tp2[1], 7 + beat * 10, 0, 6.283); g.stroke(); }
       try { (window.__ovParties ? window.__ovParties() : []).forEach(function (q) { var p = P(q.x / ATS, q.y / ATS); if (!on(p, 8)) return; if (q.hostile) { g.fillStyle = "rgba(255,60,40," + (0.16 + beat * 0.2) + ")"; g.beginPath(); g.arc(p[0], p[1], 15, 0, 6.283); g.fill(); } dot(p, 6.4, q.hostile ? "#ff4a3a" : q.kind === "caravan" ? "#f0d080" : q.col); }); } catch (e) {}
     }
+    if (over) a.en.forEach(function (e) { if (e.raid && !e.dead && !e.gone) { var p = P(e.x / ATS, e.y / ATS); if (on(p, 6)) dot(p, 6.5 + beat * 1.5, "#ff4a3a"); } });
     // your ground, and who works where
     var inT = !over || ovInTown(px, py), pins = [], half = V * 0.55; a.npcs.forEach(function (n) {
       if (n.plot === undefined && !n.jobm && !/(^|:)hors_/.test(n.id)) { var tk9 = inT && !n.sign && !n.gate && !n.chest ? ovTrade(n) : ""; if (tk9 && Math.abs(n.x - px) < half && Math.abs(n.y - py) < half && (!n.vis || n.vis())) pins.push([n.x, n.y, tk9]); return; }
@@ -16462,7 +16468,8 @@ function killEn(e) {
   var st = document.createElement("style"); st.id = "vh-arc"; st.textContent = [
     "html body #area.v3on #aatk{right:calc(16px + var(--vh-sr))!important;bottom:calc(16px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:88px!important;height:88px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
     "html body #vh3d.v3-area .v3-dodge,html body #vh3d.v3-area.v3-tray .v3-dodge{right:calc(124px + var(--vh-sr))!important;bottom:calc(23px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
-    "html body #area.v3on #abow{right:calc(101px + var(--vh-sr))!important;bottom:calc(95px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
+    "html body.vhdrive #area.v3on #abow{right:calc(18px + var(--vh-sr))!important;bottom:calc(18px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:88px!important;height:88px!important;padding:0!important;border-radius:50%!important;opacity:1!important}",
+    "html body:not(.vhdrive) #area.v3on #abow{right:calc(101px + var(--vh-sr))!important;bottom:calc(95px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
     "html body #area.v3on #acast{right:calc(33px + var(--vh-sr))!important;bottom:calc(125px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:54px!important;height:54px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
     "html body #area.v3on #abread{right:calc(190px + var(--vh-sr))!important;bottom:calc(19px + var(--vh-sb))!important;left:auto!important;top:auto!important;margin:0!important;width:50px!important;height:50px!important;min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important}",
     "html body #area.v3on #aatk>span.lb,html body #area.v3on #acast>span.lb,html body #area.v3on #abread>span{display:none!important}",
@@ -16779,7 +16786,7 @@ if (typeof storyQueue === "function") {
   var storyQueueBK = storyQueue;
   storyQueue = function () {
     storyQueueBK();
-    var st = S.story; if (!storyOn() || sheet || S.intro || S.ended || (st && st.cur)) return;
+    var st = S.story; if (!storyOn() || sheet || S.intro || S.ended || (st && st.cur) || (AR && (AR.drive || AR.job || AR.fall))) return;
     if (!st.seen.p0) return;
     var c = ovBookNext(); if (!c) return;
     st.seen[c.id] = 1; st.cur = c.id; st.bkLast = S.day;
@@ -17589,7 +17596,7 @@ var ALLYS = [
 ];
 function allyCard(a) { STORY["ally_" + a.id] = { t: a.t, sub: a.sub, body: a.body, choices: a.ch || [{ k: "ok", t: a.ok, fx: a.fx }], bk: 0 }; return "ally_" + a.id; }
 function allyTick() {
-  var st = S.story; if (!st || sheet || S.intro || S.ended || st.cur || !cp().on) return;
+  var st = S.story; if (!st || sheet || S.intro || S.ended || st.cur || !cp().on || (AR && (AR.drive || AR.job || AR.fall))) return;
   S.ally = S.ally || { seen: {}, last: -9 }; var today = Math.floor(S.day);
   if (today - S.ally.last < 5) return;
   for (var i = 0; i < ALLYS.length; i++) {

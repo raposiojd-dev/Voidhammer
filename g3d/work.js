@@ -26,8 +26,7 @@ const CSS = `
 .v3-work .end{pointer-events:auto;position:absolute;right:calc(9.3rem + var(--vh-sr,env(safe-area-inset-right,0px)));bottom:calc(1.5rem + env(safe-area-inset-bottom,0px));min-width:64px;min-height:48px;padding:0 .8rem;border-radius:4px;border:1px solid #7a5a2c;background:#1a110ae8;color:#e8d8b0;font:600 .82rem 'Cinzel',Georgia,serif;touch-action:manipulation}
 @media (max-width:760px) and (orientation:landscape){.v3-work .card{left:53%;min-width:12rem}}
 @media (orientation:portrait){.v3-work .card{top:auto;bottom:calc(10rem + env(safe-area-inset-bottom,0px))}}
-html body.vhdrive #abow{right:calc(9.4rem + var(--vh-sr,env(safe-area-inset-right,0px)))!important;bottom:calc(1.2rem + env(safe-area-inset-bottom,0px))!important;width:84px!important;height:84px!important}
-${["work", "drive"].map((k) => ["#aatk", "#acast", ".v3-dodge", ".v3-crouch", ".v3-horse", "#abread"].concat(k === "work" ? ["#abow"] : []).map((q) => "body.vh" + k + " " + q).join(",")).join(",")}{visibility:hidden!important;pointer-events:none!important}html body.vhdrive #vh3d.v3-area .v3-use{left:auto!important;right:calc(1.2rem + var(--vh-sr,env(safe-area-inset-right,0px)))!important;bottom:calc(1.2rem + env(safe-area-inset-bottom,0px))!important;transform:none!important}body.vhwork .v3-use{visibility:hidden!important;pointer-events:none!important}`;
+${["work", "drive"].map((k) => ["#aatk", "#acast", ".v3-dodge", ".v3-crouch", ".v3-horse", "#abread"].concat(k === "work" ? ["#abow"] : []).map((q) => "body.vh" + k + " " + q).join(",")).join(",")}{visibility:hidden!important;pointer-events:none!important}html body.vhdrive #vh3d.v3-area .v3-use{left:auto!important;min-width:7rem!important;padding:.6rem .9rem!important;right:calc(8rem + var(--vh-sr,env(safe-area-inset-right,0px)))!important;bottom:calc(1.2rem + env(safe-area-inset-bottom,0px))!important;transform:none!important}body.vhwork .v3-use{visibility:hidden!important;pointer-events:none!important}`;
 
 export function makeWork(c) {
   const { T, PX, kit, art, scene, me, A, api, root, st } = c, JOBS = window.VHTOWNS.JOBS, yards = new Map(), track = (g) => { st.track(g); return g; };
@@ -114,7 +113,7 @@ export function makeWork(c) {
   function hud() { const I = api.job.info(); if (!I) return; const j = I.j, k = [I.name, j.k, I.pay, j.busy > 0.05].join("|"); if (k === hk) return; hk = k; $(".nm").textContent = I.name; $(".pp").innerHTML = I.steps.map((_, i) => "<i" + (i < j.k || j.over ? ' class="on"' : "") + "></i>").join(""); $(".py").textContent = I.pay; hitB.textContent = I.steps[j.k][0]; hitB.classList.toggle("w", j.busy > 0.05); }
 
   // ---- the horse and cart ----
-  let wag = null, mw = 0, lastP = null, driving = false;
+  let rk = 0, wag = null, mw = 0, lastP = null, driving = false;
   function cart(dt) {
     const H = api.job.haul() || (A.job && A.job.t === "cart" ? api.job.load() : null);
     if (!H) { if (wag) { scene.remove(wag); wag = null; } if (driving) { driving = false; bare(false); document.body.classList.remove("vhdrive"); } return; }
@@ -150,7 +149,7 @@ export function makeWork(c) {
     },
     // in the saddle: knees out, hands low on the reins (an arm that's busy with a blade or a bow is left alone)
     ride() { me.updateMatrixWorld(true); const busy = (A.p.atk || 0) > 0 || (A.p.atk2 || 0) > 0; for (const [n, z] of [["L", 0.42], ["R", -0.42]]) { turn(bone["UpperLeg" + n], UPX, -1.05); turn(bone["UpperLeg" + n], FWD, z); turn(bone["LowerLeg" + n], UPX, 1.2); if (!busy) turn(bone["UpperArm" + n], UPX, -0.5); } posed(); },
-    cam() { return cur && cy0 ? { yaw: 0.34, dist: cy0.tree ? 6.2 : 4.9, pt: cy0.tree ? 0.2 : 0.3 } : A.drive ? { yaw: A.drive.h + Math.PI, dist: 9.2, pt: 0.34, soft: 1 } : null; },
+    cam() { return cur && cy0 ? { yaw: 0.34, dist: cy0.tree ? 6.2 : 4.9, pt: cy0.tree ? 0.2 : 0.3 } : A.drive ? (() => { let near = 0; for (const e of A.en) if (e.raid && !e.dead && !e.gone && Math.hypot(e.x - A.p.x, e.y - A.p.y) < 34 * 16) near = 1; rk += (near - rk) * 0.04; return { yaw: A.drive.h + Math.PI, dist: 9.2 + rk * 11, pt: 0.34 + rk * 0.2, soft: 1 }; })() : null; },
     dispose() { for (const y of yards.values()) drop(y); if (wag) scene.remove(wag); el.remove(); document.body.classList.remove("vhwork", "vhdrive"); }
   };
 }
