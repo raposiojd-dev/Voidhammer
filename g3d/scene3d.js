@@ -143,11 +143,11 @@ body.vh3d-stage #musbtn,body.vh3d-stage #savebtn{display:none!important}
 .v3-panel .v3p-hd{display:flex;align-items:center;gap:10px;min-height:44px}.v3-panel .v3p-hd>div{flex:1;min-width:0;padding-left:4px}
 .v3-panel .v3p-hd b{display:block;font:600 1.12rem/1.2 Inter,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.v3-panel .v3p-hd small{display:block;margin-top:2px;font:400 .78rem Inter,system-ui,sans-serif;color:#b9b2a4}
 .v3-panel .v3p-x{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.09);color:#f4efe4}.v3-panel .v3p-x svg{width:20px;height:20px}
-.v3-panel .v3p-main{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.v3-panel .v3p-sheet>*{flex:none}.v3-panel .v3p-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .v3-panel .v3p-b{position:relative;display:flex;align-items:center;gap:11px;min-height:62px;padding:8px 12px;border:0;border-radius:16px;background:rgba(255,255,255,.075);color:#fff;text-align:left;font:600 .95rem/1.2 Inter,system-ui,sans-serif}
 .v3-panel .v3p-b svg{flex:none;width:24px;height:24px;color:#f0b860}.v3-panel .v3p-b span{min-width:0}.v3-panel .v3p-b small{display:block;margin-top:3px;font:400 .74rem/1.2 Inter,system-ui,sans-serif;color:#b9b2a4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v3-panel .v3p-b.hot small{color:#f7c978}.v3-panel .v3p-b.hot::after{content:'';position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;background:#f0b860}
-.v3-panel .v3p-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.v3-panel .v3p-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
 .v3-panel .v3p-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;padding:4px 0;border:0;border-radius:14px;background:none;color:#ddd6c8;font:500 .72rem Inter,system-ui,sans-serif}.v3-panel .v3p-q svg{width:21px;height:21px}.v3-panel .v3p-q.on{background:#f0b860;color:#1b1206}.v3-panel .v3p-q.warn,.v3-panel .v3p-b.warn svg{color:#ff9a7a}
 .v3-panel .v3p-b:active,.v3-panel .v3p-q:active,.v3-panel .v3p-x:active{background:rgba(255,255,255,.17)}
 .v3-panel button:focus-visible{outline:2px solid #f0b860;outline-offset:2px}
