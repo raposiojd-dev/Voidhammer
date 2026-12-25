@@ -1962,7 +1962,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   /* new players: lords do not hunt you in the first 30 days (or until level 5, up to day 60); after any defeat nobody hunts you for 4 days */
   function vhSafe(lord) { if (S.day < (S.grace || 0)) return true; if (!lord) return false; return S.day < 30 || (lvl() < 5 && S.day < 60); }
   function checkCollisions() {
-    if (sheet) return;
+    if (sheet || (ovLive() && ovTownAt(AR))) return; // nobody gives battle in the middle of a town
     for (var i = 0; i < S.enemies.length; i++) {
       var e = S.enemies[i];
       if (e.kind === "lord" && !S.pwar[e.fac]) continue;
@@ -5603,7 +5603,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     a.fx = a.fx.filter(function (f) { f.t -= dt; return f.t > 0; }); a.floats = a.floats.filter(function (f) { f.t -= dt; f.y -= 14 * dt; return f.t > 0; });
     if (a.dlg) { aPress = aShootP = aCastP = false; return; }
     if (a.job) { walkClock(dt); jobTick(dt); return; } if ((a.fwT = (a.fwT || 0) + dt) > 0.6) { a.fwT = 0; try { fwTick(a); } catch (e) {} }
-    walkClock(dt); if (a.drive) { var hh = wk().haul; if (!hh) a.drive = null; else { hh.x = p.x; hh.y = p.y; hh.h = a.drive.h; aPress = aCastP = false; } } if (S.work && a.sp.over && (a.drive || a.en.some(function (e) { return e.raid; }))) haulRaid(dt);
+    a.tn = ovTownAt(a); walkClock(dt); if (a.drive) { var hh = wk().haul; if (!hh) a.drive = null; else { hh.x = p.x; hh.y = p.y; hh.h = a.drive.h; aPress = aCastP = false; } } if (S.work && a.sp.over && (a.drive || a.en.some(function (e) { return e.raid; }))) haulRaid(dt);
     p.atk2 = Math.max(0, (p.atk2 || 0) - dt);
     if (p.hp < p.max && a.t - (p.hurtT || -9) > 3) p.hp = Math.min(p.max, p.hp + skfx("regen") * dt);
     if (aShootP) { aShootP = false; aShoot(); }
@@ -5640,8 +5640,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       var tg = COOP.target(e, p);
       if (a.al && a.al.length) { var tal = null, tbd = Math.hypot(tg.x - e.x, tg.y - e.y); a.al.forEach(function (u) { if (u.dead) return; var du = Math.hypot(u.x - e.x, u.y - e.y); if (du < tbd) { tbd = du; tal = u; } }); if (tal) tg = { x: tal.x, y: tal.y, al: tal }; }
       var dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy);
-      if (e.gar && ovGuard(a, p, e, dt)) return;
-      if (a.sp.over && e.aggro && d > 140 && !e.gar) e.aggro = false;
+      if (e.gar && ovGuard(a, p, e, dt)) return; if (ovPeace(a, e) || (e.tw && !a.tn && !tg.al)) { ovBreakOff(a, e, dt); return; }
+      if (a.sp.over && e.aggro && d > 140 && !e.gar && !e.tw) e.aggro = false;
       if (!e.aggro && d < (e.d.boss ? 120 : 76) * silMul(e)) { e.aggro = true; if (e.d.boss && typeof VO !== "undefined") VO.pool("hero", "boss", 8000); } if (!e.aggro) return;
       var spd = e.d.sp * (e.d.ranged ? 0.8 : 1) * (e.mul || 1) * (e.k2slowT > a.t ? e.k2slowK : 1);
       if (e.d.ranged) {
@@ -6823,6 +6823,13 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     Object.keys(F).forEach(function (k) { var v = F[k]; if (S.day - v[0] > 24) { delete F[k]; return; } var xy = k.split(","), x = +xy[0], y = +xy[1]; if (g[y] && g[y][x] === v[1]) g[y][x] = v[1] === 2 ? 10 : 11; });
   }
   function ovInTown(x, y) { var st = (AR && AR.sp.stamps) || []; for (var i = 0; i < st.length; i++) { var z = st[i]; if (x >= z.ox - 3 && y >= z.oy - 3 && x <= z.ox + z.ts.w + 3 && y <= z.oy + z.ts.h + 3) return true; } return false; }
+  // ---- towns are safe (John, 26 Dec): no bandit, beast or knife in the night follows you into a town. The only people who'll fight
+  // you there are the soldiers of a Realm you're at war with, and only once you've stayed long enough to be noticed ----
+  function ovTownAt(a) { if (!a || !a.sp || !a.sp.over) return null; var x = a.p.x / ATS, y = a.p.y / ATS, L = a.sp.SP || [], i, z; for (i = 0; i < L.length; i++) { z = L[i].stamp; if (z && x >= z.ox - 3 && y >= z.oy - 3 && x <= z.ox + z.ts.w + 3 && y <= z.oy + z.ts.h + 3) return L[i].id; } return null; }
+  function ovPeace(a, e) { return !!a.tn && !(e.wrd || e.gar || e.wq || e.d.boss || (e.army && /^(ironlevy|ironbow|lord)_/.test(e.type))); }
+  function ovBreakOff(a, e, dt) { // he turns round and goes back the way he came
+    var p = a.p, dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1, sp = e.d.sp * 1.4 * dt, x = dx / d * sp, y = dy / d * sp; e.aggro = false; if (boxFree(a, e.x + x, e.y)) e.x += x; if (boxFree(a, e.x, e.y + y)) e.y += y;
+    if ((e.ns || e.amb || e.tw) && (d > 120 || (e.bk = (e.bk || 0) + dt) > 5)) e.gone = true; }
   function ovGatherSpot() {
     if (!ovLive() || AR.dlg) return null; var a = AR, fx = a.p.x / ATS, fy = (a.p.y - 6) / ATS, tx = Math.floor(fx), ty = Math.floor(fy), best = null, bd = 1.9;
     for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) {
@@ -6946,7 +6953,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   [].forEach.call(armyP.querySelectorAll("button"), function (b) { b.style.cssText = "padding:.38rem .7rem;border-radius:14px;border:1px solid #c8873a;background:linear-gradient(#6a2a16,#2e1008);color:#ffe8c0;font-family:inherit;font-weight:700;font-size:.68rem;letter-spacing:.05em;touch-action:manipulation"; });
   armyP.querySelector('[data-a="run"]').style.background = "linear-gradient(#3a3a3a,#161616)";
   function ovThreat() {
-    if (!ovLive()) return null; var best = null, bd = 1e9;
+    if (!ovLive() || AR.tn) return null; var best = null, bd = 1e9;
     S.enemies.forEach(function (e) { if (!e || cellAt(e.x, e.y) !== OVW.cell || e.kind === "caravan") return; var hostile = e.kind !== "lord" || !!S.pwar[e.fac]; if (!hostile || e.n < 25) return; var d = Math.hypot(e.x - S.px, e.y - S.py); if (d < 300 && d < bd) { bd = d; best = e; } });
     return best;
   }
@@ -8009,7 +8016,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     passDays(dt / WALK_DAY); ovWarRaid(a, dt);
     var k = nightK(), cave = ATH[a.sp.th] && ATH[a.sp.th].cave;
     if (k < 0.2) { a.en.forEach(function (e) { if (e.ns && !e.dead && !e.gone && Math.hypot(e.x - a.p.x, e.y - a.p.y) > 90) e.gone = true; }); }
-    if (k < 0.7 || a.sp.safe || cave || a.sp.yard) return;
+    if (k < 0.7 || a.sp.safe || a.tn || cave || a.sp.yard) return;
     NIGHT.t -= dt; if (NIGHT.t > 0) return;
     NIGHT.t = 9 + Math.random() * 8;
     sfx("wind");
@@ -10334,22 +10341,23 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   setTimeout(COOP.init, 1500);
   // ---- war raids: linger in a town, village or your own yard while at war and their soldiers trickle in ----
   function ovWarRaid(a, dt) {
-    if (!a || !a.sp || !(a.sp.safe || a.sp.yard)) return;
-    var sid = null, k, st, f;
-    if (a.id.indexOf("yard:") === 0) sid = a.id.slice(5); else for (k in SITEAREA) if (SITEAREA[k] === a.id) sid = k;
+    if (!a || !a.sp || !(a.sp.safe || a.sp.yard || a.sp.over)) return;
+    var sid = null, k, st, f, over = a.sp.over;
+    if (over) { sid = a.tn; if (!sid) { if (a.wr) { a.wr.out = (a.wr.out || 0) + dt; if (a.wr.n && !a.wr.told) { a.wr.told = 1; aToast("You're out of town. They've stopped coming."); } if (a.wr.out > 12) a.wr = null; } return; } if (OVW.lone || OVW.war || OVW.solo) return; if (a.wr) { a.wr.out = 0; a.wr.told = 0; } }
+    else if (a.id.indexOf("yard:") === 0) sid = a.id.slice(5); else for (k in SITEAREA) if (SITEAREA[k] === a.id) sid = k;
     st = sid && site(sid); f = st && st.owner;
     if (!f || f === "player" || f === "rebel" || !S.pwar[f] || !FAC[f]) { a.wr = null; return; }
     var fs = [f];
-    var w = a.wr || (a.wr = { t: 0, n: 0, nx: 30 });
-    w.t += dt; if (w.t < w.nx) return;
+    var w = a.wr || (a.wr = { t: 0, n: 0, nx: 60, s: sid }); if (w.s !== sid) w = a.wr = { t: 0, n: 0, nx: 60, s: sid };
+    w.t += dt; if (!w.w && w.t > 25 && !w.n) { w.w = 1; aToast("You're at war with " + FAC[f].name + ". Stay long and their soldiers will come for you.", FAC[f].col); } if (w.t < w.nx) return;
     var alive = a.en.filter(function (e) { return e.wrd && !e.dead && !e.gone; }).length, cap = Math.min(16, 5 + tier() * 2);
     w.nx = w.t + Math.max(3.5, 14 * Math.pow(0.86, w.n));
     if (alive >= cap) return;
     var batch = 1 + Math.floor(w.n / 4), j, made = 0;
     for (j = 0; j < batch && alive + j < cap; j++) if (ovWarSpawn(a, fs[Math.floor(Math.random() * fs.length)], w.n)) made++;
     if (!made) return;
-    if (w.n === 0) { sfx("sting"); aToast(FAC[fs[0]].name + " soldiers have found you. Do not linger.", FAC[fs[0]].col); }
-    else if (w.n === 6) aToast("They keep coming. Leave, or end the war.", "#ff8a6a");
+    if (w.n === 0) { sfx("sting"); aToast(FAC[fs[0]].name + " soldiers have found you. They'll keep coming until you leave town.", FAC[fs[0]].col); }
+    else if (w.n === 6) aToast("More of them. Get out through a gate, or end the war.", "#ff8a6a");
     w.n++;
   }
   function ovWarSpawn(a, f, n) {
@@ -10359,7 +10367,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       ang = Math.random() * 6.283; r = 100 + Math.random() * 50; x = p.x + Math.cos(ang) * r; y = p.y + Math.sin(ang) * r;
       if (x < 8 || y < 8 || !boxFree(a, x, y)) continue;
       var d = Object.assign({}, base, { name: FAC[f].name + (rng ? " archer" : " soldier"), band: FAC[f].col }), tm = (1 + 0.8 * tier()) * 1.2 * lvScale() * (1 + 0.04 * Math.min(n, 20));
-      a.en.push({ type: ty, d: d, x: x, y: y, hx: x, hy: y, hp: d.hp * tm, hpm: d.hp * tm, cd: 0.5, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1, wrd: 1, rp: undefined });
+      a.en.push({ type: ty, d: d, x: x, y: y, hx: x, hy: y, hp: d.hp * tm, hpm: d.hp * tm, cd: 0.5, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1, wrd: 1, tw: 1, rp: undefined });
       return true;
     }
     return false;
