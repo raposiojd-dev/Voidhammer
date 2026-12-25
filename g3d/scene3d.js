@@ -110,7 +110,7 @@ function styleOnce() {
 #vh3d.touch .v3-prompt{bottom:calc(9.2rem + env(safe-area-inset-bottom,0px));max-width:86vw;text-align:center}
 #vh3d.touch .v3-hp{bottom:calc(1rem + env(safe-area-inset-bottom,0px));width:min(12rem,42vw)}
 #vh3d .v3-end small{display:block;font:500 .8rem 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:#d8c8a0;margin-top:.4rem}
-.v3p-help{margin:.2rem .2rem .8rem;font:400 1rem/1.5 'Cormorant Garamond',Georgia,serif;letter-spacing:0;text-transform:none;color:#d8c8a0}#vh3d .v3p-set,.v3p-set{grid-template-columns:repeat(2,minmax(0,1fr))!important}@media (max-width:560px){.v3p-set{grid-template-columns:minmax(0,1fr)!important}}.v3p-set .v3p-r>span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:.82rem;line-height:1.2;letter-spacing:.02em}.v3p-set .wide{flex-wrap:wrap;grid-column:1/-1!important}
+
 #vh3d.v3-locked canvas{cursor:none}
 #vh3d .v3-rb{position:absolute;z-index:6;width:3.5rem;height:3.5rem;border-radius:50%;border:2px solid #b8923a;background:radial-gradient(circle at 38% 30%,#3c3226,#120d08 72%);box-shadow:0 0 0 2px #120d06,0 4px 10px #000a;color:#f0e0b8;padding:0;display:flex;align-items:center;justify-content:center;touch-action:none}
 #vh3d .v3-rb svg{width:1.7rem;height:1.7rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -134,32 +134,34 @@ body.vh3d-stage #musbtn,body.vh3d-stage #savebtn{display:none!important}
 #vh3d .v3-menu i{display:block;width:18px;height:2px;border-radius:1px;background:#e3c27a;transition:transform .2s,opacity .2s}
 #vh3d .v3-menu.on i:nth-child(1){transform:translateY(6px) rotate(45deg)}#vh3d .v3-menu.on i:nth-child(2){opacity:0}#vh3d .v3-menu.on i:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
 #vh3d .v3-menu:active{transform:scale(.94)}
-.v3-panel{position:fixed;z-index:80;inset:0;pointer-events:none;font-family:'Cinzel',Georgia,serif;visibility:hidden;transition:visibility 0s linear .28s}
-.v3-panel .v3p-scrim{position:absolute;inset:0;background:radial-gradient(120% 120% at 100% 0,rgba(6,4,2,.25),rgba(6,4,2,.6));opacity:0;transition:opacity .22s}
-.v3-panel .v3p-sheet{position:absolute;top:0;right:0;bottom:0;width:min(23rem,88vw);overflow-y:auto;overscroll-behavior:contain;padding:calc(.7rem + env(safe-area-inset-top,0px)) calc(.8rem + env(safe-area-inset-right,0px)) calc(.9rem + env(safe-area-inset-bottom,0px)) .9rem;box-sizing:border-box;background:linear-gradient(180deg,rgba(26,20,13,.94),rgba(10,8,6,.96));border-left:1px solid #6a4f22;box-shadow:-18px 0 40px rgba(0,0,0,.55),inset 1px 0 0 rgba(227,194,122,.12);transform:translateX(104%);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+.v3-panel{position:fixed;z-index:80;inset:0;pointer-events:none;font-family:Inter,-apple-system,system-ui,sans-serif;color:#f4efe4;visibility:hidden;transition:visibility 0s linear .28s;-webkit-tap-highlight-color:transparent}
+.v3-panel .v3p-scrim{position:absolute;inset:0;background:rgba(5,5,6,.5);opacity:0;transition:opacity .22s}
+.v3-panel .v3p-sheet{position:absolute;top:0;right:0;bottom:0;width:min(25rem,92vw);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) 14px;box-sizing:border-box;background:rgba(17,16,15,.9);-webkit-backdrop-filter:blur(22px) saturate(1.2);backdrop-filter:blur(22px) saturate(1.2);border-radius:22px 0 0 22px;transform:translateX(104%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
 .v3-panel.on{pointer-events:auto;visibility:visible;transition-delay:0s}.v3-panel.on .v3p-scrim{opacity:1}.v3-panel.on .v3p-sheet{transform:none}
-.v3-panel .v3p-hd{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.35rem}
-.v3-panel .v3p-hd b{font:700 1rem 'Cinzel',Georgia,serif;letter-spacing:.14em;color:#f2d38a;text-transform:uppercase}
-.v3-panel .v3p-hd small{display:block;font:italic .8rem 'IM Fell English',Georgia,serif;letter-spacing:0;color:#c9b48a;text-transform:none;margin-top:.1rem}
-.v3-panel .v3p-x{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid #6a4f22;background:#120d08;color:#e3c27a;font:400 1.3rem/1 Georgia,serif;cursor:pointer;padding:0}
-.v3-panel h4{margin:.65rem 0 .35rem;font:600 .62rem 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:#a8936a;display:flex;align-items:center;gap:.5rem}
-.v3-panel h4::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,#6a4f22,transparent)}
-.v3-panel .v3p-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}
-.v3-panel .v3p-t{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;padding:.4rem .2rem;border-radius:6px;border:1px solid #4a3a1e;background:linear-gradient(180deg,rgba(40,30,18,.9),rgba(16,12,8,.92));color:#efe2bf;font:700 .66rem 'Cinzel',Georgia,serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(227,194,122,.08)}
-.v3-panel .v3p-t svg{width:22px;height:22px;stroke:#e3c27a;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.v3-panel .v3p-t:active,.v3-panel .v3p-r:active{transform:scale(.97)}
-.v3-panel .v3p-t.on{border-color:#c8873a;box-shadow:inset 0 0 0 1px #c8873a,0 0 12px rgba(200,135,58,.35)}
-.v3-panel .v3p-t.warn svg{stroke:#ff9a7a}
-.v3-panel .v3p-r{width:100%;min-height:48px;margin-bottom:.35rem;display:flex;align-items:center;gap:.7rem;padding:.35rem .7rem;box-sizing:border-box;border-radius:6px;border:1px solid #3e3019;background:rgba(18,13,8,.85);color:#efe2bf;font:600 .78rem 'Cinzel',Georgia,serif;letter-spacing:.06em;text-align:left;cursor:pointer}
-.v3-panel .v3p-r svg{flex:none;width:20px;height:20px;stroke:#c8a868;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.v3-panel .v3p-r span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.v3-panel .v3p-r small{display:block;font:italic .74rem 'IM Fell English',Georgia,serif;letter-spacing:0;color:#a8936a;text-transform:none}
-.v3-panel .v3p-sw{flex:none;position:relative;width:44px;height:26px;border-radius:13px;background:#2a2016;border:1px solid #5a4424;transition:background .2s}
-.v3-panel .v3p-sw::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8a7a5a;transition:transform .2s,background .2s}
-.v3-panel .v3p-r.on .v3p-sw{background:#7a4f1c;border-color:#c8873a}.v3-panel .v3p-r.on .v3p-sw::after{transform:translateX(18px);background:#f2d38a}
-.v3-panel .v3p-seg{flex:none;display:flex;border:1px solid #5a4424;border-radius:6px;overflow:hidden}
-.v3-panel .v3p-seg button{min-width:3rem;min-height:44px;padding:0 .5rem;border:0;background:#140f09;color:#a8936a;font:600 .64rem 'IBM Plex Mono',ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
-.v3-panel .v3p-seg button.on{background:linear-gradient(#c8873a,#8a5a20);color:#1a1208}
-@media (orientation:landscape) and (max-height:520px){.v3-panel .v3p-sheet{width:min(25rem,62vw)}.v3-panel .v3p-grid{grid-template-columns:repeat(4,1fr)}.v3-panel .v3p-t{min-height:52px}.v3-panel h4{margin:.45rem 0 .3rem}.v3-panel .v3p-set{display:grid;grid-template-columns:1fr 1fr;gap:0 .4rem}.v3-panel .v3p-set .v3p-r.wide{grid-column:1/-1}.v3-panel .v3p-r small{display:none}.v3-panel .v3p-hd{margin-bottom:.1rem}}`;
+.v3-panel button{font-family:inherit;letter-spacing:0;text-transform:none;text-shadow:none;margin:0;cursor:pointer;touch-action:manipulation}
+.v3-panel svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.v3-panel .v3p-hd{display:flex;align-items:center;gap:10px;min-height:44px}.v3-panel .v3p-hd>div{flex:1;min-width:0;padding-left:4px}
+.v3-panel .v3p-hd b{display:block;font:600 1.12rem/1.2 Inter,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.v3-panel .v3p-hd small{display:block;margin-top:2px;font:400 .78rem Inter,system-ui,sans-serif;color:#b9b2a4}
+.v3-panel .v3p-x{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.09);color:#f4efe4}.v3-panel .v3p-x svg{width:20px;height:20px}
+.v3-panel .v3p-main{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.v3-panel .v3p-b{position:relative;display:flex;align-items:center;gap:11px;min-height:62px;padding:8px 12px;border:0;border-radius:16px;background:rgba(255,255,255,.075);color:#fff;text-align:left;font:600 .95rem/1.2 Inter,system-ui,sans-serif}
+.v3-panel .v3p-b svg{flex:none;width:24px;height:24px;color:#f0b860}.v3-panel .v3p-b span{min-width:0}.v3-panel .v3p-b small{display:block;margin-top:3px;font:400 .74rem/1.2 Inter,system-ui,sans-serif;color:#b9b2a4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v3-panel .v3p-b.hot small{color:#f7c978}.v3-panel .v3p-b.hot::after{content:'';position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;background:#f0b860}
+.v3-panel .v3p-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.v3-panel .v3p-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:54px;padding:4px 0;border:0;border-radius:14px;background:none;color:#ddd6c8;font:500 .72rem Inter,system-ui,sans-serif}.v3-panel .v3p-q svg{width:21px;height:21px}.v3-panel .v3p-q.on{background:#f0b860;color:#1b1206}.v3-panel .v3p-q.warn,.v3-panel .v3p-b.warn svg{color:#ff9a7a}
+.v3-panel .v3p-b:active,.v3-panel .v3p-q:active,.v3-panel .v3p-x:active{background:rgba(255,255,255,.17)}
+.v3-panel button:focus-visible{outline:2px solid #f0b860;outline-offset:2px}
+.v3-panel h4{margin:6px 4px 0;font:600 .82rem Inter,system-ui,sans-serif;color:#b9b2a4;letter-spacing:0;text-transform:none}
+.v3-panel .v3p-set{display:flex;flex-direction:column;border-radius:16px;background:rgba(255,255,255,.075);overflow:hidden}
+.v3-panel .v3p-r{width:100%;min-height:52px;display:flex;align-items:center;gap:12px;padding:8px 14px;box-sizing:border-box;border:0;border-radius:0;background:none;color:#fff;font:500 .92rem/1.25 Inter,system-ui,sans-serif;text-align:left}.v3-panel .v3p-r+.v3p-r{border-top:1px solid rgba(255,255,255,.08)}.v3-panel .v3p-r.wide{flex-wrap:wrap}
+.v3-panel .v3p-r span{flex:1;min-width:7rem}.v3-panel .v3p-r small{display:block;margin-top:2px;font:400 .75rem/1.3 Inter,system-ui,sans-serif;color:#b9b2a4}
+.v3-panel .v3p-sw{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.18);transition:background .2s}.v3-panel .v3p-sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.v3-panel .v3p-r.on .v3p-sw{background:#d99a3c}.v3-panel .v3p-r.on .v3p-sw::after{transform:translateX(20px)}
+.v3-panel .v3p-seg{flex:1 1 auto;display:flex;padding:3px;border-radius:12px;background:rgba(0,0,0,.35)}.v3-panel .v3p-seg button{flex:1;min-width:3.2rem;min-height:40px;padding:0 6px;border:0;border-radius:9px;background:none;color:#cfc8ba;font:500 .8rem Inter,system-ui,sans-serif}.v3-panel .v3p-seg button.on{background:#f0b860;color:#1b1206}
+.v3-panel .v3p-help{margin:0 4px;font:400 .86rem/1.5 Inter,system-ui,sans-serif;color:#d6cfc0}
+.v3-panel .v3p-ln{display:flex;gap:18px;flex-wrap:wrap;margin:2px 4px 0}.v3-panel .v3p-ln a{display:inline-flex;align-items:center;min-height:36px;font:500 .8rem Inter,system-ui,sans-serif;color:#f0b860;text-decoration:none}
+@media (orientation:landscape) and (max-height:520px){.v3-panel .v3p-sheet{width:min(27rem,66vw)}}
+@media (prefers-reduced-motion:reduce){.v3-panel .v3p-sheet,.v3-panel .v3p-scrim{transition:none}}`;
   document.head.appendChild(st);
 }
 
@@ -406,6 +408,7 @@ const ICON = {
   agear: "M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z", quest: "M7 4h11v13a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2v-2h11 M7 4a2 2 0 0 0-2 2v2h2 M10 9h5M10 12h5",
   askills: "M12 3l2.1 6.4L21 12l-6.9 2.6L12 21l-2.1-6.4L3 12l6.9-2.6z", abuild: "M13 3l8 8-3 3-8-8z M10 9l-6.5 10.5 1.5 1.5L15 14",
   await: "M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9", aleave: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14",
+  wkcraft: "M4 20l9-9 M11 5l3-2 7 7-2 3-3-1-4-4z M4 4l4 4 M3 7l4-4 M8 8l3 3 M14 14l6 6", army: "M5 21V4 M5 4c4-2 7 2 14 0v9c-7 2-10-2-14 0", gear: "M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z M9 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z", x: "M6 6l12 12 M18 6L6 18", back: "M15 5l-7 7 7 7",
   menu: "M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6", sneak: "M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
   flee: "M10 6l-6 6 6 6 M4 12h16", map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14", auto: "M5 7l5 5-5 5 M12 7l5 5-5 5",
   gfx: "M3 5h18v12H3z M8 21h8 M12 17v4", music: "M9 18V6l10-2v12 M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0z M19 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
@@ -418,7 +421,9 @@ function makeMenu(root, listen, getStage) {
   pn.innerHTML = '<div class="v3p-scrim"></div><div class="v3p-sheet"></div>';
   document.body.appendChild(pn);
   const sheet = pn.querySelector(".v3p-sheet");
-  let open = false, acts = [];
+  let open = false, acts = [], page = "";
+  // the saga behind the game: quiet links, in a new tab (the scene keeps running underneath)
+  const LINKS = '<a href="https://voidhammersaga.com/chapter-one?utm_source=game&amp;utm_medium=pause" target="_blank" rel="noopener">Read Chapter One free</a><a href="https://www.patreon.com/voidhammerofficial?utm_source=game&amp;utm_medium=pause" target="_blank" rel="noopener">Patreon</a>';
   const vis = (b) => b && !b.hidden && b.style.display !== "none";
   function items() {
     const stg = getStage(), out = { main: [], scene: [], toggles: [] };
@@ -436,28 +441,28 @@ function makeMenu(root, listen, getStage) {
   function render() {
     const stg = getStage(), it = items(); acts = [];
     const act = (o) => { acts.push(o); return acts.length - 1; };
-    const tile = (o) => '<button type="button" class="v3p-t' + (o.on && o.on() ? " on" : "") + (o.warn ? " warn" : "") + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + "</span></button>";
     const where = (root.classList.contains("v3-area") ? (document.querySelector("#aobj b") || {}).textContent : (root.querySelector(".v3-hud h3") || {}).textContent) || "";
-    let h = '<div class="v3p-hd"><div><b>Menu</b>' + (where ? "<small>" + esc(where) + "</small>" : "") + '</div><button type="button" class="v3p-x" data-mx="1" aria-label="Close menu">×</button></div>';
-    const sb = document.getElementById("savebtn"), tiles = it.main.concat(it.scene);
-    if (sb && root.classList.contains("v3-area")) tiles.push({ id: "save", label: "Save", icon: "save", run: () => sb.click() });
-    if (tiles.length) h += "<h4>" + (root.classList.contains("v3-area") ? "Journey" : "Battle") + '</h4><div class="v3p-grid">' + tiles.map(tile).join("") + "</div>";
-    h += '<h4>Settings</h4><div class="v3p-set">';
-    it.toggles.forEach((t) => { h += '<button type="button" class="v3p-r' + (t.on() ? " on" : "") + '" data-mi="' + act(t) + '" role="switch" aria-checked="' + (t.on() ? "true" : "false") + '">' + svgI(t.icon) + "<span>" + esc(t.label) + (t.sub ? "<small>" + esc(t.sub) + "</small>" : "") + '</span><i class="v3p-sw"></i></button>'; });
-    h += '<div class="v3p-r wide" role="group" aria-label="Look speed">' + svgI("map") + '<span>Look speed</span><div class="v3p-seg">' + LOOKS.map((q) => '<button type="button" data-ls="' + q[1] + '" class="' + (Math.abs(CTL.sens - q[1]) < 0.01 ? "on" : "") + '">' + q[0] + "</button>").join("") + "</div></div>";
-    if (window.__vhGuide && root.classList.contains("v3-area")) { const g = window.__vhGuide(); h += '<div class="v3p-r wide" role="group" aria-label="Quest guide">' + svgI("map") + '<span>Quest guide<small>How much help you get finding the next place</small></span><div class="v3p-seg">' + [["full", "Trail"], ["marker", "Marker"], ["map", "Map"], ["off", "Off"]].map((q) => '<button type="button" data-gd="' + q[0] + '" class="' + (g === q[0] ? "on" : "") + '">' + q[1] + "</button>").join("") + "</div></div>"; }
-    const mb = document.getElementById("musbtn");
-    if (mb) { const on = !/off/i.test(mb.getAttribute("aria-label") || ""); h += '<button type="button" class="v3p-r' + (on ? " on" : "") + '" data-mi="' + act({ keep: true, run: () => mb.click() }) + '" role="switch" aria-checked="' + on + '">' + svgI("music") + '<span>Music</span><i class="v3p-sw"></i></button>'; }
-    if (stg.hasGfx) { const g = stg.gfx; h += '<div class="v3p-r wide" role="group" aria-label="Graphics quality">' + svgI("gfx") + '<span>Graphics quality<small>Low saves battery; High adds glow and colour grading</small></span><div class="v3p-seg">' + ["low", "medium", "high"].map((q) => '<button type="button" data-gq="' + q + '" class="' + (g === q ? "on" : "") + '">' + (q[0].toUpperCase() + q.slice(1)) + "</button>").join("") + "</div></div>"; }
-    h += "</div>";
-    const dv = (stg.input && stg.input.dev) || "touch"; h += '<h4>Controls</h4><p class="v3p-help">' + CTL_HELP[dv] + "</p>";
-    // the saga behind the game: quiet links at the foot of the menu, in a new tab (the scene keeps running underneath)
-    h += '<div class="vh-funnel"><a href="https://voidhammersaga.com/chapter-one?utm_source=game&amp;utm_medium=pause" target="_blank" rel="noopener"><span class="vf-main">Want the story behind this?<b>Get Chapter Two free</b></span></a><br>' +
-      '<a href="https://www.patreon.com/voidhammerofficial?utm_source=game&amp;utm_medium=pause" target="_blank" rel="noopener"><span class="vf-sub">Support the saga on Patreon</span></a></div>';
+    const area = root.classList.contains("v3-area"), hd = (t, sub, back) => '<div class="v3p-hd">' + (back ? '<button type="button" class="v3p-x" data-mp="" aria-label="Back">' + svgI("back") + "</button>" : "") + "<div><b>" + esc(t) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</div><button type="button" class="v3p-x" data-mx="1" aria-label="Close menu">' + svgI("x") + "</button></div>";
+    const sb = document.getElementById("savebtn"), tiles = it.main.concat(it.scene); let hints = {}; try { hints = area && window.__vhHints ? window.__vhHints() : {}; } catch (e) {}
+    if (sb && area) tiles.push({ id: "save", label: "Save", icon: "save", run: () => sb.click() });
+    if (page !== "set") { // the six places you go most, then the small things
+      const big = area ? ["aleave", "quest", "agear", "askills", "wkcraft", "army"] : [], B9 = big.map((k) => tiles.find((o) => o.id === k)).filter(Boolean), rest = tiles.filter((o) => B9.indexOf(o) < 0);
+      const wide = (o) => { const q = hints[o.id] || []; return '<button type="button" class="v3p-b' + (q[1] ? " hot" : "") + (o.warn ? " warn" : "") + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + (q[0] ? "<small>" + esc(q[0]) + "</small>" : "") + "</span></button>"; };
+      const tiny = (o) => '<button type="button" class="v3p-q' + (o.on && o.on() ? " on" : "") + (o.warn ? " warn" : "") + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + "</span></button>";
+      let h = hd(where || "Menu", hints.top || ""); h += '<div class="v3p-main">' + (area ? B9 : rest).map(wide).join("") + "</div>";
+      h += '<div class="v3p-row">' + (area ? rest.map(tiny).join("") : "") + '<button type="button" class="v3p-q" data-mp="set">' + svgI("gear") + "<span>Settings</span></button></div>";
+      h += '<div class="v3p-ln">' + LINKS + "</div>"; sheet.innerHTML = h; return; }
+    let h = hd("Settings", "", 1); const seg = (nm, sub, at, L) => '<div class="v3p-r wide" role="group" aria-label="' + nm + '"><span>' + nm + (sub ? "<small>" + sub + "</small>" : "") + '</span><div class="v3p-seg">' + L.map((q) => '<button type="button" data-' + at + '="' + q[0] + '" class="' + (q[2] ? "on" : "") + '">' + q[1] + "</button>").join("") + "</div></div>", sw = (o, on, nm, sub) => '<button type="button" class="v3p-r' + (on ? " on" : "") + '" data-mi="' + act(o) + '" role="switch" aria-checked="' + !!on + '"><span>' + esc(nm) + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><i class="v3p-sw"></i></button>';
+    h += '<div class="v3p-set">'; const mb = document.getElementById("musbtn"); if (mb) h += sw({ keep: true, run: () => mb.click() }, !/off/i.test(mb.getAttribute("aria-label") || ""), "Music");
+    if (stg.hasGfx) h += seg("Graphics", "Low saves battery. High adds glow.", "gq", ["low", "medium", "high"].map((q) => [q, q[0].toUpperCase() + q.slice(1), stg.gfx === q]));
+    if (window.__vhGuide && area) { const g = window.__vhGuide(); h += seg("Quest guide", "How much help you get finding the next place", "gd", [["full", "Trail"], ["marker", "Marker"], ["map", "Map"], ["off", "Off"]].map((q) => [q[0], q[1], g === q[0]])); }
+    h += '</div><h4>Camera and movement</h4><div class="v3p-set">'; it.toggles.forEach((t) => { h += sw(t, t.on(), t.label, t.sub); });
+    h += seg("Look speed", "", "ls", LOOKS.map((q) => [q[1], q[0], Math.abs(CTL.sens - q[1]) < 0.01])) + "</div>";
+    const dv = (stg.input && stg.input.dev) || "touch"; h += '<h4>How to play</h4><p class="v3p-help">' + CTL_HELP[dv] + '</p><div class="v3p-ln">' + LINKS + "</div>";
     sheet.innerHTML = h;
   }
   function setOpen(v) {
-    open = !!v; if (open) render();
+    open = !!v; page = ""; if (open) { render(); sheet.scrollTop = 0; }
     pn.classList.toggle("on", open); pn.setAttribute("aria-hidden", open ? "false" : "true");
     btn.classList.toggle("on", open); btn.setAttribute("aria-expanded", open ? "true" : "false"); btn.setAttribute("aria-label", open ? "Close menu" : "Menu");
   }
@@ -467,6 +472,7 @@ function makeMenu(root, listen, getStage) {
   listen(pn, "click", (e) => {
     e.stopPropagation();
     if (e.target === pn.querySelector(".v3p-scrim") || e.target.closest("[data-mx]")) { setOpen(false); return; }
+    const mp = e.target.closest("[data-mp]"); if (mp) { page = mp.getAttribute("data-mp"); render(); sheet.scrollTop = 0; return; }
     const ls = e.target.closest("[data-ls]"); if (ls) { CTL.sens = +ls.getAttribute("data-ls"); ctlSave(); render(); return; }
     const gd = e.target.closest("[data-gd]"); if (gd) { window.__vhGuide(gd.getAttribute("data-gd")); render(); return; }
     const g = e.target.closest("[data-gq]"); if (g) { getStage().setGfx(g.getAttribute("data-gq")); render(); return; }

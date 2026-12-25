@@ -2,7 +2,7 @@
 // your fist, the work card, and the horse and cart you drive between towns. The rules and pay live in index.html; this only shows them.
 import * as THREE from "./three.module.min.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
-const V = THREE.Vector3, UPX = new V(1, 0, 0), UPY = new V(0, 1, 0), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), va = new V();
+const V = THREE.Vector3, UPX = new V(1, 0, 0), UPY = new V(0, 1, 0), FWD = new V(0, 0, 1), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), va = new V();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mixN = (a, b, k) => a + (b - a) * k, sm = (k) => (k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k));
 const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute("color", new THREE.BufferAttribute(a, 3)); g.deleteAttribute("uv"); return g; };
 const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c), rod = (r, l, x, c) => paint(new THREE.CylinderGeometry(r, r * 1.1, l, 7).rotateZ(-Math.PI / 2).translate(x, 0, 0), c);
@@ -26,7 +26,8 @@ const CSS = `
 .v3-work .end{pointer-events:auto;position:absolute;right:calc(9.3rem + var(--vh-sr,env(safe-area-inset-right,0px)));bottom:calc(1.5rem + env(safe-area-inset-bottom,0px));min-width:64px;min-height:48px;padding:0 .8rem;border-radius:4px;border:1px solid #7a5a2c;background:#1a110ae8;color:#e8d8b0;font:600 .82rem 'Cinzel',Georgia,serif;touch-action:manipulation}
 @media (max-width:760px) and (orientation:landscape){.v3-work .card{left:53%;min-width:12rem}}
 @media (orientation:portrait){.v3-work .card{top:auto;bottom:calc(10rem + env(safe-area-inset-bottom,0px))}}
-${["work", "drive"].map((k) => ["#aatk", "#acast", "#abow", "#abread", ".v3-dodge", ".v3-crouch"].map((q) => "body.vh" + k + " " + q).join(",")).join(",")}{visibility:hidden!important;pointer-events:none!important}html body.vhdrive #vh3d.v3-area .v3-use{left:auto!important;right:calc(1.2rem + var(--vh-sr,env(safe-area-inset-right,0px)))!important;bottom:calc(1.2rem + env(safe-area-inset-bottom,0px))!important;transform:none!important}body.vhwork .v3-use{visibility:hidden!important;pointer-events:none!important}`;
+html body.vhdrive #abow{right:calc(9.4rem + var(--vh-sr,env(safe-area-inset-right,0px)))!important;bottom:calc(1.2rem + env(safe-area-inset-bottom,0px))!important;width:84px!important;height:84px!important}
+${["work", "drive"].map((k) => ["#aatk", "#acast", ".v3-dodge", ".v3-crouch", ".v3-horse", "#abread"].concat(k === "work" ? ["#abow"] : []).map((q) => "body.vh" + k + " " + q).join(",")).join(",")}{visibility:hidden!important;pointer-events:none!important}html body.vhdrive #vh3d.v3-area .v3-use{left:auto!important;right:calc(1.2rem + var(--vh-sr,env(safe-area-inset-right,0px)))!important;bottom:calc(1.2rem + env(safe-area-inset-bottom,0px))!important;transform:none!important}body.vhwork .v3-use{visibility:hidden!important;pointer-events:none!important}`;
 
 export function makeWork(c) {
   const { T, PX, kit, art, scene, me, A, api, root, st } = c, JOBS = window.VHTOWNS.JOBS, yards = new Map(), track = (g) => { st.track(g); return g; };
@@ -147,6 +148,8 @@ export function makeWork(c) {
       if (A.drive && wag) { const s = wag.userData.seat; va.set(s[0], s[1] - 0.5, s[2]).applyQuaternion(wag.quaternion); me.position.set(wag.position.x + va.x, va.y, wag.position.z + va.z); me.rotation.y = A.drive.h; me.updateMatrixWorld(true); for (const n of ["L", "R"]) { turn(bone["UpperLeg" + n], UPX, -1.45); turn(bone["LowerLeg" + n], UPX, 1.35); turn(bone["UpperArm" + n], UPX, -0.85); } posed(); return A.drive.h; }
       return null;
     },
+    // in the saddle: knees out, hands low on the reins (an arm that's busy with a blade or a bow is left alone)
+    ride() { me.updateMatrixWorld(true); const busy = (A.p.atk || 0) > 0 || (A.p.atk2 || 0) > 0; for (const [n, z] of [["L", 0.42], ["R", -0.42]]) { turn(bone["UpperLeg" + n], UPX, -1.05); turn(bone["UpperLeg" + n], FWD, z); turn(bone["LowerLeg" + n], UPX, 1.2); if (!busy) turn(bone["UpperArm" + n], UPX, -0.5); } posed(); },
     cam() { return cur && cy0 ? { yaw: 0.34, dist: cy0.tree ? 6.2 : 4.9, pt: cy0.tree ? 0.2 : 0.3 } : A.drive ? { yaw: A.drive.h + Math.PI, dist: 9.2, pt: 0.34, soft: 1 } : null; },
     dispose() { for (const y of yards.values()) drop(y); if (wag) scene.remove(wag); el.remove(); document.body.classList.remove("vhwork", "vhdrive"); }
   };
