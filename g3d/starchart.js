@@ -6,10 +6,10 @@
   "use strict";
   const hexRgb = (h) => { const n = parseInt(String(h).slice(1), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const rgba = (h, a) => { const c = hexRgb(h); return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; };
-  const CORE = ["hp", "str", "bow", "agi", "cmd"], FAR = ["ember", "frost", "storm", "light", "veil", "metal", "stone", "shadow"], IN0 = 330, OUT0 = 1880, RING = 1640;
+  const CORE = ["hp", "str", "bow", "agi", "cmd"], FAR = ["ember", "frost", "storm", "light", "veil", "metal", "stone", "shadow"], IN0 = 330, OUT0 = 2980, RING = 2680;
   window.VHCHART = { install };
   function install(K, hooks) {
-    const { NODE, TREES } = K, TREE = {}; TREES.forEach((t) => { TREE[t.id] = t; });
+    const { NODE, STAR, TREES } = K, TREE = {}; TREES.forEach((t) => { TREE[t.id] = t; });
     const view = { x: 0, y: 0, z: 0.42, ok: 0 }, V = { sel: null, w: 0, h: 0, cv: null, g: null, bg: null, dirty: 1, anim: null, burst: [], lay: null, layK: "", raf: 0 }, imgs = {};
     const glyph = (k) => { if (imgs[k]) return imgs[k]; const im = new Image(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (window.VHSK2.GL[k] || "") + "</svg>"); im.onload = () => paint(); return (imgs[k] = im); };
     // where every star sits. Yours are near; the other peoples' are out past the ring
@@ -17,11 +17,11 @@
       const s = K.st(), own = [s.spark, s.half].filter(Boolean), key = own.join(); if (V.lay && V.layK === key) return V.lay; V.layK = key;
       const L = { pos: {}, tr: {}, edges: [] }, inner = [own[0]].concat(own[1] ? [own[1]] : [], CORE), far = FAR.filter((t) => own.indexOf(t) < 0);
       const put = (id, a, r0, squeeze) => { const ca = Math.cos(a), sa = Math.sin(a); L.tr[id] = { a, r0, x: ca * r0, y: sa * r0, lx: ca * (r0 - 118), ly: sa * (r0 - 118), far: r0 > 1000 };
-        for (const nid in NODE) { const n = NODE[nid]; if (n.tree !== id) continue; const r = r0 + n.u, v = n.v * squeeze * (0.86 + 0.14 * Math.min(1, n.u / 500)); L.pos[nid] = { x: ca * r - sa * v, y: sa * r + ca * v }; } };
+        for (const nid in STAR) { const n = STAR[nid]; if (n.tree !== id) continue; const r = r0 + n.u, v = n.v * squeeze * (0.86 + 0.14 * Math.min(1, n.u / 500)); L.pos[nid] = { x: ca * r - sa * v, y: sa * r + ca * v }; } };
       inner.forEach((id, i) => put(id, -Math.PI / 2 + i * Math.PI * 2 / inner.length, IN0, 0.95)); far.forEach((id, i) => put(id, -Math.PI / 2 + (i + 0.5) * Math.PI * 2 / far.length, OUT0, 1.15));
-      for (const id in NODE) (NODE[id].up || []).forEach((u) => L.edges.push([u, id])); return (V.lay = L);
+      for (const id in STAR) (STAR[id].up || []).forEach((u) => L.edges.push([u, id])); return (V.lay = L);
     }
-    const open = (t) => K.mine(t), lit = (id) => K.R(id) > 0;
+    const open = (t) => K.mine(t), lit = K.lit;
     // ---- drawing ----
     const seedStars = (() => { const a = []; let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 520; i++) a.push([r(), r(), 0.4 + r() * r() * 1.7, 0.15 + r() * 0.55, 0.1 + r() * 0.35]); return a; })();
     function sky() { // the painted back: made once per size
@@ -35,9 +35,9 @@
       V.burst = V.burst.filter((b) => (b.t += 0.022) < 1); if (V.burst.length) more = true;
       draw(t); if (more) V.raf = requestAnimationFrame(frame);
     }
-    const clamp = () => { const R = 2950; view.x = Math.max(-R, Math.min(R, view.x)); view.y = Math.max(-R, Math.min(R, view.y)); view.z = Math.max(0.09, Math.min(1.5, view.z)); };
+    const clamp = () => { const R = 5000; view.x = Math.max(-R, Math.min(R, view.x)); view.y = Math.max(-R, Math.min(R, view.y)); view.z = Math.max(0.045, Math.min(1.5, view.z)); };
     function draw(tm) {
-      const g = V.g, W = V.w, H = V.h, L = layout(), z = view.z, ox = W / 2 - view.x * z, oy = H / 2 - view.y * z, X = (x) => ox + x * z, Y = (y) => oy + y * z, P = K.points(), sel = V.sel && NODE[V.sel];
+      const g = V.g, W = V.w, H = V.h, L = layout(), z = view.z, ox = W / 2 - view.x * z, oy = H / 2 - view.y * z, X = (x) => ox + x * z, Y = (y) => oy + y * z, P = K.points(), sel = V.sel && STAR[V.sel];
       g.setTransform(V.dpr, 0, 0, V.dpr, 0, 0); if (!V.bg) V.bg = sky(); g.drawImage(V.bg, 0, 0, W, H);
       // light behind each branch
       g.globalCompositeOperation = "lighter";
@@ -49,22 +49,24 @@
       for (const id in L.tr) { const t = L.tr[id]; if (!t.far) continue; g.strokeStyle = open(id) ? rgba(TREE[id].col, 0.7) : "rgba(180,170,150,.18)"; g.beginPath(); g.moveTo(X(Math.cos(t.a) * RING), Y(Math.sin(t.a) * RING)); g.lineTo(X(Math.cos(t.a) * (OUT0 - 60)), Y(Math.sin(t.a) * (OUT0 - 60))); g.stroke(); }
       // the first line of each near branch, from you
       const line = (x1, y1, x2, y2, state, col) => { g.lineCap = "round"; g.beginPath(); g.moveTo(X(x1), Y(y1)); g.lineTo(X(x2), Y(y2)); if (state === 2) { g.strokeStyle = rgba(col, 0.28); g.lineWidth = Math.max(3, 11 * z); g.stroke(); g.strokeStyle = col; g.lineWidth = Math.max(1.4, 3.6 * z); g.stroke(); } else { g.strokeStyle = state === 1 ? rgba(col, 0.6) : state === 0 ? "rgba(190,176,146,.2)" : "rgba(150,150,170,.1)"; g.lineWidth = Math.max(0.8, 2 * z); g.stroke(); } };
-      for (const id in NODE) { const n = NODE[id]; if (n.tier !== 1) continue; const t = L.tr[n.tree], p = L.pos[id]; if (!t || !p) continue; const c = t.far ? OUT0 - 60 : 74, on = open(n.tree); line(Math.cos(t.a) * c, Math.sin(t.a) * c, p.x, p.y, !on ? -1 : lit(id) ? 2 : 1, TREE[n.tree].col); }
-      for (const e of L.edges) { const a = L.pos[e[0]], b = L.pos[e[1]]; if (!a || !b) continue; const n = NODE[e[1]], on = open(n.tree), la = lit(e[0]), lb = lit(e[1]); line(a.x, a.y, b.x, b.y, !on ? -1 : la && lb ? 2 : la ? 1 : 0, TREE[n.tree].col); }
+      for (const id in STAR) { const n = STAR[id]; if (n.row !== 1) continue; const t = L.tr[n.tree], p = L.pos[id]; if (!t || !p) continue; const c = t.far ? OUT0 - 60 : 74, on = open(n.tree); line(Math.cos(t.a) * c, Math.sin(t.a) * c, p.x, p.y, !on ? -1 : lit(id) ? 2 : 1, TREE[n.tree].col); }
+      for (const e of L.edges) { const a = L.pos[e[0]], b = L.pos[e[1]]; if (!a || !b) continue; const n = STAR[e[1]], on = open(n.tree), la = lit(e[0]), lb = lit(e[1]); line(a.x, a.y, b.x, b.y, !on ? -1 : la && lb ? 2 : la ? 1 : 0, TREE[n.tree].col); }
+      // the star you've tapped, joined to its other ranks further along
+      if (sel && sel.n.max > 1) { g.setLineDash([Math.max(3, 9 * z), Math.max(4, 11 * z)]); g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = Math.max(1.2, 3 * z); g.beginPath(); for (let k = 1; k <= sel.n.max; k++) { const p = L.pos[K.starId(sel.n.id, k)]; g[k > 1 ? "lineTo" : "moveTo"](X(p.x), Y(p.y)); } g.stroke(); g.setLineDash([]); }
       // you
       { const r = 62 * z, q = g.createRadialGradient(X(0), Y(0), 0, X(0), Y(0), r * 2.4); q.addColorStop(0, "rgba(255,226,160,.55)"); q.addColorStop(1, "rgba(255,200,110,0)"); g.fillStyle = q; g.beginPath(); g.arc(X(0), Y(0), r * 2.4, 0, 6.2832); g.fill(); g.fillStyle = "#17110a"; g.strokeStyle = "#f0cf86"; g.lineWidth = Math.max(1.5, 4 * z); g.beginPath(); g.arc(X(0), Y(0), r, 0, 6.2832); g.fill(); g.stroke(); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#f8e6b8"; g.font = "700 " + Math.max(11, 44 * z) + "px Cinzel,Georgia,serif"; g.fillText(String(hooks.lvl()), X(0), Y(0) + 1); if (z > 0.3) { g.font = "600 " + 15 * z + "px Cinzel,Georgia,serif"; g.fillText("LEVEL", X(0), Y(-34)); } }
       // the stars
       const names = z > 0.5;
-      for (const id in NODE) {
-        const n = NODE[id], p = L.pos[id]; if (!p) continue; const x = X(p.x), y = Y(p.y), big = n.kind === "k", act = n.kind === "a", r = (big ? 46 : act ? 38 : 27) * z; if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
-        const col = TREE[n.tree].col, on = open(n.tree), k = K.R(id), full = k >= n.max, can = on && P > 0 && !K.why(n);
+      for (const id in STAR) {
+        const st = STAR[id], n = st.n, p = L.pos[id]; if (!p) continue; const x = X(p.x), y = Y(p.y), big = n.kind === "k", act = n.kind === "a", r = (big ? 46 : act ? 38 : 27) * z; if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
+        const col = TREE[n.tree].col, on = open(n.tree), k = lit(id), full = 1, can = !k && on && P > 0 && !K.whyStar(id), mine9 = sel && sel.n === n;
         if (k || can) { const q = g.createRadialGradient(x, y, r * 0.6, x, y, r * (k ? 2.3 : 1.8)); q.addColorStop(0, rgba(k ? col : "#ffe9b0", k ? 0.6 : 0.42)); q.addColorStop(1, rgba(col, 0)); g.fillStyle = q; g.beginPath(); g.arc(x, y, r * 2.3, 0, 6.2832); g.fill(); }
         g.beginPath(); if (big) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; g[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); } else if (act) { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g[i ? "lineTo" : "moveTo"](x + Math.cos(a) * r * 1.16, y + Math.sin(a) * r * 1.16); } g.closePath(); } else g.arc(x, y, r, 0, 6.2832);
         g.fillStyle = k ? (full ? col : mix(col, 0.55)) : on ? "#16131a" : "#0c0c12"; g.fill(); g.strokeStyle = k ? "#fff2cf" : can ? "#ffe2a0" : on ? rgba(col, 0.75) : "rgba(150,150,170,.32)"; g.lineWidth = Math.max(1, (k || can ? 3.4 : 2.2) * z); g.stroke();
         if (z > 0.17) { const im = glyph(n.glyph), s = r * (act ? 1.05 : 1.2); if (im.complete && im.width) { g.globalAlpha = k ? 1 : can ? 0.95 : on ? 0.62 : 0.26; g.drawImage(im, x - s / 2, y - s / 2, s, s); g.globalAlpha = 1; } }
-        if (!big && k && z > 0.24) { const m = n.max, w = 0.36; g.lineWidth = Math.max(1.4, 4 * z); for (let i = 0; i < m; i++) { const a = Math.PI / 2 + ((m - 1) / 2 - i) * w * 1.25; g.strokeStyle = i < k ? "#fff2cf" : "rgba(255,240,200,.22)"; g.beginPath(); g.arc(x, y, r * (act ? 1.42 : 1.32), a - w / 2, a + w / 2); g.stroke(); } }
-        if (V.sel === id) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r * 1.62 + 3, 0, 6.2832); g.stroke(); }
-        if (names && on) { g.textAlign = "center"; g.textBaseline = "top"; g.font = (big ? "600 " : "500 ") + Math.max(10.5, 15 * z) + "px 'IM Fell English',Georgia,serif"; g.lineWidth = 3; g.strokeStyle = "rgba(6,6,11,.85)"; g.fillStyle = k ? "#fff2cf" : can ? "#ffe9bc" : "#a89c86"; const ty = y + r * (act ? 1.5 : 1.4) + 4; g.strokeText(n.name, x, ty); g.fillText(n.name, x, ty); }
+        if (!big && n.max > 1 && z > 0.24) { const m = n.max, w = 0.36; g.lineWidth = Math.max(1.4, 4 * z); for (let i = 0; i < m; i++) { const a = Math.PI / 2 + ((m - 1) / 2 - i) * w * 1.25; g.strokeStyle = i < st.k ? (k ? "#fff2cf" : on ? rgba(col, 0.85) : "rgba(150,150,170,.4)") : "rgba(255,240,200,.16)"; g.beginPath(); g.arc(x, y, r * (act ? 1.42 : 1.32), a - w / 2, a + w / 2); g.stroke(); } }
+        if (V.sel === id || mine9) { g.strokeStyle = V.sel === id ? "#fff" : "rgba(255,255,255,.6)"; g.lineWidth = V.sel === id ? 2 : 1.2; g.beginPath(); g.arc(x, y, r * 1.62 + 3, 0, 6.2832); g.stroke(); }
+        if (names && on) { g.textAlign = "center"; g.textBaseline = "top"; g.font = (big ? "600 " : "500 ") + Math.max(10.5, 15 * z) + "px 'IM Fell English',Georgia,serif"; g.lineWidth = 3; g.strokeStyle = "rgba(6,6,11,.85)"; g.fillStyle = k ? "#fff2cf" : can ? "#ffe9bc" : "#a89c86"; const ty = y + r * (act ? 1.5 : 1.4) + 4; g.strokeText(st.name, x, ty); g.fillText(st.name, x, ty); }
       }
       // branch names
       g.textAlign = "center"; g.textBaseline = "middle";
@@ -88,13 +90,13 @@
     const esc = (s) => String(s);
     function card() {
       const c = V.el.querySelector(".sc-card"); if (V.gate) { const t = TREE[V.gate], on = open(V.gate), q = hooks.binding(V.gate); c.hidden = false; c.style.setProperty("--c", t.col); c.innerHTML = '<button class="sc-x" data-sc="shut" aria-label="Close">×</button><h3>' + t.name + '</h3><p class="k">' + t.sub + '</p><p class="ln">' + t.fantasy + '</p><p class="pr">' + t.price + "</p>" + (on ? '<p class="ok">Bound to you. Every star here is open to you now. Its price runs a quarter higher than it would for someone born to it.</p>' : '<div class="wc"><b>' + q.title + "</b><p>" + q.text + "</p></div>" + '<div class="bt">' + (q.can ? '<button class="go" data-sc="track">' + (q.on ? "Tracking" : "Show me the way") + "</button>" : '<span class="why">' + q.why + "</span>") + "</div>"); return; }
-      const n = V.sel && NODE[V.sel]; if (!n) { c.hidden = true; return; }
-      const r = K.R(n.id), w = K.why(n), t = TREE[n.tree], now = r > 0 ? n.what(r) : null, nx = r < n.max ? n.what(r + 1) : null; c.hidden = false; c.style.setProperty("--c", t.col);
-      let h = '<button class="sc-x" data-sc="shut" aria-label="Close">×</button><h3>' + n.name + '</h3><p class="k">' + (n.kind === "a" ? "Ability for a button" : n.kind === "k" ? "Keystone: choose one of the pair" : t.body ? "Perk" : "Skill") + (n.kind !== "k" ? ", rank " + r + " of " + n.max : "") + '</p><p class="ln">' + n.line + "</p>";
+      const st = V.sel && STAR[V.sel], n = st && st.n; if (!n) { c.hidden = true; return; }
+      const r = K.R(n.id), got = r >= st.k, w = got ? "" : K.whyStar(V.sel), t = TREE[n.tree], now = st.k > 1 ? n.what(st.k - 1) : null, nx = n.what(st.k); c.hidden = false; c.style.setProperty("--c", t.col);
+      let h = '<button class="sc-x" data-sc="shut" aria-label="Close">×</button><h3>' + st.name + '</h3><p class="k">' + (n.kind === "a" ? "Ability for a button" : n.kind === "k" ? "Keystone: choose one of the pair" : t.body ? "Perk" : "Skill") + (n.max > 1 ? ", step " + st.k + " of " + n.max : "") + '</p><p class="ln">' + n.line + "</p>";
       if (n.kind === "a") h += '<p class="pr">' + (n.cost ? "Costs " + Math.round(K.costOf(n)) + " " + window.VHSK2.ARTS[t.art].meter + ". " : "") + "Ready again after " + Math.round(K.cdOf(n) * 10) / 10 + " s.</p>";
-      h += '<ul class="wc">' + (nx || now).map((l, i) => "<li" + (now && nx && now[i] !== nx[i] ? ' class="up"' : "") + ">" + l + (now && nx && now[i] !== nx[i] && now[i] ? "<s>now: " + now[i] + "</s>" : "") + "</li>").join("") + "</ul>";
+      h += '<ul class="wc">' + (nx || now).map((l, i) => "<li" + (now && nx && now[i] !== nx[i] ? ' class="up"' : "") + ">" + l + (now && nx && now[i] !== nx[i] && now[i] ? "<s>step " + (st.k - 1) + ": " + now[i] + "</s>" : "") + "</li>").join("") + "</ul>";
       if (n.kind === "a" && r > 0) { const eq = K.st().eq; h += '<div class="eq"><span>Put it on button</span>' + [0, 1, 2].map((i) => '<button data-sc="eq" data-i="' + i + '" class="' + (eq[i] === n.id ? "on" : "") + '">' + (i + 1) + "</button>").join("") + "</div>"; }
-      h += '<div class="bt">' + (r >= n.max ? '<span class="ok">Mastered.</span>' : (w ? '<span class="why">' + w + "</span>" : "") + '<button class="go" data-sc="learn"' + (w ? " disabled" : "") + ">" + (n.kind === "k" ? "Choose this" : r ? "Rank up" : "Learn") + "</button>") + "</div>"; c.innerHTML = h;
+      h += '<div class="bt">' + (got ? '<span class="ok">' + (st.k >= n.max ? "Mastered." : "Learned.") + "</span>" + (st.k < n.max ? '<button data-sc="next">Next step</button>' : "") : (w ? '<span class="why">' + w + "</span>" : "") + '<button class="go" data-sc="learn"' + (w ? " disabled" : "") + ">" + (n.kind === "k" ? "Choose this" : "Learn") + "</button>") + "</div>"; c.innerHTML = h;
     }
     function bar() {
       const P = K.points(), s = K.st(), own = [s.spark, s.half].filter(Boolean), L = hooks.xp(), e = V.el; e.querySelector(".sc-pts").innerHTML = "<b>" + P + "</b> point" + (P === 1 ? "" : "s"); e.querySelector(".sc-pts").classList.toggle("has", P > 0); e.querySelector(".sc-xp i").style.width = Math.round(L.k * 100) + "%"; e.querySelector(".sc-xp span").textContent = L.left + " experience to level " + (hooks.lvl() + 1);
@@ -110,16 +112,17 @@
       const b = e.target.closest("[data-sc]"); if (!b) return; const a = b.getAttribute("data-sc"); e.stopPropagation();
       if (a === "close") return hooks.close(); if (a === "shut") { V.sel = V.gate = null; card(); return paint(); }
       if (a === "tree") { V.gate = null; const id = b.getAttribute("data-t"); goTree(id); if (!open(id)) { V.gate = id; card(); } return; }
-      if (a === "slot") return picker(+b.getAttribute("data-i")); if (a === "eq") { K.equip(V.sel, +b.getAttribute("data-i")); return all(); }
-      if (a === "home") { V.sel = V.gate = null; card(); return go(0, 0, Math.min(0.42, V.h / 900)); } if (a === "wide") { V.sel = V.gate = null; card(); return go(0, 0, V.h / 5900); }
+      if (a === "slot") return picker(+b.getAttribute("data-i")); if (a === "eq") { K.equip(STAR[V.sel].n.id, +b.getAttribute("data-i")); return all(); }
+      if (a === "home") { V.sel = V.gate = null; card(); return go(0, 0, Math.min(0.42, V.h / 900)); } if (a === "wide") { V.sel = V.gate = null; card(); return go(0, 0, Math.max(0.05, V.h / 5200)); }
       if (a === "track") { hooks.track(V.gate); return card(); }
-      if (a === "learn") { const n = NODE[V.sel], p = layout().pos[V.sel]; if (!K.learn(V.sel)) return card(); V.burst.push({ x: p.x, y: p.y, t: 0, col: TREE[n.tree].col }); try { navigator.vibrate && navigator.vibrate(12); } catch (x) {} return all(); }
+      if (a === "next") return select(K.starId(STAR[V.sel].n.id, STAR[V.sel].k + 1));
+      if (a === "learn") { const n = STAR[V.sel].n, p = layout().pos[V.sel]; if (K.whyStar(V.sel) || !K.learn(n.id)) return card(); V.burst.push({ x: p.x, y: p.y, t: 0, col: TREE[n.tree].col }); try { navigator.vibrate && navigator.vibrate(12); } catch (x) {} return all(); }
       if (a === "un") { const c = K.respecCost(); if (K.spent() < 1) return hooks.toast("Nothing to unlearn yet."); if (hooks.crowns() < c) return hooks.toast("A tutor asks " + c + " crowns to unlearn it all."); ask("<h3>Unlearn it all</h3><p>Every point comes back for " + c + " crowns. Bindings you have won stay won. Marks from the arts stay too, and for five days every price costs a quarter more.</p>", () => { if (K.respec()) { V.sel = null; all(); } }); }
     }
     function size() { if (!V.cv) return; const r = V.cv.parentNode.getBoundingClientRect(); if (!r.width) return; V.dpr = Math.min(2, window.devicePixelRatio || 1); if (V.w !== r.width || V.h !== r.height) { V.w = r.width; V.h = r.height; V.cv.width = Math.round(V.w * V.dpr); V.cv.height = Math.round(V.h * V.dpr); V.bg = null; } if (!view.ok) { view.ok = 1; view.z = Math.min(0.42, V.h / 900); } paint(); }
     function html() { css(); setTimeout(mount, 0); return '<div class="sc" id="starchart"><canvas aria-label="Star chart of skills and perks. Drag to move, pinch to zoom, tap a star."></canvas><div class="sc-top"><div class="sc-pts"></div><div class="sc-xp"><u><i></i></u><span></span></div><div class="sc-load"></div><button class="sc-cl" data-sc="close">Close</button></div><div class="sc-side"><button data-sc="home" aria-label="Back to the middle">You</button><button data-sc="wide" aria-label="See the whole chart">All</button><button data-sc="un">Unlearn</button></div><div class="sc-card" hidden></div><div class="sc-tabs"></div></div>'; }
     function mount() {
-      const el = document.getElementById("starchart"); if (!el || V.el === el) return; V.el = el; V.cv = el.querySelector("canvas"); V.g = V.cv.getContext("2d"); V.w = V.h = 0; if (V.sel && !NODE[V.sel]) V.sel = null; V.gate = null;
+      const el = document.getElementById("starchart"); if (!el || V.el === el) return; V.el = el; V.cv = el.querySelector("canvas"); V.g = V.cv.getContext("2d"); V.w = V.h = 0; if (V.sel && !STAR[V.sel]) V.sel = null; V.gate = null;
       const pt = new Map(); let mv = 0, pd = 0, last = 0;
       const xy = (e) => { const r = V.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
       V.cv.addEventListener("pointerdown", (e) => { e.stopPropagation(); try { V.cv.setPointerCapture(e.pointerId); } catch (x) {} pt.set(e.pointerId, xy(e)); if (pt.size === 1) mv = 0; pd = 0; V.vx = V.vy = 0; V.anim = null; });
@@ -131,7 +134,7 @@
       bar(); size(); card(); setTimeout(size, 60); setTimeout(size, 360); if (V.sel) select(V.sel, true);
       const fresh = K.spent() < 1; if (fresh && !V.told) { V.told = 1; }
     }
-    function zoom(k, cx, cy) { const z0 = view.z, wx = (cx - V.w / 2) / z0 + view.x, wy = (cy - V.h / 2) / z0 + view.y; view.z = Math.max(0.09, Math.min(1.5, z0 * k)); view.x = wx - (cx - V.w / 2) / view.z; view.y = wy - (cy - V.h / 2) / view.z; clamp(); paint(); }
+    function zoom(k, cx, cy) { const z0 = view.z, wx = (cx - V.w / 2) / z0 + view.x, wy = (cy - V.h / 2) / z0 + view.y; view.z = Math.max(0.045, Math.min(1.5, z0 * k)); view.x = wx - (cx - V.w / 2) / view.z; view.y = wy - (cy - V.h / 2) / view.z; clamp(); paint(); }
     window.addEventListener("resize", size);
     function css() {
       if (document.getElementById("sc-css")) return; const s = document.createElement("style"); s.id = "sc-css"; const L = "env(safe-area-inset-left,0px)", R = "env(safe-area-inset-right,0px)", B = "env(safe-area-inset-bottom,0px)", T = "env(safe-area-inset-top,0px)";

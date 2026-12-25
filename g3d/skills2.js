@@ -160,7 +160,7 @@
   P({ id: "cmd_pay", tree: "cmd", tier: 2, name: "Paid on Time", glyph: "coin", line: "Men who are paid on the day ask for less.", what: (r) => ["−" + 8 * r + "% wages"], leg: { discipline: 1 } });
   A({ id: "cmd_charge", tree: "cmd", tier: 3, name: "Hammer and Anvil", glyph: "lance", cd: 35, line: "Pin them with the line, break them with the horse.",
     what: (r) => ["Infantry hold; cavalry charge home (infantry charge if you have no horse)", "Enemy morale −" + pc(0.1 + 0.04 * r) + " for 8 s", "Charging men hit " + pc(0.25 + 0.1 * r) + " harder for 10 s", "On foot: you charge 7 yards through them for " + pc(1.6 * rk(r)) + " of a strike"] });
-  P({ id: "cmd_sergeant", tree: "cmd", tier: 3, name: "Sergeants", glyph: "helms", line: "Mornings in the yard, whether a fight is coming or not.", what: (r) => ["Men train every day: +" + r + " battle experience per 10 men", "They eat " + 5 * r + "% more"], leg: { sergeant: 1 } });
+  P({ id: "cmd_sergeant", tree: "cmd", tier: 3, name: "Sergeants", glyph: "helms", line: "Mornings in the yard, whether a fight is coming or not.", what: (r) => ["Your men train themselves every day, wherever you are", "+" + r * 0.5 + " battle experience a day, and +" + r * 0.5 + " more for every 10 men", "They eat " + 5 * r + "% more"], leg: { sergeant: 1 } });
   P({ id: "cmd_quarter", tree: "cmd", tier: 3, name: "Quartermaster", glyph: "book", line: "Buy cheap, store dry, waste nothing.", what: (r) => ["−" + 8 * r + "% grain eaten", "+" + 6 * r + "% when selling, −" + 5 * r + "% when buying"], leg: { forager: 1, haggler: 1 } });
   K({ id: "cmd_ks_banner", tree: "cmd", name: "The Banner Never Falls", glyph: "crown", line: "While you stand, your line's morale cannot fall below 45%. You can never fall back.", what: () => ["Your side's morale floor: 45% while you are on your feet", "Fall back is disabled", "On foot: below a third of your hearts, you take 30% less damage"] });
   K({ id: "cmd_ks_front", tree: "cmd", name: "Lead from the Front", glyph: "lance", line: "Commander cooldowns −40%. Every kill you make lifts your men. You take 20% more damage.", what: () => ["Commander ability cooldowns −40%", "Each kill by your hand: you and your men +6% damage for 6 s (stacks 5)", "You take 20% more damage"] });
@@ -602,12 +602,18 @@
   const NODE = {}; N.forEach((n) => { NODE[n.id] = n; if (!n.tier) n.tier = 1; });
   const treeNodes = (t) => N.filter((n) => n.tree === t);
   // ---- the star chart: every branch grows outward in rows; a star opens when one of the stars that leads to it is lit ----
-  const KEYPTS = { 4: 8, 7: 20 };
+  // Each rank of a skill is its own star (John, 26 Dec): the second stands well up the branch, the third near the end of it, so a
+  // skill grows as you travel and can't be maxed the day you learn it. A star's id is the skill's own id, then "id#2" and "id#3".
+  const KEYPTS = { 4: 6, 7: 15 }, ROMAN = ["", "", " II", " III"], ROWS_OF = { 1: [1, 5, 8], 2: [2, 6, 9], 3: [3, 8, 11], 4: [4], 5: [5, 9, 12], 6: [6, 10, 13], 7: [7] }, NROW = 13;
+  const ROW_LV = [0, 1, 1, 6, 10, 13, 17, 22, 24, 26, 28, 30, 32, 35], STAR = {};
+  const starId = (id, k) => (k > 1 ? id + "#" + k : id);
   TREES.forEach((t) => {
-    const rows = [1, 2, 3, 4, 5, 6, 7].map((k) => treeNodes(t.id).filter((n) => n.tier === k)), hs = (i) => { const v = Math.sin((i + 1) * 91.7 + t.id.length * 13.1 + t.id.charCodeAt(0)) * 43758.5; return v - Math.floor(v) - 0.5; };
-    let c = 0; rows.forEach((row, k) => row.forEach((n, j) => { const m = row.length, big = n.kind === "k"; n.v = (j - (m - 1) / 2) * (big ? 210 : 112) + hs(c) * 26; n.u = k * 148 + (big ? 6 : (j % 2 ? 26 : -20) + hs(c + 40) * 18) + (k > 3 ? 24 : 0); c++; }));
-    rows.forEach((row, k) => row.forEach((n) => { n.up = []; if (!k) return; const near = rows[k - 1].slice().sort((a, b) => Math.abs(a.v - n.v) - Math.abs(b.v - n.v)); n.up = near.filter((q, i) => i === 0 || (i < 2 && (n.kind === "k" || q.kind === "k" || Math.abs(q.v - n.v) < 150))).map((q) => q.id); }));
-    rows.forEach((row, k) => { if (k === 6) return; row.forEach((q) => { if (rows[k + 1].length && !rows[k + 1].some((n) => n.up.indexOf(q.id) >= 0)) { const n = rows[k + 1].slice().sort((a, b) => Math.abs(a.v - q.v) - Math.abs(b.v - q.v))[0]; if (n.up.length < 3) n.up.push(q.id); } }); });
+    const rows = []; for (let k = 0; k < NROW; k++) rows.push([]);
+    [1, 2, 3, 4, 5, 6, 7].forEach((tier) => { const R0 = treeNodes(t.id).filter((n) => n.tier === tier); R0.forEach((n, j) => { for (let k = 1; k <= n.max; k++) { const row = ROWS_OF[tier][k - 1], q = STAR[starId(n.id, k)] = { id: starId(n.id, k), n, k, row, tree: t.id, kind: n.kind, name: n.name + ROMAN[k], up: [], f: (j + 0.5) / R0.length + k * 0.001 }; rows[row - 1].push(q); } }); });
+    const hs = (i) => { const v = Math.sin((i + 1) * 91.7 + t.id.length * 13.1 + t.id.charCodeAt(0)) * 43758.5; return v - Math.floor(v) - 0.5; };
+    let c = 0; rows.forEach((row, k) => { row.sort((a, b) => a.f - b.f); row.forEach((q, j) => { const m = row.length, big = q.kind === "k"; q.v = (j - (m - 1) / 2) * (big ? 210 : 114) + hs(c) * 24; q.u = k * 148 + (big ? 6 : (j % 2 ? 26 : -20) + hs(c + 40) * 18) + (k > 3 ? 24 : 0) + (k > 6 ? 20 : 0); c++; }); });
+    rows.forEach((row, k) => row.forEach((n) => { if (!k) return; const near = rows[k - 1].slice().sort((a, b) => Math.abs(a.v - n.v) - Math.abs(b.v - n.v)); n.up = near.filter((q, i) => i === 0 || (i < 2 && (n.kind === "k" || q.kind === "k" || Math.abs(q.v - n.v) < 150))).map((q) => q.id); }));
+    rows.forEach((row, k) => { if (k === NROW - 1) return; row.forEach((q) => { if (rows[k + 1].length && !rows[k + 1].some((n) => n.up.indexOf(q.id) >= 0)) { const n = rows[k + 1].slice().sort((a, b) => Math.abs(a.v - q.v) - Math.abs(b.v - q.v))[0]; if (n.up.length < 3) n.up.push(q.id); } }); });
   });
 
   // cross-art pairings (the World Book's clash table): Spark + Half-Spark
@@ -621,7 +627,7 @@
     { a: "frost", b: "ember", name: "The Rivalry", line: "Frost stills fire, fire melts the hold: burning foes count as slowed, slowed foes burn longer." }
   ];
 
-  window.VHSK2 = { TREES, TREE, NODE, N, ARTS, GL, svgGlyph, install };
+  window.VHSK2 = { TREES, TREE, NODE, STAR, N, ARTS, GL, svgGlyph, install };
 
   // ================================================================= install =================================================================
   function install(env) {
@@ -633,7 +639,7 @@
       const s = S(); if (!s) return null;
       if (s !== lastS) { lastS = s; ver++; for (const k in sealed) sealed[k] = false; }
       if (!s.sk2) migrate(s);
-      if (s.sk2.chart !== 1) toChart(s); const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr);
+      if (s.sk2.chart !== 1) toChart(s); if (s.sk2.br !== 1) toBranches(s.sk2); const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr);
       return s.sk2;
     }
     function realmId() { let r = null; try { r = env.realm && env.realm(); } catch (e) {} return REALM_ARTS[r] ? r : "ember"; }
@@ -658,6 +664,12 @@
       q.r = {}; q.eq = [null, null, null]; q.open = q.open || {}; q.chart = 1; delete s.perks; ver++;
       if (n) setTimeout(() => { try { env.toast("Skills and perks are one star chart now. All your points are back to spend."); env.save(); } catch (e) {} }, 1800);
     }
+    // ranks sit further up the branch now: any rank an older save couldn't have walked to yet comes back as a point
+    function toBranches(q) {
+      q.br = 1; let back = 0, again = true; const L = env.lvl();
+      while (again) { again = false; for (const id in q.r) { const n = NODE[id]; if (!n || !(q.r[id] > 1)) continue; const z = STAR[starId(id, q.r[id])]; if (!z || L < ROW_LV[z.row] || !z.up.some((u) => (q.r[STAR[u].n.id] || 0) >= STAR[u].k)) { q.r[id]--; back++; again = true; } } }
+      ver++; if (back) setTimeout(() => { try { env.toast("Each rank of a skill is its own star now, further up the branch. " + back + " point" + (back === 1 ? " is" : "s are") + " back to spend."); env.save(); } catch (e) {} }, 1800);
+    }
     // the way into another people's art, won by its Binding
     function unlockArt(tree) { const s = st(); if (!s || !TREE[tree] || !TREE[tree].art) return false; s.open = s.open || {}; s.open[tree] = 1; ver++; env.save(); return true; }
     function migrate(s) {
@@ -672,7 +684,7 @@
       });
       if (refunded > 0 || !s.skLegacy) s.skLegacy = Object.assign({}, old);
       s.skills = keep;
-      s.sk2 = { v: 1, r: {}, ks: {}, eq: [null, null, null], spark: null, half: null, m: {}, marks: {}, peak: {}, years: 0, seen: {}, refunded: refunded, contra: 0, open: {}, chart: 1 };
+      s.sk2 = { v: 1, r: {}, ks: {}, eq: [null, null, null], spark: null, half: null, m: {}, marks: {}, peak: {}, years: 0, seen: {}, refunded: refunded, contra: 0, open: {}, chart: 1, br: 1 };
       ver++;
       if (refunded > 0) setTimeout(() => { try { env.toast("The old skills are gone. Your " + refunded + " point" + (refunded === 1 ? " is" : "s are") + " back to spend on the Realm Arts."); } catch (e) {} }, 1200);
     }
@@ -681,14 +693,16 @@
     function spent() { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) n += s.r[id]; const sk = S().skills || {}; for (const k in sk) if (/^sil_/.test(k)) n += sk[k] || 0; return n; }
     function points() { return Math.max(0, 2 * (env.lvl() - 1) + env.bonusPts() - spent()); }
     function role(tree) { const s = st(); if (!s) return null; if (free(tree)) return "cmd"; return mine(tree) ? "spark" : null; }
+    const lit = (sid) => { const z = STAR[sid]; return !!z && R(z.n.id) >= z.k; };
+    function whyStar(sid) { const z = STAR[sid], r = z ? R(z.n.id) : 0; if (!z) return ""; if (r >= z.k) return "Learned."; if (z.k > r + 1) return "Learn " + STAR[starId(z.n.id, z.k - 1)].name + " first."; return why(z.n); }
     function why(n) {
       const s = st(), r = R(n.id), rl = role(n.tree);
       if (r >= n.max) return "Mastered.";
       if (!rl) return "Win the Binding in " + (env.realmName ? env.realmName(n.tree) : "its Realm") + " to open this art.";
       if (n.kind === "k") { const other = treeNodes(n.tree).find((q) => q.kind === "k" && q.tier === n.tier && q.id !== n.id && R(q.id) > 0); if (other) return "You chose " + other.name + ". The other road is closed until you unlearn."; }
-      if (r < 1 && n.tier > 1 && !n.up.some((id) => R(id) > 0)) return "Learn " + n.up.slice(0, 2).map((id) => NODE[id].name).join(" or ") + " first.";
+      const z = STAR[starId(n.id, r + 1)]; if (z.row > 1 && !z.up.some(lit)) return "Learn " + z.up.slice(0, 2).map((id) => STAR[id].name).join(" or ") + " first.";
       const need = n.kind === "k" ? KEYPTS[n.tier] || 0 : 0; if (spentIn(n.tree) < need) return "Spend " + (need - spentIn(n.tree)) + " more point" + (need - spentIn(n.tree) === 1 ? "" : "s") + " in " + TREE[n.tree].name + ".";
-      if (env.lvl() < TIER_LV[n.tier]) return "Needs level " + TIER_LV[n.tier] + ".";
+      if (env.lvl() < ROW_LV[z.row]) return "Needs level " + ROW_LV[z.row] + ".";
       if (points() < 1) return "No points to spend. Every level brings two.";
       return "";
     }
@@ -1473,7 +1487,7 @@
     return {
       st, R, points, spent, legacyMap, fxStatic, meter, pay, sheet, click, lines, equipped, tickMap, battle, area, areaFx, makeVfx,
       mine, bound, spentIn, unlockArt, costOf, cdOf, charges, UI, TREES, NODE, env, contra, equipSlot: (i) => { st().eq[i] = null; ver++; env.save(); },
-      role, why, learn, equip, respec, respecCost, mountHud, unmountHud, hudTick, toggleTray, layoutHud: layout, sealed, stageOf,
+      role, why, whyStar, lit, STAR, starId, learn, equip, respec, respecCost, mountHud, unmountHud, hudTick, toggleTray, layoutHud: layout, sealed, stageOf,
       areaCore: () => areaCore, setToast: (f) => { toastFn = f; }, setOnStage: (f) => { onStage = f; }, hudOpen: () => !!(hud && hud.open), hudMode: () => hud && hud.mode,
       ver: () => ver, bump: () => { ver++; }
     };
