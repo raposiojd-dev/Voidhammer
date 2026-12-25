@@ -1023,11 +1023,19 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function goodsPrice(k, t) { var d = nhash((t ? t.id : "") + k) % 41; return RES[k].p * (0.85 + d / 100) * (1 - Math.min(0.6, (t && t.gsat && t.gsat[k]) || 0)); }
   function ecoLog(side, what, n) { if (!(n > 0)) return; var e = S.eco || (S.eco = {}), t = e.t || (e.t = { i: {}, o: {} }); t[side][what] = (t[side][what] || 0) + n; }
   function ecoPut(v, k, q) { v.table = v.table || {}; var was = v.table[k] || 0; v.table[k] = Math.min(24, was + q); return v.table[k] - was; }
+  // ================= Food (John, 25 Dec): anything edible feeds the column, and anything edible heals you =================
+  // a: what one is worth to the column, in grain. h: how much of your health it gives back
+  var EAT = { meat: { n: "Meat", a: 2, h: 0.3 }, veg: { n: "Greens", a: 1, h: 0.15 }, fruit: { n: "Fruit", a: 1, h: 0.2 }, bread: { n: "Bread", a: 4, h: 0.4 }, ale: { n: "Ale", a: 1, h: 0.1 } }, EATK = Object.keys(EAT);
+  function foodHas(k) { return Math.floor(k === "bread" ? cp().bread || 0 : S[k] || 0); }
+  function foodTake(k, n) { if (k === "bread") cp().bread = Math.max(0, (cp().bread || 0) - n); else S[k] = Math.max(0, (S[k] || 0) - n); }
+  function foodAll() { return EATK.reduce(function (t, k) { return t + foodHas(k) * EAT[k].a; }, S.grain || 0); }
+  // the grain goes first. When it runs short the men start on everything else, and your own bread is the last thing they touch
+  function larder(short) {
+    var got = 0, ate = []; ["meat", "veg", "fruit", "ale", "bread"].forEach(function (k) { if (got >= short) return; var n = Math.min(foodHas(k), Math.ceil((short - got) / EAT[k].a)); if (n < 1) return; foodTake(k, n); got += n * EAT[k].a; ate.push(k === "bread" ? n + (n === 1 ? " loaf" : " loaves") : n + " " + EAT[k].n.toLowerCase()); });
+    if (ate.length) { var m = "No grain, so the men ate " + ate.join(", ").replace(/, ([^,]*)$/, " and $1") + "."; if (S.larderDay !== S.tickDay - 1) toast(m); S.larderDay = S.tickDay; log(m, "e"); } return got; }
   // the end of each day, after everyone has eaten and been paid
   function ecoDay() {
     if (!S || !S.sites) return; deeds(S.sites[0]); var e = S.eco || (S.eco = {}); ecoLog("o", "Wages", S.unpaid ? 0 : wageDay());
-    // meat in the packs goes in the pot first: one of meat saves two of grain
-    if ((S.meat || 0) >= 1 && T() > 0) { e.pot = (e.pot || 0) + T() * 0.03; var um = Math.min(Math.floor(e.pot), Math.floor(S.meat)); if (um > 0) { e.pot -= um; S.meat -= um; S.grain += um * 2; } }
     S.sites.forEach(function (v) {
       var vil = v.type === "village", mine = ecoBuildable(v), has = v.has || {}, k, id, mode = v.mode || (v.autosell === false ? "off" : "sell"), O9 = function (q) { return owned(v, q); };
       if (v.build && !vil && !lordOf(v)) { v.build.left--; if (v.build.left <= 0) { v.has = v.has || {}; v.has[v.build.id] = true; has = v.has; toast("The " + HOLDB[v.build.id].name.replace(/^Your /, "").toLowerCase() + " at " + v.name + " is finished."); ecoDone(v); v.build = null; } }
@@ -1309,6 +1317,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       ["Buy ground", "Learn Ground of your own, then tap a staked plot in any town. Your plots show in green on the small map. Empty ground earns a little rent."],
       ["Clear and build", "A tree on the plot means a day's clearing first, and you keep the timber. Then plant a field or raise a workshop. Each building is opened by its own trade. Bigger ones need timber, stone or iron."],
       ["Let it earn", "Buildings make goods every day while you're away. Tap one to sell what it makes, send it to your column, feed the town or store it."],
+      ["Eat and feed your men", "Meat, greens, fruit, bread and ale all heal you. Tap the food button when you're hurt, or hold it to choose. Your men eat grain first, then any other food you carry. Butcher what you hunt for meat."],
       ["Forge your own gear", "Smiths can learn Your own work, then use the forge to make weapons and armour out of iron and timber."],
       ["Ride", "The horse dealer stands by the cart yard. Once you own a horse, tap the horse button to ride."]
     ].map(function (q) { return "<div><b>" + q[0] + "</b><p>" + q[1] + "</p></div>"; }).join("") + "</div></div>";
@@ -1329,6 +1338,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       var q = k === "cart" ? "trader" : k; if (k === "smith" || k === "seller" || !CRI[q] && k !== "horse") return false; x.save(); x.translate(64, 64); x.scale(3.1, 3.1); x.translate(-12, -12); x.lineWidth = 2; x.stroke(new Path2D(k === "horse" ? "M7 20c-3-4-4-15 5-16 9 1 8 12 5 16h-3c2-5 3-11-2-12-5 1-4 7-2 12z M6.500 10h.1 M7 15h.1 M17.500 10h.1 M17 15h.1" : CRI[q])); x.restore(); return true; } };
   function mmPin(k) { var P = window.__vhTI, c = P.pin[k]; if (c) return c; c = P.pin[k] = document.createElement("canvas"); c.width = c.height = 128; var x = c.getContext("2d"); x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fillStyle = P.col[k]; x.fill(); x.lineWidth = 9; x.strokeStyle = "#f3d793"; x.stroke(); x.strokeStyle = x.fillStyle = "#fff4d0"; x.lineCap = x.lineJoin = "round"; if (!P.draw(x, k)) { x.save(); x.translate(64, 64); x.scale(3.1, 3.1); x.translate(-12, -12); x.lineWidth = 2; x.stroke(new Path2D(k === "smith" ? CRI.smith : "M12 4v15 M8 19h8 M5 7h14 M5 7l-2.500 6h5z M19 7l-2.500 6h5z")); x.restore(); } return c; }
   function wkAct(a, x, y) {
+    if (a === "wkeat") { ovEat(x); if (sheet) renderSheet(); return true; }
     if (a === "wkcraft") { crT = x || ""; crN = "r"; if (crT && crT !== "land" && crT !== "help") JTK.some(function (k) { if (!jtWhy(crT, k)) { crN = k; return true; } return false; }); openSheet("craft"); return true; }
     if (a === "wktab") { crT = x; crN = "r"; if (x !== "land" && x !== "help") { var f9 = JTK.filter(function (k) { return !jt(x, k) && (!jtBefore(k) || jt(x, jtBefore(k))); })[0]; if (f9) crN = f9; } renderSheet(); return true; }
     if (a === "wknode") { crN = x; renderSheet(); return true; }
@@ -1371,16 +1381,18 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function storesHtml() {
     var c = cp(), cell = function (n, v) { return '<div style="display:flex;justify-content:space-between;gap:.5rem;padding:.3rem .1rem;border-bottom:1px solid #3a3226' + (v ? "" : ";opacity:.5") + '"><span>' + n + "</span><b>" + v + "</b></div>"; }, grid = function (a) { return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:0 1rem">' + a.join("") + "</div>"; };
     var gear = Object.keys(LOOT).filter(function (k) { return (S.loot[k] || 0) >= 1; });
-    return '<div class="sec">Stores</div>' + grid([cell("Grain", Math.floor(S.grain || 0))].concat(RESK.map(function (k) { return cell(RES[k].n, Math.floor(S[k] || 0)); }))) +
-      '<div class="sec">On you</div>' + grid([cell("Pack slots", packN() + " / " + packCap()), cell("Bread", (c.bread || 0) + " / " + breadCap()), cell("Arrows", c.arrows || 0)]) +
+    var hurt9 = AR && AR.p.hp < AR.p.max - 0.01, foods = EATK.filter(function (k) { return foodHas(k) > 0; });
+    return '<div class="sec">Food</div>' + (foods.length ? foods.map(function (k) { var q = EAT[k]; return row(q.n + ", " + foodHas(k), (k === "ale" ? "Heals " + Math.round(q.h * 100) + "%. Go past two and your eyes blur. A fifth puts you on the floor." : "Heals " + Math.round(q.h * 100) + "% of your health.") + " Feeds the men like " + q.a + " grain.", k === "ale" ? "Drink" : "Eat", "wkeat", k, "", !AR || (k !== "ale" && !hurt9)); }).join("") : '<p class="dim-t">Only grain. Hunt, buy from a farmer or baker, or grow your own.</p>') +
+      '<div class="sec">Stores</div>' + grid([cell("Grain", Math.floor(S.grain || 0))].concat(RESK.filter(function (k) { return !RES[k].f; }).map(function (k) { return cell(RES[k].n, Math.floor(S[k] || 0)); }))) +
+      '<div class="sec">On you</div>' + grid([cell("Pack slots", packN() + " / " + packCap()), cell("Arrows", c.arrows || 0)]) +
       (gear.length ? '<div class="sec">Spare gear and valuables</div>' + grid(gear.map(function (k) { return cell(LOOT[k].name, Math.floor(S.loot[k])); })) : "");
   }
   function ecoSheet() {
     var e = S.eco || {}, y = e.y || { i: {}, o: {} }, sum = function (o) { return Object.keys(o).reduce(function (a, k) { return a + o[k]; }, 0); }, I = sum(y.i), O = sum(y.o), h = '<h2>Money and stores</h2><p class="sub">Yesterday, and where it leaves you</p>', ln = function (o, sg) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).map(function (k) { return '<div class="row"><div class="rd">' + k + '</div><b style="color:' + (sg > 0 ? "#9bc27a" : "#e0644a") + '">' + (sg > 0 ? "+" : "−") + Math.round(o[k]) + "</b></div>"; }).join(""); };
-    var net = I - O, dl = net < 0 ? Math.floor(S.crowns / -net) : 0; h += "<p>" + Math.floor(S.crowns) + " crowns. " + (I + O < 1 ? "Nothing came in or went out yesterday." : net >= 0 ? "You're gaining about " + Math.round(net) + " a day." : "You're losing about " + Math.round(-net) + " a day. That lasts " + dl + " day" + (dl === 1 ? "" : "s") + ".") + " Feeding the column takes " + eatDay().toFixed(1) + " grain a day, and you have " + Math.floor(S.grain) + ".</p>";
+    var net = I - O, dl = net < 0 ? Math.floor(S.crowns / -net) : 0; h += "<p>" + Math.floor(S.crowns) + " crowns. " + (I + O < 1 ? "Nothing came in or went out yesterday." : net >= 0 ? "You're gaining about " + Math.round(net) + " a day." : "You're losing about " + Math.round(-net) + " a day. That lasts " + dl + " day" + (dl === 1 ? "" : "s") + ".") + " Feeding the column takes " + eatDay().toFixed(1) + " grain a day. You have " + Math.floor(S.grain) + ", and other food worth " + Math.floor(foodAll() - S.grain) + " more.</p>"; h += storesHtml();
     if (e.hist && e.hist.length > 3) { var mx = Math.max.apply(null, e.hist.concat([10])), n = e.hist.length; h += '<svg viewBox="0 0 240 54" style="width:100%;height:54px;display:block" role="img" aria-label="Crowns over the last ' + n + ' days"><polyline fill="none" stroke="#e3b45a" stroke-width="2" points="' + e.hist.map(function (q, i) { return (i * 240 / (n - 1)).toFixed(1) + "," + (50 - q / mx * 44).toFixed(1); }).join(" ") + '"/></svg><p class="dim-t">Crowns over the last ' + n + " days. The top of the line is " + mx + ".</p>"; }
     if (I > 0) h += '<div class="sec">Came in</div>' + ln(y.i, 1); if (O > 0) h += '<div class="sec">Went out</div>' + ln(y.o, -1);
-    h += storesHtml();
+    
     var L = S.sites.filter(function (v) { return Object.keys(v.has || {}).some(function (k) { return owned(v, k); }) || Object.keys(v.land || {}).length || v.owner === "player"; }); if (L.length) { h += '<div class="sec">Your places</div>'; L.forEach(function (v) { var w = Object.keys(v.has || {}).filter(function (k) { return owned(v, k); }), nl = Object.keys(v.land || {}).length; h += row(v.name + " · " + prospWord(prospOf(v)), (w.length ? w.map(function (id) { return bTable(v)[id].name.replace(/^Your /, "") + (canGrow(id) ? " " + "●".repeat(lvOf(v, id)) : ""); }).join(", ") : "No buildings yet") + (nl ? ". " + nl + " plot" + (nl > 1 ? "s" : "") + " of ground" : "") + ". " + (v.stock <= 0 ? "Out of grain." : "Grain " + Math.floor(v.stock) + " of " + Math.floor(capOf(v)) + "."), "Open", "ecosite", v.id, "", false); }); }
     else h += '<p class="dim-t">You own nothing yet. Take work, put crowns by, then buy a plot of ground or the deed to a building. That\'s when money starts coming in while you\'re somewhere else.</p>'; return h; }
   function ecoAct(a, x, y) {
@@ -1460,18 +1472,18 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (S.kael === "wounded" && S.day >= (S.kaelBack || 0) && !(S.kaelErrand && vhVoyagerBusy())) { S.kael = "alive"; delete S.kaelBack; if (S.kaelErrand) { delete S.kaelErrand; log("Kaelren rode back from Hearthmount with the King’s answers in his coat and road dust in his hair. He asked whether anyone had been looking after his horse. Everyone had.", "e"); } else log("Kaelren rode back into camp with his ribs strapped and his grin intact. He asked whether anyone had been looking after his horse. Everyone had.", "e"); try { toast("Kaelren is back."); } catch (e) {} }
     var t = T();
     if (t > 0) {
-      var dg = daysOf(S.grain, eatDay()), dc = daysOf(S.crowns, wageDay());
-      if (dg <= 2 || dc <= 2) toast(dc <= dg ? "Your crowns cover about " + dc + " more days of wages. Then the men leave." : "Your grain covers about " + dg + " more days. Then the men leave.");
+      var dg = daysOf(foodAll(), eatDay()), dc = daysOf(S.crowns, wageDay());
+      if (dg <= 2 || dc <= 2) toast(dc <= dg ? "Your crowns cover about " + dc + " more days of wages. Then the men leave." : "Your food covers about " + dg + " more days. Then the men leave.");
     }
     if (S.skills.harvest) S.grain += S.skills.harvest * (1 + T() / 15);
     if (S.skills.counting) S.crowns += S.skills.counting * (2 + T() / 12);
-    var need = eatDay();
+    var need = eatDay(); if (t > 0 && S.grain < need) S.grain += larder(need - S.grain);
     if (S.grain >= need) { S.grain -= need; S.hungry = 0; if (S.skills.sergeant && t >= 3) { var tg = S.skills.sergeant * (1 + t / 10); S.vxp = (S.vxp || 0) + tg; S.trainGain = (S.trainGain || 0) + tg; if (S.trainGain >= 20) { toast('The men trained hard. +' + Math.floor(S.trainGain) + ' battle experience.'); S.trainGain = 0; } } }
     else {
       S.grain = 0;
       if (t > 0) {
         S.hungry = (S.hungry || 0) + 1;
-        if (S.hungry === 1) { toast("No grain. Feed the men tomorrow or they start to leave."); log("The column ran out of grain. The men are watching me.", "e"); }
+        if (S.hungry === 1) { toast("No food left. Feed the men tomorrow or they start to leave."); log("The column ran out of food. The men are watching me.", "e"); }
         else { loseTroops(Math.max(1, Math.round(t * 0.1))); toast("Hungry men are walking home."); log("Men deserted. They had not eaten.", "e"); }
       }
     }
@@ -1570,7 +1582,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function autoProvision(s) {
     if (!S.auto || !S.auto.buy || !s || hostileSite(s)) return;
-    var need = Math.ceil(eatDay() * S.auto.days - S.grain), n = 0, cost = 0;
+    var need = Math.ceil(eatDay() * S.auto.days - foodAll()), n = 0, cost = 0;
     if (need < 1 || T() < 1) return;
     if (s.type === "town") {
       var pr = tBuyPrice(s); n = Math.min(need, Math.floor(s.stock - s.cap * 0.05), Math.floor((S.crowns - 20) / pr)); if (n < 1) return;
@@ -3231,15 +3243,15 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (partyTab === "gear") partyTab = "column";
     if (partyTab === "troops") return troopsSheet();
     var t = T(), h = "<h2>Your column</h2>" + row("Money and stores", "What came in yesterday, what went out, and what you're carrying.", "Open", "ecosheet", "", "", false);
-    var wage = wageDay(), eat = eatDay(), dc = daysOf(S.crowns, wage), dg = daysOf(S.grain, eat);
+    var wage = wageDay(), eat = eatDay(), dc = daysOf(S.crowns, wage), dg = daysOf(foodAll(), eat);
     h += '<p class="sub">' + t + " of " + capNow() + " men</p>" + tabsHtml();
     h += '<p class="dim-t" style="margin-top:0">Your column limit is ' + capNow() + ": 60 to start, +6 per level, +3 for each Dominion lord broken (up to 30), +10 per Drill rank, +25 for each town you hold and +20 for each castle (+15 more with a barracks). Dominion armies grow past this, so bring heroes and lords as well.</p>";
     if (t > 0) {
       h += '<div class="sec">Upkeep</div>';
       h += '<div class="row"><div class="rd">Wages<small>' + wage.toFixed(1) + " crowns a day. You have " + Math.floor(S.crowns) + ", enough for " + dc + ' days.</small></div></div>';
-      h += '<div class="row"><div class="rd">Food<small>' + eat.toFixed(1) + " grain a day. You have " + Math.floor(S.grain) + ", enough for " + dg + ' days.</small></div></div>';
+      h += '<div class="row"><div class="rd">Food<small>' + eat.toFixed(1) + " grain a day, or any other food. You have enough for " + dg + ' days.</small></div></div>';
       h += '<p class="dim-t" style="margin-top:0.8rem">If either runs out, the men give you one day, then start walking home. Earn crowns by working fields, trading grain, selling salvage or taking Lord Vashen’s contract. Buy grain from villages with a surplus or from any town.</p>';
-      if (dc <= 3 || dg <= 3) h += '<div class="warn"><b>' + (dc <= dg ? "Low on crowns." : "Low on grain.") + "</b> Fix it soon.</div>";
+      if (dc <= 3 || dg <= 3) h += '<div class="warn"><b>' + (dc <= dg ? "Low on crowns." : "Low on food.") + "</b> Fix it soon.</div>";
     }
     var keys = Object.keys(S.from);
     h += '<div class="sec">Standing orders</div>';
@@ -3265,7 +3277,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     h += '<p class="dim-t">Worn by your men: ' + (eq2.length ? eq2.join(', ') : 'nothing') + '. Strength +' + Math.round((gearMult() - 1) * 100) + '%. Gear equips up to one per man.</p>';
     if (!anyLoot) h += '<div class="row"><div class="rd">Salvage<small>None. Win fights to take gear, crowns and grain.</small></div><b>0</b></div>';
     else h += '<p class="dim-t">Worth about ' + worth + ' crowns at a town market. That covers ' + daysOf(worth, wage) + ' days of wages. Sell it in any town.</p>';
-    if (t > 0 && S.grain / Math.max(0.1, eat) < 5) h += '<div class="warn"><b>Low on grain.</b> About ' + Math.floor(S.grain / Math.max(0.1, eat)) + " days left.</div>";
+    if (t > 0 && foodAll() / Math.max(0.1, eat) < 5) h += '<div class="warn"><b>Low on food.</b> About ' + Math.floor(foodAll() / Math.max(0.1, eat)) + " days left.</div>";
     if (S.kael !== "away") h += '<div class="sec">Kaelren</div>';
     if (S.kael === "alive") {
       h += '<p class="speech">“' + R(KAEL_LINE, just) + "”</p>";
@@ -5495,20 +5507,20 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   // going down: you drop where you stood, the world closes in, and you come round somewhere safer (John, 25 Dec)
   var FALL = { dark: 1.7, back: 3.3, up: 5.7 };
-  function fallStart() {
-    var a = AR, p = a.p; if (a.fall) return; p.hp = 0; p.atk = p.atk2 = 0; p.climb = null; p.inv = 99; a.proj = []; aPress = aShootP = aCastP = false; window.aUsePress = false; a.fall = { t: 0 }; $("atoast").hidden = true;
+  function fallStart(ale) {
+    var a = AR, p = a.p, hp9 = p.hp; if (a.fall) return; p.hp = ale ? p.hp : 0; p.atk = p.atk2 = 0; p.climb = null; p.inv = 99; a.proj = []; aPress = aShootP = aCastP = false; window.aUsePress = false; a.fall = { t: 0, ale: ale ? 1 : 0, hp: hp9 }; $("atoast").hidden = true;
     var el = document.getElementById("fallv"); if (el) el.remove(); el = document.createElement("div"); el.id = "fallv"; el.setAttribute("role", "status");
     el.innerHTML = "<style>#fallv{position:fixed;inset:0;z-index:9990;touch-action:none;display:flex;align-items:center;justify-content:center;text-align:center}#fallv i{position:absolute;inset:0;opacity:0;transition:opacity 1.5s ease-in}#fallv .r{background:radial-gradient(ellipse at 50% 55%,transparent 26%,rgba(74,8,4,.62) 74%,rgba(20,2,2,.92))}#fallv .k{background:#050302;transition-duration:1.3s}#fallv.a .r,#fallv.b .k{opacity:1}#fallv.c i{opacity:0;transition:opacity 1.9s ease-out}#fallv p{position:relative;margin:0;padding:0 8vw;max-width:34rem;font:500 1.15rem/1.5 'Cinzel',Georgia,serif;color:#ecd9b4;opacity:0;transition:opacity .8s}#fallv.b p{opacity:1}#fallv.c p{opacity:0;transition-delay:.9s}</style><i class=r></i><i class=k></i><p></p>";
-    el.querySelector("p").textContent = "You go down."; el.addEventListener("pointerdown", function (e) { e.stopPropagation(); e.preventDefault(); if (a.fall && a.fall.t > FALL.dark + 0.9 && a.fall.t < FALL.back) a.fall.t = FALL.back; });
+    el.querySelector("p").textContent = ale ? "The floor comes up to meet you." : "You go down."; el.addEventListener("pointerdown", function (e) { e.stopPropagation(); e.preventDefault(); if (a.fall && a.fall.t > FALL.dark + 0.9 && a.fall.t < FALL.back) a.fall.t = FALL.back; });
     document.body.appendChild(el); requestAnimationFrame(function () { el.classList.add("a"); }); try { sfx("hurt"); if (navigator.vibrate) navigator.vibrate([60, 60, 140]); } catch (e) {}
   }
   function fallTick(dt) {
     var a = AR, p = a.p, f = a.fall, el = document.getElementById("fallv"); f.t += dt; a.t += dt; aPress = aShootP = aCastP = false; window.aUsePress = false; a.floats = a.floats.filter(function (q) { q.t -= dt; return q.t > 0; });
     if (f.t > FALL.dark && !f.k) { f.k = 1; if (el) el.classList.add("b"); }
     if (f.t >= FALL.back && !f.up) {
-      f.up = 1; var lose = Math.floor(S.crowns * 0.1); S.crowns -= lose; if (lose) try { ecoLog("o", "The trouble of dragging you back", lose); } catch (e) {} p.hp = p.max; p.x = a.spawn[0]; p.y = a.spawn[1];
+      f.up = 1; var lose = f.ale ? 0 : Math.floor(S.crowns * 0.1); S.crowns -= lose; if (lose) try { ecoLog("o", "The trouble of dragging you back", lose); } catch (e) {} p.hp = f.ale ? Math.max(1, f.hp) : p.max; if (!f.ale || a.en.some(function (e) { return e.aggro && !e.dead && !e.gone; })) { p.x = a.spawn[0]; p.y = a.spawn[1]; } if (f.ale) { DRUNK.n = 0; DRUNK.k = 0.5; passDays(0.5); }
       a.en.forEach(function (e) { if (!e.dead && !e.gone) { e.x = e.hx; e.y = e.hy; e.hp = e.hpm; e.aggro = false; e.yield = false; } });
-      if (el) { el.querySelector("p").textContent = "Someone drags you back" + (lose ? ", and takes " + lose + " crowns for the trouble." : "."); setTimeout(function () { el.classList.add("c"); }, 1100); }
+      if (el) { el.querySelector("p").textContent = f.ale ? "You wake with a mouth like a boot. Half a day has gone." : "Someone drags you back" + (lose ? ", and takes " + lose + " crowns for the trouble." : "."); setTimeout(function () { el.classList.add("c"); }, 1100); }
     }
     if (f.t >= FALL.up) { a.fall = null; p.inv = 2; if (el) setTimeout(function () { el.remove(); }, 900); }
   }
@@ -5527,7 +5539,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (aToastT > 0) { aToastT -= dt; if (aToastT <= 0) $("atoast").hidden = true; }
     if (sheet) { aPress = aShootP = aCastP = false; return; }
     if (COOP.gB) { aPress = aShootP = aCastP = false; return; }
-    a.t += dt;
+    a.t += dt; drunkTick(dt);
     if (false) { aToastT -= dt; if (aToastT <= 0) $("atoast").hidden = true; }
     p.inv = Math.max(0, p.inv - dt); p.flash = Math.max(0, p.flash - dt); p.atk = Math.max(0, p.atk - dt); p.cd = Math.max(0, p.cd - dt);
     a.fx = a.fx.filter(function (f) { f.t -= dt; return f.t > 0; }); a.floats = a.floats.filter(function (f) { f.t -= dt; f.y -= 14 * dt; return f.t > 0; });
@@ -6770,7 +6782,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     AR.floats.push({ x: AR.p.x, y: AR.p.y - 28, t: 1.3, s: s.t === 2 ? "+" + n + " timber" : "+" + n + " stone", col: "#e8d08a" }); aToast(msg); try { sfx("hit"); } catch (e) {}
   };
   // ---- hunting (13 Nov): strike or shoot the animals you see in the open; butcher them for meat and hides ----
-  var HUNT = { deer: [3, 1, "a deer hide"], stag: [4, 2, "a stag hide"], wolf: [1, 1, "a wolf pelt"], fox: [0, 1, "a fox pelt"], cow: [5, 1, "a cowhide"] };
+  var HUNT = { deer: [3, 1, "a deer hide"], stag: [4, 2, "a stag hide"], wolf: [1, 1, "a wolf pelt"], fox: [1, 1, "a fox pelt"], cow: [5, 1, "a cowhide"] };
   window.__ovHunt = function (o) {
     if (!ovLive() || !o) return;
     if (o.ev === "kill") { aToast("The " + o.n + " goes down. Walk up to it to butcher it."); return; }
@@ -6778,7 +6790,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (o.ev === "butcher") {
       var y = HUNT[o.k] || [1, 1, "a hide"]; S.meat = (S.meat || 0) + y[0]; S.hides = (S.hides || 0) + y[1]; S.kills = S.kills || {}; S.kills[o.k] = (S.kills[o.k] || 0) + 1;
       AR.floats.push({ x: AR.p.x, y: AR.p.y - 28, t: 1.4, s: (y[0] ? "+" + y[0] + " meat · " : "") + "+" + y[1] + (y[1] > 1 ? " hides" : " hide"), col: "#e8b08a" });
-      aToast("You dress the " + o.n + (y[0] ? ": " + y[0] + " meat and " : ": ") + y[2] + (y[1] > 1 ? "s" : "") + ". Roast meat at a camp, or sell it to a caravan."); try { sfx("hit"); save(); } catch (e) {}
+      aToast("You dress the " + o.n + (y[0] ? ": " + y[0] + " meat and " : ": ") + y[2] + (y[1] > 1 ? "s" : "") + ". Eat the meat when you're hurt, or let the men have it."); try { sfx("hit"); save(); } catch (e) {}
     }
   };
   (function () {
@@ -6854,7 +6866,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       return { n: "Your camp", t: "A tent, a ring of stones and a fire that takes a moment to coax back. It's quiet out here.", c: [
         { t: "Rest until morning", fn: function () { AR.p.hp = AR.p.max; OVW.h = 6.5; setTimeout(function () { aToast("You sleep by the fire and wake stiff and whole. Morning."); }, 50); } },
         { t: "Cook a meal (5 grain → 1 bread)", fn: function () { if (S.grain < 5) { aToast("You need 5 grain."); return; } var c = cp(); if ((c.bread || 0) >= breadCap()) { aToast("Your pack can't hold more bread."); return; } S.grain -= 5; c.bread = (c.bread || 0) + 1; setTimeout(function () { aToast("Flatbread on a hot stone. +1 bread."); }, 50); } },
-        { t: "Roast meat on the fire (2 meat → 1 bread)" + ((S.meat || 0) ? " · " + S.meat + " meat" : ""), fn: function () { if ((S.meat || 0) < 2) { aToast("You need 2 meat. Hunt in the open: strike or shoot an animal, then butcher it."); return; } var c = cp(); if ((c.bread || 0) >= breadCap()) { aToast("Your pack can't hold more food."); return; } var n = Math.min(Math.floor(S.meat / 2), breadCap() - (c.bread || 0)); S.meat -= n * 2; c.bread = (c.bread || 0) + n; setTimeout(function () { aToast("Meat on sticks over the fire. +" + n + " food (it heals like bread)."); }, 50); } },
+        { t: "Roast meat on the fire (1 meat → 1 bread, heals more)" + ((S.meat || 0) ? " · " + S.meat + " meat" : ""), fn: function () { if ((S.meat || 0) < 1) { aToast("You need meat. Hunt in the open: strike or shoot an animal, then butcher it."); return; } var c = cp(); if ((c.bread || 0) >= breadCap()) { aToast("Your pack can't hold more food."); return; } var n = Math.min(Math.floor(S.meat), breadCap() - (c.bread || 0)); S.meat -= n; c.bread = (c.bread || 0) + n; setTimeout(function () { aToast("Meat on sticks over the fire. +" + n + " food (it heals like bread)."); }, 50); } },
         { t: "Pack up the camp (+4 timber back)", fn: function () { L.splice(i, 1); S.wood = (S.wood || 0) + 4; AR.npcs = AR.npcs.filter(function (q) { return !q.mycamp; }); try { if (window.__vh3dDropCamps) window.__vh3dDropCamps(); L.forEach(function (m2, j) { var n2 = Object.assign(ovCampNpc(cell, j, m2), { px: m2.x * ATS + 8, py: m2.y * ATS + 14 }); AR.npcs.push(n2); if (window.__vh3dAddNpc) window.__vh3dAddNpc(n2); }); } catch (e) {} setTimeout(function () { aToast("Packed. The fire's out. Walk on and the land will have you back in your camps next time."); }, 50); } },
         { t: "Leave it." }] };
     }
@@ -16425,20 +16437,32 @@ function killEn(e) {
   st.textContent = "#abread{position:absolute;right:11.6rem;bottom:calc(1.6rem + env(safe-area-inset-bottom,0px));width:4.2rem;height:5.1rem;background:none;border:0;box-shadow:none;padding:0 0 .05rem;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-family:'Cinzel',Georgia,serif;font-weight:700;font-size:.62rem;letter-spacing:.08em;color:#f4e2b8;text-shadow:0 1px 2px #000;touch-action:none;z-index:3}"
     + "#abread:before{content:'';position:absolute;left:0;top:0;width:100%;aspect-ratio:1/1;background:url(img/btn_bread.webp) center/contain no-repeat;transition:transform .08s}"
     + "#abread:active:before{transform:scale(.93);filter:brightness(1.35)}#abread[hidden]{display:none}"
-    + "#abread span{position:relative;display:inline-block;padding:.12rem .45rem;border-radius:2px;background:rgba(10,7,4,.78);border:1px solid rgba(201,162,74,.45)}#abread.cd{filter:grayscale(.8) brightness(.7)}";
+    + "#abread span{position:relative;display:inline-block;padding:.12rem .45rem;border-radius:2px;background:rgba(10,7,4,.78);border:1px solid rgba(201,162,74,.45)}#abread.cd{filter:grayscale(.8) brightness(.7)}"
+    + "#abread.alt:before{background:var(--fi) center/62% no-repeat,url(img/btn_frame.webp) center/contain no-repeat}"
+    + "#aeat{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(130px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;gap:4px;padding:6px;border-radius:16px;background:rgba(17,16,15,.92);touch-action:none}#aeat[hidden]{display:none}#aeat button{width:58px;min-height:64px;margin:0;padding:5px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:0;border-radius:11px;background:rgba(255,255,255,.08);box-shadow:none;color:#fff;font:500 .72rem Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;text-shadow:none}#aeat button:active{background:rgba(255,255,255,.2)}#aeat b{font-weight:500}#aeat small{font-size:.7rem;color:#c9c2b4}";
   document.head.appendChild(st);
   var im = new Image(); im.src = "img/btn_bread.webp";
-  var btn = document.createElement("button"); btn.id = "abread"; btn.hidden = true; btn.innerHTML = "<span>Bread</span>";
+  var btn = document.createElement("button"); btn.id = "abread"; btn.hidden = true; btn.innerHTML = "<span>Eat</span>";
   function mount() { var a = document.getElementById("area"); if (a && !btn.parentNode) a.appendChild(btn); }
   mount(); document.addEventListener("DOMContentLoaded", mount); setTimeout(mount, 1000);
-  btn.addEventListener("pointerdown", function (e) { e.stopPropagation(); e.preventDefault(); ovEatBread(); });
-  window.addEventListener("keydown", function (e) { if (AR && !AR.dlg && !sheet && (e.key === "b" || e.key === "B")) ovEatBread(); });
+  // tap: the smallest thing that will mend you. Hold: pick from what you carry, ale included
+  var FI = { meat: '<path d="M4 13c-1-5 4-9 9-7s4 9-2 10c-4 .6-6.500-.8-7-3z" fill="#c4553f"/><path d="M12 9.500a2 2 0 1 0 .1 0z" fill="#f0d8c0"/><path d="M5 16l-3 3" stroke="#efe6d4" stroke-width="2.400" stroke-linecap="round"/>', veg: '<path d="M10 18C3 14 4 6 10 2c6 4 7 12 0 16z" fill="#6fae4c"/><path d="M10 17V5" stroke="#3a6a2a" stroke-width="1.300"/>', fruit: '<circle cx="10" cy="12" r="6" fill="#cf5640"/><path d="M10 6c0-2.500 1.500-3.500 4-3.500" stroke="#6f9a44" stroke-width="2" fill="none"/>', ale: '<path d="M4 7h9v10H4z" fill="#d2973a"/><path d="M3.500 4h10v4h-10z" fill="#f4eedc"/><path d="M13 9h3.500v6H13" stroke="#d2973a" stroke-width="1.800" fill="none"/>', bread: '<path d="M2 13c0-5 4-8 8-8s8 3 8 8c0 2-1 2.500-2 2.500H4C3 15.500 2 15 2 13z" fill="#d09a52"/><path d="M7 8l1 3M11 7.500l1 3" stroke="#8a5a28" stroke-width="1.300"/>' };
+  function fsvg(k) { return '<svg viewBox="0 0 20 20" width="26" height="26" aria-hidden="true">' + FI[k] + "</svg>"; }
+  var tray = document.createElement("div"); tray.id = "aeat"; tray.hidden = true; var holdT = 0, held = false;
+  function trayOn(v) { if (v) { var L = EATK.filter(function (k) { return foodHas(k) > 0; }); if (!L.length) { ovEat(); return; } tray.innerHTML = L.map(function (k) { return '<button type="button" data-k="' + k + '">' + fsvg(k) + "<b>" + EAT[k].n + "</b><small>" + foodHas(k) + "</small></button>"; }).join(""); } tray.hidden = !v; }
+  window.__eatTray = trayOn;
+  tray.addEventListener("pointerdown", function (e) { e.stopPropagation(); e.preventDefault(); var b = e.target.closest("[data-k]"); if (b) { ovEat(b.getAttribute("data-k")); trayOn(!!foodHas("ale") && b.getAttribute("data-k") === "ale" && !(AR && AR.fall)); } });
+  document.addEventListener("pointerdown", function (e) { if (!tray.hidden && !tray.contains(e.target) && e.target !== btn && !btn.contains(e.target)) trayOn(false); }, true);
+  btn.addEventListener("pointerdown", function (e) { e.stopPropagation(); e.preventDefault(); held = false; clearTimeout(holdT); if (!tray.hidden) { trayOn(false); held = true; return; } holdT = setTimeout(function () { held = true; trayOn(true); }, 350); });
+  btn.addEventListener("pointerup", function (e) { e.stopPropagation(); clearTimeout(holdT); if (!held) ovEat(); held = true; });
+  btn.addEventListener("pointercancel", function () { clearTimeout(holdT); held = true; });
+  window.addEventListener("keydown", function (e) { if (AR && !AR.dlg && !sheet && (e.key === "b" || e.key === "B")) ovEat(); });
   setInterval(function () {
     try {
       if (!S || !AR) { btn.hidden = true; return; }
-      var c = cp(); if (!c.f.breadgift) { c.f.breadgift = 1; c.bread = (c.bread || 0) + 3; setTimeout(function () { if (AR) aToast("You have 3 loaves of bread. Eat one mid-fight to heal.", "#e8d08a"); }, 2200); }
-      mount(); var n = c.bread || 0, show = !AR.dlg && !AR.sp.over ? true : !AR.dlg; btn.hidden = !show;
-      var lab = "Bread " + n; var sp = btn.firstChild; if (sp && sp.textContent !== lab) sp.textContent = lab; var nb = btn.querySelector("i"); if (!nb) { nb = document.createElement("i"); nb.style.display = "none"; btn.appendChild(nb); } if (nb.textContent !== String(n)) nb.textContent = n; btn.setAttribute("aria-label", "Eat bread, " + n + " left"); btn.classList.toggle("whole", AR.p.hp >= AR.p.max - 0.01);
+      var c = cp(); if (!c.f.breadgift) { c.f.breadgift = 1; c.bread = (c.bread || 0) + 3; setTimeout(function () { if (AR) aToast("You have 3 loaves of bread. Any food heals you: tap to eat, hold to choose.", "#e8d08a"); }, 2200); }
+      mount(); var pk = eatPick(), hurt9 = AR.p.hp < AR.p.max - 0.01, n = EATK.reduce(function (t, k) { return t + (k === "ale" ? 0 : foodHas(k)); }, 0), show = !AR.dlg && !AR.sp.over ? true : !AR.dlg; btn.hidden = !show;
+      if (btn._k !== pk) { btn._k = pk; btn.style.setProperty("--fi", pk && pk !== "bread" ? "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">' + FI[pk] + "</svg>") + "\")" : ""); btn.classList.toggle("alt", !!pk && pk !== "bread"); } if (!tray.parentNode && btn.parentNode) btn.parentNode.appendChild(tray); if (AR.dlg || sheet || AR.fall) tray.hidden = true; var lab = "Eat " + n; var sp = btn.firstChild; if (sp && sp.textContent !== lab) sp.textContent = lab; var nb = btn.querySelector("i"); if (!nb) { nb = document.createElement("i"); nb.style.display = "none"; btn.appendChild(nb); } if (nb.textContent !== String(n)) nb.textContent = n; btn.setAttribute("aria-label", (pk ? "Eat " + EAT[pk].n.toLowerCase() : "No food") + ", " + n + " in all. Hold to choose"); btn.classList.toggle("whole", !hurt9);
       btn.classList.toggle("cd", n < 1 || (AR.breadCd || 0) > AR.t);
     } catch (e) {}
   }, 200);
@@ -16497,14 +16521,23 @@ function killEn(e) {
     "html body #area.v3on #acast.noart,html body #vh3d .b3-btns [data-b=cast].noart{display:none!important}"
   ].join("\n"); document.head.appendChild(st);
 })();
-function ovEatBread() {
-  if (!AR || AR.dlg || !S) return; var c = cp(), p = AR.p;
-  if (!((c.bread || 0) > 0)) { aToast("No bread. Buy it from any trader, or find it in chests.", "#e8d08a"); return; }
-  if ((AR.breadCd || 0) > AR.t) return;
-  if (p.hp >= p.max - 0.01) { aToast("You are not hurt. Keep it.", "#e8d08a"); return; }
-  var h = Math.max(2, Math.round(p.max * 0.4 * 2) / 2); c.bread--; p.hp = Math.min(p.max, p.hp + h); AR.breadCd = AR.t + 4;
-  AR.floats.push({ x: p.x, y: p.y - 22, t: 1.3, s: "+" + h + " ♥", col: "#e8d08a" }); try { sfx("pickup"); } catch (e) {}
+// the smallest food that would mend you; if nothing's enough, the best you have. Never ale: that's yours to choose
+function eatPick() { if (!S || !AR) return ""; var miss = 1 - AR.p.hp / AR.p.max, L = EATK.filter(function (k) { return k !== "ale" && foodHas(k) > 0; }).sort(function (a, b) { return EAT[a].h - EAT[b].h; }), f = L.filter(function (k) { return EAT[k].h >= miss; }); return f[0] || L[L.length - 1] || ""; }
+function ovEat(k) {
+  if (!AR || AR.dlg || !S || AR.fall) return; var p = AR.p, ale = k === "ale", hurt = p.hp < p.max - 0.01, cool = (AR.breadCd || 0) > AR.t; k = k || eatPick();
+  if (!k || !foodHas(k)) { aToast("Nothing to eat. Hunt an animal, or buy food in any town.", "#e8d08a"); return; }
+  if (AR.job || AR.drive) { aToast("Finish what you're doing first.", "#e8d08a"); return; }
+  if (!ale && cool) { if (sheet) toast("You've only just eaten. Give it a moment."); return; } if (!ale && !hurt) { aToast("You are not hurt. Keep it.", "#e8d08a"); return; }
+  foodTake(k, 1); if (hurt && !cool) { var h = Math.max(1, Math.round(p.max * EAT[k].h * 2) / 2); p.hp = Math.min(p.max, p.hp + h); AR.breadCd = AR.t + 4; AR.floats.push({ x: p.x, y: p.y - 22, t: 1.3, s: "+" + h + " ♥", col: "#e8d08a" }); }
+  try { sfx("pickup"); } catch (e) {} if (ale) drink(); try { save(); } catch (e) {}
 }
+// ---- ale: a cup or two warms you, then the world goes soft at the edges, then you're on the floor ----
+var DRUNK = { n: 0, k: 0 }; window.__vhDrunk = function () { return DRUNK.k; };
+function drink() {
+  DRUNK.n = Math.ceil(DRUNK.n - 0.35) + 1; var n = DRUNK.n, say = ["", "Warm all the way down.", "Your ears have gone hot. Everything is very funny.", "The ground is moving. You'd swear to it.", "You can't find your own feet. One more would be a mistake."][n];
+  if (n < 5) { if (sheet) toast(say); else aToast(say, "#e8c070"); return; }
+  DRUNK.n = 0; if (sheet) closeSheet(true); fallStart(true); }
+function drunkTick(dt) { DRUNK.n = Math.max(0, DRUNK.n - dt / 30); var t = DRUNK.n < 1.05 ? 0 : Math.min(1, (DRUNK.n - 1) / 3); DRUNK.k += (t - DRUNK.k) * Math.min(1, dt * 1.5); if (DRUNK.k < 0.004) DRUNK.k = 0; }
 // ---- lair histories: every boss has a story. A rumour, two scraps found inside, and the truth when it falls ----
 var LAIRLORE = {
   "The Ashen Maw": { r: "Smiths say a furnace nobody lit still burns in the hills, and that its keeper takes the cold-forged for fuel.",
@@ -17845,7 +17878,7 @@ var VLORDS = [
   function homeAll() { vAllies().forEach(function (a) { a.mode = "hold"; a.tid = null; a.dest = null; }); toast("The lords ride home."); }
   var actOld = act;
   act = function (a, x, y) {
-    if (typeof a === "string" && a.indexOf("eco") === 0 && ecoAct(a, x, y)) return; if (typeof a === "string" && /^wk(open|tool|go|big|order|give|craft|tab|node|learn|clear|near|walk)$/.test(a) && wkAct(a, x, y)) return;
+    if (typeof a === "string" && a.indexOf("eco") === 0 && ecoAct(a, x, y)) return; if (typeof a === "string" && /^wk(open|tool|go|big|order|give|craft|tab|node|learn|clear|near|walk|eat)$/.test(a) && wkAct(a, x, y)) return;
     if (!/^vas/.test(a)) return actOld(a, x, y);
     if (a === "vasapp") appoint(x, y);
     else if (a === "vascall") callBanners();
@@ -19751,7 +19784,7 @@ setInterval(function () {
             var hud = $("hud"); if (!hud || !S) return;
             var wd = wageDay(), ed = eatDay(), t = TIERS[hollow()], pts = points(), wars = Object.keys(S.pwar).filter(function (k) { return k !== "metal"; }).length;
             var h = '<div class="p2-bar"><div class="p2-day"><b>Day ' + dayN() + "</b><span>" + MONTHS[Math.floor(S.day / 30) % 4] + '</span></div><div class="p2-stats">' +
-              stat(IC.crown, Math.floor(S.crowns), 0, wd, daysOf(S.crowns, wd), "Crowns") + stat(IC.grain, Math.floor(S.grain), 0, ed, daysOf(S.grain, ed), "Grain") + stat(IC.men, T(), capNow(), 0, 99, "Men") +
+              stat(IC.crown, Math.floor(S.crowns), 0, wd, daysOf(S.crowns, wd), "Crowns") + stat(IC.grain, Math.floor(S.grain), 0, ed, daysOf(foodAll(), ed), "Grain") + stat(IC.men, T(), capNow(), 0, 99, "Men") +
               '</div><button class="p2-icon" data-act="p2menu" aria-label="Menu">' + IC.menu + "</button></div>" +
               '<div class="p2-row"><div class="p2-chips">' +
               '<span class="p2-chip lv" data-act="menu" data-a="skills">Lv <b>' + lvl() + "</b>" + (pts > 0 ? ' <b class="pts">+' + pts + "</b>" : "") + "</span>" +

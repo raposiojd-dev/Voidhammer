@@ -1517,6 +1517,12 @@ function buildArea(st, api, A) {
   if (objEl) { st.listen(objEl, "pointerdown", objPoke); st.listen(heartsEl, "pointerdown", objPoke); st.track({ dispose: () => objEl.classList.remove("v3-objon") }); }
   setTimeout(() => { const kk = st.$(".v3-keys"); if (kk) kk.style.cssText += ";transition:opacity 1s;opacity:0"; }, 14000);
   st.$(".v3-keys").innerHTML = "WASD walk · Shift run · mouse look · click strike · Space dodge<br>C crouch · E use · R shoot · Q cast · T lock on · M map · Esc menu";
+  // too much ale: the picture goes soft and doubles, and the horizon won't sit still. The buttons and health stay sharp
+  let dkOn = false, dkT = 0, dkF = 0; const dkCalm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches);
+  function drunkLook(dt) {
+    const k = window.__vhDrunk ? window.__vhDrunk() : 0, el = st.renderer.domElement; if (!k) { if (dkOn) { dkOn = false; el.style.filter = el.style.transform = ""; } return; } dkOn = true; dkT += dt; dkF -= dt;
+    if (!dkCalm) { camera.rotateZ(Math.sin(dkT * 0.9) * 0.13 * k); camera.rotateY(Math.sin(dkT * 0.63 + 1) * 0.07 * k); camera.rotateX(Math.sin(dkT * 1.1) * 0.03 * k); }
+    if (dkF <= 0) { dkF = 0.06; const b = k * (3.2 + (dkCalm ? 0 : Math.sin(dkT * 1.7) * 1.3)); el.style.filter = "blur(" + b.toFixed(2) + "px) saturate(" + (1 + k * 0.5).toFixed(2) + ")"; el.style.transform = "scale(" + (1 + k * 0.03).toFixed(3) + ")"; } }
   let autoRun = false, useAct = null, hintShown = false, fallK = 0, fallT9 = 0, fallYaw = 0;
   try { hintShown = localStorage.getItem("vh3d-hint-area") === "1"; } catch (e) {}
   st.listen(root, "click", (e) => {
@@ -1932,6 +1938,7 @@ function buildArea(st, api, A) {
     }
     if (p.climb) { cy += p.climb.y; if (p.climb.ph === "up") pt = Math.min(pt, 0.2); }
     followCam(camera, cx, cy, cz, yaw + (A.fall ? fallYaw : 0), pt, dist, side, dt);
+    drunkLook(dt);
     if (HC) { const gh = hgt(camera.position.x, camera.position.z) + 0.7; if (camera.position.y < gh) camera.position.y = gh; }
     if (!cave) { const hy9 = hgt(hx, hz); L.sun.position.set(hx + SUN[0], SUN[1] + hy9, hz + SUN[2]); L.sun.target.position.set(hx, hy9, hz); }
     if (K2v) K2v.tick(dt, hx, hz, heroYaw);
