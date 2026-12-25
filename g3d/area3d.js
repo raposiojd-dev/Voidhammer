@@ -486,7 +486,19 @@ function buildArea(st, api, A) {
   if (sp.P && sp.P.caves) for (const cv of sp.P.caves) for (let y = cv.y - 6; y <= cv.y; y++) for (let x = cv.x - 4; x <= cv.x + 5; x++) if (at(x, y) === 5 && y >= 0 && x >= 0) { covered[y * W + x] = 1; solidH[y * W + x] = 4; }
   // any other solid structure tiles (walls, ruins, pens) become stone blocks
   for (let y = 0; y < H; y++) { const row = g[y]; for (let x = 0; x < W; x++) { const t = row[x]; if ((t === 4 || t === 5 || t === 6) && !covered[y * W + x] && !ringT.has(y * W + x)) { const h = cave ? 3.2 : 2.4 + vnoise(x * 0.5, y * 0.5) * 0.8; solidH[y * W + x] = h; cellAt9(x, y).blocks.push([x, y, h]); } } }
+  // a village has no wall, so its gate is timber: two stout posts, a beam, and a lantern either side
+  if (over && sp.gts) for (const q of sp.gts) if (!q.wall) cellAt9(Math.floor(q.x), Math.floor(q.y)).walls.push({ gate: 1, wood: 1, tw: townOf(clamp(Math.floor(q.x), 0, W - 1), clamp(Math.floor(q.y), 0, H - 1)), x: q.x * T, z: q.y * T, L: 4 * T, dx: q.dx, o: q.o });
   function wallBits(w) {
+    if (w.gate && !w.shut) { // the leaves stand open, folded back along the outside of the passage
+      const o = w.wood ? w.o : (() => { const c = w.tw; return c ? (w.dx ? (w.z / T < c.oy + c.h / 2 ? -1 : 1) : (w.x / T < c.ox + c.w / 2 ? -1 : 1)) : 1; })(), lh = w.wood ? 2.5 : 4.2, lw = w.L * 0.42;
+      for (const k of [-1, 1]) { const s = k * (w.L / 2 - 0.12), f = o * (lw / 2 + 0.35), x = w.x + (w.dx ? s : f), z = w.z + (w.dx ? f : s); MH.box(mPlank, x, lh / 2 + 0.1, z, w.dx ? 0.16 : lw, lh, w.dx ? lw : 0.16, 0, 0x6a4a2c); for (const y of [0.25, 0.8]) MH.box(mBeam, x, lh * y + 0.1, z, w.dx ? 0.24 : lw, 0.2, w.dx ? lw : 0.24, 0, 0x2c2622);
+        const lx = w.x + (w.dx ? k * (w.L / 2 - 0.05) : -o * 1.1), lz = w.z + (w.dx ? -o * 1.1 : k * (w.L / 2 - 0.05)); BH.add("box", winMat, lx, w.wood ? 2.5 : 3.1, lz, 0.3, 0.46, 0.3, 0, null, { noShadow: true }); MH.box(mBeam, lx, w.wood ? 2.78 : 3.38, lz, 0.4, 0.1, 0.4, 0, 0x2c2622); }
+    }
+    if (w.wood) {
+      for (const k of [-1, 1]) { const x = w.x + (w.dx ? k * (w.L / 2 + 0.25) : 0), z = w.z + (w.dx ? 0 : k * (w.L / 2 + 0.25)); MH.box(mStone, x, 0.4, z, 1.1, 1.1, 1.1, 0, shade(SY.P.stone, 0.95)); MH.box(mBeam, x, 2.5, z, 0.5, 4.6, 0.5, 0, 0x7a5a3a); MH.box(mBeam, x, 4.85, z, 0.7, 0.18, 0.7, 0, 0x4a3826);
+        for (let i = 1; i < 4; i++) { const u = k * (w.L / 2 + 0.25 + i * 0.95); MH.box(mPlank, w.x + (w.dx ? u : 0), 0.95, w.z + (w.dx ? 0 : u), 0.2, 2.1 - i * 0.22, 0.2, 0, 0x6a4e34); } const r = k * (w.L / 2 + 1.8); for (const y of [0.7, 1.25]) MH.box(mPlank, w.x + (w.dx ? r : 0), y, w.z + (w.dx ? 0 : r), w.dx ? 3 : 0.09, 0.16, w.dx ? 0.09 : 3, 0, 0x7a5c3e); }
+      const L = w.L + 1.7; MH.box(mBeam, w.x, 4.35, w.z, w.dx ? L : 0.42, 0.42, w.dx ? 0.42 : L, 0, 0x7a5a3a); MH.box(mPlank, w.x, 3.75, w.z, w.dx ? 2.6 : 0.1, 0.62, w.dx ? 0.1 : 2.6, 0, 0xa8865a); MH.box(art.mat("cloth"), w.x, 3.75, w.z, w.dx ? 0.5 : 0.14, 0.5, w.dx ? 0.14 : 0.5, 0, SY.P.accent); return;
+    }
     if (SY.wall && wallStyle(SY.wall, w, { M: MH, G: BH, art, kit, P: SY.P, shade, T })) return;
     const ry = 0, c1 = shade(SY.P.stone, 0.92), c2 = shade(SY.P.stone, 1.08), bx = (l, t) => (w.dx ? [l, t] : [t, l]);
     if (w.gate) {
@@ -838,6 +850,7 @@ function buildArea(st, api, A) {
 
   // ---------- road signs (big overland): a post where each road leaves a settlement, naming the place at the other end ----------
   const roadSigns = [];
+  if (over && sp.gts) for (const q of sp.gts) if (!q.shut) { const t9 = townOf(Math.floor(clamp(q.x, 1, W - 2)), Math.floor(clamp(q.y, 1, H - 2))); if (t9) roadSigns.push({ gate: q, z: {}, x: q.x * T, zz: q.y * T, lab: null, nm: q.nm || "" }); }
   if (over && sp.signs && sp.signs.length) {
     const MS = new Merge();
     for (const z of sp.signs) {
@@ -854,6 +867,11 @@ function buildArea(st, api, A) {
   function syncSigns(hx, hz) {
     for (const r of roadSigns) {
       const d = Math.hypot(r.x - hx, r.zz - hz);
+      if (r.gate) { // over a gate: the town's name as you come to it, and the way out while you're inside
+        const q = r.gate, inn = (q.dx ? hz - r.zz : hx - r.x) * q.o < 0; if (r.lab && (d > 62 || r.inn !== inn)) { scene.remove(r.lab); try { r.lab.material.map.dispose(); r.lab.material.dispose(); } catch (e) {} r.lab = null; }
+        if (d < 56 && !r.lab) { r.inn = inn; r.lab = labelSprite(st, inn ? "Way out" : r.nm || "Gate", inn ? ({ N: "North", S: "South", E: "East", W: "West" })[q.sd] + " gate" : ""); r.lab.scale.set(7.6, 1.9, 1); r.lab.position.set(r.x, q.wall ? 9.9 : 6.3, r.zz); scene.add(r.lab); }
+        if (r.lab) { r.lab.material.opacity = clamp(1.6 - d / 40, 0, 1); r.lab.visible = r.lab.material.opacity > 0.02; } continue;
+      }
       if (d < 26 && !r.lab) { r.lab = labelSprite(st, r.z.to + " →", r.z.dist + " · from " + r.z.from); r.lab.scale.set(3.6, 0.9, 1); r.lab.position.set(r.x, 3.0, r.zz); scene.add(r.lab); }
       else if (d > 34 && r.lab) { scene.remove(r.lab); try { r.lab.material.map.dispose(); r.lab.material.dispose(); } catch (e) {} r.lab = null; }
       if (r.lab) { r.lab.material.opacity = clamp(1.4 - d / 22, 0, 1); r.lab.visible = r.lab.material.opacity > 0.02; }
@@ -1403,14 +1421,14 @@ function buildArea(st, api, A) {
     goalEl.style.opacity = off ? 1 : clamp((d - 2.2) / 2.5, 0, 1); const t9 = d < 995 ? Math.max(1, Math.round(d < 60 ? d : d / 5) * (d < 60 ? 1 : 5)) + " m" : (d / 1000).toFixed(1) + " km"; if (goalD.textContent !== t9) goalD.textContent = t9; const nm9 = d < 12 && !off ? "" : goal.lab; if (goalNm.textContent !== nm9) goalNm.textContent = nm9; /* up close their own name plate says it */
   }
   // the trail: a search over the walkable ground, a few hundred steps a frame so it never costs a stutter. Roads are cheaper, so it keeps to them
-  window.__vhA3G = () => ({ route: route && route.P.length, none: route && route.none, lost: route && route.lost, srch: srch && srch.hp.length, beam: beacon.visible && [beacon.scale.x, beacon.scale.y, beacon.material.opacity], chev: chevs.filter((m) => m.visible).length });
+  window.__vhA3G = () => ({ route: route && route.P.length, none: route && route.none, lost: route && route.lost, srch: srch && srch.hp.length, beam: beacon.visible && [beacon.scale.x, beacon.scale.y, beacon.material.opacity], chev: chevs.filter((m) => m.visible).length, turn: turnAr.visible, at: route && route.i, P: route && route.P });
   let HX9 = 0, HZ9 = 0, route = null, srch = null, srchT = 0;
   const okT = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const t = g[y][x]; return !(t >= 2 && t <= 7); };
   function openNear(x, y) { for (let q = 0; q < 9; q++) for (let b = -q; b <= q; b++) for (let a = -q; a <= q; a++) if (Math.max(Math.abs(a), Math.abs(b)) === q && okT(x + a, y + b)) return [x + a, y + b]; return null; }
   function routeAsk(hx, hz) {
     const s = openNear(Math.floor(hx / T), Math.floor(hz / T)); let ex = Math.floor(goal.x / T), ey = Math.floor(goal.z / T); if (!s) return; const far = Math.hypot(ex - s[0], ey - s[1]); if (far > 620) { ex = Math.round(s[0] + (ex - s[0]) * 620 / far); ey = Math.round(s[1] + (ey - s[1]) * 620 / far); }
     const e = openNear(ex, ey); if (!e) return; const pad = far > 90 ? 110 : 60, x0 = Math.max(0, Math.min(s[0], e[0]) - pad), y0 = Math.max(0, Math.min(s[1], e[1]) - pad), x1 = Math.min(W, Math.max(s[0], e[0]) + pad), y1 = Math.min(H, Math.max(s[1], e[1]) + pad), w = x1 - x0, h = y1 - y0;
-    srch = { x0, y0, w, h, s: (s[1] - y0) * w + s[0] - x0, e: (e[1] - y0) * w + e[0] - x0, ex: e[0] - x0, ey: e[1] - y0, G: new Float32Array(w * h), D: new Uint8Array(w * h), hp: [], gx: goal.x, gz: goal.z, n: 0 }; srch.G[srch.s] = 1; srch.hp.push(0, srch.s);
+    srch = { x0, y0, w, h, s: (s[1] - y0) * w + s[0] - x0, e: (e[1] - y0) * w + e[0] - x0, ex: e[0] - x0, ey: e[1] - y0, G: new Float32Array(w * h), D: new Uint8Array(w * h), hp: [], gx: goal.x, gz: goal.z, n: 0, dr: !!A.drive }; srch.G[srch.s] = 1; srch.hp.push(0, srch.s);
   }
   const DX8 = [1, -1, 0, 0, 1, 1, -1, -1], DY8 = [0, 0, 1, -1, 1, -1, 1, -1];
   function hPush(A9, f, v) { let i = A9.length; A9.push(f, v); while (i > 0) { const q = ((i / 2 - 1) >> 1) * 2; if (A9[q] <= f) break; A9[i] = A9[q]; A9[i + 1] = A9[q + 1]; i = q; } A9[i] = f; A9[i + 1] = v; }
@@ -1420,20 +1438,27 @@ function buildArea(st, api, A) {
     for (; n > 0 && q.hp.length; n--) {
       const c = hPop(q.hp); if (q.D[c] & 128) continue; q.D[c] |= 128; if (c === q.e) { done = true; break; } const cx = c % q.w, cy = (c / q.w) | 0, g0 = q.G[c];
       for (let d = 0; d < 8; d++) { const x = cx + DX8[d], y = cy + DY8[d]; if (x < 0 || y < 0 || x >= q.w || y >= q.h) continue; const j = y * q.w + x; if (q.D[j] & 128) continue; const X = x + q.x0, Y = y + q.y0; if (!okT(X, Y)) continue; if (d > 3 && (!okT(X, cy + q.y0) || !okT(cx + q.x0, Y))) continue;
-        const t = g[Y][X], g1 = g0 + (d > 3 ? 1.414 : 1) * (t === 1 || t === 9 ? 1 : 1.4); if (q.G[j] && q.G[j] <= g1) continue; q.G[j] = g1; q.D[j] = d + 1; const hx = Math.abs(x - q.ex), hy = Math.abs(y - q.ey); hPush(q.hp, g1 + (Math.max(hx, hy) + 0.414 * Math.min(hx, hy)) * 1.25, j); }
+        const t = g[Y][X], g1 = g0 + (d > 3 ? 1.414 : 1) * (t === 1 || t === 9 ? 1 : q.dr ? 1.9 : 1.4) + (q.dr && (!okT(X + 1, Y) || !okT(X - 1, Y) || !okT(X, Y + 1) || !okT(X, Y - 1)) ? 2 : 0); if (q.G[j] && q.G[j] <= g1) continue; q.G[j] = g1; q.D[j] = d + 1; const hx = Math.abs(x - q.ex), hy = Math.abs(y - q.ey); hPush(q.hp, g1 + (Math.max(hx, hy) + 0.414 * Math.min(hx, hy)) * 1.25, j); }
     }
-    if (done) { const P9 = []; let c = q.e; while (c !== q.s) { P9.push([(c % q.w + q.x0 + 0.5) * T, (((c / q.w) | 0) + q.y0 + 0.5) * T]); const d = (q.D[c] & 127) - 1; c -= DY8[d] * q.w + DX8[d]; } P9.reverse(); for (let k = 0; k < 2; k++) for (let i = 1; i < P9.length - 1; i++) { P9[i][0] = (P9[i - 1][0] + P9[i][0] * 2 + P9[i + 1][0]) / 4; P9[i][1] = (P9[i - 1][1] + P9[i][1] * 2 + P9[i + 1][1]) / 4; } route = { P: P9, i: 0, gx: q.gx, gz: q.gz }; srch = null; }
-    else if (!q.hp.length) { route = { P: [], i: 0, gx: q.gx, gz: q.gz, none: 1 }; srch = null; }
+    if (done) { const P9 = []; let c = q.e; while (c !== q.s) { P9.push([(c % q.w + q.x0 + 0.5) * T, (((c / q.w) | 0) + q.y0 + 0.5) * T]); const d = (q.D[c] & 127) - 1; c -= DY8[d] * q.w + DX8[d]; } P9.reverse(); for (let k = 0; k < 2; k++) for (let i = 1; i < P9.length - 1; i++) { P9[i][0] = (P9[i - 1][0] + P9[i][0] * 2 + P9[i + 1][0]) / 4; P9[i][1] = (P9[i - 1][1] + P9[i][1] * 2 + P9[i + 1][1]) / 4; } route = { P: P9, i: 0, gx: q.gx, gz: q.gz, dr: q.dr }; srch = null; }
+    else if (!q.hp.length) { route = { P: [], i: 0, gx: q.gx, gz: q.gz, none: 1, dr: q.dr }; srch = null; }
   }
   const NCH = 14, chevG = st.track(new THREE.BufferGeometry()); chevG.setAttribute("position", new THREE.Float32BufferAttribute([-0.34, 0, -0.2, 0, 0, 0.16, 0, 0, 0.42, -0.34, 0, -0.2, 0, 0, 0.42, -0.34, 0, 0.06, 0.34, 0, -0.2, 0, 0, 0.42, 0, 0, 0.16, 0.34, 0, -0.2, 0.34, 0, 0.06, 0, 0, 0.42], 3));
   const chevs = []; for (let i = 0; i < NCH; i++) { const m = new THREE.Mesh(chevG, st.track(new THREE.MeshBasicMaterial({ color: 0xffa012, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }))); m.rotation.order = "YXZ"; m.visible = false; m.userData.hillBaked = 1; scene.add(m); chevs.push(m); }
+  // on the cart: bigger arrows, further apart, starting past the horse's nose, and one over the horse when the road is behind you
+  const arwG = (k) => { const h = new THREE.Shape(), q = k; h.moveTo(0, 1.5 + q * 1.5); h.lineTo(1.05 + q * 1.7, 0.25 - q * 0.6); h.lineTo(0.42 + q, 0.25 - q * 0.6); h.lineTo(0.42 + q, -1.3 - q); h.lineTo(-0.42 - q, -1.3 - q); h.lineTo(-0.42 - q, 0.25 - q * 0.6); h.lineTo(-1.05 - q * 1.7, 0.25 - q * 0.6); h.closePath(); const G = new THREE.ShapeGeometry(h); G.rotateX(Math.PI / 2); return st.track(G); };
+  const turnAr = new THREE.Mesh(arwG(0), st.track(new THREE.MeshBasicMaterial({ color: 0xffb42a, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false }))); turnAr.renderOrder = 41; turnAr.visible = false; turnAr.userData.hillBaked = 1; turnAr.scale.setScalar(1.25); { const e = new THREE.Mesh(arwG(0.17), st.track(new THREE.MeshBasicMaterial({ color: 0x2a1604, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false }))); e.renderOrder = 40; turnAr.add(e); } scene.add(turnAr); let turnOn = false;
   function trailTick(t, hx, hz) {
+    const DR = !!A.drive, on9 = DR ? gLv < 3 : !gLv, SP = DR ? 3.6 : 1.7, S0 = DR ? 5.5 : 0, BIG = DR ? 3 : 1; turnAr.visible = false; if (DR && srchT > 20) srchT = 20;
     if (srch) { const t0 = performance.now(); do routeStep(400); while (srch && performance.now() - t0 < 2.2); }
-    if (goal && !gLv && !srch && (srchT -= 1) <= 0 && (!route || Math.hypot(route.gx - goal.x, route.gz - goal.z) > 6 || route.lost)) { srchT = 70; routeAsk(hx, hz); }
-    const R9 = goal && !gLv && route && !route.none ? route : null, gd = goal ? Math.hypot(goal.x - hx, goal.z - hz) : 0; let used = 0;
+    if (goal && on9 && !srch && (srchT -= 1) <= 0 && (!route || !!route.dr !== DR || Math.hypot(route.gx - goal.x, route.gz - goal.z) > 6 || route.lost)) { srchT = 70; routeAsk(hx, hz); }
+    const R9 = goal && on9 && route && !route.none && Math.hypot(route.gx - goal.x, route.gz - goal.z) < 6 ? route : null, gd = goal ? Math.hypot(goal.x - hx, goal.z - hz) : 0; let used = 0;
     if (R9 && gd > 5) {
-      let b = R9.i, bd = 1e9; for (let i = Math.max(0, R9.i - 12); i < Math.min(R9.P.length, R9.i + 40); i++) { const d = Math.hypot(R9.P[i][0] - hx, R9.P[i][1] - hz); if (d < bd) { bd = d; b = i; } } R9.i = b; R9.lost = bd > 11 || (b >= R9.P.length - 4 && gd > 16);
-      if (!R9.lost) { let s = -((t * 1.5) % 1.7) + 1.7, i = b, acc = 0; while (used < NCH && i < R9.P.length - 1) { const a = R9.P[i], c = R9.P[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 0.01; if (acc + l >= s) { const f = (s - acc) / l, x = a[0] + (c[0] - a[0]) * f, z = a[1] + (c[1] - a[1]) * f, m = chevs[used], ux = (c[0] - a[0]) / l, uz = (c[1] - a[1]) / l; m.position.set(x, hgt(x, z) + 0.1, z); m.rotation.y = Math.atan2(ux, uz); m.rotation.x = -Math.atan((hgt(x + ux * 0.5, z + uz * 0.5) - hgt(x - ux * 0.5, z - uz * 0.5))); m.material.opacity = 0.85 * clamp(s / 2.4, 0, 1) * clamp((NCH * 1.7 - s) / 8, 0, 1); m.visible = true; used++; s += 1.7; } else { acc += l; i++; } } }
+      let b = R9.i, bd = 1e9; for (let i = Math.max(0, R9.i - 12); i < Math.min(R9.P.length, R9.i + 40); i++) { const d = Math.hypot(R9.P[i][0] - hx, R9.P[i][1] - hz); if (d < bd) { bd = d; b = i; } } R9.i = b; R9.lost = bd > (DR ? 16 : 11) || (b >= R9.P.length - 4 && gd > 16);
+      if (DR && R9.P.length > 2) { // which way is the road from here? shown until the cart is pointing down it
+        const q = R9.P[Math.min(R9.P.length - 1, b + 9)], w9 = Math.atan2(q[0] - hx, q[1] - hz), o9 = Math.abs(Math.atan2(Math.sin(w9 - A.drive.h), Math.cos(w9 - A.drive.h))); turnOn = o9 > (turnOn ? 0.45 : 0.8);
+        if (turnOn && !api.inDlg()) { const b9 = Math.sin(t * 5) * 0.25; turnAr.position.set(hx + Math.sin(w9) * b9 + Math.sin(A.drive.h) * 1.2, hgt(hx, hz) + 3.5, hz + Math.cos(w9) * b9 + Math.cos(A.drive.h) * 1.2); turnAr.rotation.y = w9; turnAr.visible = true; } }
+      if (!R9.lost || (DR && bd < 60)) { let s = S0 - ((t * (DR ? 2.6 : 1.5)) % SP) + SP, i = b, acc = 0; while (used < NCH && i < R9.P.length - 1) { const a = R9.P[i], c = R9.P[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 0.01; if (acc + l >= s) { const f = (s - acc) / l, x = a[0] + (c[0] - a[0]) * f, z = a[1] + (c[1] - a[1]) * f, m = chevs[used], ux = (c[0] - a[0]) / l, uz = (c[1] - a[1]) / l; m.position.set(x, hgt(x, z) + (DR ? 0.16 : 0.1), z); m.scale.set(BIG, 1, BIG); m.rotation.y = Math.atan2(ux, uz); m.rotation.x = -Math.atan((hgt(x + ux * 0.5, z + uz * 0.5) - hgt(x - ux * 0.5, z - uz * 0.5))); m.material.opacity = (DR ? 0.95 : 0.85) * clamp((s - S0) / 2.4, 0, 1) * clamp((S0 + NCH * SP - s) / 8, 0, 1); m.visible = true; used++; s += SP; } else { acc += l; i++; } } }
     }
     for (let i = used; i < NCH; i++) chevs[i].visible = false;
   }
