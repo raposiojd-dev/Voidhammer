@@ -404,7 +404,7 @@ function buildBattle(st, api, info, done) {
   function begin() { if (!plan) return; plan = false; fan.classList.remove("on", "plan"); hd.hidden = true; fan.querySelector(".b3-dp").hidden = true; fan.querySelectorAll(".b3-mv,.b3-at").forEach((q) => { q.hidden = false; }); fan.querySelectorAll(".grp [data-o]").forEach((q) => { q.hidden = false; }); root.classList.remove("b3-pl"); opening(); heroSpot(); api.sfx && api.sfx("horn"); mark(); }
   if (plan) { fan.classList.add("on", "plan"); hd.hidden = false; const cn = (s, k) => units.filter((u) => u.side === s && u.cls === k && !u.lord).length; hd.firstChild.textContent = "Set your line"; hd.lastChild.textContent = "Theirs: " + [["inf", "foot"], ["arch", "bows"], ["cav", "horse"]].filter((q) => cn("e", q[0])).map((q) => cn("e", q[0]) + " " + q[1]).join(", ") + ". Yours: " + [["inf", "foot"], ["arch", "bows"], ["cav", "horse"]].filter((q) => cn("p", q[0])).map((q) => cn("p", q[0]) + " " + q[1]).join(", ") + "."; fan.querySelector(".b3-dp").hidden = false; fan.querySelectorAll(".b3-mv,.b3-at").forEach((q) => { q.hidden = true; }); fan.querySelectorAll(".grp [data-o]").forEach((q) => { q.hidden = true; }); root.classList.add("b3-pl"); mark(); }
   let dodgeT = 0, dodgeCd = 0, dodgeV = null, lockU = null;
-  function dodge() { if (heroDown || dodgeCd > 0 || hero.climb) return; const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(hero.yaw), z: -Math.cos(hero.yaw) }; dodgeT = 0.3; dodgeCd = 0.95; api.sfx && api.sfx("swing"); }
+  function dodge() { if (heroDown || dodgeCd > 0 || hero.climb) return; if (window.__prac && units.some((o) => o.side === "e" && fighting(o) && Math.hypot(o.x - hero.x, o.z - hero.z) < 7)) window.__prac("agi", 1.2); const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(hero.yaw), z: -Math.cos(hero.yaw) }; dodgeT = 0.3; dodgeCd = 0.95; api.sfx && api.sfx("swing"); }
   function lockOn() { if (lockU) { lockU = null; inp.lock = null; return; } lockU = nearestFoe(hero, 24); if (!lockU) st.msg("Nobody near enough to lock on to.", 1.4); }
   function askFlee() { if (over) return; if (K2) { const nf = K2.noFlee(); if (nf) { st.msg(nf, 2.4); return; } } if (fleeAsk > 0) { finish("flee"); return; } fleeAsk = 2.2; st.msg("Fall back? Press again to pull your men off the field.", 2.2); }
   let hinted = false; try { hinted = localStorage.getItem("vh3d-hint-battle2") === "1"; localStorage.setItem("vh3d-hint-battle2", "1"); } catch (e) {}
@@ -780,7 +780,7 @@ function buildBattle(st, api, info, done) {
       if (a.vy < 0 && a.y < gy + 2.1) {
         let hit = null;
         for (const o of units) { if (o.side === a.side || !fighting(o)) continue; if (a.y < (o.y || 0) || a.y > (o.y || 0) + 2.1) continue; const dx = o.x - a.x, dz = o.z - a.z; if (dx * dx + dz * dz < (o.cls === "cav" ? 0.8 : 0.36)) { hit = o; break; } }
-        if (hit) { hurt(hit, a.w * (0.7 + Math.random() * 0.5), a.from, "arrow"); a.on = false; a.stuck = 0.01; a.m.visible = false; continue; }
+        if (hit) { hurt(hit, a.w * (0.7 + Math.random() * 0.5), a.from, "arrow"); if (a.from === hero && window.__prac) window.__prac("bow", hit.dead ? 4 : 1.8); a.on = false; a.stuck = 0.01; a.m.visible = false; continue; }
       }
       if ((SG && SG.blocks(a)) || a.y <= gy + 0.05 || a.life <= 0) { a.on = false; a.stuck = 3.5; a.y = Math.max(a.y, gy + 0.1); a.m.position.y = a.y; }
     }

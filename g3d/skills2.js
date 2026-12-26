@@ -138,7 +138,7 @@
     { id: "str", body: 1, name: "Strength", sub: "Hit harder", col: "#e98a3c", col2: "#ffdca8", glyph: "lance", art: null, fantasy: "Heavier blows, and what to do with the ones still standing.", price: "No price but the work." },
     { id: "bow", body: 1, name: "Archery", sub: "Bow and arrow", col: "#a6c25a", col2: "#eaf6bc", glyph: "eye", art: null, fantasy: "A stronger pull, a quicker hand, more in the air at once.", price: "No price but the arrows." },
     { id: "agi", body: 1, name: "Swiftness", sub: "Feet and hands", col: "#58c0b4", col2: "#c8fff4", glyph: "boot", art: null, fantasy: "Faster over the ground, harder to hit, and room for more in the pack.", price: "No price but the work." },
-    { id: "lock", body: 1, name: "Locks and Shadows", sub: "Lockpicking, sneaking, the quiet knife", col: "#a98ad0", col2: "#e8d8ff", glyph: "pick", art: null, fantasy: "Every lock in the Realms, every dark corner, and what to do when somebody comes.", price: "Every lock you open and every foe you drop unseen is practice, and practice earns points too." }
+    { id: "lock", body: 1, name: "Locks and Shadows", sub: "Lockpicking, sneaking, the quiet knife", col: "#a98ad0", col2: "#e8d8ff", glyph: "pick", art: null, fantasy: "Every lock in the Realms, every dark corner, and what to do when somebody comes.", price: "Every lock you open and every foe you drop unseen is practice." }
   );
   const TREE = {}; TREES.forEach((t) => { TREE[t.id] = t; });
 
@@ -635,7 +635,7 @@
   // Each rank of a skill is its own star (John, 26 Dec): the second stands well up the branch, the third near the end of it, so a
   // skill grows as you travel and can't be maxed the day you learn it. A star's id is the skill's own id, then "id#2" and "id#3".
   const KEYPTS = { 4: 6, 7: 15 }, ROMAN = ["", "", " II", " III"], ROWS_OF = { 1: [1, 5, 8], 2: [2, 6, 9], 3: [3, 8, 11], 4: [4], 5: [5, 9, 12], 6: [6, 10, 13], 7: [7] }, NROW = 13;
-  const ROW_LV = [0, 1, 1, 6, 10, 13, 17, 22, 24, 26, 28, 30, 32, 35], STAR = {};
+  const ROW_PR = [0, 0, 0, 3, 4, 6, 9, 12, 15, 18, 21, 24, 27, 30], ROW_LV = [0, 1, 1, 6, 10, 13, 17, 22, 24, 26, 28, 30, 32, 35], STAR = {};
   const starId = (id, k) => (k > 1 ? id + "#" + k : id);
   TREES.forEach((t) => {
     const rows = []; for (let k = 0; k < NROW; k++) rows.push([]);
@@ -669,7 +669,7 @@
       const s = S(); if (!s) return null;
       if (s !== lastS) { lastS = s; ver++; for (const k in sealed) sealed[k] = false; }
       if (!s.sk2) migrate(s);
-      if (s.sk2.chart !== 1) toChart(s); if (s.sk2.br !== 1) toBranches(s.sk2); if (s.sk2.r.cmd_locks) { s.sk2.r.lk_spot = 1; delete s.sk2.r.cmd_locks; ver++; } const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr);
+      if (s.sk2.chart !== 1) toChart(s); if (s.sk2.br !== 1) toBranches(s.sk2); if (s.sk2.r.cmd_locks) { s.sk2.r.lk_spot = 1; delete s.sk2.r.cmd_locks; ver++; } const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr); if (s.sk2.pr !== 1) toPractice(s.sk2);
       return s.sk2;
     }
     function realmId() { let r = null; try { r = env.realm && env.realm(); } catch (e) {} return REALM_ARTS[r] ? r : "ember"; }
@@ -682,7 +682,7 @@
       const arts = REALM_ARTS[realm]; let back = 0;
       s.realm = realm; s.spark = arts[0]; s.half = arts[1] || null;
       for (const id in s.r) { const n = NODE[id]; if (!n || !mine(n.tree)) { back += s.r[id] || 0; delete s.r[id]; } }
-      s.eq = s.eq.map((id) => (id && s.r[id] ? id : null));
+      s.eq = s.eq.map((id) => (id && s.r[id] ? id : null)); if (s.fs) for (const t in s.fs) if (!mine(t)) delete s.fs[t];
       const keep = arts.map((t) => TREE[t].art).concat(Object.keys(s.open || {}).map((t) => TREE[t] && TREE[t].art));
       ["m", "marks", "peak"].forEach((k) => { for (const a in s[k]) if (keep.indexOf(a) < 0) delete s[k][a]; });
       ver++;
@@ -699,6 +699,27 @@
       q.br = 1; let back = 0, again = true; const L = env.lvl();
       while (again) { again = false; for (const id in q.r) { const n = NODE[id]; if (!n || !(q.r[id] > 1)) continue; const z = STAR[starId(id, q.r[id])]; if (!z || L < ROW_LV[z.row] || !z.up.some((u) => (q.r[STAR[u].n.id] || 0) >= STAR[u].k)) { q.r[id]--; back++; again = true; } } }
       ver++; if (back) setTimeout(() => { try { env.toast("Each rank of a skill is its own star now, further up the branch. " + back + " point" + (back === 1 ? " is" : "s are") + " back to spend."); env.save(); } catch (e) {} }, 1800);
+    }
+    // ---------- you get better at what you do (John, 27 Dec): each branch earns its own points, by practice, and only spends them on itself ----------
+    // s.p = practice in each branch, s.free = points that fit anywhere (from quests, and everything an older save had), s.fs = how many of those went where
+    function toPractice(q) {
+      q.pr = 1; q.p = q.p || {}; q.fs = {}; q.free = Math.max(0, 2 * (env.lvl() - 1)); let n = 0;
+      TREES.forEach((t) => { const k = Math.max(0, spentIn(t.id) - (t.id === "lock" ? earned("lock") : 0)); if (k) q.fs[t.id] = k; n += k; }); ver++;
+      if (q.free > 0) setTimeout(() => { try { const f = freeLeft(); env.toast("You get better at what you do now: each branch earns its own points. You keep every star you have" + (f ? ", and " + f + " point" + (f === 1 ? "" : "s") + " to spend anywhere." : ".")); env.save(); } catch (e) {} }, 1800);
+    }
+    const PNEED = (n) => Math.round(14 * Math.pow(Math.max(0, n), 1.75)), LNEED = [0, 6, 16, 32, 56, 90, 135, 190, 260, 340, 430, 530, 640, 760], needOf = (tree, n) => tree !== "lock" ? PNEED(n) : n < 14 ? LNEED[Math.max(0, n)] : 760 + (n - 13) * 130;
+    const pracOf = (tree) => { const s = S() && S().sk2; return tree === "lock" ? (env.lockX ? env.lockX() : 0) : (s && s.p && s.p[tree]) || 0; };
+    const born = (tree) => (TREE[tree] && TREE[tree].art && mine(tree) ? 1 : 0); // an art that's yours starts with one star, or you'd have nothing to practise
+    function earnedP(tree) { const x = pracOf(tree); let n = 0; while (n < 80 && x >= needOf(tree, n + 1)) n++; return n; }
+    const earned = (tree) => earnedP(tree) + born(tree), fsOf = (tree) => { const s = S() && S().sk2; return (s && s.fs && s.fs[tree]) || 0; };
+    const ownLeft = (tree) => Math.max(0, earned(tree) - Math.max(0, spentIn(tree) - fsOf(tree)));
+    function freeLeft() { const s = st(); if (!s) return 0; let n = (s.free || 0) + env.bonusPts(); for (const t in s.fs) n -= s.fs[t]; const sk = S().skills || {}; for (const k in sk) if (/^sil_/.test(k)) n -= sk[k] || 0; return Math.max(0, n); }
+    const branchLv = (tree) => earned(tree) + fsOf(tree);
+    function progress(tree) { const n = earnedP(tree), a = needOf(tree, n), b = needOf(tree, n + 1), x = pracOf(tree); return { k: Math.max(0, Math.min(1, (x - a) / (b - a))), have: Math.floor(x - a), need: b - a, left: ownLeft(tree), free: freeLeft(), lv: branchLv(tree), how: HOW[tree] || "Cast it, and land it. Every cast in a fight counts." }; }
+    const HOW = { hp: "Take a blow and stay up, and win your fights.", str: "Land blows with your weapon, and finish the fight.", bow: "Hit things with arrows.", agi: "Dodge in a fight, and cover ground on foot.", lock: "Open locks, and drop foes before they see you.", cmd: "Fight battles, train your men and take towns." };
+    function practise(tree, n) {
+      const s = st(); if (!s || !(n > 0) || tree === "lock" || !TREE[tree] || !mine(tree)) return; const was = earnedP(tree); s.p[tree] = (s.p[tree] || 0) + n;
+      if (earnedP(tree) > was) { ver++; if (env.grew) env.grew(TREE[tree].name, earnedP(tree) - was); env.save(); }
     }
     // the way into another people's art, won by its Binding
     function unlockArt(tree) { const s = st(); if (!s || !TREE[tree] || !TREE[tree].art) return false; s.open = s.open || {}; s.open[tree] = 1; ver++; env.save(); return true; }
@@ -721,7 +742,7 @@
     const R = (id) => { const s = st(); return (s && s.r[id]) || 0; };
     function spentIn(tree) { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) if (NODE[id] && NODE[id].tree === tree) n += s.r[id]; return n; }
     function spent() { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) n += s.r[id]; const sk = S().skills || {}; for (const k in sk) if (/^sil_/.test(k)) n += sk[k] || 0; return n; }
-    function points() { return Math.max(0, 2 * (env.lvl() - 1) + env.bonusPts() - spent()); }
+    function points(tree) { if (tree) return mine(tree) ? ownLeft(tree) + freeLeft() : 0; let n = freeLeft(); TREES.forEach((t) => { if (mine(t.id)) n += ownLeft(t.id); }); return n; }
     function role(tree) { const s = st(); if (!s) return null; if (free(tree)) return "cmd"; return mine(tree) ? "spark" : null; }
     const lit = (sid) => { const z = STAR[sid]; return !!z && R(z.n.id) >= z.k; };
     function whyStar(sid) { const z = STAR[sid], r = z ? R(z.n.id) : 0; if (!z) return ""; if (r >= z.k) return "Learned."; if (z.k > r + 1) return "Learn " + STAR[starId(z.n.id, z.k - 1)].name + " first."; return why(z.n); }
@@ -732,13 +753,13 @@
       if (n.kind === "k") { const other = treeNodes(n.tree).find((q) => q.kind === "k" && q.tier === n.tier && q.id !== n.id && R(q.id) > 0); if (other) return "You chose " + other.name + ". The other road is closed until you unlearn."; }
       const z = STAR[starId(n.id, r + 1)]; if (z.row > 1 && !z.up.some(lit)) return "Learn " + z.up.slice(0, 2).map((id) => STAR[id].name).join(" or ") + " first.";
       const need = n.kind === "k" ? KEYPTS[n.tier] || 0 : 0; if (spentIn(n.tree) < need) return "Spend " + (need - spentIn(n.tree)) + " more point" + (need - spentIn(n.tree) === 1 ? "" : "s") + " in " + TREE[n.tree].name + ".";
-      if (env.lvl() < ROW_LV[z.row]) return "Needs level " + ROW_LV[z.row] + ".";
-      if (points() < 1) return "No points to spend. Every level brings two.";
+      if (branchLv(n.tree) < ROW_PR[z.row]) return "Needs " + TREE[n.tree].name + " " + ROW_PR[z.row] + ". Yours is " + branchLv(n.tree) + ".";
+      if (points(n.tree) < 1) { const q = progress(n.tree); return "No " + TREE[n.tree].name + " points yet. " + q.how; }
       return "";
     }
     function learn(id) {
       const s = st(), n = NODE[id]; if (!n || why(n)) return false;
-      s.r[id] = (s.r[id] || 0) + 1; ver++;
+      if (ownLeft(n.tree) < 1) s.fs[n.tree] = (s.fs[n.tree] || 0) + 1; s.r[id] = (s.r[id] || 0) + 1; ver++;
       if (n.kind === "a" && s.eq.indexOf(id) < 0) { const i = s.eq.indexOf(null); if (i >= 0) s.eq[i] = id; }
       try { env.sfx(n.kind === "k" ? "rare" : "level"); } catch (e) {}
       env.save(); return true;
@@ -748,7 +769,7 @@
     function respec() {
       const s = st(), c = respecCost(); if (spent() < 1 || env.crowns() < c) return false;
       env.spend(c);
-      s.r = {}; s.ks = {}; s.eq = [null, null, null]; s.contra = (env.day() || 0) + 5; ver++;
+      s.r = {}; s.fs = {}; s.ks = {}; s.eq = [null, null, null]; s.contra = (env.day() || 0) + 5; ver++;
       try { env.log("You unlearn who you were. Nothing walks back a Mid price: the marks stay. For five days your arts and your life disagree.", "e"); } catch (e) {}
       env.save(); return true;
     }
@@ -976,7 +997,7 @@
         if (o.slow) { s.slowT = Math.max(s.slowT || 0, core.t + o.slow); s.slowK = Math.min(s.slowK && s.slowT > core.t ? s.slowK : 1, o.slowK || 0.5); C.slow(f, o.slow, o.slowK || 0.5); }
         if (o.mark) s.markT = Math.max(s.markT || 0, core.t + o.mark);
         if (o.fear) C.fear(f, o.fear);
-        if (killed) onKill(f, s);
+        if (o.tree && mult > 0 && o.kind !== "burn") practise(o.tree, killed ? 3 : 1); if (killed) { practise("hp", 1); onKill(f, s); }
         return true;
       }
       function onKill(f, s) {
@@ -1111,6 +1132,7 @@
         if (ch > 1) { const c = core.chg[id] || (core.chg[id] = { n: ch, next: 0 }); c.n = Math.max(0, c.n - 1); if (!c.next) c.next = core.t + cd; core.cds[id] = c.n > 0 ? 0 : c.next; }
         else core.cds[id] = core.t + cd;
         if (art) pay(art, costOf(n));
+        if (C.foes(22, null).length) practise(n.tree, 2.5);
         core.lastCastT = core.t;
         const mg = M("guard"), mh = M("haste"), me = M("edge"), ma = M("ally");
         ["mguard", "mhaste", "edge"].forEach((k) => { core.buffs = core.buffs.filter((b) => b.k !== k); });
@@ -1137,6 +1159,7 @@
         return m;
       };
       core.onStrikeHit = (f) => {
+        const dn9 = !C.alive(f); practise("str", dn9 ? 3.5 : 1); if (dn9) practise("hp", 1.5);
         if (M("edge")) core.buffs = core.buffs.filter((b) => b.k !== "edge");
         if (R("em_cracks")) { const s = k2(f); s.burnT = Math.max(s.burnT || 0, core.t + 2); s.burnD = Math.max(s.burnD || 0, 0.15 * R("em_cracks")); }
         if (R("st_pressure")) { C.knock(f, 0.6 * R("st_pressure") * Y); }
@@ -1146,6 +1169,7 @@
       core.dmgMul = () => 1 + bsum("dmg") + 0.06 * core.frontStacks.filter((t) => t > core.t).length;
       // returns the damage to take (0 = avoided)
       core.heroHurt = (dmg, from, frontal) => {
+        if (dmg > 0 && !(core.t - (core.hpT9 || -9) < 0.6)) { core.hpT9 = core.t; practise("hp", 2); }
         core.lastHurtT = core.t; if (from) core.hitBy.set(from, core.t);
         if (core.ahead > 0 && core.aheadT > core.t) { core.ahead--; const h = hp(); C.fx.echo(h.x, h.z, 0.6); if (from && C.alive(from)) { hit(from, 1.2 * rk(core.aheadR || 1), { tree: "frost", knock: 1.5, from: h }); } C.msg("Foreseen.", 0.6); return 0; }
         if (core.shieldT > core.t && (frontal !== false)) { if (from && C.alive(from)) hit(from, 0, { stun: 1 + 0.25 * (core.shieldR || 1), tree: "light", nocombo: 1 }); const h = hp(); C.fx.burst(h.x + h.fx * 0.8 * Y, h.z + h.fz * 0.8 * Y, TREE.light.col2, 8, 1); return 0; }
@@ -1515,7 +1539,7 @@
 
     // ---------- public ----------
     return {
-      st, R, points, spent, legacyMap, fxStatic, meter, pay, sheet, click, lines, equipped, tickMap, battle, area, areaFx, makeVfx,
+      st, R, points, spent, progress, practise, earned, legacyMap, fxStatic, meter, pay, sheet, click, lines, equipped, tickMap, battle, area, areaFx, makeVfx,
       mine, bound, spentIn, unlockArt, costOf, cdOf, charges, UI, TREES, NODE, env, contra, equipSlot: (i) => { st().eq[i] = null; ver++; env.save(); },
       role, why, whyStar, lit, STAR, starId, learn, equip, respec, respecCost, mountHud, unmountHud, hudTick, toggleTray, layoutHud: layout, sealed, stageOf,
       areaCore: () => areaCore, setToast: (f) => { toastFn = f; }, setOnStage: (f) => { onStage = f; }, hudOpen: () => !!(hud && hud.open), hudMode: () => hud && hud.mode,
