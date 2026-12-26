@@ -50,6 +50,7 @@
     book: '<path d="M3 4.5h7.5a2.5 2.5 0 0 1 2.5 2.5v14a2 2 0 0 0-2-2H3zM21 4.5h-7.5A2.5 2.5 0 0 0 11 7"/><path d="M21 4.5v14.5h-8"/>',
     fang: '<path d="M4 4.5c2 6 3 11 4 16 1.5-4 2.5-8 4-11.5 1.5 3.5 2.5 7.5 4 11.5 1-5 2-10 4-16"/>',
     cog2: '<path d="M4 12h3M17 12h3M12 4v3M12 17v3"/><rect x="7" y="7" width="10" height="10" rx="2"/>',
+    pick: '<circle cx="7" cy="8" r="4.500"/><path d="M10.300 11.200L20.500 21.400M17 18l2.500-2.500M14 15l2-2"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>'
   };
   // colour variables for a tree (no color-mix: older phone browsers ignore it)
@@ -136,7 +137,8 @@
     { id: "hp", body: 1, name: "Health", sub: "Stay on your feet", col: "#e2574c", col2: "#ffc4b4", glyph: "heart", art: null, fantasy: "Take more, heal faster, and be the last one standing in the yard.", price: "No price but the work." },
     { id: "str", body: 1, name: "Strength", sub: "Hit harder", col: "#e98a3c", col2: "#ffdca8", glyph: "lance", art: null, fantasy: "Heavier blows, and what to do with the ones still standing.", price: "No price but the work." },
     { id: "bow", body: 1, name: "Archery", sub: "Bow and arrow", col: "#a6c25a", col2: "#eaf6bc", glyph: "eye", art: null, fantasy: "A stronger pull, a quicker hand, more in the air at once.", price: "No price but the arrows." },
-    { id: "agi", body: 1, name: "Swiftness", sub: "Feet and hands", col: "#58c0b4", col2: "#c8fff4", glyph: "boot", art: null, fantasy: "Faster over the ground, harder to hit, and room for more in the pack.", price: "No price but the work." }
+    { id: "agi", body: 1, name: "Swiftness", sub: "Feet and hands", col: "#58c0b4", col2: "#c8fff4", glyph: "boot", art: null, fantasy: "Faster over the ground, harder to hit, and room for more in the pack.", price: "No price but the work." },
+    { id: "lock", body: 1, name: "Lockpicking", sub: "Fingers and nerve", col: "#a98ad0", col2: "#e8d8ff", glyph: "pick", art: null, fantasy: "Every lock in the Realms, and what to do when somebody comes.", price: "Every lock you open is practice, and practice earns points too." }
   );
   const TREE = {}; TREES.forEach((t) => { TREE[t.id] = t; });
 
@@ -154,7 +156,6 @@
     what: (r) => ["Routed men within 20 yards return to the fight", "Morale +" + pc(0.2 + 0.05 * r) + " for 8 s", "Your men hit " + pc(0.15 + 0.05 * r) + " harder for 8 s", "On foot: you hit 30% harder for " + (5 + r) + " s; foes near you flinch"] });
   P({ id: "cmd_muster", tree: "cmd", tier: 1, name: "Muster Rolls", glyph: "banner", line: "More men will follow a banner they can see.", what: (r) => ["+" + 8 * r + " column limit"], leg: { banners: 1 } });
   P({ id: "cmd_drill", tree: "cmd", tier: 1, name: "Yard Drill", glyph: "drill", line: "Hard days in the yard. Your men hit harder.", what: (r) => ["+" + 7 * r + "% army strength", "+" + 10 * r + " column limit"], leg: { drill: 1 } });
-  P({ id: "cmd_locks", tree: "cmd", tier: 1, name: "Lockpicking", glyph: "gear", line: "Every lock has one place it would rather be touched.", what: (r) => ["The sweet spot in a lock is " + 30 * r + "% wider", "Lockpicks last " + 35 * r + "% longer before they snap", "You empty a chest " + 20 * r + "% faster"], leg: { picklock: 1 } });
   A({ id: "cmd_wall", tree: "cmd", tier: 2, name: "Lock Shields", glyph: "shield", cd: 22, line: "Your infantry snap into a shield wall that holds even on the move.",
     what: (r) => ["Infantry form a shield wall at once", "You and your men take " + pc(0.3 + 0.05 * r) + " less damage for 6 s", "On foot: " + pc(0.5 + 0.05 * r) + " less damage for 4 s; foes in front are shoved back"] });
   P({ id: "cmd_surgeon", tree: "cmd", tier: 2, name: "Field Surgeons", glyph: "cross", line: "Pull them back in time and they live.", what: (r) => ["−" + 10 * r + "% men lost in battle"], leg: { rally: 1 } });
@@ -600,6 +601,26 @@
   FK("agi", 7, "ag_ms_still", "Never Still", "gust", "They stopped trying to paint you.", { pspd: 0.1, pdodge: 0.2 }, { haste: 0.12 });
   FK("agi", 7, "ag_ms_four", "Four of You", "echo", "There is only the one. It is a matter of timing.", { dodge: 0.14 }, { edge: 0.25 });
 
+  // ---- Lockpicking (John, 26 Dec): read by index.html through sk() ----
+  const LP = (tier, id, name, glyph, line, k, what) => P({ id, tree: "lock", tier, name, glyph, line, what, leg: { [k]: 1 } }), LK = (tier, id, name, glyph, line, k, what) => K({ id, tree: "lock", tier, name, glyph, line, what: () => what, leg: { [k]: 1 } });
+  LP(1, "lk_spot", "Light Fingers", "pick", "Every lock has one place it would rather be touched.", "picklock", (r) => ["The sweet spot is " + 20 * r + "% wider"]);
+  LP(1, "lk_see", "Nothing to See", "mask", "You stand like somebody who's meant to be there.", "lksee", (r) => ["People take " + Math.round(100 / (1 - 0.15 * r) - 100) + "% longer to notice you"]);
+  LP(2, "lk_pick", "Good Steel", "gear", "Cheap picks are the dear ones.", "lkpick", (r) => ["Lockpicks bend " + 30 * r + "% longer before they snap"]);
+  LP(2, "lk_take", "Quick Hands", "boot", "In, out, lid down.", "lktake", (r) => ["You empty a shop's chest " + 20 * r + "% faster"]);
+  LP(2, "lk_ear", "The Learned Ear", "eye", "It tells you. You only have to stop breathing.", "lkear", (r) => ["The glow starts " + 40 * r + "% further from the sweet spot"]);
+  LP(3, "lk_turn", "Loose Wrist", "gust", "Do not force it. Ask it round.", "lkturn", (r) => ["Locks turn " + Math.round(100 / (1 - 0.12 * r) - 100) + "% faster"]);
+  LP(3, "lk_hush", "Muffled", "hush", "A bit of wool, and a lot of practice.", "lkhush", (r) => ["A snapped pick is heard from " + 30 * r + "% less far away"]);
+  LK(4, "lk_ks_second", "Second Chance", "echo", "It bent. It held. Do not ask it again.", "lksecond", ["The first pick that would snap in each lock doesn't", "You keep your place in the turn"]);
+  LK(4, "lk_ks_nerve", "Steady Nerve", "anchor", "Let go of everything but your place.", "lknerve", ["A lock no longer turns back when you ease off", "Let go, look round, carry on"]);
+  LP(5, "lk_face", "An Honest Face", "heart", "They want it to be somebody else.", "lkface", (r) => ["Caught thieving, you lose " + 20 * r + "% less standing and fame", "The bounty on you is " + 20 * r + "% smaller"]);
+  LP(5, "lk_fence", "Fair Shares", "coin", "He still robs you. He's politer about it.", "lkfence", (r) => ["Stolen goods sell for " + 20 * r + "% more, to a fence or in another Realm"]);
+  LP(5, "lk_save", "Bent, Not Broken", "pick", "Straighten it on your knee.", "lksave", (r) => [20 * r + "% of the time a snapped pick can be used again"]);
+  LP(6, "lk_roll", "Tool Roll", "book", "Buy six. Lose two. Count again.", "lkroll", (r) => ["A fence charges you " + 20 * r + "% less for lockpicks"]);
+  LP(6, "lk_false", "False Bottom", "door", "Knock on it. Then knock on it lower down.", "lkfalse", (r) => [20 * r + "% chance of another piece of gear in any locked chest you find"]);
+  LP(6, "lk_dark", "Night Work", "lantern", "You know the hour when even dogs give up.", "lkdark", (r) => ["At night people see you from " + 10 * r + "% less far", "Fewer people pass by after dark"]);
+  LK(7, "lk_ms_master", "Old Friends", "crown", "You nod to it, and it opens.", "lkmaster", ["Worn and simple locks open at a touch", "Every other lock turns twice as fast"]);
+  LK(7, "lk_ms_ghost", "Never There", "mask", "Three of them saw you. None of them can say so.", "lkghost", ["Once a day, being caught doesn't happen", "Everyone looks away for 6 s"]);
+
   const NODE = {}; N.forEach((n) => { NODE[n.id] = n; if (!n.tier) n.tier = 1; });
   const treeNodes = (t) => N.filter((n) => n.tree === t);
   // ---- the star chart: every branch grows outward in rows; a star opens when one of the stars that leads to it is lit ----
@@ -640,7 +661,7 @@
       const s = S(); if (!s) return null;
       if (s !== lastS) { lastS = s; ver++; for (const k in sealed) sealed[k] = false; }
       if (!s.sk2) migrate(s);
-      if (s.sk2.chart !== 1) toChart(s); if (s.sk2.br !== 1) toBranches(s.sk2); const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr);
+      if (s.sk2.chart !== 1) toChart(s); if (s.sk2.br !== 1) toBranches(s.sk2); if (s.sk2.r.cmd_locks) { s.sk2.r.lk_spot = 1; delete s.sk2.r.cmd_locks; ver++; } const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr);
       return s.sk2;
     }
     function realmId() { let r = null; try { r = env.realm && env.realm(); } catch (e) {} return REALM_ARTS[r] ? r : "ember"; }

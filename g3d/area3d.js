@@ -8,7 +8,7 @@ import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
 import { makeWork } from "./work.js";
-import { buildArena, buildHall, arenaFront } from "./arena.js";
+import { buildArena, buildHall, buildHouse, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
 import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
 import { BARKS } from "./barks.js";
@@ -467,7 +467,7 @@ function buildArea(st, api, A) {
       if (torches.length < 5) torches.push(torch(kit, scene, dx + 1.2, 2.1, (hy + hd) * T + 0.25, P.torch, torches.length < 3 && st.gfx !== "low"));
     }
   });
-  const RCOL = (realmLook(info.realm) || {}).cloth || P.accent, room9 = sp.room9 === "arena" ? buildArena({ scene, st, kit, art, P, A, T, W, H, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "hall" ? buildHall({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : null;
+  const RCOL = (realmLook(info.realm) || {}).cloth || P.accent, room9 = sp.room9 === "arena" ? buildArena({ scene, st, kit, art, P, A, T, W, H, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "house" ? buildHouse({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "hall" ? buildHall({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : null;
   for (const q of looks) for (let y = 0; y < q.L.h; y++) for (let x = 0; x < q.L.w; x++) if (q.L.solid[y * q.L.w + x]) { const i = (y + q.oy) * W + x + q.ox; covered[i] = 1; solidH[i] = 4.5; }
   // town walls: long runs of dressed stone with battlements, a tower at each end and an arch over every gate
   const ringT = new Set();
@@ -665,7 +665,7 @@ function buildArea(st, api, A) {
   // Only where they are clear of every NPC's spot, every door's enter point and every exit, so no one ends up inside a barrel.
   // Trades look the same in every town of every Realm, so you can find them at a glance: the smith has a leather apron, a hammer,
   // an anvil and a lit forge; the seller a straw hat, a green coat and a striped stall. Each has a painted sign on a tall post.
-  const TRADE = (n) => { const k = String(n.id || "").replace(/^.*:/, "") + " " + String(n.name || ""); return n.jobm ? n.jobm : /^hors_/.test(k) ? "horse" : /^must_/.test(k) ? "must" : /^dril_/.test(k) ? "dril" : /^(aren|armo|weap)_/.test(k) ? k.slice(0, 4) : n.gate || n.chest || n.sign || n.draw ? "" : /smith|armourer|farrier/i.test(k) ? "smith" : /trader|merchant|pedlar|chandler|quartermaster|grocer|shopkeep/i.test(k) ? "seller" : /innkeep|tavern|barkeep|brewer|taproom|alewife/i.test(k) ? "inn" : ""; };
+  const TRADE = (n) => { const k = String(n.id || "").replace(/^.*:/, "") + " " + String(n.name || ""); return n.jobm ? n.jobm : /^hors_/.test(k) ? "horse" : /^must_/.test(k) ? "must" : /^dril_/.test(k) ? "dril" : /^(aren|armo|weap|fenc)_/.test(k) ? k.slice(0, 4) : n.gate || n.chest || n.sign || n.draw ? "" : /smith|armourer|farrier/i.test(k) ? "smith" : /trader|merchant|pedlar|chandler|quartermaster|grocer|shopkeep/i.test(k) ? "seller" : /innkeep|tavern|barkeep|brewer|taproom|alewife/i.test(k) ? "inn" : ""; };
   const ICON = {};
   function iconTex(kind) {
     if (ICON[kind]) return ICON[kind]; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
@@ -1249,7 +1249,7 @@ function buildArea(st, api, A) {
     if (n.plot !== undefined) { o.obj = plotObj(o); return; }
     if (n.mycamp) o.obj = myCamp(x, z);
     else if (n.siege) o.obj = siegeGround(x, z);
-    else if (n.chest || /chest|stash/.test(String(n.id || ""))) o.obj = chest(x, z);
+    else if (n.chest || n.lbx || /chest|stash/.test(String(n.id || ""))) o.obj = chest(x, z);
     else if (n.gate || n.portal) o.obj = portal(x, z);
     else if (n.cell) o.obj = cage(x, z);
     else if (n.id === "rvboard" && A._rv) o.obj = rvBoard3D(x, z);
@@ -1865,12 +1865,12 @@ function buildArea(st, api, A) {
     // NPCs: markers, names, turning to look at you, chests that open
     let nearN = null, nd = 9;
     for (const o of npcs) {
-      const n = o.n, vis = !n.vis || n.vis(); if (o.obj) o.obj.visible = vis; if (n.wk9) { o.x = n.px * PX; o.z = n.py * PX; if (o.fig) { o.fig.position.set(o.x, 0, o.z); o.fig.rotation.y = n.fa; } }
+      const n = o.n, vis = !n.vis || n.vis(); if (o.obj) o.obj.visible = vis; if (n.wk9) { o.x = n.px * PX; o.z = n.py * PX; if (o.fig) { o.fig.position.set(o.x, 0, o.z); o.fig.rotation.set(0, n.fa, 0); if (n.lie) { o.fig.position.set(n.lie[0] * T, 0.72, (n.lie[1] + 0.75) * T); o.fig.rotation.set(-Math.PI / 2, 0, 0); } } }
       const d = Math.hypot(o.x - hx, o.z - hz);
       if (frameN % 10 === 0 || o.mk < 0) {
         const mk = vis && n.mk ? (n.mk() || 0) : 0;
         if (mk !== o.mk) { o.mk = mk; if (o.mark) { scene.remove(o.mark); o.mark = null; } if (mk === 1 || mk === 2) { o.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[mk], transparent: true, depthWrite: false, fog: false })); o.mark.scale.setScalar(1.1); o.mark.renderOrder = 12; scene.add(o.mark); } }
-        if (n.chest && o.obj && o.obj.userData.lid) { let open = false; try { open = n.open9 ? n.open9() : n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
+        if ((n.chest || n.lbx) && o.obj && o.obj.userData.lid) { let open = false; try { open = n.open9 ? n.open9() : n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
       }
       if (o.plotG) { o.plotG.visible = vis && d < (st.coarse ? 52 : 90); if (vis) tickPlot(o, Math.min(dt, 0.1), d); o.d = 99; if (vis && d < nd) { nd = d; nearN = o; } continue; }
       if (o.mark) {
@@ -1891,11 +1891,11 @@ function buildArea(st, api, A) {
     // a passer-by speaks: era-checked barks per Realm, one at a time, never from a quest giver or mid-conversation
     if (barkO) { barkT -= dt; if (barkT <= 0 || paused || barkO.d > 6) { barkEl.hidden = true; barkO = null; } else if (proj(barkO.x, barkO.n.small ? 2.1 : 2.6, barkO.z, barkEl)) barkEl.style.transform += " translate(-50%,-100%)"; }
     else if (!paused && barkPool.length && frameN % 12 === 0) {
-      for (const o of npcs) { if (!o.fig || o.mk > 0 || o.d > 3.6 || (o.barkCd || 0) > t) continue; o.barkCd = t + 40; barkO = o; barkT = 4.5; barkEl.textContent = "“" + barkPool[Math.floor(Math.random() * barkPool.length)] + "”"; break; }
+      for (const o of npcs) { if (!o.fig || o.n.lie || A.rob || A.tres || o.mk > 0 || o.d > 3.6 || (o.barkCd || 0) > t) continue; o.barkCd = t + 40; barkO = o; barkT = 4.5; barkEl.textContent = "“" + barkPool[Math.floor(Math.random() * barkPool.length)] + "”"; break; }
     }
     // name plates (people only: plots, signs and chests get none): the person the Talk pill points at (or the nearest), plus up to two others close by, dimmer;
     // a plate that would overlap one already placed is hidden, so they never stack
-    byD.length = 0; for (const o of npcs) if (o.fig && o.d < 8) byD.push(o); byD.sort((a, b) => a.d - b.d);
+    byD.length = 0; for (const o of npcs) if (o.fig && o.d < 8 && !o.n.lie) byD.push(o); byD.sort((a, b) => a.d - b.d);
     { const tn = useAct && !useAct.door ? useAct.n : ""; const ti = tn ? byD.findIndex((o) => o.n.name === tn) : -1; if (ti > 0) byD.unshift(byD.splice(ti, 1)[0]); }
     const placed = [];
     for (let i = 0; i < nameEls.length; i++) {

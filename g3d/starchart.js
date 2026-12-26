@@ -6,7 +6,7 @@
   "use strict";
   const hexRgb = (h) => { const n = parseInt(String(h).slice(1), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const rgba = (h, a) => { const c = hexRgb(h); return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; };
-  const CORE = ["hp", "str", "bow", "agi", "cmd"], FAR = ["ember", "frost", "storm", "light", "veil", "metal", "stone", "shadow"], IN0 = 330, OUT0 = 2980, RING = 2680;
+  const CORE = ["hp", "str", "bow", "agi", "lock", "cmd"], FAR = ["ember", "frost", "storm", "light", "veil", "metal", "stone", "shadow"], IN0 = 390, OUT0 = 2980, RING = 2680;
   window.VHCHART = { install };
   function install(K, hooks) {
     const { NODE, STAR, TREES } = K, TREE = {}; TREES.forEach((t) => { TREE[t.id] = t; });
