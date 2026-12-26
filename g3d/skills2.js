@@ -138,7 +138,7 @@
     { id: "str", body: 1, name: "Strength", sub: "Hit harder", col: "#e98a3c", col2: "#ffdca8", glyph: "lance", art: null, fantasy: "Heavier blows, and what to do with the ones still standing.", price: "No price but the work." },
     { id: "bow", body: 1, name: "Archery", sub: "Bow and arrow", col: "#a6c25a", col2: "#eaf6bc", glyph: "eye", art: null, fantasy: "A stronger pull, a quicker hand, more in the air at once.", price: "No price but the arrows." },
     { id: "agi", body: 1, name: "Swiftness", sub: "Feet and hands", col: "#58c0b4", col2: "#c8fff4", glyph: "boot", art: null, fantasy: "Faster over the ground, harder to hit, and room for more in the pack.", price: "No price but the work." },
-    { id: "lock", body: 1, name: "Lockpicking", sub: "Fingers and nerve", col: "#a98ad0", col2: "#e8d8ff", glyph: "pick", art: null, fantasy: "Every lock in the Realms, and what to do when somebody comes.", price: "Every lock you open is practice, and practice earns points too." }
+    { id: "lock", body: 1, name: "Locks and Shadows", sub: "Lockpicking, sneaking, the quiet knife", col: "#a98ad0", col2: "#e8d8ff", glyph: "pick", art: null, fantasy: "Every lock in the Realms, every dark corner, and what to do when somebody comes.", price: "Every lock you open and every foe you drop unseen is practice, and practice earns points too." }
   );
   const TREE = {}; TREES.forEach((t) => { TREE[t.id] = t; });
 
@@ -605,16 +605,24 @@
   const LP = (tier, id, name, glyph, line, k, what) => P({ id, tree: "lock", tier, name, glyph, line, what, leg: { [k]: 1 } }), LK = (tier, id, name, glyph, line, k, what) => K({ id, tree: "lock", tier, name, glyph, line, what: () => what, leg: { [k]: 1 } });
   LP(1, "lk_spot", "Light Fingers", "pick", "Every lock has one place it would rather be touched.", "picklock", (r) => ["The sweet spot is " + 20 * r + "% wider"]);
   LP(1, "lk_see", "Nothing to See", "mask", "You stand like somebody who's meant to be there.", "lksee", (r) => ["People take " + Math.round(100 / (1 - 0.15 * r) - 100) + "% longer to notice you"]);
+  LP(1, "lk_low", "Low and Slow", "hush", "Knees bent. Everything else forgotten.", "lksneak", (r) => ["Crouched, you're seen from " + 13 * r + "% less far"]);
   LP(2, "lk_pick", "Good Steel", "gear", "Cheap picks are the dear ones.", "lkpick", (r) => ["Lockpicks bend " + 30 * r + "% longer before they snap"]);
   LP(2, "lk_take", "Quick Hands", "boot", "In, out, lid down.", "lktake", (r) => ["You empty a shop's chest " + 20 * r + "% faster"]);
   LP(2, "lk_ear", "The Learned Ear", "eye", "It tells you. You only have to stop breathing.", "lkear", (r) => ["The glow starts " + 40 * r + "% further from the sweet spot"]);
+  LP(2, "lk_soft", "Soft Boots", "boot", "Heel, edge, toe. Then the other one.", "lksoft", (r) => ["You move faster while crouched", "Foes notice you from " + 16 * r + "% less far when you're behind them"]);
+  LP(3, "lk_stab", "Under the Ribs", "dagger", "Up, and to the left. Somebody showed you once.", "lkstab", (r) => ["Assassinate hits for " + (6 + 2 * r) + " times your normal blow (6 without this)", "Bosses can lose up to " + (20 + 5 * r) + "% of their health to it"]);
+  LP(3, "lk_shade", "Keep to the Wall", "lantern", "A lamp only lights what steps into it.", "lkshade", (r) => ["Lamps, torches and fires show you up " + 20 * r + "% less"]);
   LP(3, "lk_turn", "Loose Wrist", "gust", "Do not force it. Ask it round.", "lkturn", (r) => ["Locks turn " + Math.round(100 / (1 - 0.12 * r) - 100) + "% faster"]);
   LP(3, "lk_hush", "Muffled", "hush", "A bit of wool, and a lot of practice.", "lkhush", (r) => ["A snapped pick is heard from " + 30 * r + "% less far away"]);
   LK(4, "lk_ks_second", "Second Chance", "echo", "It bent. It held. Do not ask it again.", "lksecond", ["The first pick that would snap in each lock doesn't", "You keep your place in the turn"]);
   LK(4, "lk_ks_nerve", "Steady Nerve", "anchor", "Let go of everything but your place.", "lknerve", ["A lock no longer turns back when you ease off", "Let go, look round, carry on"]);
+  LP(5, "lk_reach", "Long Arm", "lance", "One step closer than he thinks you are.", "lkreach", (r) => ["You can assassinate from " + 20 * r + "% further away"]);
   LP(5, "lk_face", "An Honest Face", "heart", "They want it to be somebody else.", "lkface", (r) => ["Caught thieving, you lose " + 20 * r + "% less standing and fame", "The bounty on you is " + 20 * r + "% smaller"]);
   LP(5, "lk_fence", "Fair Shares", "coin", "He still robs you. He's politer about it.", "lkfence", (r) => ["Stolen goods sell for " + 20 * r + "% more, to a fence or in another Realm"]);
   LP(5, "lk_save", "Bent, Not Broken", "pick", "Straighten it on your knee.", "lksave", (r) => [20 * r + "% of the time a snapped pick can be used again"]);
+  LP(6, "lk_quiet", "Catch Him as He Falls", "anchor", "It's the helmet that gives you away.", "lkquiet", (r) => ["An assassination is heard from " + 25 * r + "% less far away"]);
+  LP(6, "lk_fade", "Gone Again", "echo", "By the time they turn round, so have you.", "lkfade", (r) => ["After an assassination, foes can hardly see you for " + 1.5 * r + " s"]);
+  P({ id: "lk_one", tree: "lock", tier: 7, max: 1, name: "One Cut", glyph: "fang", line: "There's no second one.", what: () => ["Assassinate kills any ordinary soldier or bandit outright, however strong", "Lords, captains of bandits and bosses still take a heavy blow instead"], leg: { lkone: 1 } });
   LP(6, "lk_roll", "Tool Roll", "book", "Buy six. Lose two. Count again.", "lkroll", (r) => ["A fence charges you " + 20 * r + "% less for lockpicks"]);
   LP(6, "lk_false", "False Bottom", "door", "Knock on it. Then knock on it lower down.", "lkfalse", (r) => [20 * r + "% chance of another piece of gear in any locked chest you find"]);
   LP(6, "lk_dark", "Night Work", "lantern", "You know the hour when even dogs give up.", "lkdark", (r) => ["At night people see you from " + 10 * r + "% less far", "Fewer people pass by after dark"]);

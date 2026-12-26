@@ -745,7 +745,7 @@ function pool(kit, scene, x, z, col, size, op) {
   m.scale.setScalar(size); m.position.set(x, 0.05, z); m.renderOrder = 2; scene.add(m); return m;
 }
 function torch(kit, scene, x, y, z, col, withLight, cold) {
-  const f = new THREE.Mesh(kit.g.flame, kit.glow(col)); f.position.set(x, y, z); scene.add(f);
+  const f = new THREE.Mesh(kit.g.flame, kit.glow(col)); f.position.set(x, y, z); scene.add(f); (kit.lits = kit.lits || []).push({ f, r: cold ? 5.5 : 7.5 });
   const pl = y < 6 ? pool(kit, scene, x, z, col, cold ? 5 : 7, cold ? 0.35 : 0.55) : null;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cold ? kit.coldTex : kit.glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sp.scale.setScalar(1.6); sp.position.set(x, y + 0.05, z); scene.add(sp);

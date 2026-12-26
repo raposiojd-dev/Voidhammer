@@ -46,7 +46,7 @@ function styleOnce() {
 @media (orientation:landscape) and (max-height:385px){#omini{width:78px!important;height:78px!important}#vh3d .v3-mapq{width:78px;height:78px;padding-bottom:.1rem}}
 #vh3d .v3-fort{position:absolute;z-index:6;left:50%;top:calc(3.1rem + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:.4rem .9rem;border-radius:4px;background:rgba(10,7,4,.8);border:1px solid #6a5a3a;color:#e8dcc0;font:500 .82rem 'Cormorant Garamond',Georgia,serif;white-space:nowrap}#vh3d .v3-fort b{margin-right:.6rem;color:#9bc27a}#vh3d .v3-fort.searching b{color:#ffc060}#vh3d .v3-fort.seen b,#vh3d .v3-fort.alarm b{color:#ff6a4a}#vh3d .v3-fort[hidden],#vh3d .v3-grip[hidden]{display:none}
 #vh3d .v3-grip{position:absolute;z-index:6;left:50%;bottom:5.4rem;width:11rem;height:.6rem;margin-left:-5.5rem;border:1px solid #b8923a;border-radius:4px;background:#120d08cc;overflow:hidden}#vh3d .v3-grip i{display:block;height:100%;background:linear-gradient(90deg,#c23a2a,#e3b45a)}
-#vh3d .v3-dodge{right:calc(7.6rem + env(safe-area-inset-right,0px));bottom:calc(8.5rem + env(safe-area-inset-bottom,0px))}#vh3d .v3-crouch{right:calc(11.7rem + env(safe-area-inset-right,0px));bottom:calc(8.5rem + env(safe-area-inset-bottom,0px))}
+#vh3d .v3-dodge{right:calc(7.6rem + env(safe-area-inset-right,0px));bottom:calc(8.5rem + env(safe-area-inset-bottom,0px))}#vh3d .v3-eye{position:absolute;z-index:6;left:calc(150px + env(safe-area-inset-left,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:.4rem;padding:.25rem .55rem .3rem .4rem;border:1px solid #8a6a3088;border-radius:5px;background:#0c0906c0;color:#d9c9a0;font:600 .7rem 'Cinzel',Georgia,serif;white-space:nowrap;pointer-events:none}#vh3d .v3-eye[hidden]{display:none}#vh3d .v3-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}#vh3d .v3-eye b{display:block;font-weight:600}#vh3d .v3-eye u{display:block;height:4px;margin-top:2px;min-width:4.6rem;border-radius:2px;background:#2a1c14;overflow:hidden;text-decoration:none}#vh3d .v3-eye s{display:block;height:100%;background:#e8d08a}#vh3d .v3-eye.look{color:#ffb060;border-color:#ffb060}#vh3d .v3-eye.look s{background:#ffb060}#vh3d .v3-eye.seen{color:#ff7a5a;border-color:#ff7a5a}#vh3d .v3-eye.seen s{background:#ff7a5a}@media (orientation:portrait){#vh3d .v3-eye{left:14px;bottom:calc(204px + env(safe-area-inset-bottom,0px))}}#vh3d .v3-crouch{right:calc(11.7rem + env(safe-area-inset-right,0px));bottom:calc(8.5rem + env(safe-area-inset-bottom,0px))}
 #vh3d.v3-tray .v3-dodge{right:calc(12.4rem + env(safe-area-inset-right,0px))}#vh3d.v3-tray .v3-crouch{right:calc(16.5rem + env(safe-area-inset-right,0px))}
 @media (max-width:600px){#vh3d .v3-dodge,#vh3d.v3-tray .v3-dodge{right:12.4rem;bottom:calc(1.3rem + env(safe-area-inset-bottom,0px))}#vh3d .v3-crouch,#vh3d.v3-tray .v3-crouch{right:16.4rem;bottom:calc(1.3rem + env(safe-area-inset-bottom,0px))}#vh3d .v3-use{bottom:calc(9.4rem + env(safe-area-inset-bottom,0px));min-width:9rem;max-width:46vw;padding:.85rem 1rem;font-size:.92rem}#vh3d.v3-area .v3-top{top:calc(30% + env(safe-area-inset-top,0px))}#vh3d.v3-area .v3-top button{min-width:4.4rem;padding:.45rem .4rem;font-size:.54rem}}
 #vh3d .v3-fl{position:absolute;left:0;top:0;pointer-events:none;font:700 .95rem 'IBM Plex Mono',monospace;color:#ffe9b0;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap;will-change:transform}
@@ -533,6 +533,7 @@ function buildArea(st, api, A) {
     for (let k = 0; k < 5; k++) MH.box(mStone, x - w / 2 + (k + 0.5) * w / 5 + (k === 2 ? 1.2 : 0), h * 0.4, z + d / 2 + 0.25, 0.4, h * 0.8, 0.5, 0, shade(SY.P.stone, 1.05));
     for (const k of [-0.26, 0.26]) MH.box(art.mat("cloth"), x + w * k, h * 0.62, z + d / 2 + 0.56, 0.9, h * 0.5, 0.05, 0, SY.P.accent);
   }
+  const LAMPS = {}, lamp9 = (x, z, r, k) => { LAMPS[Math.round(x * 4) + "_" + Math.round(z * 4)] = [x, z, r, k]; };
   function hcBuild(c, near) {
     const grp = new THREE.Group(), own = []; MH = new Merge(); BH = new Batch(kit); VB = new Batch(kit); grp.userData.hillBaked = 1; let yb = 0;
     // each house stands level at its own door's height; a stone footing carries it down the slope behind
@@ -544,7 +545,8 @@ function buildArea(st, api, A) {
       if (q.kind === "hall") hall(q); else if (!(useModels && !SY.cap && modelHouse(q.x, q.z, q.w, q.d, q.kind))) house(q.x, q.z, q.w, q.d, q.ht, q.kind);
       // life by the door: a barrel, a crate, sacks, a bench, a lantern on a post
       if (mm && kit.g["m:barrel"] && q.tw) { hr = rng(q.seed + "p"); const f = q.z + q.d / 2 + 0.55, sd = hr() < 0.5 ? -1 : 1, px = q.x + sd * (q.w / 2 - 0.6), v = hr(); if (v < 0.22) { modelProp(VB, "barrel", mm.solid, px, 0, f, 0.6, hr() * 6); if (v < 0.1) modelProp(VB, "barrel", mm.solid, px - sd * 0.6, 0, f + 0.05, 0.56, hr() * 6); } else if (v < 0.38) { modelProp(VB, "crate", mm.solid, px, 0, f, 0.62, hr()); if (v < 0.3) modelProp(VB, "crate", mm.solid, px + 0.1, 0.62, f, 0.5, hr()); } else if (v < 0.48) modelProp(VB, "bags", mm.solid, px, 0, f, 0.8, hr() * 6); else if (v < 0.6) modelProp(VB, "bench", mm.solid, px - sd * 0.4, 0, f, 1.3, 0);
-        if (hr() < 0.3) { const lx = q.x - sd * 1.1, lz = q.z + q.d / 2 + 0.3; MH.box(mBeam, lx, 2.35, lz, 0.07, 0.07, 0.6, 0, beamC); BH.add("box", SY.P.lanterns ? coldWin : winMat, lx, 2.1, lz + 0.22, 0.17, 0.24, 0.17, 0, null, { noShadow: true }); } }
+        if (hr() < 0.3) { const lx = q.x - sd * 1.1, lz = q.z + q.d / 2 + 0.3; MH.box(mBeam, lx, 2.35, lz, 0.07, 0.07, 0.6, 0, beamC); BH.add("box", SY.P.lanterns ? coldWin : winMat, lx, 2.1, lz + 0.22, 0.17, 0.24, 0.17, 0, null, { noShadow: true }); lamp9(lx, lz + 0.3, 4.6, 0.85); } }
+      lamp9(q.x, q.z + q.d / 2 + 0.7, 2.6, 0.5); // what falls out of the front windows
     }
     SY = c.hs.length ? c.hs[0].sy : styleOf(info.siteId, info.type, th); hr = rng(c.x + "," + c.z); yb = 0;
     for (const w of c.walls) { if (w.tw) SY = styleOf(w.tw.sid, w.tw.type, w.tw.th); wallBits(w); }
@@ -753,7 +755,7 @@ function buildArea(st, api, A) {
   // landmarks: seen from well outside the walls, so a capital shows on the skyline as you ride up to it
   function lmkBuild(tw) {
     const L = tw.look, W1 = L.w + 1, P9 = L.cap ? Object.assign({}, P, CAPS[L.cap]) : P;
-    const o = landmarks({ st, kit, art, P: P9, realm: info.realm, look: L, ox: tw.ox * T, oz: tw.oy * T, hc: (x, y) => (L.hc && HC ? L.hc[y * W1 + x] : 0), hw: (x, y) => (L.hw && HC ? L.hw[y * W1 + x] : 0), tile: (x, y) => at(x + tw.ox, y + tw.oy) });
+    const o = landmarks({ st, kit, art, P: P9, realm: info.realm, look: L, ox: tw.ox * T, oz: tw.oy * T, hc: (x, y) => (L.hc && HC ? L.hc[y * W1 + x] : 0), hw: (x, y) => (L.hw && HC ? L.hw[y * W1 + x] : 0), tile: (x, y) => at(x + tw.ox, y + tw.oy), lamp: (x, z) => lamp9(x, z, 5, 0.85) });
     scene.add(o.grp); o.fires.forEach((f) => { f.lm9 = o; fires.push(f); }); return o;
   }
   function syncTowns(hx, hz) {
@@ -1261,7 +1263,7 @@ function buildArea(st, api, A) {
     else if (n.draw) o.obj = signpost(x, z);
     else {
       // townsfolk wear their Realm's palette (premium/canon.js), blended with their own colours so each still reads apart
-      const nm = n.name || "", female = FEMALE.test(nm), RL = realmLook(info.realm), cloth = RL ? mix(hex(n.col, 0x6a5a4a), (nm.length % 2 ? RL.cloth : RL.cloth2), 0.38).getHex() : hex(n.col, 0x6a5a4a), hair = hex(n.hair, 0x3a2a18);
+      const nm = n.name || "", female = n.fem !== undefined ? !!n.fem : FEMALE.test(nm), RL = realmLook(info.realm), cloth = RL ? mix(hex(n.col, 0x6a5a4a), (nm.length % 2 ? RL.cloth : RL.cloth2), 0.38).getHex() : hex(n.col, 0x6a5a4a), hair = hex(n.hair, 0x3a2a18);
       let ch;
       if (/kaelren/i.test(nm)) ch = kaelLook(false);
       else if (/elyndra/i.test(nm)) ch = { base: "woman", hood: 0xd8d8e0, cloth: 0xc8c8d0, cloth2: 0x8a90a8, legs: 0x4a4a58, skin: 0xe0c8b0, hair: 0xd8d0c0, lantern: 0xc8e0ff };
@@ -1574,7 +1576,7 @@ function buildArea(st, api, A) {
   st.listen(useBtn, "pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); doUse(); });
   // what the Use button does from here: talk / open / enter / parley from the sim, or a door into the town's menus
   function refreshUse(hx, hz) {
-    { const tk = over && api.takeInfo ? api.takeInfo() : null; if (tk) { nearDoor = null; useAct = { l: tk.l, n: tk.n, take: 1 }; const k2 = tk.l + "|" + tk.n; if (k2 !== (useBtn._k || "")) { useBtn._k = k2; useBtn.innerHTML = esc(tk.l) + "<small>" + esc(tk.n) + "</small>"; } return; } }
+    { const tk = api.takeInfo ? api.takeInfo() : null; if (tk) { nearDoor = null; useAct = { l: tk.l, n: tk.n, take: 1 }; const k2 = tk.l + "|" + tk.n; if (k2 !== (useBtn._k || "")) { useBtn._k = k2; useBtn.innerHTML = esc(tk.l) + "<small>" + esc(tk.n) + "</small>"; } return; } }
     const u = api.useInfo(); nearDoor = null;
     if (!u && doors.length) { let bd = 9; for (const dr of doors) { const d = Math.hypot(dr.x - hx, dr.z - hz); if (d < dr.r && d < bd) { bd = d; nearDoor = dr; } } }
     const act = u ? { l: u.l, n: u.n } : nearDoor ? { l: "Go in", n: nearDoor.label, door: nearDoor } : nearParty ? { l: "Talk", n: nearParty.q.name.split(" · ")[0], party: nearParty.q.talk } : null;
@@ -1609,6 +1611,20 @@ function buildArea(st, api, A) {
     else if (k === "escape") { if (api.inDlg()) api.closeDlg(); else st.menu.toggle(); }
   };
   if (!hintShown) { setTimeout(() => { if (!api.inDlg()) st.msg(st.coarse ? "Left thumb: move · drag on the right: look · the big buttons strike and talk" : "WASD to walk · mouse to look · click to strike · Space to dodge · C to crouch · E to use", 5); }, 1200); try { localStorage.setItem("vh3d-hint-area", "1"); } catch (e) {} }
+
+  // ---------- light to hide from (John, 27 Dec): how lit a spot is by lamps, torches, fires and windows, 0 to 1. The sim asks through A.lit9 ----------
+  const lnv = new THREE.Vector3(); let ln9 = [], lnT = -9, lnX = 0, lnZ = 0;
+  function lit9(px, py) {
+    const x = px * PX, z = py * PX, now = performance.now() / 1000; let b = 0;
+    if (now - lnT > 1 || Math.hypot(x - lnX, z - lnZ) > 4) { lnT = now; lnX = x; lnZ = z; ln9 = []; for (const k in LAMPS) { const l = LAMPS[k]; if (Math.abs(l[0] - x) < 14 && Math.abs(l[1] - z) < 14) ln9.push(l); }
+      for (const f of kit.lits || []) { let o = f.f; if (!o.parent) continue; while (o.parent) o = o.parent; if (o !== scene) continue; f.f.getWorldPosition(lnv); if (lnv.y - hgt(lnv.x, lnv.z) < 7 && Math.hypot(lnv.x - x, lnv.z - z) < 14) ln9.push([lnv.x, lnv.z, f.r, 1]); } if (kit.lits && kit.lits.length > 900) kit.lits = kit.lits.filter((f) => { let o = f.f; while (o.parent) o = o.parent; return o === scene; }); }
+    for (const l of ln9) { const dx = l[0] - x, dz = l[1] - z, d = Math.hypot(dx, dz); let k = l[3] * clamp((l[2] - d) / (l[2] * 0.6), 0, 1); if (k <= b) continue; for (let s = 0.7; s < d - 1.3 && k; s += 0.7) if (solidAtW(x + dx * s / d, z + dz * s / d) > 1.2) k = 0; if (k > b) b = k; }
+    return b;
+  }
+  A.lit9 = lit9; A.dark9 = cave;
+  // the eye by the crouch button: how easy you are to see just now, and a word for it
+  const eye9 = document.createElement("div"); eye9.className = "v3-eye"; eye9.hidden = true; eye9.innerHTML = '<svg viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><div><b></b><u><s></s></u></div>'; root.appendChild(eye9); let eyeT = 0;
+  function tickEye(dt) { eyeT -= dt; if (eyeT > 0) return; eyeT = 0.12; const v = api.vis && !api.inDlg() && !api.sheetOpen() ? api.vis() : null; if (eye9.hidden !== !v) eye9.hidden = !v; if (!v) return; const b = eye9.querySelector("b"); if (b.textContent !== v.t) b.textContent = v.t; eye9.querySelector("s").style.width = Math.round(v.v * 100) + "%"; eye9.classList.toggle("look", v.hot === 1); eye9.classList.toggle("seen", v.hot === 2); }
 
   // ---------- per-frame sync ----------
   const v3 = new THREE.Vector3();
@@ -1650,11 +1666,11 @@ function buildArea(st, api, A) {
       if (e.d.ranged && e.shot > o.shot + 0.3) o.atk = 1; o.shot = e.shot;
       o.atk = Math.max(0, o.atk - dt * 2.2);
       o.f.position.set(ex, 0, ez); o.f.rotation.y = o.yaw;
-      if (e.gar) {
+      if (e.gar || (e.lk !== undefined && !e.yield && !e.army)) {
         if (!e.aggro && sp < 0.3 && e.lk !== undefined) o.yaw = angLerp(o.yaw, e.lk, 1 - Math.exp(-dt * 6));
-        const st9 = e.aggro ? 1 : e.susp > 0.12 ? 2 : 0; if (!o.mk9 && st9) { o.mk9 = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[1], transparent: true, depthWrite: false, depthTest: false, fog: false })); o.mk9.renderOrder = 13; o.f.add(o.mk9); }
+        if (e.aggro) o.ag9 = (o.ag9 || 0) + dt; else o.ag9 = 0; const st9 = e.aggro ? (e.gar || o.ag9 < 1.4 ? 1 : 0) : e.susp > 0.12 ? 2 : 0; if (!o.mk9 && st9) { o.mk9 = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[1], transparent: true, depthWrite: false, depthTest: false, fog: false })); o.mk9.renderOrder = 13; o.f.add(o.mk9); }
         if (o.mk9) { o.mk9.visible = !!st9; if (st9 && o.st9 !== st9) { o.mk9.material.map = markTex[st9]; o.mk9.material.color.set(st9 === 1 ? 0xff5a3a : 0xffffff); } const s9 = st9 === 1 ? 0.95 : 0.45 + 0.5 * Math.min(1, e.susp || 0); o.mk9.scale.setScalar(s9 * clamp(Math.hypot(ex - camera.position.x, ez - camera.position.z) / 7, 0.12, 1.5)); o.mk9.position.set(0, 2.5, 0); }
-        o.st9 = st9; const cone = crouchK > 0.5 && !e.aggro && dP < 26; if (cone && !o.cone) { o.cone = new THREE.Mesh(coneG, new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); o.cone.renderOrder = 3; o.f.add(o.cone); } if (o.cone) { o.cone.visible = cone; if (cone) { o.cone.position.y = 0.16; o.cone.scale.set(9, 1, 9); o.cone.material.color.set(e.susp > 0.4 ? 0xff8a4a : 0xffd890); } } }
+        o.st9 = st9; const rch = clamp((e.gar ? 15 : e.d.boss ? 13.6 : 8.6) * (api.visK ? api.visK() : 1), 1.6, 13), cone = crouchK > 0.5 && !e.aggro && dP < 26; if (cone && !o.cone) { o.cone = new THREE.Mesh(coneG, new THREE.MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); o.cone.renderOrder = 3; o.f.add(o.cone); } if (o.cone) { o.cone.visible = cone; if (cone) { o.cone.position.y = 0.16; o.cone.scale.set(rch, 1, rch); o.cone.material.color.set(e.susp > 0.4 ? 0xff8a4a : 0xffd890); } } }
       if (e.raid && o.hs) { animFigure(o.f, t, 0, o.atk, false, dt, 0); sitUp(o.f); o.f.position.y = 0.86; continue; }
       animFigure(o.f, t, e.yield ? 0 : o.mv, o.atk, false, dt, dP > 30 ? 2 : 0);
     }
@@ -1863,7 +1879,7 @@ function buildArea(st, api, A) {
     if (horseTick(dt, hx, hz, spd) && work) { work.ride(); me.position.y = 0.86; } for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
-    if (room9) room9.tick(dt, t, hx, hz); if (lantern) lantern.position.set(hx, 2.6, hz);
+    if (room9) room9.tick(dt, t, hx, hz); if (lantern) { lantern.position.set(hx, 2.6, hz); lantern.intensity = lerp(70, 34, crouchK); lanternFill.intensity = lerp(11, 6, crouchK); } tickEye(dt);
     if (lanternFill) lanternFill.position.set(hx + Math.sin(heroYaw) * 2.2, 1.8, hz + Math.cos(heroYaw) * 2.2);
 
     // NPCs: markers, names, turning to look at you, chests that open
