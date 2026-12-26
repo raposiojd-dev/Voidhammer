@@ -6805,6 +6805,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       var qx = Math.max(10, Math.min(N - 12, Math.round(hq.cx + Math.cos(a0) * r0))), qy = Math.max(10, Math.min(N - 12, Math.round(hq.cy + Math.sin(a0) * r0)));
       for (var k9 = 0; k9 < 40 && sp.stamps.some(function (z) { return qx > z.ox - 8 && qy > z.oy - 8 && qx < z.ox + z.ts.w + 8 && qy < z.oy + z.ts.h + 8; }); k9++) { r0 += 5; qx = Math.max(10, Math.min(N - 12, Math.round(hq.cx + Math.cos(a0) * r0))); qy = Math.max(10, Math.min(N - 12, Math.round(hq.cy + Math.sin(a0) * r0))); }
       for (k9 = 0; k9 < 24 && qAt.some(function (z) { return Math.hypot(z[0] - qx, z[1] - qy) < 16; }); k9++) { a0 += 0.5; r0 += 3; qx = Math.max(10, Math.min(N - 12, Math.round(hq.cx + Math.cos(a0) * r0))); qy = Math.max(10, Math.min(N - 12, Math.round(hq.cy + Math.sin(a0) * r0))); } // each keeps its own ground, and the same ground every time
+      // stepping away from another quest's ground must not land it back in a town's streets
+      function qBad() { return sp.stamps.some(function (z) { return qx > z.ox - 12 && qy > z.oy - 12 && qx < z.ox + z.ts.w + 12 && qy < z.oy + z.ts.h + 12; }) ? 1 : qAt.some(function (z) { return Math.hypot(z[0] - qx, z[1] - qy) < 16; }); }
+      if (qBad() === 1) for (k9 = 0; k9 < 400 && qBad(); k9++) { a0 += 0.37; r0 += 0.8; qx = Math.max(10, Math.min(N - 12, Math.round(hq.cx + Math.cos(a0) * r0))); qy = Math.max(10, Math.min(N - 12, Math.round(hq.cy + Math.sin(a0) * r0))); }
       qAt.push([qx, qy]); if (st > 2) return; var live = function () { return qSt(q) === 2; }, o = { q: q, x: qx, y: qy, live: live }; sp.qsites.push(o); // it opens the moment you take the quest, wherever you are
       sp.exits.push({ x: qx, y: qy, w: 2, h: 1, rx: qx, ry: qy + 2, qsite: q.id, qname: q.zname, to: q.zone, live: live });
     });
@@ -6831,12 +6834,12 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     sp.pre0 = function (g, keep, r) {
       var sig = curCell() + "|" + N + "|" + SP.map(function (q) { return q.id + (q.stamp ? "s" : "") + (q.wall && q.wall.shut ? "x" : ""); }).join(",") + "|" + (sp.qsites || []).map(function (z) { return z.q.id; }).join(",") + "|" + (sp.portals || []).length;
       if (OVW.tc && OVW.tc.sig === sig) {
-        var TC = OVW.tc; for (var cy3 = 0; cy3 < N; cy3++) g[cy3].set(TC.g[cy3]); sp.RN = TC.RN; sp.reg = TC.reg; sp.reach = TC.reach; sp.signs = TC.signs.slice(); sp.gts = TC.gts || [];
+        var TC = OVW.tc; for (var cy3 = 0; cy3 < N; cy3++) g[cy3].set(TC.g[cy3]); sp.RN = TC.RN; sp.reg = TC.reg; sp.reach = TC.reach; sp.signs = TC.signs.slice(); sp.gts = TC.gts || []; sp.rdl = TC.rdl;
         (sp.walls || []).forEach(function (w) { w.gates = (TC.gates[w.sid] || []).slice(); }); return;
       }
       sp._pre(g, keep, r);
       var gates = {}; (sp.walls || []).forEach(function (w) { gates[w.sid] = w.gates.slice(); });
-      if (N * N > 250000) OVW.tc = { sig: sig, g: g.map(function (row) { return row.slice(); }), RN: sp.RN, reg: sp.reg, reach: sp.reach, signs: (sp.signs || []).slice(), gates: gates, gts: sp.gts || [] };
+      if (N * N > 250000) OVW.tc = { sig: sig, g: g.map(function (row) { return row.slice(); }), RN: sp.RN, reg: sp.reg, reach: sp.reach, signs: (sp.signs || []).slice(), gates: gates, gts: sp.gts || [], rdl: sp.rdl };
     };
     sp._pre = function (g, keep, r) {
       var x, y, k, RN = Object.keys(RCOL), reg = new Uint8Array(N * N), n2 = SP.length;
@@ -6862,6 +6865,45 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         var L = Math.hypot(bx - ax, by - ay) || 1, mx = (ax + bx) / 2, my = (ay + by) / 2, off = (hsh2(ax * 7 + bx, ay * 5 + by) - 0.5) * 0.3 * L;
         mx = Math.round(Math.max(3, Math.min(N - 4, mx - (by - ay) / L * off))); my = Math.round(Math.max(3, Math.min(N - 4, my + (bx - ax) / L * off))); seg(ax, ay, mx, my); seg(mx, my, bx, by);
       }
+      // a road between two places: one easy curve, bending round camps, caves and anything else that already stands there,
+      // three tiles wide. Its line is kept so the verge can be cleared at the end, after everything else has been set down.
+      sp.rdl = [];
+      var OBS = []; (function () {
+        function ob(x2, y2, R) { OBS.push([x2 + 0.5, y2 + 0.5, R]); }
+        P.camps.forEach(function (z) { ob(z.x, z.y, z.big ? 11.5 : 6.5); }); P.caves.forEach(function (z) { ob(z.x, z.y - 2, 9); }); P.chests.forEach(function (z) { ob(z.x, z.y, 4); }); P.wf.forEach(function (z) { ob(z.x, z.y, 4); });
+        P.qc.forEach(function (z) { if (z) ob(z.x, z.y, 6); }); (P.rt || []).forEach(function (z) { ob(z.g.x, z.g.y, 4); ob(z.a.x, z.a.y, 6); }); (sp.qsites || []).forEach(function (z) { ob(z.x, z.y, 6); }); (sp.portals || []).forEach(function (z) { ob(z.x, z.y, 6); });
+      })();
+      function rdPut(x2, y2) { for (var b = -1; b <= 1; b++) for (var a = -1; a <= 1; a++) put(x2 + a, y2 + b, 1); }
+      function roadS(ax, ay, bx, by) {
+        var L = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L, off = (hsh2(ax * 7 + bx, ay * 5 + by) - 0.5) * 0.3 * L, n = Math.max(2, Math.ceil(L)), lat = [], i, ps, best = null, bb = 1e9;
+        // a few ways across, each bending round what's there; the one that keeps clear of everything wins
+        [0, 0.06, -0.06, 0.12, -0.12, 0.18, -0.18, 0.25, -0.25, 0.33, -0.33, 0.42, -0.42].forEach(function (o0) { if (bb <= 0.5) return;
+        lat = []; for (i = 0; i <= n; i++) { var t = i / n; lat.push((off + o0 * Math.min(L, 160)) * 4 * t * (1 - t)); }
+        for (ps = 0; ps < 8; ps++) OBS.forEach(function (o) {
+          var al = (o[0] - ax) * ux + (o[1] - ay) * uy, ol = -(o[0] - ax) * uy + (o[1] - ay) * ux, k = Math.round(al / L * n); if (k < 1 || k >= n) return;
+          var gap = lat[k] - ol, need = o[2] - Math.abs(gap); if (need <= 0.05) return; var sd = gap < 0 ? -1 : 1, Wd = o[2] * 2.6 + need;
+          for (var j = Math.max(1, Math.ceil(k - Wd / L * n)); j < n && j <= k + Wd / L * n; j++) { var c2 = Math.cos((j - k) * L / n / Wd * 1.5708); lat[j] += sd * need * c2 * c2 * Math.min(1, j * L / n / 8, (n - j) * L / n / 8); }
+        });
+        var bd = Math.abs(o0) * 0.8; OBS.forEach(function (o) { var m = 1e9; for (var j = 6; j < n - 6; j++) { var f3 = j / n * L; m = Math.min(m, Math.hypot(ax + ux * f3 - uy * lat[j] - o[0], ay + uy * f3 + ux * lat[j] - o[1])); } if (m < o[2] - 1) bd += o[2] - m; });
+        if (bd < bb) { bb = bd; best = lat; } });
+        lat = best;
+        var line = [], px = ax, py = ay; for (i = 0; i <= n; i++) {
+          var f = i / n * L, X = Math.round(Math.max(4, Math.min(N - 5, ax + ux * f - uy * lat[i]))), Y = Math.round(Math.max(4, Math.min(N - 5, ay + uy * f + ux * lat[i]))), m = Math.max(1, Math.abs(X - px), Math.abs(Y - py));
+          for (var j2 = 1; j2 <= m; j2++) { var qx = Math.round(px + (X - px) * j2 / m), qy = Math.round(py + (Y - py) * j2 / m); rdPut(qx, qy); line.push([qx, qy]); } px = X; py = Y;
+        }
+        sp.rdl.push({ a: [ax, ay], b: [bx, by], p: line });
+      }
+      // last of all: nothing stands on a country road or crowds it. Two tiles of clear verge each side, no trunks or boulders on the third
+      function rdClear() {
+        var inT = new Uint8Array(N * N), D = new Uint8Array(N * N).fill(9), qu = [], x2, y2, i;
+        SP.forEach(function (q) { if (!q.stamp) return; var z = q.stamp, w2 = q.wall; for (y2 = Math.max(0, w2 ? w2.y0 : z.oy); y2 <= Math.min(N - 1, w2 ? w2.y1 : z.oy + z.ts.h - 1); y2++) for (x2 = Math.max(0, w2 ? w2.x0 : z.ox); x2 <= Math.min(N - 1, w2 ? w2.x1 : z.ox + z.ts.w - 1); x2++) inT[y2 * N + x2] = 1; });
+        sp.rdl.forEach(function (l) { l.p.forEach(function (c2) { for (var b = -1; b <= 1; b++) for (var a = -1; a <= 1; a++) { var X = c2[0] + a, Y = c2[1] + b; if (inT[Y * N + X]) continue; var t = g[Y][X]; if (t !== 1 && t !== 9 && !(t >= 4 && t <= 6)) put(X, Y, 1); } }); });
+        for (y2 = 1; y2 < N - 1; y2++) for (x2 = 1; x2 < N - 1; x2++) if (g[y2][x2] === 1 && !inT[y2 * N + x2]) { D[y2 * N + x2] = 0; qu.push(y2 * N + x2); }
+        for (i = 0; i < qu.length; i++) { var c = qu[i], d = D[c]; if (d >= 3) continue; var cx2 = c % N, cy2 = (c / N) | 0; for (var b2 = -1; b2 <= 1; b2++) for (var a2 = -1; a2 <= 1; a2++) { var X2 = cx2 + a2, Y2 = cy2 + b2, j = Y2 * N + X2; if (X2 < 1 || Y2 < 1 || X2 >= N - 1 || Y2 >= N - 1 || D[j] <= d + 1) continue; D[j] = d + 1; qu.push(j); } }
+        qu.forEach(function (c3) { var d3 = D[c3], X = c3 % N, Y = (c3 / N) | 0, t = g[Y][X]; if (!d3) return; if (d3 < 3) { if (t === 2 || t === 10 || t === 7 || t === 11) g[Y][X] = 0; } else if (t === 2) g[Y][X] = 10; else if (t === 7) g[Y][X] = 11; });
+        // a signpost stands beside the road it names, never in it
+        (sp.signs || []).forEach(function (z) { if (!g[z.y] || g[z.y][z.x] !== 1 || inT[z.y * N + z.x]) return; for (var r2 = 1; r2 < 9; r2++) for (var a = 0; a < 16; a++) { var X = z.x + Math.round(Math.cos(a / 16 * 6.283) * r2), Y = z.y + Math.round(Math.sin(a / 16 * 6.283) * r2); if (g[Y] && (g[Y][X] === 0 || g[Y][X] === 8 || g[Y][X] === 10)) { z.x = X; z.y = Y; g[Y][X] = 0; return; } } });
+      }
       var edges = {};
       function addE(a, b) { if (a === b) return; var kk = a < b ? a + "," + b : b + "," + a; if (!edges[kk]) { edges[kk] = [a, b]; } }
       function dd(a, b) { return Math.hypot(SP[a].cx - SP[b].cx, SP[a].cy - SP[b].cy); }
@@ -6870,7 +6912,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         for (k = 1; k < n2; k++) { var bj = -1, bv = 1e9; for (j = 1; j < n2; j++) if (!used[j] && best[j] < bv) { bv = best[j]; bj = j; } used[bj] = true; addE(from[bj], bj); for (j = 1; j < n2; j++) if (!used[j]) { var d3 = dd(bj, j); if (d3 < best[j]) { best[j] = d3; from[j] = bj; } } }
         SP.forEach(function (q, a) { if (q.s.seat && byId[q.s.seat]) addE(a, SP.indexOf(byId[q.s.seat])); var ar = []; SP.forEach(function (o, b) { if (b !== a) ar.push([dd(a, b), b]); }); ar.sort(function (u, v2) { return u[0] - v2[0]; }); addE(a, ar[0][1]); if (ar[1] && ar[1][0] < 20 * OVK) addE(a, ar[1][1]); });
       }
-      Object.keys(edges).forEach(function (kk) { var e2 = edges[kk], A2 = SP[e2[0]], B2 = SP[e2[1]]; road(A2.cx, A2.cy, B2.cx, B2.cy); });
+      Object.keys(edges).forEach(function (kk) { var e2 = edges[kk], A2 = SP[e2[0]], B2 = SP[e2[1]]; (OVK > 1 ? roadS : road)(A2.cx, A2.cy, B2.cx, B2.cy); });
       if (OVK > 1) Object.keys(edges).forEach(function (kk) {
         var e2 = edges[kk];
         [[SP[e2[0]], SP[e2[1]]], [SP[e2[1]], SP[e2[0]]]].forEach(function (ab) {
@@ -6960,6 +7002,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         });
         if (!fixed) break;
       }
+      if (OVK > 1) rdClear();
       sp.reach = vis || new Uint8Array(N * N).fill(1);
       if (OVK > 1) sp.reach = new Uint8Array(N * N).fill(1);
     };

@@ -324,8 +324,12 @@ function buildArea(st, api, A) {
   const mm = kit.mm; // model materials on Medium and High (null on Low or if the packs did not load)
   const kitS = Object.assign({}, kit, { mm: null }); // the same kit, drawing the simple shapes (far chunks)
   if (big) for (let y = 0; y < H; y++) { const row = g[y]; for (let x = 0; x < W; x++) if (row[x] === 2) solidH[y * W + x] = 7; }
+  // nothing loose may land on a road or a street: is there one within r metres of here?
+  const onRoad = (x, z, r) => { if (cave) return false; for (let y = Math.floor((z - r) / T); y <= Math.floor((z + r) / T); y++) for (let q = Math.floor((x - r) / T); q <= Math.floor((x + r) / T); q++) { const t = at(q, y); if (t === 1 || t === 9) return true; } return false; };
+  const modelProp0 = modelProp;
   function buildChunk(cx, cz, rand) {
     // with models, each chunk also gets a cheap twin (the old cone trees and plain rocks), shown when the chunk is far away
+    const modelProp = (B9, k9, m9, x9, y9, z9, s9, ...o9) => { if (over && onRoad(x9, z9, 0.25 + s9 * 0.4)) return; modelProp0(B9, k9, m9, x9, y9, z9, s9, ...o9); };
     const grp = new THREE.Group(), B = new Batch(kit), M = new Merge(), Bs = mm ? new Batch(kitS) : null; let any = big;
     for (let y = cz * CH; y < Math.min(H, (cz + 1) * CH); y++) for (let x = cx * CH; x < Math.min(W, (cx + 1) * CH); x++) {
       const t = g[y][x], wx = (x + 0.5) * T, wz = (y + 0.5) * T, r1 = rand(), r2 = rand();
@@ -350,7 +354,7 @@ function buildArea(st, api, A) {
           solidH[y * W + x] = 7; // the camera won't sit inside a tree
           const h = 3.6 + r1 * 3.4;
           const tx = wx + (r2 - 0.5) * T * 0.4, tz = wz + (r1 - 0.5) * T * 0.4, tcol = (r2 < 0.5 ? cTree : cTree2).getHex();
-          if (landT && landT[y * W + x] > 60 && !(inTownT && inTownT[y * W + x]) && r2 < landT[y * W + x] / 255) scenery(info.realm, landT[y * W + x] > 110, M, B, kit, art, tx, 0, tz, rand, 0, (B9, x9, y9, z9, h9, r9) => { tree(B9, white, x9, y9, z9, h9, tcol, r9); if (Bs) tree(Bs, white, x9, y9, z9, h9, tcol, r9); });
+          if (landT && landT[y * W + x] > 60 && !(inTownT && inTownT[y * W + x]) && r2 < landT[y * W + x] / 255 && !onRoad(tx, tz, 4.6)) scenery(info.realm, landT[y * W + x] > 110, M, B, kit, art, tx, 0, tz, rand, 0, (B9, x9, y9, z9, h9, r9) => { tree(B9, white, x9, y9, z9, h9, tcol, r9); if (Bs) tree(Bs, white, x9, y9, z9, h9, tcol, r9); });
           else if (capT[y * W + x] && /ember|metal|shadow|frost|storm/.test(info.realm)) scenery(info.realm, true, M, B, kit, art, tx, 0, tz, rand, 0, null);
           else { tree(B, white, tx, 0, tz, h, tcol, rand); if (Bs) tree(Bs, white, tx, 0, tz, h, tcol, rand); }
         }
