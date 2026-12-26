@@ -211,6 +211,7 @@ function unitGeo(kind) {
   else if (kind === "cyl") g = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
   else if (kind === "cyl6") g = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
   else if (kind === "cyl24") g = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
+  else if (kind === "sph") g = new THREE.SphereGeometry(0.5, 12, 8);
   else if (kind === "cone") g = new THREE.ConeGeometry(0.5, 1, 10);
   else if (kind === "taper") g = new THREE.CylinderGeometry(0.34, 0.5, 1, 8);
   else if (kind === "prism") { // x in [-0.5, 0.5], y in [0, 1], ridge along z

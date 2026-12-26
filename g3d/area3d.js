@@ -8,6 +8,7 @@ import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
 import { makeWork } from "./work.js";
+import { buildArena, buildHall, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
 import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
 import { BARKS } from "./barks.js";
@@ -466,6 +467,7 @@ function buildArea(st, api, A) {
       if (torches.length < 5) torches.push(torch(kit, scene, dx + 1.2, 2.1, (hy + hd) * T + 0.25, P.torch, torches.length < 3 && st.gfx !== "low"));
     }
   });
+  const RCOL = (realmLook(info.realm) || {}).cloth || P.accent, room9 = sp.room9 === "arena" ? buildArena({ scene, st, kit, art, P, A, T, W, H, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "hall" ? buildHall({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : null;
   for (const q of looks) for (let y = 0; y < q.L.h; y++) for (let x = 0; x < q.L.w; x++) if (q.L.solid[y * q.L.w + x]) { const i = (y + q.oy) * W + x + q.ox; covered[i] = 1; solidH[i] = 4.5; }
   // town walls: long runs of dressed stone with battlements, a tower at each end and an arch over every gate
   const ringT = new Set();
@@ -663,7 +665,7 @@ function buildArea(st, api, A) {
   // Only where they are clear of every NPC's spot, every door's enter point and every exit, so no one ends up inside a barrel.
   // Trades look the same in every town of every Realm, so you can find them at a glance: the smith has a leather apron, a hammer,
   // an anvil and a lit forge; the seller a straw hat, a green coat and a striped stall. Each has a painted sign on a tall post.
-  const TRADE = (n) => { const k = String(n.id || "").replace(/^.*:/, "") + " " + String(n.name || ""); return n.jobm ? n.jobm : /^hors_/.test(k) ? "horse" : /^must_/.test(k) ? "must" : /^dril_/.test(k) ? "dril" : n.gate || n.chest || n.sign || n.draw ? "" : /smith|armourer|farrier/i.test(k) ? "smith" : /trader|merchant|pedlar|chandler|quartermaster|grocer|shopkeep/i.test(k) ? "seller" : /innkeep|tavern|barkeep|brewer|taproom|alewife/i.test(k) ? "inn" : ""; };
+  const TRADE = (n) => { const k = String(n.id || "").replace(/^.*:/, "") + " " + String(n.name || ""); return n.jobm ? n.jobm : /^hors_/.test(k) ? "horse" : /^must_/.test(k) ? "must" : /^dril_/.test(k) ? "dril" : /^(aren|armo|weap)_/.test(k) ? k.slice(0, 4) : n.gate || n.chest || n.sign || n.draw ? "" : /smith|armourer|farrier/i.test(k) ? "smith" : /trader|merchant|pedlar|chandler|quartermaster|grocer|shopkeep/i.test(k) ? "seller" : /innkeep|tavern|barkeep|brewer|taproom|alewife/i.test(k) ? "inn" : ""; };
   const ICON = {};
   function iconTex(kind) {
     if (ICON[kind]) return ICON[kind]; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
@@ -722,7 +724,7 @@ function buildArea(st, api, A) {
     const freeAt = (x, z, r9, any) => {
       const tx = Math.floor(x / T), tz = Math.floor(z / T), t = at(tx, tz); if (t !== 0 && t !== 9 && t !== 1 && t !== 8) return false; if (covered[tz * W + tx]) return false;
       for (const q of npcAt) if (Math.hypot(q[0] - x, q[1] - z) < r9 + 0.9) return false; for (const q of doors) if (Math.hypot(q.x - x, q.z - z) < r9 + 1.6) return false; if (!any) for (const q of exAt) if (Math.hypot(q[0] - x, q[1] - z) < r9 + 3) return false; for (const q of placed) if (Math.hypot(q[0] - x, q[1] - z) < r9 + q[2]) return false; return true; };
-    for (const n of mine) { const k = TRADE(n); if (!k) continue; const [x, z] = pos(n); if (k === "smith") { const fl = npcAt.slice(mine.length).some((q) => Math.hypot(q[0] - x + 1.5, q[1] - z + 1.0) < 3.4) ? 3.2 : 0; forge(grp, x + fl, z - 0.4, F); tradeSign(grp, k, x + (fl ? -1.4 : 2.6), z - 0.2); put(x - 1.5 + fl, z - 1.5, 1.2); } else if (k === "seller") { stall(grp, x, z + 0.95, F); tradeSign(grp, k, x + 1.9, z + 1.3); put(x, z + 1.2, 1.3); } else if (k === "must") { musterYard(grp, x, z, n.yd, flagC, F); tradeSign(grp, k, x - 0.9, z - 1.5); if (n.yd) for (let i = 0; i < n.yd[2]; i += 2) for (let j = 0; j < n.yd[3]; j += 2) put(x + (n.yd[0] + i + 0.5) * T, z + (n.yd[1] + j + 0.5) * T, 1.5); } else if (k === "dril") tradeSign(grp, k, x + 0.9, z - 1.5); else if (n.jobm || k === "horse") { const s9 = k === "horse" ? 3.4 : -1.3; tradeSign(grp, n.jobm === "smith" ? "smith" : k, x + (k === "horse" ? -1.1 : s9), z - 0.7); if (k === "horse") tether(grp, x + 2.0, z - 0.2); } else tradeSign(grp, k, x + 1.2, z - 0.5); }
+    for (const n of mine) { const k = TRADE(n); if (!k) continue; const [x, z] = pos(n); if (k === "smith") { const fl = npcAt.slice(mine.length).some((q) => Math.hypot(q[0] - x + 1.5, q[1] - z + 1.0) < 3.4) ? 3.2 : 0; forge(grp, x + fl, z - 0.4, F); tradeSign(grp, k, x + (fl ? -1.4 : 2.6), z - 0.2); put(x - 1.5 + fl, z - 1.5, 1.2); } else if (k === "seller") { stall(grp, x, z + 0.95, F); tradeSign(grp, k, x + 1.9, z + 1.3); put(x, z + 1.2, 1.3); } else if (k === "must") { musterYard(grp, x, z, n.yd, flagC, F); tradeSign(grp, k, x - 0.9, z - 1.5); if (n.yd) for (let i = 0; i < n.yd[2]; i += 2) for (let j = 0; j < n.yd[3]; j += 2) put(x + (n.yd[0] + i + 0.5) * T, z + (n.yd[1] + j + 0.5) * T, 1.5); } else if (k === "dril") tradeSign(grp, k, x + 0.9, z - 1.5); else if (k === "armo" || k === "weap") tradeSign(grp, k, x + 1.5, z - 0.35); else if (k === "aren") { const ax = x + (n.yd[0] - 0.5) * T, az = z + (n.yd[1] - 0.9) * T; arenaFront({ grp, st, kit, art, P, T, x: ax, z: az, w: n.yd[2] * T, d: n.yd[3] * T, col: flagC, F }); tradeSign(grp, k, x + 1.5, z - 0.3); } else if (n.jobm || k === "horse") { const s9 = k === "horse" ? 3.4 : -1.3; tradeSign(grp, n.jobm === "smith" ? "smith" : k, x + (k === "horse" ? -1.1 : s9), z - 0.7); if (k === "horse") tether(grp, x + 2.0, z - 0.2); } else tradeSign(grp, k, x + 1.2, z - 0.5); }
     if (mm && pack("village")) {
       const PB = new Batch(kit), cw = Math.min(tw.w, 36), chh = Math.min(tw.h, 28), pz = tw.plaza;
       { const px = pz ? x0 + (pz[0] + pz[2] / 2) * T : x0 + cw * T / 2, qz = pz ? z0 + (pz[1] + pz[3] / 2) * T : z0 + chh * T / 2; for (let k = 0; k < 40; k++) { const a = k * 2.4, r9 = k * 0.45, wx = px + Math.cos(a) * r9, wz = qz + Math.sin(a) * r9; if (freeAt(wx, wz, 1.3)) { modelProp(PB, "well", mm.solid, wx, 0, wz, 1.9, pr() * 6); put(wx, wz, 1.3); break; } } }
@@ -1129,7 +1131,7 @@ function buildArea(st, api, A) {
   const WALK = { 0: 1, 1: 1, 8: 1, 9: 1, 10: 1, 11: 1 };
   const openAt = (x, z) => { const tx = Math.floor(x / T), tz = Math.floor(z / T); return tx > 0 && tz > 0 && tx < W - 1 && tz < H - 1 && !!WALK[g[tz][tx]] && !propT[tz * W + tx]; };
   const lineOpen = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.45); for (let i = 1; i <= n; i++) if (!openAt(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; return true; };
-  const roams = (o) => !cave && !o.n.cell && !o.n.small9 && o.fig && (A.sp.safe || o.n.town);
+  const roams = (o) => !cave && !sp.room9 && !o.n.cell && !o.n.small9 && o.fig && (A.sp.safe || o.n.town);
   function npcLife(o, dt, t, d, busy) {
     const n = o.n, w = o.w9 || (o.w9 = { hx: n.hx9 * PX, hz: n.hy9 * PX, t: 1 + Math.random() * 5, tx: 0, tz: 0, go: false, mv: 0, atk: 0, face: Math.random() * 6.28, job: jobOf(n) });
     const still = busy || d < 3.6, post = w.job === "smith" || w.job === "seller" || w.job === "inn"; w.atk = Math.max(0, w.atk - dt * 1.6); w.t -= dt;
@@ -1857,18 +1859,18 @@ function buildArea(st, api, A) {
     if (horseTick(dt, hx, hz, spd) && work) { work.ride(); me.position.y = 0.86; } for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
-    if (lantern) lantern.position.set(hx, 2.6, hz);
+    if (room9) room9.tick(dt, t, hx, hz); if (lantern) lantern.position.set(hx, 2.6, hz);
     if (lanternFill) lanternFill.position.set(hx + Math.sin(heroYaw) * 2.2, 1.8, hz + Math.cos(heroYaw) * 2.2);
 
     // NPCs: markers, names, turning to look at you, chests that open
     let nearN = null, nd = 9;
     for (const o of npcs) {
-      const n = o.n, vis = !n.vis || n.vis(); if (o.obj) o.obj.visible = vis;
+      const n = o.n, vis = !n.vis || n.vis(); if (o.obj) o.obj.visible = vis; if (n.wk9) { o.x = n.px * PX; o.z = n.py * PX; if (o.fig) { o.fig.position.set(o.x, 0, o.z); o.fig.rotation.y = n.fa; } }
       const d = Math.hypot(o.x - hx, o.z - hz);
       if (frameN % 10 === 0 || o.mk < 0) {
         const mk = vis && n.mk ? (n.mk() || 0) : 0;
         if (mk !== o.mk) { o.mk = mk; if (o.mark) { scene.remove(o.mark); o.mark = null; } if (mk === 1 || mk === 2) { o.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[mk], transparent: true, depthWrite: false, fog: false })); o.mark.scale.setScalar(1.1); o.mark.renderOrder = 12; scene.add(o.mark); } }
-        if (n.chest && o.obj && o.obj.userData.lid) { let open = false; try { open = n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
+        if (n.chest && o.obj && o.obj.userData.lid) { let open = false; try { open = n.open9 ? n.open9() : n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
       }
       if (o.plotG) { o.plotG.visible = vis && d < (st.coarse ? 52 : 90); if (vis) tickPlot(o, Math.min(dt, 0.1), d); o.d = 99; if (vis && d < nd) { nd = d; nearN = o; } continue; }
       if (o.mark) {
@@ -1881,7 +1883,7 @@ function buildArea(st, api, A) {
         o.mark.material.opacity = fade; o.mark.visible = vis && fade > 0.02;
       }
       o.d = vis && n.name ? d : 99; if (!vis && o.fig) continue;
-      if (o.fig && vis) { const life = roams(o) && d < 60 ? npcLife(o, Math.min(dt, 0.1), t, d, paused) : null; if (d < 5) o.fig.rotation.y = angLerp(o.fig.rotation.y, Math.atan2(hx - o.x, hz - o.z), 1 - Math.exp(-dt * 4)); if (d < 40 || frameN % 4 === 0) animFigure(o.fig, t, life ? life.mv : 0, life ? life.atk : 0, false, d < 40 ? dt : dt * 4, d > 25 ? 2 : 0); }
+      if (o.fig && vis) { const life = roams(o) && d < 60 ? npcLife(o, Math.min(dt, 0.1), t, d, paused) : null; if (d < 5 && !n.wk9) o.fig.rotation.y = angLerp(o.fig.rotation.y, Math.atan2(hx - o.x, hz - o.z), 1 - Math.exp(-dt * 4)); if (d < 40 || frameN % 4 === 0) animFigure(o.fig, t, n.wk9 ? n.mv9 || 0 : life ? life.mv : 0, life ? life.atk : 0, false, d < 40 ? dt : dt * 4, d > 25 ? 2 : 0); }
       if (o.obj && o.obj.userData.veil) o.obj.userData.veil.material.opacity = 0.35 + 0.15 * Math.sin(t * 3);
       if (vis && d < nd) { nd = d; nearN = o; }
     }
