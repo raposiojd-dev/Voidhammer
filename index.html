@@ -7534,6 +7534,8 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   // each soldier you see stands for a handful of your men; when one falls, those men are lost. Orders come from Commands.
   function ovArmyFight(e) {
     var a = AR, men = Math.round(T()); if (men < 1) { aToast("You have no men with you. Hire soldiers in a town, or fight alone."); return; }
+    // with 3D on, both armies form up on the field itself, with formations, a hill to fight for and a commander on the other side (John, 26 Dec)
+    if (window.__vhField && window.__vhField() && S.enemies.indexOf(e) >= 0) { startBattle(e); setTimeout(function () { var b = document.querySelector("#sheet [data-act=vh3dfight]"); if (b && B && B.stage === "ask") b.click(); }, 60); return; }
     try { if (window.__vh3dEscort) window.__vh3dEscort(0); } catch (x) {}
     OVW.called = null; ovSoloFight(e); var so = OVW.solo; if (!so) return; OVW.solo = null;
     // a bigger front for a bigger fight: top their ranks up to match the size of the clash
@@ -19791,6 +19793,7 @@ setInterval(function () {
       }, function (e) { api.fail(e); cur = null; document.body.classList.remove("vh3d-on"); S.speed = walkSpeed; openSheet("site", sid); });
       return true;
     }
+    window.__vhField = function () { return !!glOk(); };
     function startFight(test) {
       if (!B || cur || !glOk() || T() < 1) return false;
       prepUi();

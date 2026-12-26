@@ -13,11 +13,12 @@ import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js"
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
 import { buildSiege } from "./siege3d.js";
+import { FORM, formNow, decide, plansFor } from "./tactics.js";
 const { THREE, REALMS, VOIDC, GROUND_TEX, GRASS_TINT, GRASS_N, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
   makeStage, makeKit, whenChars, heroLook, canonPal, kaelLook, figure, animFigure, Batch, lights, particles, followCam, moveIntent, esc } = K3;
 
 const G = 9.8;
-const ORD = { follow: "Follow me", hold: "Hold", charge: "Charge!", advance: "Advance", wall: "Shield wall" };
+const ORD = { follow: "Follow me", hold: "Hold", charge: "Charge!", advance: "Advance", wall: "Shield wall", back: "Fall back", go: "Go there", hill: "Take the hill", flank: "Flank", flankl: "Flank left", flankr: "Flank right", tinf: "At their foot", tarch: "At their bows", tcav: "At their horse", rally: "Rally!" };
 let styled = false;
 function styleOnce() {
   if (styled) return; styled = true;
@@ -52,6 +53,7 @@ function styleOnce() {
 #vh3d .b3-fan button{min-width:5.6rem;padding:.75rem .6rem;border-radius:6px;border:1px solid #6a5535;background:#1a1610;color:#efe6cf;font:600 .78rem 'Cinzel',Georgia,serif;cursor:pointer;touch-action:none}
 #vh3d .b3-fan button small{display:block;font:500 .55rem 'IBM Plex Mono',monospace;color:#b8a07a;margin-top:.15rem}
 #vh3d .b3-fan .grp button{min-width:4.4rem;padding:.5rem .4rem;font-size:.66rem}
+#vh3d .b3-fan{left:0!important;right:0;margin:0 auto;width:max-content;transform:none!important;box-sizing:border-box;gap:.3rem;padding:.5rem .7rem;z-index:7}#vh3d .b3-fan .row{padding:0!important;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;gap:.3rem}#vh3d .b3-fan .row:before,#vh3d .b3-fan .row:after{display:none!important}#vh3d .b3-fan button{min-width:5.7rem;padding:.3rem .5rem;min-height:42px;font-size:.7rem}#vh3d .b3-fan .grp button{min-width:5rem;padding:.3rem .4rem}#vh3d .b3-fan.plan{background:linear-gradient(#0c090600,#0c0906e0 30%);border-color:transparent;box-shadow:none}#vh3d .b3-fan.plan{bottom:calc(.5rem + env(safe-area-inset-bottom,0px))!important}#vh3d.b3-pl .b3-btns,#vh3d.b3-pl .b3-ordbtn,#vh3d.b3-pl .v3-touch,#vh3d.b3-pl .v3-msg,#vh3d.b3-pl .v3-ord,#vh3d.b3-pl .v3-hp{display:none!important}#vh3d .b3-fan i{flex:0 0 .8rem}#vh3d .b3-fan [hidden]{display:none!important}#vh3d .b3-fan button:disabled{opacity:.32}#vh3d .b3-fan .go{background:#c8873a;color:#1a1208;border-color:#ffd884;min-width:10rem}#vh3d .b3-hd{text-align:center;font:500 .74rem Inter,system-ui,sans-serif;color:#d8ccb0}#vh3d .b3-hd b{display:block;font:700 1rem 'Cinzel',Georgia,serif;color:#ffe2a0;letter-spacing:.06em;margin-bottom:.15rem}#vh3d .b3-groups i{font-style:normal;color:#ffb45a}#vh3d .b3-groups i.x{color:#ff6a5a}
 #vh3d .b3-fan button.on{background:#c8873a;color:#1a1208;border-color:#ffd884}
 #vh3d .b3-groups{position:absolute;left:.8rem;top:calc(5.2rem + env(safe-area-inset-top,0px));pointer-events:none;font:500 .62rem 'IBM Plex Mono',monospace;color:#e8d8b0;text-shadow:0 1px 2px #000;line-height:1.6;letter-spacing:.06em}
 #vh3d .b3-groups b{color:#ffd884;font-weight:600}
@@ -97,10 +99,13 @@ function buildBattle(st, api, info, done) {
 
   // ---------- terrain (flat where the lines meet, hills beyond; a siege flattens the approach to the walls) ----------
   let siegeOn = !!info.siege;
-  const H0 = (x, z) => { const e = clamp((Math.max(Math.abs(x) - 30, Math.abs(z) - 38, 0)) / 30, 0, 1); return (vnoise(x * 0.05, z * 0.05) - 0.5) * (1.0 + e * 10) + (vnoise(x * 0.18 + 9, z * 0.18) - 0.5) * 0.3 + e * e * 6; };
+  // an open field has a rise or two on it, near the middle: men on higher ground hit harder and shoot better
+  const HILLS = []; if (!siegeOn) { const hs9 = hashStr((info.title || "") + "|hill" + Math.floor(info.p0 * 10)), n9 = 1 + (hs9 % 3 === 0 ? 1 : 0); for (let i = 0; i < n9; i++) { const q = (hs9 >>> (i * 7 + 3)) % 100; HILLS.push({ x: (i ? -1 : 1) * (hs9 & 1 ? 1 : -1) * (13 + q % 9), z: (q % 7) - 3, r: 9 + q % 4, h: 2.6 + (q % 10) * 0.08 }); } }
+  const H0 = (x, z) => { let up = 0; for (const q of HILLS) { const d = ((x - q.x) ** 2 + (z - q.z) ** 2) / (q.r * q.r); if (d < 4) up += q.h * Math.exp(-d * 1.6); } return up + H00(x, z); };
+  const H00 = (x, z) => { const e = clamp((Math.max(Math.abs(x) - 30, Math.abs(z) - 38, 0)) / 30, 0, 1); return (vnoise(x * 0.05, z * 0.05) - 0.5) * (1.0 + e * 10) + (vnoise(x * 0.18 + 9, z * 0.18) - 0.5) * 0.3 + e * e * 6; };
   let SG = null; // the siege layout (walls, gate, ladders) once built
   const H = (x, z) => { const h = H0(x, z) * (siegeOn ? 0.35 : 1); return SG ? SG.height(x, z, h) : h; };
-  const tg = new THREE.PlaneGeometry(260, 260, 96, 96); tg.rotateX(-Math.PI / 2);
+  const tg = new THREE.PlaneGeometry(260, 260, siegeOn ? 96 : 130, siegeOn ? 96 : 130); tg.rotateX(-Math.PI / 2);
   { const pos = tg.attributes.position, uv = tg.attributes.uv, col = [], c0 = new THREE.Color(isVoid ? mix(P.ground, 0x3a2a4a, 0.4) : P.ground), c = new THREE.Color(), cv = new THREE.Color(0x4a2a6a), cd = shade(P.path, 0.9);
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = H0(x, z) * (siegeOn ? 0.35 : 1); pos.setY(i, y); uv.setXY(i, x / 6, z / 6); const n = vnoise(x * 0.1, z * 0.1); c.copy(c0).multiplyScalar(0.8 + n * 0.32 + y * 0.012); if (!isVoid && vnoise(x * 0.06 + 7, z * 0.06) > 0.66) c.lerp(cd, 0.45); if (isVoid && vnoise(x * 0.07 + 3, z * 0.07) > 0.62) c.lerp(cv, 0.5); col.push(c.r, c.g, c.b); }
     tg.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); tg.setAttribute("aBlend", new THREE.BufferAttribute(new Float32Array(pos.count), 1)); tg.computeVertexNormals(); }
@@ -244,6 +249,8 @@ function buildBattle(st, api, info, done) {
   // ---------- formations ----------
   // a group: its order, anchor, facing and layout; units take slots in rows
   const order = { p: { inf: "hold", arch: "hold", cav: "hold" }, e: { inf: "hold", arch: "hold", cav: "hold" } };
+  const form = { p: { inf: "line", arch: "line", cav: "line" }, e: { inf: "line", arch: "line", cav: "line" } }, focus = { p: {}, e: {} }, way = { p: {}, e: {} }, shock = { p: { inf: 0, arch: 0, cav: 0 }, e: { inf: 0, arch: 0, cav: 0 } };
+  const shapeOf = (s, g) => (order[s][g] === "wall" ? "wall" : formNow(form[s][g], order[s][g])), walled = (s) => shapeOf(s, "inf") === "wall";
   const fire = { p: true, e: true };
   const anchor = { p: {}, e: {} };
   const front = (s) => (s === "p" ? pDir : -pDir); // +1: deployed at +Z facing -Z
@@ -263,15 +270,20 @@ function buildBattle(st, api, info, done) {
   function layout(s, g) {
     const list = units.filter((u) => u.side === s && u.cls === g && !u.dead && !u.gone && !u.rout && !u.climb && !u.k2echo && !u.lord);
     const A = anchor[s][g]; if (!A || !list.length) return;
-    const ord = order[s][g], wall = ord === "wall", n = list.length;
+    const fm = shapeOf(s, g), wall = fm === "wall", lo = fm === "loose" ? 1.6 : 1, n = list.length;
     let cols, sp, sr;
     if (g === "arch") { cols = A.wall ? Math.min(n, Math.ceil(SG.wallW / 1.6)) : Math.ceil(Math.sqrt(n * 4)); sp = A.wall ? Math.min(1.8, SG.wallW / Math.max(1, cols)) : 1.8; sr = 1.6; }
-    else if (g === "cav") { cols = Math.ceil(Math.sqrt(n * 1.5)); sp = 2.0; sr = 2.6; }
+    else if (g === "cav") { cols = Math.ceil(Math.sqrt(n * 1.5)); sp = 2.0 * lo; sr = 2.6; }
     else if (A.wall) { cols = Math.min(n, Math.ceil(SG.wallW / 1.2)); sp = Math.min(1.5, SG.wallW / Math.max(1, cols)); sr = 0.6; } // a single file along the walk
-    else { cols = wall ? Math.ceil(Math.sqrt(n * 2.2)) : Math.ceil(Math.sqrt(n * 3.2)); sp = wall ? 0.95 : 1.35; sr = wall ? 1.0 : 1.5; }
+    else { cols = wall ? Math.ceil(Math.sqrt(n * 2.2)) : Math.ceil(Math.sqrt(n * 3.2)); sp = (wall ? 0.95 : 1.35) * lo; sr = (wall ? 1.0 : 1.5) * lo; }
+    if (g === "arch" && !A.wall) { sp *= lo; sr *= lo; }
     // spears in the front rank against horse; the rest behind
     if (g === "inf") list.sort((a, b) => (b.spear ? 1 : 0) - (a.spear ? 1 : 0));
     const fx = Math.sin(A.yaw), fz = Math.cos(A.yaw), rx = Math.cos(A.yaw), rz = -Math.sin(A.yaw);
+    if (fm === "square" && !A.wall) { // ranks facing out on all four sides, spears outermost
+      let i = 0; for (let k = Math.max(1, Math.ceil(Math.sqrt(n) / 2)); i < n; k = Math.max(0.5, k - 1)) { const per = Math.max(1, Math.round(k * 8 * 0.9)); for (let j = 0; j < per && i < n; j++, i++) { const t = j / per * 4, e = Math.floor(t), f = (t - e) * 2 - 1, R = k * 1.15, lx = e === 0 ? f * R : e === 1 ? R : e === 2 ? -f * R : -R, lz = e === 0 ? R : e === 1 ? -f * R : e === 2 ? -R : f * R, u = list[i]; u.sx = A.x + rx * lx + fx * lz; u.sz = A.z + rz * lx + fz * lz; u.slot = i; u.slotYaw = A.yaw + [0, Math.PI / 2, Math.PI, -Math.PI / 2][e]; u.onWallSlot = false; } if (k <= 0.5) break; }
+      return; }
+    if (fm === "wedge" && !A.wall) { const W9 = g === "cav" ? 2.1 : 1.25; list.forEach((u, i) => { const row = Math.floor(Math.sqrt(i)), col = i - row * row, off = (col - row) * W9 * 0.8; u.sx = A.x + rx * off + fx * (3 - row * W9); u.sz = A.z + rz * off + fz * (3 - row * W9); u.slot = i; u.slotYaw = A.yaw; u.onWallSlot = false; }); return; }
     list.forEach((u, i) => { const row = Math.floor(i / cols), col = i % cols, inRow = Math.min(cols, n - row * cols), off = (col - (inRow - 1) / 2) * sp; u.sx = A.x + rx * off - fx * row * sr; u.sz = A.z + rz * off - fz * row * sr; u.slot = i; u.slotYaw = A.yaw; u.onWallSlot = !!A.wall; });
   }
   function layoutAll() { for (const s of ["p", "e"]) for (const g of ["inf", "arch", "cav"]) layout(s, g); }
@@ -317,59 +329,90 @@ function buildBattle(st, api, info, done) {
   const btns = document.createElement("div"); btns.className = "b3-btns"; btns.innerHTML = '<button data-b="shoot"' + (info.hasBow ? "" : " hidden") + '><span>Shoot</span></button><button data-b="blk"><span>Block</span></button><button data-b="use" class="b3-use" hidden></button><button data-b="dge" class="b3-dge" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="M4 17c3-8 9-11 15-9M15 4l4 4-5 3M4 21h7"/></svg></button><button data-b="atk"><span>Strike</span></button>' + (api.sk2 ? '<button data-b="cast"><span>✦ Cast</span></button>' : ""); root.appendChild(btns);
   const ordBtn = document.createElement("button"); ordBtn.className = "b3-ordbtn" + (api.sk2 ? " k2left" : ""); ordBtn.innerHTML = 'Orders<small id="b3og">all · hold</small>'; root.appendChild(ordBtn);
   const fan = document.createElement("div"); fan.className = "b3-fan";
-  fan.innerHTML = '<div class="row grp"><button data-g="all" class="on">All</button><button data-g="inf">Infantry</button><button data-g="arch">Archers</button><button data-g="cav">Cavalry</button></div>' +
-    '<div class="row"><button data-o="follow">Follow me<small>1</small></button><button data-o="hold">Hold<small>2</small></button><button data-o="charge">Charge<small>3</small></button></div>' +
-    '<div class="row"><button data-o="advance">Advance<small>4</small></button><button data-o="wall">Shield wall<small>5</small></button><button data-o="fire">Hold fire<small>6</small></button></div>';
+  const OB = (o, sub) => '<button data-o="' + o + '">' + ORD[o] + (sub ? "<small>" + sub + "</small>" : "") + "</button>", FB = (f) => '<button data-f="' + f + '">' + FORM[f].n + "<small>" + FORM[f].s + "</small></button>";
+  fan.innerHTML = '<div class="b3-hd" hidden><b></b><span></span></div><div class="row grp"><button data-g="all" class="on">All</button><button data-g="inf">Infantry</button><button data-g="arch">Archers</button><button data-g="cav">Cavalry</button><i></i><button data-o="fire">Hold fire</button><button data-o="rally">Rally</button></div>' +
+    '<div class="row b3-mv">' + OB("follow") + OB("hold") + OB("advance") + OB("back") + (siegeOn ? "" : OB("go", "where you look") + (HILLS.length ? OB("hill", "hit harder") : "")) + "</div>" +
+    '<div class="row b3-at">' + OB("charge") + (siegeOn ? "" : OB("flankl") + OB("flankr") + OB("tinf") + OB("tarch") + OB("tcav")) + "</div>" +
+    '<div class="row b3-fm">' + FB("line") + FB("wall") + (siegeOn ? "" : FB("square") + FB("wedge")) + FB("loose") + "</div>" +
+    '<div class="row b3-dp" hidden><button data-n="f">Forward</button><button data-n="b">Back</button><button data-n="l">Left</button><button data-n="r">Right</button><button data-n="go" class="go">Begin the battle</button></div>';
   root.appendChild(fan);
   const grpEl = document.createElement("div"); grpEl.className = "b3-groups"; root.appendChild(grpEl);
   const elP = st.$("#v3p"), elE = st.$("#v3e"), elO = st.$("#v3o"), elK = st.$("#v3k"), elOG = st.$("#b3og");
   let K2 = null;
   let sel = "all", t0 = 0, over = null, overT = 0, paused = false, fleeAsk = 0, blockHeld = false, kdead = false, vowDone = !info.kael, heroDown = false, speedK = 1, yaw = defendP ? Math.PI : 0, pitch = info.siege && !defendP ? 0.24 : 0.45, ended = false, enemyPlan = 0;
   const grpName = { all: "all", inf: "infantry", arch: "archers", cav: "cavalry" };
+  const RX = pDir > 0 ? 1 : -1; // your right hand, looking at them
+  function giveForm(f, g) { g = g || sel; for (const k of g === "all" ? ["inf", "arch", "cav"] : [g]) { if (k !== "inf" && (f === "wall" || f === "square")) continue; if (k === "arch" && f === "wedge") continue; form.p[k] = f; if (order.p[k] === "wall") order.p[k] = "hold"; if (order.p[k] === "charge" && (f === "wall" || f === "square")) { order.p[k] = "hold"; const A = anchor.p[k], c = groupCentre("p", k); if (A && c) { A.x = c.x; A.z = c.z; A.yaw = facingToEnemy(A); } } } layoutAll(); if (plan) snap(); st.msg(FORM[f].n + (g === "all" ? "" : " (" + grpName[g] + ")"), 1.2); mark(); }
+  function mark() { const k = sel === "all" ? "inf" : sel; fan.querySelectorAll("[data-f]").forEach((b) => { const f = b.getAttribute("data-f"); b.classList.toggle("on", f === (order.p[k] === "wall" ? "wall" : form.p[k])); b.disabled = (sel === "arch" || sel === "cav") && (f === "wall" || f === "square") || sel === "arch" && f === "wedge"; }); fan.querySelectorAll(".b3-mv [data-o],.b3-at [data-o]").forEach((b) => b.classList.toggle("on", !plan && b.getAttribute("data-o") === shown[k])); }
+  const shown = { inf: "hold", arch: "hold", cav: "hold" };
+  let rallyCd = 0;
+  function rally(s, x, z, r, k) { let n = 0; for (const u of units) if (u.side === s && u.rout && alive(u) && !u.climb && Math.hypot(u.x - x, u.z - z) < r && Math.random() < k) { u.rout = false; u.hp = Math.max(u.hp, u.hpm * 0.4); n++; } for (const g of ["inf", "arch", "cav"]) shock[s][g] = Math.max(0, shock[s][g] - 0.35); return n; }
   function giveOrder(o, g, late) {
     g = g || sel;
+    if (o === "rally") { if (heroDown) return; if (rallyCd > t0) { st.msg("Your voice needs a moment. " + Math.ceil(rallyCd - t0) + " s.", 1.4); return; } rallyCd = t0 + 22; const n = rally("p", hero.x, hero.z, 28, 0.85); api.sfx && api.sfx("horn"); st.msg(n ? n + (n === 1 ? " man turns" : " men turn") + " back to the line." : "They hear you, and they stand a little straighter.", 2); fan.classList.remove("on"); return; }
     if (K2 && !late && K2.orderDelay()) { const d = K2.orderDelay(); later(d, () => giveOrder(o, g, true)); st.msg("Your name does not land. The order reaches them late.", 1.4); fan.classList.remove("on"); return; } const gs = g === "all" ? ["inf", "arch", "cav"] : [g];
     if (o === "fire") { fire.p = !fire.p; st.msg(fire.p ? "Archers: fire at will!" : "Archers: hold your fire!", 1.4); fan.querySelector("[data-o=fire]").firstChild.textContent = fire.p ? "Hold fire" : "Fire at will"; return; }
+    const HL = o === "hill" ? HILLS.slice().sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z))[0] : null, d9 = front("p");
     for (const k of gs) {
       if (o === "wall" && k !== "inf") continue;
-      order.p[k] = o;
-      const A = anchor.p[k], ga = groupCentre("p", k);
-      if (siegeOn && defendP && A && A.wall && (o === "hold" || o === "wall")) continue;
+      const A = anchor.p[k], ga = groupCentre("p", k); if (!A) continue; focus.p[k] = null; way.p[k] = null; shown[k] = o;
+      if (o === "wall") form.p.inf = "wall";
+      if (siegeOn && defendP && A.wall && (o === "hold" || o === "wall")) continue;
       if (o === "hold" || o === "wall") { if (ga) { A.x = ga.x; A.z = ga.z; } A.yaw = facingToEnemy(A); }
       if (o === "advance" && ga) { A.x = ga.x; A.z = ga.z; A.yaw = facingToEnemy(A); }
-      if (A) A.wall = A.wall && (o === "hold" || o === "wall");
+      if (o === "back" && ga) { const c = enemyCentre("p"), dx = ga.x - c.x, dz = ga.z - c.z, d = Math.hypot(dx, dz) || 1; A.x = clamp(ga.x + dx / d * 14, -55, 55); A.z = clamp(ga.z + dz / d * 14, -55, 55); A.yaw = Math.atan2(-dx, -dz); }
+      if (o === "go") { const D = 24; A.x = clamp(hero.x - Math.sin(yaw) * D + (g === "all" && k === "cav" ? 12 * RX : 0), -55, 55); A.z = clamp(hero.z - Math.cos(yaw) * D + (g === "all" && k === "arch" ? 5 * d9 : 0), -55, 55); A.yaw = facingToEnemy(A); }
+      if (HL) { A.x = HL.x + (k === "cav" ? 8 * Math.sign(HL.x) : 0); A.z = HL.z + (k === "arch" ? 2.5 * d9 : k === "cav" ? 4 * d9 : -2 * d9); A.yaw = facingToEnemy(A); }
+      A.wall = A.wall && (o === "hold" || o === "wall");
+      if (o === "flankl" || o === "flankr") { if (ga) { A.x = ga.x; A.z = ga.z; } way.p[k] = { side: (o === "flankl" ? -1 : 1) * RX, stage: 0, tgt: null }; order.p[k] = "flank"; }
+      else if (o === "tinf" || o === "tarch" || o === "tcav") { focus.p[k] = o.slice(1); order.p[k] = "charge"; }
+      else order.p[k] = o === "go" || o === "hill" || o === "wall" ? "hold" : o;
+      for (const u of units) if (u.side === "p" && u.cls === k) u.retarget = 0;
     }
+    mark();
     layoutAll();
     elO.textContent = (g === "all" ? "" : grpName[g] + ": ") + ORD[o]; elOG.textContent = grpName[g] + " · " + ORD[o].toLowerCase().replace("!", "");
-    if (o === "charge") { api.sfx && api.sfx("horn"); st.msg("Charge!", 1.4); } else st.msg(ORD[o] + (g === "all" ? "" : " (" + grpName[g] + ")"), 1.3);
+    if (order.p[g === "all" ? "inf" : g] === "charge") { api.sfx && api.sfx("horn"); st.msg(ORD[o], 1.4); } else st.msg(ORD[o] + (g === "all" ? "" : " (" + grpName[g] + ")"), 1.3);
     fan.classList.remove("on");
   }
-  function setSel(g) { sel = g; fan.querySelectorAll("[data-g]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-g") === g)); elOG.textContent = grpName[g] + " · " + (g === "all" ? ORD[order.p.inf] : ORD[order.p[g]]).toLowerCase().replace("!", ""); for (const u of units) if (u.side === "p" && !u.hero && !u.kael) u.ring.material = (g !== "all" && u.cls === g) ? ringSel : ringP; }
+  function setSel(g) { sel = g; fan.querySelectorAll("[data-g]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-g") === g)); elOG.textContent = grpName[g] + " · " + ORD[shown[g === "all" ? "inf" : g]].toLowerCase().replace("!", ""); mark(); for (const u of units) if (u.side === "p" && !u.hero && !u.kael) u.ring.material = (g !== "all" && u.cls === g) ? ringSel : ringP; }
   st.listen(root, "click", (e) => {
-    const b = e.target.closest("[data-v],[data-o],[data-g]"); if (!b) return; e.stopPropagation();
+    const b = e.target.closest("[data-v],[data-o],[data-g],[data-f],[data-n]"); if (!b || b.disabled) return; e.stopPropagation();
+    if (b.hasAttribute("data-f")) { giveForm(b.getAttribute("data-f")); return; } if (b.hasAttribute("data-n")) { nudge(b.getAttribute("data-n")); return; }
     if (b.hasAttribute("data-o")) giveOrder(b.getAttribute("data-o"));
     else if (b.hasAttribute("data-g")) setSel(b.getAttribute("data-g"));
     else if (b.getAttribute("data-v") === "flee") askFlee();
   });
-  st.listen(ordBtn, "click", (e) => { e.stopPropagation(); fan.classList.toggle("on"); });
+  st.listen(ordBtn, "click", (e) => { e.stopPropagation(); fan.classList.toggle("on"); mark(); });
   st.listen(btns, "pointerdown", (e) => { const b = e.target.closest("[data-b]"); if (!b) return; e.stopPropagation(); e.preventDefault(); const k = b.getAttribute("data-b"); if (k === "atk") strike(); else if (k === "shoot") heroShoot(); else if (k === "cast") return; else if (k === "dge") dodge(); else if (k === "use") { if (SG && SG.use) SG.use(hero); } else if (k === "blk") { blockHeld = true; b.classList.add("on"); } });
   const blkUp = () => { blockHeld = false; const b = btns.querySelector("[data-b=blk]"); if (b) b.classList.remove("on"); };
   st.listen(btns, "pointerup", blkUp); st.listen(btns, "pointercancel", blkUp); st.listen(btns, "pointerleave", blkUp);
   inp.onKey = (k) => {
-    if (paused || over) return;
+    if (paused || over) return; if (plan) { if (k === "e" || k === " ") begin(); return; }
     if (k === "1") giveOrder("follow"); else if (k === "2" || k === "h") giveOrder("hold"); else if (k === "3" || k === "c") giveOrder("charge"); else if (k === "4" || k === "v") giveOrder("advance"); else if (k === "5" || k === "b") giveOrder("wall"); else if (k === "6" || k === "x") giveOrder("fire");
     else if (k === "g") setSel(sel === "all" ? "inf" : sel === "inf" ? "arch" : sel === "arch" ? "cav" : "all");
     else if (k === " ") dodge(); else if (k === "r") heroShoot(); else if (k === "f") fan.classList.toggle("on"); else if (k === "escape") { if (fan.classList.contains("on")) fan.classList.remove("on"); else st.menu.toggle(); } else if (k === "e") { if (SG && SG.use) SG.use(hero); } else if (k === "t" || k === "tab") lockOn(); else if (k === "q") { if (K2) K2.toggle(); }
     else if (K2 && (k === "7" || k === "8" || k === "9")) K2.cast(+k - 7); else if (K2 && k === "l") K2.toggle();
   };
   inp.free = () => paused || !!over;
+  // ---------- before the first horn: you see their line and set your own (open field) ----------
+  let plan = !siegeOn && !info.noPlan, planT = 0; const hd = fan.querySelector(".b3-hd");
+  function snap() { for (const u of units) if (u.side === "p" && !u.hero && !u.kael && u.sx !== undefined && u.slot >= 0) { u.x = u.sx; u.z = u.sz; u.yaw = u.slotYaw; } }
+  function nudge(n) { if (!plan) return; if (n === "go") { begin(); return; } const d = front("p"); for (const k of sel === "all" ? ["inf", "arch", "cav"] : [sel]) { const A = anchor.p[k]; if (n === "f") A.z -= 3 * d; if (n === "b") A.z += 3 * d; if (n === "l") A.x -= 5 * RX; if (n === "r") A.x += 5 * RX; A.x = clamp(A.x, -34, 34); A.z = d * clamp(A.z * d, 8, 32); } layoutAll(); snap(); }
+  // you stand at the right-hand end of your foot, where every sergeant can see you
+  function heroSpot() { const L9 = units.filter((u) => u.side === "p" && u.cls === "inf" && !u.dead && u.slot >= 0), A = anchor.p.inf; hero.x = (L9.length ? Math.max(...L9.map((u) => u.sx * RX)) * RX : A.x) + 2.4 * RX; hero.z = A.z; }
+  function begin() { if (!plan) return; plan = false; fan.classList.remove("on", "plan"); hd.hidden = true; fan.querySelector(".b3-dp").hidden = true; fan.querySelectorAll(".b3-mv,.b3-at").forEach((q) => { q.hidden = false; }); fan.querySelectorAll(".grp [data-o]").forEach((q) => { q.hidden = false; }); root.classList.remove("b3-pl"); opening(); heroSpot(); api.sfx && api.sfx("horn"); mark(); }
+  if (plan) { fan.classList.add("on", "plan"); hd.hidden = false; const cn = (s, k) => units.filter((u) => u.side === s && u.cls === k && !u.lord).length; hd.firstChild.textContent = "Set your line"; hd.lastChild.textContent = "Theirs: " + [["inf", "foot"], ["arch", "bows"], ["cav", "horse"]].filter((q) => cn("e", q[0])).map((q) => cn("e", q[0]) + " " + q[1]).join(", ") + ". Yours: " + [["inf", "foot"], ["arch", "bows"], ["cav", "horse"]].filter((q) => cn("p", q[0])).map((q) => cn("p", q[0]) + " " + q[1]).join(", ") + "."; fan.querySelector(".b3-dp").hidden = false; fan.querySelectorAll(".b3-mv,.b3-at").forEach((q) => { q.hidden = true; }); fan.querySelectorAll(".grp [data-o]").forEach((q) => { q.hidden = true; }); root.classList.add("b3-pl"); mark(); }
   let dodgeT = 0, dodgeCd = 0, dodgeV = null, lockU = null;
   function dodge() { if (heroDown || dodgeCd > 0 || hero.climb) return; const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(hero.yaw), z: -Math.cos(hero.yaw) }; dodgeT = 0.3; dodgeCd = 0.95; api.sfx && api.sfx("swing"); }
   function lockOn() { if (lockU) { lockU = null; inp.lock = null; return; } lockU = nearestFoe(hero, 24); if (!lockU) st.msg("Nobody near enough to lock on to.", 1.4); }
   function askFlee() { if (over) return; if (K2) { const nf = K2.noFlee(); if (nf) { st.msg(nf, 2.4); return; } } if (fleeAsk > 0) { finish("flee"); return; } fleeAsk = 2.2; st.msg("Fall back? Press again to pull your men off the field.", 2.2); }
   let hinted = false; try { hinted = localStorage.getItem("vh3d-hint-battle2") === "1"; localStorage.setItem("vh3d-hint-battle2", "1"); } catch (e) {}
-  st.msg(info.allies.length ? info.allies.map((a) => a.name).join(" and ") + " fight beside you." : siegeOn ? (defendP ? "They are coming for the walls. Hold them." : "Take the wall or break the gate.") : "Your line holds. Give the order.", 3.2);
-  if (!hinted) setTimeout(() => st.msg(st.coarse ? "Left thumb moves you. Orders sends your men. Strike, Block and Shoot are yours." : "You fight in person. Number keys give orders: 2 Hold, 3 Charge, 5 Shield wall.", 5), 3400);
+  function opening() {
+  st.msg(info.allies.length ? info.allies.map((a) => a.name).join(" and ") + " fight beside you." : siegeOn ? (defendP ? "They are coming for the walls. Hold them." : "Take the wall or break the gate.") : "The horn goes. Your orders.", 3.2);
+  if (!hinted) setTimeout(() => st.msg(st.coarse ? "Tap Orders to send your men. Time runs slow while you choose." : "You fight in person. Number keys give orders: 2 Hold, 3 Charge, 5 Shield wall.", 5), 3400);
+  }
+  if (!plan) opening();
   api.sfx && api.sfx("horn");
 
   // ---------- helpers ----------
@@ -385,6 +428,14 @@ function buildBattle(st, api, info, done) {
     return best;
   }
   function frontal(v, from, cone) { let d = Math.atan2(from.x - v.x, from.z - v.z) - v.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) < (cone || 1.2); }
+  // what the ground, the shape a man stands in and the side he's hit from do to a blow
+  function blow(v, from, kind) {
+    const F = FORM[shapeOf(v.side, v.cls)], sq = F === FORM.square, fr = sq || frontal(v, from, 1.25), up = (from.y || 0) - (v.y || 0), O = !from.hero && !from.kael && !from.lord && form[from.side][from.cls] ? FORM[shapeOf(from.side, from.cls)] : null; let m = up > 0.9 ? 1.2 : up < -0.9 ? 0.88 : 1; if (SG) m = 1; else if (!from.hero && !from.kael && !from.lord) m *= kind === "arrow" ? 0.85 : kind === "cav" ? 0.7 : 0.5; // open battles run long enough to be fought with your head
+    if (kind === "arrow") return m * (fr || F.arrow >= 1 ? F.arrow : 1);
+    if (kind === "cav") m *= F.cav; else { m *= fr ? F.melee : 1; if (O) m *= O.dealt; }
+    if (!fr) { const back = !frontal(v, from, 2.2); m *= (back ? 1.6 : 1.3) * (F.flank || 1); const S9 = shock[v.side], n = Math.max(6, units.reduce((a, u) => a + (u.side === v.side && u.cls === v.cls && fighting(u) ? 1 : 0), 0)); S9[v.cls] = Math.min(1, S9[v.cls] + (kind === "cav" ? 1.6 : back ? 0.7 : 0.45) / n); }
+    return m;
+  }
   function hurt(v, dmg, from, kind) {
     if (!alive(v)) return; if (v.lord && LA.ward > t0) { dmg *= 0.3; if (K2 && Math.random() < 0.3) K2.vfx.ring(v.x, v.z, 1.4, LD.col2, 0.25); }
     if (v.hero) {
@@ -395,7 +446,7 @@ function buildBattle(st, api, info, done) {
       if (K2) { dmg = K2.heroHurt(dmg, from, !from || frontal(v, from, 1.4)); if (dmg <= 0) return; }
       api.sfx && Math.random() < 0.5 && api.sfx("hurt");
       if (!blocked && P2 && st.substeps === 1) { P2.hurtPulse(st.root); shake(kind === "cav" ? 0.3 : 0.12); if (kind === "cav") hitStop(0.05); }
-    } else if (from && v.cls === "inf" && order[v.side].inf === "wall" && frontal(v, from, 1.2)) dmg *= kind === "arrow" ? 0.25 : 0.45;
+    } else if (from && !v.kael && !v.lord && FORM[form[v.side][v.cls]]) dmg *= blow(v, from, kind);
     if (K2 && !v.hero) { if (from && from.side === "p" && !from.hero) dmg *= K2.allyMul(); if (v.side === "p") dmg *= 1 - K2.allyRed(); }
     else if (kind === "arrow" && v.onWall) dmg *= 0.55; // the battlements cover the men on the walk
     v.hp -= dmg;
@@ -499,13 +550,38 @@ function buildBattle(st, api, info, done) {
       if (SG.breached && enemyPlan < 2) { enemyPlan = 2; order.e.inf = "charge"; }
       return;
     }
-    if (isVoid || info.kind === "bandit") { if (t > 2.5 && enemyPlan < 1) { enemyPlan = 1; order.e.inf = "charge"; order.e.cav = "charge"; order.e.arch = siegeOn ? "advance" : "hold"; } return; }
-    if (t > 3 && enemyPlan < 1) { enemyPlan = 1; order.e.inf = "advance"; order.e.arch = "advance"; }
-    if (t > 7 && enemyPlan < 2) { enemyPlan = 2; order.e.cav = "charge"; }
-    const pc = enemyCentre("e"), ec2 = groupCentre("e", "inf");
-    if (enemyPlan < 3 && ec2 && Math.hypot(pc.x - ec2.x, pc.z - ec2.z) < 10) { enemyPlan = 3; order.e.inf = "charge"; }
-    if (enemyPlan < 4 && t > 40) { enemyPlan = 4; order.e.inf = "charge"; order.e.arch = "charge"; }
+    if (siegeOn) { if (isVoid || info.kind === "bandit") { if (t > 2.5 && enemyPlan < 1) { enemyPlan = 1; order.e.inf = "charge"; order.e.cav = "charge"; order.e.arch = "advance"; } return; }
+      if (t > 3 && enemyPlan < 1) { enemyPlan = 1; order.e.inf = "advance"; order.e.arch = "advance"; } if (t > 7 && enemyPlan < 2) { enemyPlan = 2; order.e.cav = "charge"; } const pc = enemyCentre("e"), ec2 = groupCentre("e", "inf"); if (enemyPlan < 3 && ec2 && Math.hypot(pc.x - ec2.x, pc.z - ec2.z) < 10) { enemyPlan = 3; order.e.inf = "charge"; } if (enemyPlan < 4 && t > 40) { enemyPlan = 4; order.e.inf = "charge"; order.e.arch = "charge"; } return; }
+    command();
   }
+  // Their commander looks again every couple of seconds: he reckons each plan he knows against what you're doing now, and against
+  // you simply charging, and takes the one that leaves him best off (tactics.js). A lord reckons better than a bandit chief.
+  const skill = info.lord || LD ? 0.95 : isVoid ? 0.7 : info.kind === "bandit" ? 0.55 : 0.85; let cmdT = 1.2, now = null, nowT = -9, eRally = 14, callT = -9;
+  function sides() { const G = []; for (const s of ["p", "e"]) for (const g of ["inf", "arch", "cav"]) { let W = 0, x = 0, z = 0, n = 0, sp = 0; for (const u of units) if (u.side === s && u.cls === g && fighting(u) && !u.climb) { W += u.w * (0.35 + 0.65 * u.hp / u.hpm); x += u.x; z += u.z; n++; if (u.spear) sp++; } if (!n) continue; if (s === "p" && g === "inf" && !heroDown) W += info.heroW * 1.5; if (s === "e" && g === "inf" && lord && fighting(lord)) W += we * 3; const w9 = way[s][g]; G.push({ s, g, W, W0: Math.max(W, W0[s + g] = Math.max(W0[s + g] || 0, W)), x: x / n, z: z / n, spear: sp / n, form: order[s][g] === "wall" ? "wall" : form[s][g], ord: order[s][g] === "wall" || order[s][g] === "follow" ? "hold" : order[s][g], side: w9 ? w9.side : 0, stage: w9 ? w9.stage : 0, focus: focus[s][g], fire: fire[s] }); } return G; }
+  const W0 = {}; let forceP = null; // (test hook)
+  function command() {
+    if (t0 < cmdT) return; cmdT = t0 + (skill > 0.8 ? 2 : 4.5); const G = sides(), kind = isVoid ? "void" : info.kind === "bandit" ? "bandit" : "army"; if (!G.some((q) => q.s === "e") || !G.some((q) => q.s === "p")) return;
+    const c = groupCentre("e", "inf") || groupCentre("e", "arch") || { x: 0, z: 0 }, pcn = groupCentre("p", "inf") || groupCentre("p", "arch") || { x: 0, z: 0 }, hl = HILLS.filter((q) => Math.hypot(q.x - c.x, q.z - c.z) < Math.hypot(q.x - pcn.x, q.z - pcn.z) + 6).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0] || null;
+    const b = decide(G, "e", kind, { h: H, hill: hl, back: -front("p"), late: clamp((t0 - 50) * 0.012, 0, 0.8) }, skill, now);
+    if (forceP) { const q = plansFor(G, "e", "army", { h: H, hill: hl, back: -1 }).find((z) => z.id === forceP); if (q) { q.v = 0; Object.assign(b, q); } }
+    if (now && b.id !== now.id && t0 - nowT < 5) return;
+    // a beaten commander doesn't throw good men after bad
+    const eW = sideW("e", true) / e0w, pW = sideW("p", true) / p0w; if (!isVoid && eW < 0.42 && b.v < -0.75 && pW > eW * 1.6) { st.msg(LD && lord && fighting(lord) ? LD.name + " has seen enough. They're leaving the field." : "They've seen enough. They're leaving the field.", 3); for (const u of units) if (u.side === "e" && fighting(u) && !u.climb) u.rout = true; return; }
+    if (eRally < t0 && lord && fighting(lord)) { eRally = t0 + 24; const n = rally("e", lord.x, lord.z, 16, 0.5); if (n > 1) st.msg(LD.name + " turns " + n + " of his men around.", 2.2); }
+    const fresh = !now || now.id !== b.id; if (!fresh && now.inf.form === b.inf.form) { now.v = b.v; return; } now = b; if (fresh) nowT = t0; enemyPlan++;
+    for (const g of ["inf", "arch", "cav"]) { const m = b[g], A = anchor.e[g], ga = groupCentre("e", g); if (!A) continue; form.e[g] = m.form; focus.e[g] = m.focus || null; if (!fresh) continue; if (ga && m.ord !== "go") { A.x = ga.x; A.z = ga.z; } A.yaw = facingToEnemy(A); way.e[g] = m.ord === "flank" ? { side: m.side, stage: 0, tgt: m.focus || null } : null;
+      if (m.ord === "go") { A.x = m.tx; A.z = m.tz; } if (m.ord === "back" && ga) { const q = enemyCentre("e"), dx = ga.x - q.x, dz = ga.z - q.z, d = Math.hypot(dx, dz) || 1; A.x = clamp(ga.x + dx / d * 11, -50, 50); A.z = clamp(ga.z + dz / d * 11, -50, 50); }
+      order.e[g] = m.ord === "go" ? "hold" : m.ord; }
+    layoutAll(); if (fresh && t0 - callT > 4) { callT = t0; const sd = (k) => (k * RX > 0 ? "right" : "left"); const say = typeof b.call === "number" ? (b.cav.ord === "flank" ? "Their horse is going round your " + sd(b.call) + "!" : "They're swinging round your " + sd(b.call) + "!") : b.call; if (say) st.msg(say, 3); }
+  }
+  // marching round a flank: out wide first, then past the end of their line, then in from the side
+  function flankStep(s, g, A) {
+    const w = way[s][g], os = s === "p" ? "e" : "p"; if (!w) { order[s][g] = "charge"; return; } const T9 = (w.tgt && groupCentre(os, w.tgt)) || groupCentre(os, "inf") || groupCentre(os, "arch") || groupCentre(os, "cav"); if (!T9) return; if (w.dz === undefined) w.dz = Math.sign(T9.z - A.z) || 1;
+    const px = clamp(T9.x + w.side * 20, -52, 52), tx = px, tz = w.stage ? T9.z + w.dz * 5 : A.z, dx = tx - A.x, dz = tz - A.z, d = Math.hypot(dx, dz) || 1, k = Math.min(d, g === "cav" ? 7.6 : 3.7); A.x += dx / d * k; A.z += dz / d * k; A.yaw = d > 2 ? Math.atan2(dx, dz) : A.yaw; const c = groupCentre(s, g);
+    if (!w.stage && Math.abs(tx - A.x) < 3) w.stage = 1; else if (w.stage === 1 && c && Math.hypot(c.x - tx, c.z - tz) < 8) { order[s][g] = "charge"; focus[s][g] = w.tgt; way[s][g] = null; if (s === "p") { st.msg("They're round the side. In they go!", 2); api.sfx && api.sfx("horn"); } }
+  }
+  // a word from your sergeants when a group is in trouble
+  let warnT = 0; function warn() { if (t0 < warnT || over) return; for (const g of ["inf", "arch", "cav"]) if (shock.p[g] > 0.42 && groupCentre("p", g)) { warnT = t0 + 9; st.msg({ inf: "They're in the side of your infantry!", arch: "Your archers are being cut down!", cav: "Your horse is caught!" }[g], 2.4); return; } if (shock.e.inf > 0.5) { warnT = t0 + 12; st.msg("Their line's coming apart!", 2); } }
 
   // ---------- the enemy lord's art: the same eight Realm sets the boss of each Realm uses, thrown at you and at your men.
   // Every blow is marked on the ground first, so you can dodge it, block it, or pull a group out of the way ----------
@@ -549,12 +625,17 @@ function buildBattle(st, api, info, done) {
       msg: (t, s) => st.msg(t, s), sfx: (n) => api.sfx && api.sfx(n), gfx: () => st.gfx, castBtn: btns.querySelector("[data-b=cast]"), isVoid, fac: info.fac, heroDown: () => heroDown, over: () => !!over,
       canStand: (x, z, u) => !SG || SG.canStand(x, z, u) });
   } catch (e) { K2 = null; api.fail && api.fail(e); }
+  function planTick(dt) { // the field from behind your line, everyone standing easy
+    for (const u of units) { if (u.dead || u.gone) continue; u.t += dt; u.y = H(u.x, u.z); u.root.position.set(u.x, u.y, u.z); u.root.rotation.y = u.yaw; if (u.hs && u.hs.userData.mixer) horseAnim(u.hs, 0, dt, 0); animFigure(u.f, u.t, 0, 0, u.cls === "inf" && shapeOf(u.side, "inf") === "wall", dt); }
+    const A = anchor.p.inf, d = front("p"); heroSpot(); hero.root.position.set(hero.x, H(hero.x, hero.z), hero.z); followCam(camera, A.x * 0.5, H(A.x * 0.5, 0), 6 * d, d > 0 ? 0 : Math.PI, 0.66, 31, 0, dt); L.sun.position.set(SUNB[0], SUNB[1], SUNB[2]); L.sun.target.position.set(0, 0, 0); if (st.substeps > 1) begin(); }
   st.start((dt, time) => {
     if (K2) K2.pre();
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar((k.big ? 1.2 : 0.5) + ((k.big ? 0.45 : 0.25) - k.t) * 3); k.s.material.opacity = k.t * 4; if (k.t <= 0) k.s.visible = false; }
     burst.userData.tick(dt); arc.userData.tick(dt, hero.x, hero.y, hero.z, hero.yaw); range.userData.tick(camera.position.x, camera.position.z);
     fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
     if (paused) return;
+    if (plan) { planT += dt; planTick(dt); return; }
+    if (fan.classList.contains("on") && !over && st.substeps === 1) dt *= 0.25; // time runs slow while you think
     if (stopT > 0) { stopT -= dt; return; }
     if (slowT > 0) { slowT -= dt; dt *= 0.25 + 0.75 * Math.max(0, 1 - slowT / 0.9); }
     if (SG) SG.tick(dt * speedK, time);
@@ -581,8 +662,8 @@ function buildBattle(st, api, info, done) {
       hero.x = clamp(hero.x, -75, 75); hero.z = clamp(hero.z, -75, 75);
     }
     if (hero.cd > 0) hero.cd -= dt;
-    if (frameOK()) enemyThink();
-    relayT -= sdt; if (relayT <= 0) { relayT = 1; for (const s of ["p", "e"]) for (const g of ["inf", "arch", "cav"]) { const o = order[s][g], A = anchor[s][g]; if (!A) continue; if (o === "follow" && s === "p") { const bx = -Math.sin(hero.yaw), bz = -Math.cos(hero.yaw); A.x = hero.x + bx * (g === "arch" ? 7 : g === "cav" ? 5 : 3.5) + (g === "cav" ? 5 : 0); A.z = hero.z + bz * (g === "arch" ? 7 : 3.5); A.yaw = hero.yaw; } if (o === "advance") { const c = enemyCentre(s), dx = c.x - A.x, dz = c.z - A.z, d = Math.hypot(dx, dz) || 1, stop = g === "arch" ? 26 : 7; if (d > stop) { A.x += dx / d * Math.min(2.6, d - stop); A.z += dz / d * Math.min(2.6, d - stop); } A.yaw = Math.atan2(dx, dz); } } layoutAll(); }
+    if (frameOK()) enemyThink(); warn();
+    relayT -= sdt; if (relayT <= 0) { relayT = 1; for (const s of ["p", "e"]) for (const g of ["inf", "arch", "cav"]) { const o = order[s][g], A = anchor[s][g]; if (!A) continue; if (o === "follow" && s === "p") { const bx = -Math.sin(hero.yaw), bz = -Math.cos(hero.yaw); A.x = hero.x + bx * (g === "arch" ? 7 : g === "cav" ? 5 : 3.5) + (g === "cav" ? 5 : 0); A.z = hero.z + bz * (g === "arch" ? 7 : 3.5); A.yaw = hero.yaw; } if (o === "advance") { const c = enemyCentre(s), dx = c.x - A.x, dz = c.z - A.z, d = Math.hypot(dx, dz) || 1, stop = g === "arch" ? 26 : 7; if (d > stop) { const k9 = Math.min(3 * FORM[shapeOf(s, g)].sp, d - stop); A.x += dx / d * k9; A.z += dz / d * k9; } A.yaw = Math.atan2(dx, dz); } if (o === "flank") flankStep(s, g, A); if (o === "back") { const c = groupCentre(s, g); if (c && Math.hypot(c.x - A.x, c.z - A.z) < 3) { order[s][g] = "hold"; A.yaw = facingToEnemy(A); } } if (o === "hold" && s === "p" && shown[g] !== "hold" && A.yaw !== undefined) A.yaw = facingToEnemy(A); shock[s][g] = Math.max(0, shock[s][g] - 0.07); } layoutAll(); }
 
     // morale: each side weighs what is left against what it started with; frightened men run
     moraleT -= sdt;
@@ -593,7 +674,7 @@ function buildBattle(st, api, info, done) {
       for (const u of units) {
         if (!fighting(u) || u.hero || u.kael || u.lord || u.climb || u.k2echo || (K2 && K2.noRout(u))) continue;
         const M = sideM[u.side], near = u.side === "p" && Math.hypot(u.x - hero.x, u.z - hero.z) < 9 && !heroDown;
-        let pr = (u.hp / u.hpm < 0.35 ? 0.12 : 0) + (M < 0.4 ? (0.4 - M) * 0.9 : 0) - (near ? 0.12 : 0) - (order[u.side].inf === "wall" && u.cls === "inf" ? 0.05 : 0);
+        let pr = (u.hp / u.hpm < 0.35 ? 0.12 : 0) + (M < 0.4 ? (0.4 - M) * 0.9 : 0) - (near ? 0.12 : 0) - (u.cls === "inf" && (walled(u.side) || shapeOf(u.side, "inf") === "square") ? 0.05 : 0) + Math.max(0, (shock[u.side][u.cls] || 0) - 0.3) * 0.45;
         if (pr > 0 && Math.random() < pr * 0.35) { u.rout = true; if (u.side === "e" && Math.random() < 0.3) spark(u.x, u.y + 2, u.z, 0xffffff); }
       }
     }
@@ -629,13 +710,13 @@ function buildBattle(st, api, info, done) {
         if (Math.abs(u.z) > 66 || Math.abs(u.x) > 66) { u.gone = true; u.root.visible = false; continue; }
       } else {
         u.retarget -= sdt;
-        if (u.retarget <= 0 || !u.tgt || !fighting(u.tgt)) { u.tgt = nearestFoe(u); u.retarget = 0.35 + Math.random() * 0.3; if (K2 && u.side === "e") { const dc = K2.decoyFor(u); if (dc) u.tgt = dc; } }
+        if (u.retarget <= 0 || !u.tgt || !fighting(u.tgt)) { u.tgt = nearestFoe(u); const fc = focus[u.side][u.cls]; if (fc && u.tgt && Math.hypot(u.tgt.x - u.x, u.tgt.z - u.z) > 2.6) { let b9 = null, d9 = 1e9; for (const o of units) if (o.side !== u.side && o.cls === fc && !o.lord && fighting(o)) { const d = (o.x - u.x) ** 2 + (o.z - u.z) ** 2; if (d < d9) { d9 = d; b9 = o; } } if (b9) u.tgt = b9; } u.retarget = 0.35 + Math.random() * 0.3; if (K2 && u.side === "e") { const dc = K2.decoyFor(u); if (dc) u.tgt = dc; } }
         const foe = u.tgt, fd = foe ? Math.hypot(foe.x - u.x, foe.z - u.z) : 1e9, dy = foe ? Math.abs((foe.y || 0) - (u.y || 0)) : 0;
         if (u.cls === "cav") { if (cavalry(u, foe, fd, ord, sdt)) continue; }
         // siege attackers head for a ladder or the breach before they can reach the wall's defenders
         if (SG && SG.route(u, foe, ord)) { tx = u.rx; tz = u.rz; want = true; sp = 3.4; }
         else {
-          const engageR = ord === "charge" ? 1e9 : ord === "kael" ? 7 : ord === "advance" ? 5 : u.cls === "arch" ? 3.2 : ord === "wall" ? 2.2 : 3.2;
+          const engageR = ord === "charge" ? 1e9 : ord === "kael" ? 7 : ord === "advance" ? 5 : ord === "back" ? 1.4 : ord === "flank" ? 2.4 : u.cls === "arch" ? 3.2 : ord === "wall" ? 2.2 : u.cls === "inf" && !SG ? 4 : 3.2;
           const melee = foe && dy < 2.2 && (fd < engageR || (u.kael && Math.hypot(foe.x - hero.x, foe.z - hero.z) < 7)) && !(u.pinned && fd > 1.6);
           if (u.cls === "arch" && !melee && foe && fire[u.side] && ord !== "charge" && !(K2 && u.side === "e" && K2.silenced(u))) {
             // archers loose from their place when the enemy is in range, staggered into volleys
@@ -649,7 +730,7 @@ function buildBattle(st, api, info, done) {
             }
           } else if (u.kael) { tx = hero.x - 2 * Math.cos(hero.yaw); tz = hero.z + 2 * Math.sin(hero.yaw); want = Math.hypot(tx - u.x, tz - u.z) > 1.5; sp = 4.4; }
           else if (ord === "charge" && foe) { tx = foe.x; tz = foe.z; want = true; sp = 4.2; }
-          else { tx = u.sx; tz = u.sz; const d = Math.hypot(tx - u.x, tz - u.z); want = d > 0.35; sp = d > 4 ? 4.0 : ord === "wall" ? 1.6 : 2.6; if (!want) u.yaw = angLerp(u.yaw, u.slotYaw, 0.1); }
+          else { tx = u.sx; tz = u.sz; const d = Math.hypot(tx - u.x, tz - u.z); want = d > 0.35; const F9 = (FORM[shapeOf(u.side, g)] || FORM.line).sp; sp = u.cls === "cav" ? (d > 3 ? 7.6 : 3) : (d > 4 ? 4.2 : 2.8) * (ord === "back" ? Math.max(0.8, F9) : d > 9 ? Math.max(0.7, F9) : Math.max(0.55, F9)); if (!want) u.yaw = angLerp(u.yaw, u.slotYaw, 0.1); }
         }
       }
       if (want) {
@@ -664,14 +745,14 @@ function buildBattle(st, api, info, done) {
     }
     // cavalry: charge home, burst through with impact and knockback, ride out, wheel, charge again
     function cavalry(u, foe, fd, ord, dt2) {
-      if (ord !== "charge" || !foe) { u.cs = "form"; return false; }
+      if (!foe || ord !== "charge" && !(ord === "hold" && !SG && fd < 7 && (u.side === "e" || shown.cav !== "back"))) { u.cs = "form"; return false; }
       if (u.cs === "form") u.cs = "charge";
       let dirx, dirz;
       if (u.cs === "charge") {
         const dx = foe.x - u.x, dz = foe.z - u.z, d = Math.hypot(dx, dz) || 1; dirx = dx / d; dirz = dz / d;
         if (d < 1.6) {
           // impact: the target and anyone beside it are hit and thrown back; braced spears answer
-          const braced = foe.spear && (order[foe.side].inf === "hold" || order[foe.side].inf === "wall") && frontal(foe, u, 1.0);
+          const sqr = foe.cls === "inf" && shapeOf(foe.side, "inf") === "square", braced = foe.spear && order[foe.side].inf !== "charge" && order[foe.side].inf !== "flank" && (sqr || frontal(foe, u, 1.0)) || sqr && !foe.spear && Math.random() < 0.5;
           if (braced) { hurt(u, foe.w * 2.6, foe); u.stag = 0.8; u.kx = -dirx * 3; u.kz = -dirz * 3; spark(u.x, 1.6, u.z, 0xffffff, true); u.cs = "wheel"; u.csT = 2.5; return true; }
           for (const o of units) { if (o.side === u.side || !fighting(o)) continue; const od = Math.hypot(o.x - foe.x, o.z - foe.z); if (od > 1.7) continue; hurt(o, u.w * (o === foe ? 2.2 : 1.1), u, "cav"); if (!o.hero) { o.kx = dirx * 6; o.kz = dirz * 6; o.stag = 0.7; } else { hero.x += dirx * 1.2; hero.z += dirz * 1.2; } }
           spark(foe.x, 1.2, foe.z, 0xffe0b0, true); api.sfx && api.sfx("hit"); u.atk = 1;
@@ -711,7 +792,7 @@ function buildBattle(st, api, info, done) {
       u.root.position.set(u.x, u.y, u.z); u.root.rotation.y = u.yaw;
       const cd = Math.hypot(u.x - cpx, u.z - cpz), skip = cd > 50 ? 4 : cd > 28 ? 2 : 0;
       if (u.hs) { if (u.hs.userData.mixer) horseAnim(u.hs, u.mv, sdt, skip); else { const sw = Math.sin(u.t * (u.mv > 1.2 ? 13 : 7)) * Math.min(1, u.mv) * 0.7, L4 = u.hs.userData.legs; L4[0].rotation.x = sw; L4[3].rotation.x = sw; L4[1].rotation.x = -sw; L4[2].rotation.x = -sw; } animFigure(u.f, u.t, 0, u.atk, false, sdt, skip); }
-      else animFigure(u.f, u.t, u.mv, u.atk, order[u.side].inf === "wall" && u.cls === "inf" && u.mv < 0.5, sdt, skip);
+      else animFigure(u.f, u.t, u.mv, u.atk, u.cls === "inf" && u.mv < 0.8 && (walled(u.side) || shapeOf(u.side, "inf") === "square"), sdt, skip);
     }
     if (SG && SG.useLabel) { const ul = heroDown ? "" : SG.useLabel(hero), ub = btns.querySelector(".b3-use"); if (ub._l !== ul) { ub._l = ul; ub.textContent = ul; ub.hidden = !ul; } }
     if (!heroDown && SG && !hero.climb) hero.y = SG.yAt(hero.x, hero.z, hero); else if (!heroDown && !SG) hero.y = H(hero.x, hero.z);
@@ -730,7 +811,8 @@ function buildBattle(st, api, info, done) {
     if (over === "lose") for (const u of units) if (u.side === "p" && fighting(u) && !u.hero) u.rout = true;
     elP.style.width = Math.round(100 * clamp(pW / p0w, 0, 1)) + "%"; elE.style.width = Math.round(100 * clamp(eW / e0w, 0, 1)) + "%";
     vit.set(hero.hp, hero.hpm, dt, (el) => { vitV.set(hero.x, (hero.y || 0) + 2.35, hero.z).project(camera); if (vitV.z > 1 || Math.abs(vitV.x) > 1 || Math.abs(vitV.y) > 1) return false; el.style.transform = "translate(" + ((vitV.x * 0.5 + 0.5) * st.root.clientWidth).toFixed(1) + "px," + ((-vitV.y * 0.5 + 0.5) * st.root.clientHeight).toFixed(1) + "px)"; return true; }); if (elK && kael) elK.style.width = Math.round(100 * clamp(kael.dead ? 0 : kael.hp / kael.hpm, 0, 1)) + "%";
-    if (st.frames % 15 === 0) { const c = (g) => units.filter((u) => u.side === "p" && u.cls === g && fighting(u)).length; grpEl.innerHTML = "<b>INF</b> " + c("inf") + " · " + ORD[order.p.inf] + "<br><b>ARCH</b> " + c("arch") + " · " + ORD[order.p.arch] + (fire.p ? "" : " · hold fire") + (c("cav") ? "<br><b>CAV</b> " + c("cav") + " · " + ORD[order.p.cav] : "") + "<br><b>MORALE</b> " + Math.round(sideM.p * 100) + "% · them " + Math.round(sideM.e * 100) + "%"; }
+    if (st.frames % 15 === 0) { const c = (s, g) => units.filter((u) => u.side === s && u.cls === g && fighting(u) && !u.lord).length, md = (s, g) => { const v = sideM[s] - shock[s][g] * 0.7; return v > 0.62 ? "" : v > 0.38 ? " · <i>shaken</i>" : " · <i class=\"x\">breaking</i>"; }, ln = (g, n) => (c("p", g) ? "<b>" + n + "</b> " + c("p", g) + " " + FORM[shapeOf("p", g)].n.toLowerCase() + " · " + ORD[shown[g]].toLowerCase().replace("!", "") + (g === "arch" && !fire.p ? " · not shooting" : "") + md("p", g) + "<br>" : "");
+      grpEl.innerHTML = ln("inf", "Foot") + ln("arch", "Bows") + ln("cav", "Horse") + "<b>Theirs</b> " + ["inf", "arch", "cav"].filter((g) => c("e", g)).map((g) => c("e", g) + " " + { inf: "foot", arch: "bows", cav: "horse" }[g]).join(", ") + (sideM.e - shock.e.inf * 0.7 > 0.62 ? "" : sideM.e - shock.e.inf * 0.7 > 0.38 ? " · <i>shaken</i>" : " · <i class=\"x\">breaking</i>"); }
     if (shk.x || shk.y) { camera.position.x -= shk.x; camera.position.y -= shk.y; shk.x = shk.y = 0; }
     // camera: over the shoulder, or a slow look over the field once you are down
     if (!heroDown) followCam(camera, hero.x, hero.y, hero.z, yaw, pitch, 8 * st.distK, 0.7, dt);
@@ -758,6 +840,7 @@ function buildBattle(st, api, info, done) {
     SG.onBreach = () => { st.msg("The gate breaks!", 2.6); api.sfx && api.sfx("horn"); spark(0, 2.5, SG.wallZ, 0xffffff, true); };
   }
   return {
+    H, sides: () => sides(), force: (id) => { forceP = id; }, begin: () => begin(), planning: () => plan, form: giveForm, tac: () => ({ now: now && { id: now.id, form: now.inf.form, v: +now.v.toFixed(2), n: now.n }, o: Object.assign({}, order.e), f: Object.assign({}, form.e), pf: Object.assign({}, form.p), po: Object.assign({}, order.p), shock, hills: HILLS }),
     stop: () => finish("flee"), fast(n) { st.substeps = Math.max(1, n | 0); }, hero, scene: st, info, units, order: giveOrder, siege: SG,
     state: () => ({ over, t: t0, order: order.p.inf, orders: Object.assign({}, order.p), fire: fire.p, pW: sideW("p", true) / p0w, eW: sideW("e", true) / e0w, heroDown, NP: units.filter((u) => u.side === "p" && !u.hero && !u.kael).length, NE,
       groups: { inf: units.filter((u) => u.side === "p" && u.cls === "inf").length, arch: units.filter((u) => u.side === "p" && u.cls === "arch").length, cav: units.filter((u) => u.side === "p" && u.cls === "cav").length, earch: units.filter((u) => u.side === "e" && u.cls === "arch").length, ecav: units.filter((u) => u.side === "e" && u.cls === "cav").length },
