@@ -459,7 +459,7 @@ function buildArea(st, api, A) {
   const cellAt9 = (tx, ty) => { const k = Math.floor(tx / HCELL) + "," + Math.floor(ty / HCELL); let q = hcells.get(k); if (!q) { q = { x: (Math.floor(tx / HCELL) + 0.5) * HCELL * T, z: (Math.floor(ty / HCELL) + 0.5) * HCELL * T, hs: [], walls: [], blocks: [], near: null, far: null }; hcells.set(k, q); } return q; };
   (sp.houses || []).forEach((h, i) => {
     if (!h || !(h[2] > 0) || !(h[3] > 0)) return;
-    const [hx, hy, hw, hd] = h, ht = (2.8 + Math.min(2.4, hw * hd * 0.06)) * (P.tall || 1) * (P.squat || 1) * (kinds[i] === "hall" ? 1.7 : 1);
+    const [hx, hy, hw, hd] = h, ht = cave ? (2.8 + Math.min(2.4, hw * hd * 0.06)) * (P.tall || 1) : Math.min(kinds[i] === "hall" ? 11 : 8.4, (3.9 + Math.min(2.9, hw * hd * 0.052)) * (P.tall || 1) * (P.squat || 1) * (kinds[i] === "hall" ? 1.5 : 1));
     for (let y = hy; y < hy + hd; y++) for (let x = hx; x < hx + hw; x++) if (x >= 0 && y >= 0 && x < W && y < H) { covered[y * W + x] = 1; solidH[y * W + x] = ht + 1.5; }
     const tw = townOf(hx, hy), sid = (sp.hsid && sp.hsid[i]) || (tw && tw.sid) || info.siteId || A.id, no = (numIn[sid] = (numIn[sid] || 0) + 1);
     cellAt9(hx + hw / 2, hy + hd / 2).hs.push({ x: (hx + hw / 2) * T, z: (hy + hd / 2) * T, w: hw * T - 0.1, d: hd * T - 0.1, ht, kind: kinds[i], seed: sid + "#" + no, sy: styleOf(sid, tw ? tw.type : info.type, tw && tw.th), tw });
@@ -523,8 +523,8 @@ function buildArea(st, api, A) {
     const { x, z, w, d } = q, h = q.ht * 0.92, wc = hr() < 0.5 ? SY.P.wall : SY.P.wall2, wallC = shade(SY.WS === "frame" ? mix(wc, 0xe6dcc8, SY.tone).getHex() : wc, 0.95), rc = shade(mix(SY.P.roof, SY.cRoof.getHex(), 0.3).getHex(), 1), rt = SY.P.roofType;
     MH.box(SY.mWall, x, h / 2, z, w * 0.94, h, d * 0.94, 0, wallC);
     if (rt === "flat") MH.box(mStone, x, h + 0.2, z, w, 0.4, d, 0, rc); else if (rt === "dome") { const r = Math.min(w, d) * 0.85; BH.add("dome", kit.mat(0xffffff, { metalness: 0.5, roughness: 0.4, flatShading: false }), x, h + 0.2, z, r, r * 0.8, r, 0, rc); }
-    else { const rh = rt === "steep" ? d * 0.8 : d * 0.52; MH.add("prism", SY.mRoof, x, h, z, d + 0.6, rh, w + 0.3, Math.PI / 2, rc); }
-    MH.box(mPlank, x, 0.95, z + d * 0.47 + 0.03, 1.0, 1.9, 0.06, 0, 0x5a3e26); BH.add("box", SY.P.lanterns || info.realm === "shadow" ? coldWin : winMat, x + w * 0.28, 1.6, z + d * 0.47 + 0.03, 0.5, 0.6, 0.05, 0, null, { noShadow: true });
+    else { const rh = Math.min(5.6, rt === "steep" ? d * 0.8 : d * 0.52); MH.add("prism", SY.mRoof, x, h, z, d + 0.6, rh, w + 0.3, Math.PI / 2, rc); }
+    MH.box(mPlank, x, 1.25, z + d * 0.47 + 0.03, 1.45, 2.5, 0.06, 0, 0x5a3e26); BH.add("box", SY.P.lanterns || info.realm === "shadow" ? coldWin : winMat, x + w * 0.28, 1.9, z + d * 0.47 + 0.03, 0.8, 1, 0.05, 0, null, { noShadow: true });
   }
   // a hall: the biggest roof in its quarter, with a tower, buttresses and the Realm's banners down its face
   function hall(q) {
@@ -602,10 +602,10 @@ function buildArea(st, api, A) {
   function W2(x, z, lx, lz) { return [x + lx, z + lz]; }
   function windowAt(x, z, lx, lz, y, side, wm) {
     const r = side ? Math.PI / 2 : 0, off = (k) => side ? W2(x, z, lx + k, lz) : W2(x, z, lx, lz + k);
-    let q = off(0.02); MH.box(mBeam, q[0], y, q[1], 0.74, 0.86, 0.08, r, beamC);
-    q = off(0.05); BH.add("box", wm, q[0], y, q[1], 0.48, 0.58, 0.04, r, null, { noShadow: true });
-    q = off(0.07); BH.box(q[0], y, q[1], 0.04, 0.58, 0.04, r, beamC); BH.box(q[0], y, q[1], 0.48, 0.04, 0.04, r, beamC);
-    q = off(0.1); MH.box(mStone, q[0], y - 0.48, q[1], 0.86, 0.1, 0.2, r, shade(SY.P.stone, 1.05));
+    let q = off(0.02); MH.box(mBeam, q[0], y, q[1], 1.06, 1.26, 0.08, r, beamC);
+    q = off(0.05); BH.add("box", wm, q[0], y, q[1], 0.76, 0.94, 0.04, r, null, { noShadow: true });
+    q = off(0.07); BH.box(q[0], y, q[1], 0.05, 0.94, 0.04, r, beamC); BH.box(q[0], y, q[1], 0.76, 0.05, 0.04, r, beamC);
+    q = off(0.1); MH.box(mStone, q[0], y - 0.68, q[1], 1.22, 0.12, 0.24, r, shade(SY.P.stone, 1.05));
   }
   function house(x, z, w, d, h, kind) {
     const wc = hr() < 0.5 ? SY.P.wall : mix(SY.P.wall, SY.P.wall2, hr()).getHex();
@@ -630,7 +630,7 @@ function buildArea(st, api, A) {
       const r = Math.min(w, d) * 0.85; BH.add("dome", kit.mat(0xffffff, { metalness: 0.5, roughness: 0.4, flatShading: false }), x, h + 0.2, z, r, r * 0.8, r, 0, rc);
     } else {
       // gable along x, eaves front and back; steeper in the storm and frost Realms
-      const rh = rt === "steep" ? d * 0.8 : rt === "saw" ? d * 0.4 : rt === "spire" ? d * 0.55 : d * 0.5;
+      const rh = Math.min(5.6, rt === "steep" ? d * 0.8 : rt === "saw" ? d * 0.4 : rt === "spire" ? d * 0.55 : d * 0.5);
       MH.add("prism", SY.mWall, x, h, z, d, rh, w, Math.PI / 2, wallC);
       const a = Math.atan2(rh, d / 2), run = d / 2 + 0.45, Ls = run / Math.cos(a), thk = 0.16;
       for (const sgn of [1, -1]) { const cz = sgn * run / 2, cy = h + rh - run / 2 * Math.tan(a) + thk / 2 / Math.cos(a); MH.add("box", SY.mRoof, x, cy, z + cz, w + 0.7, thk, Ls, 0, rc, sgn * a, { slope: true }); }
@@ -639,11 +639,11 @@ function buildArea(st, api, A) {
       if (rt === "spire") { MH.add("cyl", SY.mWall, x + w * 0.32, h + 1.4, z, 1.1, 2.8, 1.1, 0, SY.P.wall); MH.add("cone", SY.mRoof, x + w * 0.32, h + 4.2, z, 1.4, 2.8, 1.4, 0, rc); }
     }
     // door, step and windows on the street side (+z), one on each gable end
-    MH.box(mBeam, x, 1.05, z + d / 2 + 0.04, 1.3, 2.1, 0.12, 0, beamC);
-    MH.box(mPlank, x, 0.98, z + d / 2 + 0.08, 0.98, 1.86, 0.08, 0, shade(0x7a5434, 0.8 + hr() * 0.3));
-    MH.box(mStone, x, 0.08, z + d / 2 + 0.4, 1.5, 0.16, 0.6, 0, shade(SY.P.stone, 0.95));
-    const wm = SY.P.lanterns || info.realm === "shadow" || cave ? coldWin : winMat, nwin = Math.max(1, Math.floor(w / 2.4));
-    for (let i = 0; i < nwin; i++) { const lx = (i - (nwin - 1) / 2) * 2.2; if (Math.abs(lx) < 1.1) continue; windowAt(x, z, lx, d / 2, Math.min(h * 0.5, 1.6), false, wm); if (h > 4.2 && hr() < 0.7) windowAt(x, z, lx, d / 2, h * 0.78, false, wm); }
+    MH.box(mBeam, x, 1.38, z + d / 2 + 0.04, 1.86, 2.76, 0.12, 0, beamC);
+    MH.box(mPlank, x, 1.28, z + d / 2 + 0.08, 1.46, 2.46, 0.08, 0, shade(0x7a5434, 0.8 + hr() * 0.3));
+    MH.box(mStone, x, 0.08, z + d / 2 + 0.4, 2.1, 0.16, 0.7, 0, shade(SY.P.stone, 0.95));
+    const wm = SY.P.lanterns || info.realm === "shadow" || cave ? coldWin : winMat, nwin = Math.max(2, Math.floor(w / 2.9));
+    for (let i = 0; i < nwin; i++) { const lx = (i - (nwin - 1) / 2) * 2.7, up = h > 4.8 && hr() < 0.8; if (up) windowAt(x, z, lx, d / 2, h * 0.76, false, wm); if (Math.abs(lx) < 1.3) continue; windowAt(x, z, lx, d / 2, Math.min(h * 0.45, 1.85), false, wm); }
     if (hr() < 0.6) windowAt(x, z, w / 2, 0, Math.min(h * 0.5, 1.6), true, wm);
     if (kind === "smithy") { const f = new THREE.Mesh(kit.g.box, kit.glow(0xff7a2a)); f.scale.set(0.8, 0.22, 0.6); f.position.set(x - w / 2 - 0.7, 0.85, z + d / 2 - 0.4); scene.add(f); MH.box(mStone, x - w / 2 - 0.7, 0.4, z + d / 2 - 0.4, 1.2, 0.8, 1.0, 0, SY.P.stone); }
     if (kind === "tavern" || kind === "market") { const q = hr() < 0.5 ? -1 : 1; MH.add("cyl", mPlank, x + q * (w / 2 - 0.6), 0.45, z + d / 2 + 0.75, 0.7, 0.9, 0.7, 0, shade(0x8a6038, 0.9)); }

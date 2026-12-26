@@ -618,7 +618,7 @@
   LP(6, "lk_roll", "Tool Roll", "book", "Buy six. Lose two. Count again.", "lkroll", (r) => ["A fence charges you " + 20 * r + "% less for lockpicks"]);
   LP(6, "lk_false", "False Bottom", "door", "Knock on it. Then knock on it lower down.", "lkfalse", (r) => [20 * r + "% chance of another piece of gear in any locked chest you find"]);
   LP(6, "lk_dark", "Night Work", "lantern", "You know the hour when even dogs give up.", "lkdark", (r) => ["At night people see you from " + 10 * r + "% less far", "Fewer people pass by after dark"]);
-  LK(7, "lk_ms_master", "Old Friends", "crown", "You nod to it, and it opens.", "lkmaster", ["Worn and simple locks open at a touch", "Every other lock turns twice as fast"]);
+  LK(7, "lk_ms_master", "Old Friends", "crown", "You nod to it, and it opens.", "lkmaster", ["You can pick a vault lock: the chest in every armourer's and weaponsmith's", "Worn and simple locks open at a touch", "Every other lock turns twice as fast"]);
   LK(7, "lk_ms_ghost", "Never There", "mask", "Three of them saw you. None of them can say so.", "lkghost", ["Once a day, being caught doesn't happen", "Everyone looks away for 6 s"]);
 
   const NODE = {}; N.forEach((n) => { NODE[n.id] = n; if (!n.tier) n.tier = 1; });
