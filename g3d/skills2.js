@@ -669,7 +669,7 @@
       const s = S(); if (!s) return null;
       if (s !== lastS) { lastS = s; ver++; for (const k in sealed) sealed[k] = false; }
       if (!s.sk2) migrate(s);
-      if (s.sk2.chart !== 1) toChart(s); if (s.sk2.br !== 1) toBranches(s.sk2); if (s.sk2.r.cmd_locks) { s.sk2.r.lk_spot = 1; delete s.sk2.r.cmd_locks; ver++; } const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr); if (s.sk2.pr !== 1) toPractice(s.sk2);
+      if (s.sk2.chart !== 1) toChart(s); if (s.sk2.br !== 1) toBranches(s.sk2); if (s.sk2.r.cmd_locks) { s.sk2.r.lk_spot = 1; delete s.sk2.r.cmd_locks; ver++; } const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr); if (s.sk2.pr !== 1) toPractice(s.sk2); if (s.sk2.pv !== 2) toSlow(s.sk2);
       return s.sk2;
     }
     function realmId() { let r = null; try { r = env.realm && env.realm(); } catch (e) {} return REALM_ARTS[r] ? r : "ember"; }
@@ -707,7 +707,10 @@
       TREES.forEach((t) => { const k = Math.max(0, spentIn(t.id) - (t.id === "lock" ? earned("lock") : 0)); if (k) q.fs[t.id] = k; n += k; }); ver++;
       if (q.free > 0) setTimeout(() => { try { const f = freeLeft(); env.toast("You get better at what you do now: each branch earns its own points. You keep every star you have" + (f ? ", and " + f + " point" + (f === 1 ? "" : "s") + " to spend anywhere." : ".")); env.save(); } catch (e) {} }, 1800);
     }
-    const PNEED = (n) => Math.round(14 * Math.pow(Math.max(0, n), 1.75)), LNEED = [0, 6, 16, 32, 56, 90, 135, 190, 260, 340, 430, 530, 640, 760], needOf = (tree, n) => tree !== "lock" ? PNEED(n) : n < 14 ? LNEED[Math.max(0, n)] : 760 + (n - 13) * 130;
+    // John, 27 Dec: "way too many skill points too fast, slow it right down". Eleven or so kills for the first, about ninety by the third
+    const needOf = (tree, n) => Math.round((tree === "lock" ? 14 : 60) * Math.pow(Math.max(0, n), tree === "lock" ? 1.6 : 1.9));
+    // a save from the quicker hour keeps every star it lit; the ones it hasn't practised for yet are written off, so the bar tells the truth
+    function toSlow(q) { q.pv = 2; TREES.forEach((t) => { if (!mine(t.id)) return; const d = spentIn(t.id) - (q.fs[t.id] || 0) - earned(t.id); if (d > 0) { q.fs[t.id] = (q.fs[t.id] || 0) + d; q.free = (q.free || 0) + d; } }); ver++; }
     const pracOf = (tree) => { const s = S() && S().sk2; return tree === "lock" ? (env.lockX ? env.lockX() : 0) : (s && s.p && s.p[tree]) || 0; };
     const born = (tree) => (TREE[tree] && TREE[tree].art && mine(tree) ? 1 : 0); // an art that's yours starts with one star, or you'd have nothing to practise
     function earnedP(tree) { const x = pracOf(tree); let n = 0; while (n < 80 && x >= needOf(tree, n + 1)) n++; return n; }
