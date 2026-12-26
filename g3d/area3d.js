@@ -1537,7 +1537,7 @@ function buildArea(st, api, A) {
   st.gfxButton();
   const host = api.host();
   st.menuSrc = () => {
-    const out = [], hb = host && host.querySelectorAll("#ahud .abtns button"), ic = { agear: "agear", quest: "quest", askills: "askills", abuild: "abuild", await: "await", aleave: "aleave", wkcraft: "wkcraft", army: "army" };
+    const out = [], hb = host && host.querySelectorAll("#ahud .abtns button"), ic = { agear: "agear", quest: "quest", askills: "askills", abuild: "abuild", await: "await", aleave: "aleave", wkcraft: "wkcraft", wkfind: "wkfind", army: "army" };
     (hb ? [...hb] : []).forEach((b) => {
       if (b.hidden || b.style.display === "none") return; let a = b.getAttribute("data-act") || (b.id === "sneakbtn" ? "sneak" : ""); if (b.getAttribute("data-a") === "party") a = "army";
       const sneak = b.id === "sneakbtn";

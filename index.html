@@ -274,7 +274,7 @@ button, [data-act], [data-sg], [data-w] { touch-action: manipulation; -webkit-to
   <div id="area" hidden>
     <canvas id="acv"></canvas>
     <div id="ahud"><div id="ahearts"></div><div id="aobj"></div>
-      <div class="abtns"><button data-act="agear">Gear</button><button data-act="quest">Quest</button><button data-act="askills">Skills</button><button data-act="abuild">Build</button><button data-act="await">Wait</button><button data-act="aleave">Map</button><button data-act="wkcraft" data-a="">Work</button><button data-act="menu" data-a="party">Army</button></div></div>
+      <div class="abtns"><button data-act="agear">Gear</button><button data-act="quest">Quest</button><button data-act="askills">Skills</button><button data-act="abuild">Build</button><button data-act="await">Wait</button><button data-act="aleave">Map</button><button data-act="wkcraft" data-a="">Work</button><button data-act="wkfind">Find</button><button data-act="menu" data-a="party">Army</button></div></div>
     <div id="astick" hidden><div id="aknob"></div></div>
     <button id="aatk">Strike</button>
     <button id="abow" hidden>Shoot</button>
@@ -1391,6 +1391,40 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return outOf(sp);
   }
 
+  // ---------- find it for me (John, 26 Dec): pick a shop, a trade, a chest or a house and the arrows on the ground lead you there ----------
+  var FIND = null, FKN = [["armo", "The armourer", "Armour, cloaks and boots."], ["weap", "The weaponsmith", "Blades, axes and bows."], ["smith", "The smith", "Ordinary iron and mail."], ["seller", "The trader", "Bread, arrows and kit."], ["fenc", "The fence", "The only one who sells lockpicks. Buys stolen goods."], ["must", "The muster yard", "Hire men and train them."], ["aren", "The lists", "Tournaments."]];
+  function fkOf(n) { var m = /^(armo|weap|fenc|must|aren)_/.exec(n.id.replace(/^.*:/, "")); return m ? m[1] : n.sign || n.gate || n.chest || n.job || n.jobm || n.plot !== undefined ? "" : ovTrade(n); }
+  function findHere() { var a = AR; return !a ? null : a.sp.room9 ? null : a.sp.over ? a.tn || null : siteOfArea(a.id) || null; }
+  function findD(x, y) { return Math.hypot(x - AR.p.x, y - AR.p.y) / ATS * 1.35; }
+  function findNpc(k, sid) { // the nearest one of these in this town, or anywhere in the Realm if no town is named
+    var b = null, bd = 1e9; AR.npcs.forEach(function (n) { if (sid && n.town && n.town !== sid || n.vis && !n.vis()) return; if (k === "lbox" ? !/(^|:)lbox\d+$/.test(n.id) || n.open9 && n.open9() : fkOf(n) !== k) return; var d = findD(n.px, n.py); if (d < bd) { bd = d; b = n; } }); return b && { x: b.px, y: b.py, d: bd, sid: b.town || sid, nm: b.name }; }
+  function findHome(sid) { // the nearest front door you could try: not cleaned out already
+    var a = AR, sp = a.sp, b = null, bd = 1e9, ks = sp.over ? sp.hk || [] : ovHKinds(sp), z = sp.over && (sp.SP || []).filter(function (q) { return q.id === sid; })[0], st = z && z.stamp, C = [];
+    (sp.houses || []).forEach(function (h, i) { if (!h || h[2] <= 0 || ks[i] !== "home" || sp.over && sp.hsid[i] !== sid) return; var X = h[0] + (h[2] >> 1), Y = h[1] + h[3] - 1; C.push([findD(X * ATS + 8, (Y + 1) * ATS + 10), X, Y]); });
+    C.sort(function (p, q) { return p[0] - q[0]; }); for (var i = 0; i < C.length; i++) { var X = C[i][1], Y = C[i][2], key = sid + ":" + (X - (st ? st.ox : 0)) + "_" + (Y - (st ? st.oy : 0)), q = (S.homes || {})[key]; if (a.g[Y][X] !== 6 || !boxFree(a, X * ATS + 8, (Y + 1) * ATS + 12) || q && q.o && S.day < q.d + 12 || a.npcs.some(function (n) { return (n.sign || n.lbx || n.fix) && Math.abs(n.px - X * ATS - 8) < 4 * ATS && Math.abs(n.py - (Y + 1) * ATS - 8) < 4 * ATS; })) continue; return { x: X * ATS + 8, y: (Y + 1) * ATS + 10, d: C[i][0], sid: sid, key: key, nm: "A house" }; } return b; }
+  function findAt(k, sid) { return k === "home" ? (sid ? findHome(sid) : null) : findNpc(k, sid); }
+  function fDist(d) { return d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.max(5, Math.round(d / 5) * 5) + " m"; }
+  function findSheet() {
+    var sid = findHere(), v = sid && site(sid), h = "<h2>Find</h2>", w = v && shutOut(v), pk = picksN(); if (!AR) return h; if (AR.sp.room9) return h + "<p>Step back out to the street first.</p>";
+    var line = function (k, nm, sub, z) { var on = FIND && FIND.k === k && FIND.sid === z.sid; return row(nm, sub, on ? "Stop" : "Show me", "wkshow", on ? "" : k, z.sid, false); }, none = [];
+    h += '<p class="sub">' + (v ? v.name : "Out in the open country") + "</p><p>Tap Show me and follow the arrows on the ground.</p>" + (w ? '<div class="warn">' + w + "</div>" : "") + '<div class="sec">Shops and yards</div>';
+    FKN.forEach(function (f) { var z = sid && findAt(f[0], sid); if (z) h += line(f[0], f[1], f[2] + " " + fDist(z.d) + " away.", z); else none.push(f); });
+    var far = none.map(function (f) { if (v && f[0] === "aren") return ""; var z = AR.sp.over ? findAt(f[0]) : null; return z && z.sid ? line(f[0], f[1], f[2] + " Nearest is " + site(z.sid).name + ", " + fDist(z.d) + ".", z) : ""; }).join("");
+    if (far) h += v ? '<div class="sec">Not in ' + v.name + "</div>" + (v.type === "village" ? '<p class="dim-t">Villages are too small for an armourer or a weaponsmith. Every town and castle has both.</p>' : "") + far : far;
+    if (v) {
+      h += '<div class="sec">Chests to steal from</div><p>You have ' + (pk ? pk + (pk === 1 ? " lockpick" : " lockpicks") : "no lockpicks") + "." + (pk ? "" : " Buy some from the fence first.") + "</p>"; var b9 = findAt("lbox", sid), hm = findAt("home", sid), I = hm && homeInfo(hm.key);
+      h += b9 ? line("lbox", "A strongbox", "Stands in a yard, outdoors. " + fDist(b9.d) + " away.", b9) : '<p class="dim-t">You\'ve emptied every strongbox here. They fill again in a fortnight.</p>';
+      if (hm) h += line("home", "A house", (I.day ? "Somebody's in. Knock and they'll let you in." : I.night && I.lives ? "They're asleep. The door is locked." : "Nobody home. The door is locked.") + " " + fDist(hm.d) + " away.", hm);
+      h += '<div class="sec">Getting into a building</div><p>Walk right up to the front door. A button comes up at the bottom of the screen: Go in, Knock or Try the door. Tap it.</p><p>Each house hides one chest. Search the bed, the hearth, the cupboard, the floorboards and the barrels until you find it.</p><p>The shops keep their best things in a locked chest inside. Wait until the shopkeeper looks away.</p><p class="dim-t">Taverns, smithies, markets and barracks have their name over the door. You can go into those too, but there\'s nothing to steal.</p>';
+    } return h; }
+  function findSet(k, sid) {
+    if (!k) { FIND = null; renderSheet(); return; } var z = AR && findAt(k, sid); if (!z) { toast("Can't find one from here."); return; } var f = FKN.filter(function (q) { return q[0] === k; })[0];
+    FIND = { k: k, sid: z.sid, x: z.x, y: z.y, id: AR.id, nm: f ? f[1] : z.nm }; closeSheet(true); if (AR.dlg) dlgClose(); aToast("Follow the arrows: " + FIND.nm.toLowerCase() + ", " + fDist(z.d) + "."); }
+  function findGoal() {
+    var a = AR, f = FIND; if (!f || !a || a.sp.room9) return null; if (a.id !== f.id) { FIND = null; return null; }
+    if (findD(f.x, f.y) < 3) { FIND = null; aToast(f.k === "armo" || f.k === "weap" ? "Here it is. Tap Go in." : f.k === "home" ? "This is the door. Tap the button to try it." : f.k === "lbox" ? "Here's the strongbox. See who's watching first." : "Here you are: " + f.nm.toLowerCase() + "."); return null; }
+    return { x: f.x, y: f.y - 8, lab: f.nm }; }
+
   // ---------- the armourer and the weaponsmith: a shop you walk into, with the best of it in a locked chest ----------
   var HMUL = [1.5, 1.8, 2.5, 8, 9, 12];
   function waresOf(k, sid) {
@@ -1517,7 +1551,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function homeAt() { // the front door you're standing at, if it's somebody's home
     var a = AR, sp = a && a.sp; if (!sp || sp.room9 || a.drive || !sp.houses || !sp.houses.length) return null; var sid = sp.over ? a.tn : sp.safe ? siteOfArea(a.id) : null; if (!sid || !site(sid)) return null;
     if (!a.dm9) { a.dm9 = {}; var ks = sp.over ? sp.hk || [] : ovHKinds(sp); sp.houses.forEach(function (h, i) { if (h && h[2] > 0 && ks[i] === "home") a.dm9[(h[0] + (h[2] >> 1)) + "_" + (h[1] + h[3] - 1)] = 1; }); }
-    var tx = Math.floor(a.p.x / ATS), ty = Math.floor((a.p.y - 2) / ATS), dx, dy, X, Y; for (dy = 1; dy < 3; dy++) for (dx = 0; dx > -2; dx = dx === 0 ? 1 : dx === 1 ? -1 : -2) { X = tx + dx; Y = ty - dy; if (a.g[Y] && a.g[Y][X] === 6 && a.dm9[X + "_" + Y]) { var z = sp.over && (sp.SP || []).filter(function (q) { return q.id === sid; })[0], st = z && z.stamp; return { id: "hous", name: "A house", sign: 1, px: X * ATS + 8, py: (Y + 1) * ATS + 8, verb: "The door", key: sid + ":" + (X - (st ? st.ox : 0)) + "_" + (Y - (st ? st.oy : 0)), d: function () { return "hous:" + this.key; }, mk: function () { return 0; } }; } } return null; }
+    var tx = Math.floor(a.p.x / ATS), ty = Math.floor((a.p.y - 2) / ATS), dx, dy, X, Y; for (dy = 1; dy < 3; dy++) for (dx = 0; dx > -2; dx = dx === 0 ? 1 : dx === 1 ? -1 : -2) { X = tx + dx; Y = ty - dy; if (a.g[Y] && a.g[Y][X] === 6 && a.dm9[X + "_" + Y]) { var z = sp.over && (sp.SP || []).filter(function (q) { return q.id === sid; })[0], st = z && z.stamp; return { id: "hous", name: "A house", sign: 1, px: X * ATS + 8, py: (Y + 1) * ATS + 8, verb: homeInfo(sid + ":" + (X - (st ? st.ox : 0)) + "_" + (Y - (st ? st.oy : 0))).day ? "Knock" : "Try the door", key: sid + ":" + (X - (st ? st.ox : 0)) + "_" + (Y - (st ? st.oy : 0)), d: function () { return "hous:" + this.key; }, mk: function () { return 0; } }; } } return null; }
   function houseNode(key) {
     var I = homeInfo(key), q = homeSt(key), v = site(I.sid), nm = "A house in " + v.name, go = function (t) { return function () { setTimeout(function () { goIn("home:" + key); if (AR && AR.sp.room9) AR.tres = t; }, 40); }; }; if (!canBuild(v)) return { n: nm, t: warWhy(v), c: [{ t: "Leave it." }] };
     if (I.day) return { n: nm, t: "The door's on the latch. Somebody's talking in there, and something's on the fire.", c: [{ t: "Knock and go in.", fn: go(0) }, { t: "Leave them to it." }] };
@@ -1588,7 +1622,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function thHud() { lkView(); var a = AR, th = a && a.th9, alm = a && a.alm > a.t && !a.rob, el = document.getElementById("thiefh"), on = th || alm || a && !a.rob && a.sus > 0.04; if (!on) { if (el) el.remove(); return; } if (!el) { el = document.createElement("div"); el.id = "thiefh"; el.innerHTML = "<b></b><u><s></s></u><em></em><u class=\"r\"><s></s></u>"; $("area").appendChild(el); }
     var s = el.querySelectorAll("s"), lk = th && th.ph === "pick", hot = a.see || alm || th && th.look; el.querySelector("b").textContent = lk ? LKN[th.g].replace(/^An? /, "").replace(/^./, function (c) { return c.toUpperCase(); }) + ", " + picksN() + (picksN() === 1 ? " pick" : " picks") : th ? (th.ph === "find" ? "Searching" : "Taking it") : alm ? (a.almP ? "Run!" : "They're looking") : "Seen"; s[0].parentNode.style.display = th || a.almP ? "" : "none"; s[0].style.width = Math.max(0, Math.min(100, lk ? (1 - th.lk.st) * 100 : th ? th.t / (th.ph === "find" ? 1.9 : takeT()) * 100 : (a.alm - a.t) / 5 * 100)) + "%";
     el.querySelector("em").textContent = th && th.kind === "wild" ? "Nobody owns this one" : a.see ? "Someone can see you" : th && th.look === 1 ? "Footsteps. Let go!" : alm ? (a.almP ? "Get clear of here" : "Get out, or out of sight") : "Out of sight"; el.classList.toggle("hot", !!hot); s[1].style.width = (a.sus || 0) * 100 + "%"; }
-  window.__tourDown = tourDown; window.__f9 = { home: homeInfo, homeSt: homeSt, homeAt: homeAt, box: boxGrade, boxOpen: boxOpen, wild: wildGrade, pays: fencePays, pts: lkPts, thGo: thGo, grade: lkGrade, picks: picksN, sk: sk, lkNew: lkNew, lkTick: lkTick, fame: fame, add: fameAdd, lv: fameLv, k: priceK, tour: tourOf, champ: champ, wares: waresOf, price: warePrice, sees: sees9, here: hereF, sell: sellOne, stolen: stolenHere, goIn: goIn, hunted: hunted, cap: function () { return capNow(); }, days: function () { dipDay(); }, vols: volsAt };
+  window.__tourDown = tourDown; window.__f9 = { find: findAt, fset: findSet, fgo: function () { return FIND; }, home: homeInfo, homeSt: homeSt, homeAt: homeAt, box: boxGrade, boxOpen: boxOpen, wild: wildGrade, pays: fencePays, pts: lkPts, thGo: thGo, grade: lkGrade, picks: picksN, sk: sk, lkNew: lkNew, lkTick: lkTick, fame: fame, add: fameAdd, lv: fameLv, k: priceK, tour: tourOf, champ: champ, wares: waresOf, price: warePrice, sees: sees9, here: hereF, sell: sellOne, stolen: stolenHere, goIn: goIn, hunted: hunted, cap: function () { return capNow(); }, days: function () { dipDay(); }, vols: volsAt };
   // ---------- joined to the rest of the game once everything else is set up ----------
   setTimeout(function () {
     var gs = getSpec; getSpec = function (id) { if (/^home:/.test(id)) return AREAS[id] || (site(String(id).split(":")[1]) ? (AREAS[id] = homeSpec(id.slice(5))) : null); var m = /^(arena|hall):(?:([aw]):)?(.+)$/.exec(String(id)); if (!m) return gs(id); if (AREAS[id]) return AREAS[id]; if (!site(m[3])) return null; return (AREAS[id] = m[1] === "arena" ? arenaSpec(m[3]) : hallSpec(m[2], m[3])); };
@@ -1598,7 +1632,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       if (x.indexOf("won:") === 0) return { n: "The master of the lists", t: "“Listen to that. They'll be telling their grandchildren they had a better seat than they did.”<br>You win " + x.slice(4) + ". +" + TPAY[2][1] + " fame. You're " + (fameLv() ? FAMES[fameLv()][1].toLowerCase() : "still a stranger, but not here") + ", " + fame() + " in all.", c: [{ t: "Wave to them.", fn: function () { crowd9(5); } }] }; return tourNode(x); };
     var bp = buyPrice; buyPrice = function (k, s) { return Math.max(1, Math.round(bp(k, s) * priceK(s)), Math.ceil(lootPrice(k, s) * 1.05)); };
     var it0 = itemTxt; itemTxt = function (it) { return it0(it) + (it && it.st && FAC[it.st] ? " · stolen in " + FAC[it.st].name : ""); };
-    var tp = targetPos; targetPos = function () { var a = AR; if (a && a.sp.room9 && (a.tour || a.th9 || a.rob)) return null; return tp.apply(this, arguments); };
+    var tp = targetPos; targetPos = function () { var a = AR; if (a && a.sp.room9 && (a.tour || a.th9 || a.rob)) return null; return findGoal() || tp.apply(this, arguments); };
     var ds = diploSheet; diploSheet = function () { return ds().replace('<p class="dim-t">Realms make war', function (m) { return fameHtml() + m; }); };
     var ok0 = ovKill; ovKill = function (e) { var r = ok0.apply(this, arguments); try { campHit(e); } catch (x) {} return r; };
     var cc = checkClear; checkClear = function () { var c = cp().cleared, id = AR && AR.id, was = id && c[id], r = cc.apply(this, arguments); if (id && !was && c[id] && /^cave\d/.test(id)) { good9(cellFac(curCell()), 4, "You cleared a bandits' cave.", 3); aToast("The cave is clear, and word gets round. +4 standing, +3 fame."); } return r; };
@@ -1729,7 +1763,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function nearSite() { var a = AR, b = null, bd = 1e9; if (a && !a.sp.over) { var sid = siteOfArea(a.id); if (sid) return site(sid); } if (a && a.sp.over) a.npcs.forEach(function (n) { if (!n.jobm || !n.town) return; var d = Math.hypot(n.px - a.p.x, n.py - a.p.y); if (d < bd) { bd = d; b = site(n.town); } }); if (!b) S.sites.forEach(function (v) { var d = dist(v.x, v.y, S.px, S.py); if (d < bd) { bd = d; b = v; } }); return b; }
   window.__vhHints = function () {
     if (!S || !AR) return {}; var o = {}, sp = 0, n = myLand().length, w = jtAll(), ob = ""; try { sp = points() || 0; } catch (e) {} try { var e9 = document.createElement("i"); e9.innerHTML = objective().text; ob = e9.textContent; } catch (e) {}
-    o.top = clockTxt().replace(/ night$/, "").replace(/^(Day \d+) /, "$1, ") + "  ·  " + Math.floor(S.crowns) + " crowns"; o.aleave = ["Travel anywhere"]; o.quest = [ob || "What to do next"]; o.agear = ["Pack " + packN() + " of " + packCap()]; o.askills = [sp ? sp + (sp === 1 ? " point" : " points") + " to spend" : "Level " + lvl(), sp]; o.wkcraft = [w ? w + (w === 1 ? " point" : " points") + " to spend" : n ? n + (n === 1 ? " plot" : " plots") + " owned" : "Trades and land", w]; o.army = [T() + " of " + capNow() + " men"]; return o; };
+    o.top = clockTxt().replace(/ night$/, "").replace(/^(Day \d+) /, "$1, ") + "  ·  " + Math.floor(S.crowns) + " crowns"; o.aleave = ["Travel anywhere"]; o.wkfind = [FIND ? "Showing you: " + FIND.nm.toLowerCase() : "Armour, weapons, traders, chests, houses"]; o.quest = [ob || "What to do next"]; o.agear = ["Pack " + packN() + " of " + packCap()]; o.askills = [sp ? sp + (sp === 1 ? " point" : " points") + " to spend" : "Level " + lvl(), sp]; o.wkcraft = [w ? w + (w === 1 ? " point" : " points") + " to spend" : n ? n + (n === 1 ? " plot" : " plots") + " owned" : "Trades and land", w]; o.army = [T() + " of " + capNow() + " men"]; return o; };
   // small round badges, shared by the signs over each yard and the small map
   window.__vhTI = { col: { smith: "#7a2e1c", seller: "#2f6a3a", baker: "#9a6420", farmer: "#5f7a24", woodcutter: "#3f5a30", miner: "#55555f", weaver: "#6a3a6a", cart: "#2f5a74", horse: "#6a4226", must: "#8a2f2a", dril: "#4a5a34", aren: "#9a6a14", armo: "#3f5670", weap: "#6a2a2a", fenc: "#3a3444" }, pin: {}, draw: function (x, k) { // x: a 128 canvas, centred on 64
       var q = k === "cart" ? "trader" : k; if (k === "smith" || k === "seller" || !CRI[q] && !/^(horse|must|dril|aren|armo|weap|fenc)$/.test(k)) return false; x.save(); x.translate(64, 64); x.scale(3.1, 3.1); x.translate(-12, -12); x.lineWidth = 2; x.stroke(new Path2D(k === "horse" ? "M7 20c-3-4-4-15 5-16 9 1 8 12 5 16h-3c2-5 3-11-2-12-5 1-4 7-2 12z M6.500 10h.1 M7 15h.1 M17.500 10h.1 M17 15h.1" : k === "must" ? "M12 3l7 2.500v5.500c0 5-3 8-7 10-4-2-7-5-7-10V5.500z M12 8v8 M8.500 11.500h7" : k === "fenc" ? "M8 13a4.500 4.500 0 1 1 3.500-3.500L20 18v3h-3v-2h-2v-2h-2l-2.500-2.500 M6.500 8h.1" : k === "aren" ? "M6 4h12v5a6 6 0 0 1-12 0z M6 6H3c0 4 1.500 5 3.500 5.500 M18 6h3c0 4-1.500 5-3.500 5.500 M12 15v4 M8 20h8" : k === "armo" ? "M8 4L4 7l2 5 1.500-1V20h9v-9l1.500 1 2-5-4-3c-1 2-7 2-8 0z" : k === "weap" ? "M19 4L9 14 M19 4l-1 5-7 7 M19 4l-5 1-7 7 M6 12l6 6 M8.500 15.500L4 20" : k === "dril" ? "M5 4l12 13 M19 4L7 17 M14.500 18.500l4-4 M9.500 18.500l-4-4 M17.500 17.500l2.500 2.500 M6.500 17.500L4 20" : CRI[q])); x.restore(); return true; } };
@@ -1738,6 +1772,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function mmPin(k) { var P = window.__vhTI, c = P.pin[k]; if (c) return c; c = P.pin[k] = document.createElement("canvas"); c.width = c.height = 128; var x = c.getContext("2d"); x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fillStyle = P.col[k]; x.fill(); x.lineWidth = 9; x.strokeStyle = "#f3d793"; x.stroke(); x.strokeStyle = x.fillStyle = "#fff4d0"; x.lineCap = x.lineJoin = "round"; if (!P.draw(x, k)) { x.save(); x.translate(64, 64); x.scale(3.1, 3.1); x.translate(-12, -12); x.lineWidth = 2; x.stroke(new Path2D(k === "smith" ? CRI.smith : "M12 4v15 M8 19h8 M5 7h14 M5 7l-2.500 6h5z M19 7l-2.500 6h5z")); x.restore(); } return c; }
   function wkAct(a, x, y) {
     if (a === "wkeat") { ovEat(x); if (sheet) renderSheet(); return true; }
+    if (a === "wkfind") { openSheet("find"); return true; } if (a === "wkshow") { findSet(x, y); return true; }
     if (a === "wkcraft") { crT = x || ""; crN = "r"; if (crT && crT !== "land" && crT !== "help") JTK.some(function (k) { if (!jtWhy(crT, k)) { crN = k; return true; } return false; }); openSheet("craft"); return true; }
     if (a === "wktab") { crT = x; crN = "r"; if (x !== "land" && x !== "help") { var f9 = JTK.filter(function (k) { return !jt(x, k) && (!jtBefore(k) || jt(x, jtBefore(k))); })[0]; if (f9) crN = f9; } renderSheet(); return true; }
     if (a === "wknode") { crN = x; renderSheet(); return true; }
@@ -3818,6 +3853,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     else if (sheet.kind === "craft") { h = craftSheet(); $("sheet").classList.add("cr"); }
     else if (sheet.kind === "realms") h = realmsSheet();
     else if (sheet.kind === "diplo") h = diploSheet();
+    else if (sheet.kind === "find") h = findSheet();
     else if (sheet.kind === "wares") h = waresSheet(sheet.id);
     else if (sheet.kind === "fence") h = fenceSheet(sheet.id);
     else if (sheet.kind === "heroes") h = heroesSheet();
@@ -6183,7 +6219,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   // where the story wants you in the open world: the person themselves, the door or trail into the quest's own ground, the town,
   // or the Realm Bridge when the place lies on another continent
   // how much help you asked for at the start: full (trail, marker, pillar, map), marker, map or off
-  function guideLv() { var g = (S && S.opt && S.opt.guide) || OPT.guide; return g === "marker" || g === "map" || g === "off" ? g : "full"; }
+  function guideLv() { if (FIND) return "full"; var g = (S && S.opt && S.opt.guide) || OPT.guide; return g === "marker" || g === "map" || g === "off" ? g : "full"; }
   function overTarget(o, a) {
     if (o.wild) return o.wild; if (!o.site) return null;
     var sp = a.sp, near = function (L, x, y) { var b = null, bd = 1e9; L.forEach(function (q) { var d = Math.hypot(x(q) - a.p.x, y(q) - a.p.y); if (d < bd) { bd = d; b = q; } }); return b; };
@@ -18398,7 +18434,7 @@ var VLORDS = [
   function homeAll() { vAllies().forEach(function (a) { a.mode = "hold"; a.tid = null; a.dest = null; }); toast("The lords ride home."); }
   var actOld = act;
   act = function (a, x, y) {
-    if (typeof a === "string" && a.indexOf("w9") === 0 && w9act(a, x)) return; if (a === "robv") { robVillage(site(x)); renderSheet(); return; } if (typeof a === "string" && a.indexOf("eco") === 0 && ecoAct(a, x, y)) return; if (typeof a === "string" && /^wk(open|tool|go|big|order|give|craft|tab|node|learn|clear|near|walk|eat|builds|btake|bsite|must)$/.test(a) && wkAct(a, x, y)) return;
+    if (typeof a === "string" && a.indexOf("w9") === 0 && w9act(a, x)) return; if (a === "robv") { robVillage(site(x)); renderSheet(); return; } if (typeof a === "string" && a.indexOf("eco") === 0 && ecoAct(a, x, y)) return; if (typeof a === "string" && /^wk(open|tool|go|big|order|give|craft|tab|node|learn|clear|near|walk|eat|builds|btake|bsite|must|find|show)$/.test(a) && wkAct(a, x, y)) return;
     if (!/^vas/.test(a)) return actOld(a, x, y);
     if (a === "vasapp") appoint(x, y);
     else if (a === "vascall") callBanners();

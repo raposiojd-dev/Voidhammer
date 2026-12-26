@@ -144,7 +144,7 @@ body.vh3d-stage #musbtn,body.vh3d-stage #savebtn{display:none!important}
 .v3-panel .v3p-hd b{display:block;font:600 1.12rem/1.2 Inter,system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.v3-panel .v3p-hd small{display:block;margin-top:2px;font:400 .78rem Inter,system-ui,sans-serif;color:#b9b2a4}
 .v3-panel .v3p-x{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.09);color:#f4efe4}.v3-panel .v3p-x svg{width:20px;height:20px}
 .v3-panel .v3p-sheet>*{flex:none}.v3-panel .v3p-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.v3-panel .v3p-b{position:relative;display:flex;align-items:center;gap:11px;min-height:62px;padding:8px 12px;border:0;border-radius:16px;background:rgba(255,255,255,.075);color:#fff;text-align:left;font:600 .95rem/1.2 Inter,system-ui,sans-serif}
+.v3-panel .v3p-b{position:relative;display:flex;align-items:center;gap:11px;min-height:62px;padding:8px 12px;border:0;border-radius:16px;background:rgba(255,255,255,.075);color:#fff;text-align:left;font:600 .95rem/1.2 Inter,system-ui,sans-serif}.v3-panel .v3p-b.all{grid-column:1/-1;order:-1;min-height:50px;background:rgba(240,184,96,.17)}
 .v3-panel .v3p-b svg{flex:none;width:24px;height:24px;color:#f0b860}.v3-panel .v3p-b span{min-width:0}.v3-panel .v3p-b small{display:block;margin-top:3px;font:400 .74rem/1.2 Inter,system-ui,sans-serif;color:#b9b2a4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v3-panel .v3p-b.hot small{color:#f7c978}.v3-panel .v3p-b.hot::after{content:'';position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;background:#f0b860}
 .v3-panel .v3p-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
@@ -412,6 +412,7 @@ const ICON = {
   menu: "M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6", sneak: "M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
   flee: "M10 6l-6 6 6 6 M4 12h16", map: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14", auto: "M5 7l5 5-5 5 M12 7l5 5-5 5",
   gfx: "M3 5h18v12H3z M8 21h8 M12 17v4", music: "M9 18V6l10-2v12 M9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0z M19 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0z",
+  wkfind: "M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13z M15.500 15.500L21 21",
   save: "M5 3h11l3 3v15H5z M8 3v5h7V3 M8 21v-7h8v7", dot: "M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"
 };
 const svgI = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (ICON[k] || ICON.dot) + '"/></svg>';
@@ -446,8 +447,8 @@ function makeMenu(root, listen, getStage) {
     const sb = document.getElementById("savebtn"), tiles = it.main.concat(it.scene); let hints = {}; try { hints = area && window.__vhHints ? window.__vhHints() : {}; } catch (e) {}
     if (sb && area) tiles.push({ id: "save", label: "Save", icon: "save", run: () => sb.click() });
     if (page !== "set") { // the six places you go most, then the small things
-      const big = area ? ["aleave", "quest", "agear", "askills", "wkcraft", "army"] : [], B9 = big.map((k) => tiles.find((o) => o.id === k)).filter(Boolean), rest = tiles.filter((o) => B9.indexOf(o) < 0);
-      const wide = (o) => { const q = hints[o.id] || []; return '<button type="button" class="v3p-b' + (q[1] ? " hot" : "") + (o.warn ? " warn" : "") + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + (q[0] ? "<small>" + esc(q[0]) + "</small>" : "") + "</span></button>"; };
+      const big = area ? ["aleave", "quest", "agear", "askills", "wkcraft", "army", "wkfind"] : [], B9 = big.map((k) => tiles.find((o) => o.id === k)).filter(Boolean), rest = tiles.filter((o) => B9.indexOf(o) < 0);
+      const wide = (o) => { const q = hints[o.id] || []; return '<button type="button" class="v3p-b' + (q[1] ? " hot" : "") + (o.warn ? " warn" : "") + (o.id === "wkfind" ? " all" : "") + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + (q[0] ? "<small>" + esc(q[0]) + "</small>" : "") + "</span></button>"; };
       const tiny = (o) => '<button type="button" class="v3p-q' + (o.on && o.on() ? " on" : "") + (o.warn ? " warn" : "") + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + "</span></button>";
       let h = hd(where || "Menu", hints.top || ""); h += '<div class="v3p-main">' + (area ? B9 : rest).map(wide).join("") + "</div>";
       h += '<div class="v3p-row">' + (area ? rest.map(tiny).join("") : "") + '<button type="button" class="v3p-q" data-mp="set">' + svgI("gear") + "<span>Settings</span></button></div>";
