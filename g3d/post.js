@@ -3,6 +3,7 @@
 // does FXAA, adds the bloom, tone maps (ACES, as the renderer does), applies the Realm's colour grade and writes sRGB.
 // So High costs one extra full-screen pass plus three tiny ones. The CSS vignette and grain stay on top, as before.
 import * as THREE from "./three.module.min.js";
+import { NOISE } from "./art.js";
 
 // per-Realm grade: gain (multiplies), lift (adds to the shadows), saturation, and a warm/cold split for highlights
 export const GRADE = {
@@ -71,7 +72,7 @@ void main(){
 const WET = `uniform sampler2D tScene, tDepth; uniform vec4 proj; uniform float near, far, t; uniform mat4 cw; varying vec2 vUv;
 float vz(vec2 uv){ float d = texture2D(tDepth, uv).x; return near * far / (far - d * (far - near)); }
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+uniform highp sampler2D vhNT; float n2(vec2 p){ vec2 i = floor(p), f = p - i; return texture2D(vhNT, (mod(i, 256.0) + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0).r; }
 vec2 suv(vec3 p){ return p.xy / (-p.z * proj.xy) * 0.5 + 0.5; }
 float edge(vec2 u){ vec2 e = smoothstep(vec2(0.0), vec2(0.09, 0.05), u) * smoothstep(vec2(0.0), vec2(0.09, 0.05), 1.0 - u); return e.x * e.y; }
 void main(){
@@ -153,7 +154,7 @@ export function makePost(renderer) {
   const mAO = mk(AO, { tDepth: { value: rS.depthTexture }, px: { value: new THREE.Vector2() }, proj: { value: new THREE.Vector4() }, near: { value: 0.1 }, far: { value: 420 } });
   const mAOB = mk(AOB, { tSrc: { value: rO.texture }, px: { value: new THREE.Vector2() } });
   const mRays = mk(RAYS, { tScene: { value: rS.texture }, tDepth: { value: rS.depthTexture }, sun: { value: new THREE.Vector2() }, asp: { value: 2 } });
-  const mWet = mk(WET, { tScene: { value: rS.texture }, tDepth: { value: rS.depthTexture }, proj: mAO.uniforms.proj, near: mAO.uniforms.near, far: mAO.uniforms.far, t: { value: 0 }, cw: { value: new THREE.Matrix4() } });
+  const mWet = mk(WET, { vhNT: { value: NOISE }, tScene: { value: rS.texture }, tDepth: { value: rS.depthTexture }, proj: mAO.uniforms.proj, near: mAO.uniforms.near, far: mAO.uniforms.far, t: { value: 0 }, cw: { value: new THREE.Matrix4() } });
   const vp = new THREE.Matrix4(), pvp = new THREE.Matrix4(), pc = new THREE.Vector3(1e9, 0, 0); let pt = 0;
   const v2 = new THREE.Vector2(), sv = new THREE.Vector3(), sf = new THREE.Vector3();
   // where the sun is on screen, and how much its shafts should show (0 when it is behind you or there is no sun)
@@ -184,6 +185,8 @@ export function makePost(renderer) {
     },
     resize() { size(); },
     dims() { size(); return [W, H]; },
+    // build every shader the scene needs in one go, while the loading card is up
+    warm(scene, camera) { const tm = renderer.toneMapping; renderer.setRenderTarget(rS); try { renderer.compile(scene, camera); } catch (e) {} renderer.setRenderTarget(null); },
     render(scene, camera) {
       size();
       const ar = renderer.autoClear; renderer.autoClear = true;

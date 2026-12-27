@@ -4,6 +4,7 @@
 // are generated in the browser (art.js). No CDN: everything is local and works offline in the PC build.
 // If the bodies fail to load, the old box people are used instead.
 // The scene never changes game numbers itself: it reports back to the bridge, which runs the existing sheets and finishBattle.
+import { Lamp, lampPool } from "./lamps.js";
 import { makeVitals } from "./vitals.js";
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
@@ -28,6 +29,7 @@ const VOIDC = 0x9a7cd0;
 const WALL_STYLE = { ember: "frame", stone: "stone", storm: "frame", light: "ashlar", frost: "planks", spirit: "ashlar", shadow: "stone", metal: "brick" };
 const ROOF_TEX = { ember: "tile", stone: "stone", storm: "slate", light: "tile", frost: "slate", spirit: "slate", shadow: "slate", metal: "slate" };
 const GROUND_TEX = { ember: "dirt", stone: "dirt", storm: "grass", light: "grass", frost: "plaster", spirit: "grass", shadow: "dirt", metal: "dirt" };
+let QUAL = null; // the quality this device settled on this session
 // puddles by Realm: rain country is wet, Frostgrave's are frozen, Luminant is dry
 const PUD = (r) => r === "storm" ? "rain" : r === "frost" ? "ice" : r === "light" ? 0 : 1;
 const GRASS_TINT = { ember: [0x6a5a34, 0x8a6a3a], stone: [0x6a7448, 0x8a8a5a], storm: [0x4a7040, 0x6a8a4a], light: [0x9a9a4a, 0xc8b860], frost: [0xb8c0b0, 0xd8dcd0], spirit: [0x5a7a6a, 0x8a9a8a], shadow: [0x34343e, 0x4a4656], metal: [0x4a4a38, 0x6a5a40] };
@@ -203,14 +205,14 @@ function makeStage(loadText, opts) {
   const touchDev = coarse || ("ontouchstart" in window && navigator.maxTouchPoints > 0 && !matchMedia("(pointer:fine)").matches);
   let gfx = gfxGet(touchDev);
   // pixel ratio: up to 2 on High (crisp on Retina phones), 1.5 on Medium, 1.25 on Low; auto-quality trims it if frames run long
-  const prCap = () => Math.min(window.devicePixelRatio || 1, gfx === "low" ? 1.25 : gfx === "medium" ? 1.5 : 2);
-  renderer.setPixelRatio(prCap()); root.classList.toggle("lowfx", gfx === "low");
+  const prCap = () => Math.min(window.devicePixelRatio || 1, gfx === "low" ? 1.25 : gfx === "medium" ? 1.5 : touchDev ? 1.75 : 2);
+  renderer.setPixelRatio(QUAL && QUAL.gfx === gfx ? Math.min(prCap(), QUAL.pr) : prCap()); root.classList.toggle("lowfx", gfx === "low");
   renderer.shadowMap.enabled = gfx !== "low"; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 420);
   // portrait phones see a narrow slice, so the follow camera pulls back a little
-  let post = null, postFail = false, postAuto = false, grade = "none", gradeOpt = null;
+  let lamps = null, post = null, postFail = false, postAuto = !!(QUAL && QUAL.gfx === gfx && QUAL.auto), grade = "none", gradeOpt = null;
   // the drawing buffer, camera aspect and post targets always follow the canvas's real CSS box. iOS Safari reports the
   // OLD size on resize/orientationchange (and the URL bar moves with no resize at all), so besides the events there is a
   // ResizeObserver on the stage, debounced re-checks at ~120/300/800 ms, and a cheap check every 15 frames.
@@ -340,18 +342,23 @@ function makeStage(loadText, opts) {
     // and if the resolution is already at its floor, High's post-processing switches itself off for this scene
     // (11 Nov) it used to sink as low as 0.6 and never come back, which is what made phones look blocky. Now: drop the
     // post pass first, keep at least 1:1 pixels unless the frame rate is truly bad, and climb back when frames are quick.
-    if (!firstFrame && raw < 1 && !window.__vhHold) { slowAcc += raw; slowN++; if (slowN >= 45) { const av = slowAcc / slowN, cap = prCap();
-      if (av > 1 / 34) {
-        if (post && !postAuto && gfx === "high" && !post.low) post.low = true; // reflections, sun shafts and motion blur go first
-        else if (post && !postAuto && gfx === "high" && pr <= 1.5) postAuto = true;
-        else if (pr > 1) { pr = Math.max(1, pr * 0.85); renderer.setPixelRatio(pr); resize(); }
-        else if (av > 1 / 24 && pr > 0.8) { pr = Math.max(0.8, pr * 0.9); renderer.setPixelRatio(pr); resize(); }
-      } else if (av < 1 / 55 && pr < cap) { pr = Math.min(cap, pr * 1.1); renderer.setPixelRatio(pr); resize(); }
+    // (28 Dec) what a phone settles on is kept for the next scene, so it doesn't start each one by struggling, and it only climbs
+    // back while nothing has had to be dropped: going up and down rebuilt the picture's buffers and hitched every time
+    if (!firstFrame && raw < 0.12 && !window.__vhHold) { slowAcc += raw; slowN++; if (slowN >= 40) { const av = slowAcc / slowN, cap = prCap(); let ch = false; const setPr = (v) => { pr = v; ch = true; renderer.setPixelRatio(pr); resize(); };
+      if (av > 1 / 42) {
+        if (post && !postAuto && gfx === "high" && !post.low) { post.low = true; ch = true; } // reflections, sun shafts and motion blur go first
+        else if (pr > 1.4) setPr(Math.max(1.35, pr * 0.8));
+        else if (post && !postAuto && gfx === "high") { postAuto = true; ch = true; }
+        else if (pr > 1) setPr(Math.max(1, pr * 0.85));
+        else if (av > 1 / 24 && pr > 0.8) setPr(Math.max(0.8, pr * 0.9));
+        if (ch) QUAL = { gfx, low: !!(post && post.low), auto: postAuto, pr };
+      } else if (av < 1 / 55 && pr < cap && !QUAL) setPr(Math.min(cap, pr * 1.25));
       slowAcc = 0; slowN = 0; } }
+    if (!lamps) lamps = lampPool(scene, stage.lampMax); lamps.tick(camera, dt);
     VH_TIME.value = t / 1000;
     { let br = 1; try { br = window.__vhBright || 1; } catch (e) {} renderer.toneMappingExposure = (EXPO[grade] || 1.3) * br; } // Brightness setting (Save game sheet); caves get a little extra
     if (gfx === "high" && !postFail && !postAuto) {
-      if (!post) { try { post = makePost(renderer); post.setGrade(grade, gradeOpt); } catch (e) { postFail = true; post = null; } }
+      if (!post) { try { post = makePost(renderer); post.setGrade(grade, gradeOpt); post.low = !!(QUAL && QUAL.gfx === gfx && QUAL.low); if (firstFrame) post.warm(scene, camera); } catch (e) { postFail = true; post = null; } }
       if (post) { post.blur = CTL.blur ? 0.55 : 0; try { post.render(scene, camera); } catch (e) { postFail = true; renderer.setRenderTarget(null); renderer.render(scene, camera); } }
       else renderer.render(scene, camera);
     } else renderer.render(scene, camera);
@@ -365,7 +372,7 @@ function makeStage(loadText, opts) {
     gfxButton() { stage.hasGfx = true; },
     setGfx(q) {
       q = q === "low" || q === "medium" ? q : "high"; if (q === gfx) return;
-      gfx = q; gfxSet(gfx); root.classList.toggle("lowfx", gfx === "low");
+      gfx = q; QUAL = null; postAuto = false; if (post) post.low = false; gfxSet(gfx); root.classList.toggle("lowfx", gfx === "low");
       renderer.shadowMap.enabled = gfx !== "low"; pr = prCap(); renderer.setPixelRatio(pr); resize();
       scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach((m) => { m.needsUpdate = true; }); });
       stage.onGfx.forEach((f) => f(gfx));
@@ -754,7 +761,7 @@ function torch(kit, scene, x, y, z, col, withLight, cold) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cold ? kit.coldTex : kit.glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sp.scale.setScalar(1.6); sp.position.set(x, y + 0.05, z); scene.add(sp);
   let light = null;
-  if (withLight) { light = new THREE.PointLight(col, cold ? 28 : 40, 16, 2); light.position.set(x, y + 0.3, z); scene.add(light); }
+  if (withLight) { light = new Lamp(col, cold ? 28 : 40, 16, 2); light.position.set(x, y + 0.3, z); scene.add(light); }
   const ph = Math.random() * 10;
   return { tick(t) { const k = 0.85 + 0.15 * Math.sin(t * 11 + ph) * Math.sin(t * 7.3 + ph * 2); f.scale.set(1, k * 1.1, 1); sp.material.opacity = 0.65 + 0.3 * k; if (pl) pl.material.opacity = (cold ? 0.3 : 0.48) + 0.08 * k; if (light) light.intensity = (cold ? 28 : 40) * k; } };
 }

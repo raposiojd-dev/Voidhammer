@@ -20,6 +20,9 @@ export function gfxSet(v) { try { localStorage.setItem(GFX_KEY, v); } catch (e) 
 // Grass sways with VH_TIME (driven by the stage loop). All of it is a few ALU ops per pixel; no extra textures or passes.
 export const VH_TIME = { value: 0 };
 let patched = false;
+// one small sheet of smooth noise that every shader reads, in place of working it out: one texture read for what used to be
+// sixteen lines of sums at every pixel. Shared, so clone() hands back the same sheet.
+export const NOISE = (() => { const N = 256, d = new Uint16Array(N * N); let a = 7; for (let i = 0; i < d.length; i++) { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; d[i] = THREE.DataUtils.toHalfFloat((a >>> 8) / 16777216); } const t = new THREE.DataTexture(d, N, N, THREE.RedFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; t.clone = () => t; t.dispose = () => {}; return t; })();
 // people (28 Dec): what each part of a figure is made of, worked out from where it sits on the body, so it moves with them.
 // Cloth has a weave and hanging folds and muddies at the hem, leather has grain, metal is dented and scratched, hair is in
 // strands, and faces have colour in the cheeks and lips. VH_BODY: the shared bodies, by palette cell. VH_KIT: armour, cloaks,
@@ -55,28 +58,32 @@ float vhH9 = 0.0;
 // soft shadows (28 Dec): sharp where a thing touches the ground, softer the further its shadow falls. Six reads look for what
 // blocks the sun, and fully lit ground stops there, so open country costs less than the old fixed 5x5 filter.
 const SOFT = `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+      #ifdef VH_LEAF
+      shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z - 0.0008 ); // grass and leaves: one read is plenty
+      #else
       vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
       float vhA = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
       float vhS = texelSize.x * 6.0, vhB = 0.0, vhN9 = 0.0;
-      for ( int i = 0; i < 6; i ++ ) {
-        float a = vhA + float( i ) * 2.39996, r = vhS * sqrt( ( float( i ) + 0.3 ) / 6.0 );
+      for ( int i = 0; i < 4; i ++ ) {
+        float a = vhA + float( i ) * 2.39996, r = vhS * sqrt( ( float( i ) + 0.3 ) / 4.0 );
         float d = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r ) );
         if ( d < shadowCoord.z - r * 0.42 ) { vhB += d; vhN9 += 1.0; }
       }
       if ( vhN9 > 0.0 ) {
         float vhR = clamp( ( shadowCoord.z - vhB / vhN9 ) * 0.1, texelSize.x * 1.1, texelSize.x * 13.0 ), o = 0.0;
-        for ( int i = 0; i < 11; i ++ ) {
-          float a = vhA + float( i ) * 2.39996, r = vhR * sqrt( ( float( i ) + 0.5 ) / 11.0 );
+        for ( int i = 0; i < 7; i ++ ) {
+          float a = vhA + float( i ) * 2.39996, r = vhR * sqrt( ( float( i ) + 0.5 ) / 7.0 );
           o += texture2DCompare( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r, shadowCoord.z - r * 0.42 );
         }
-        shadow = o / 11.0;
+        shadow = o / 7.0;
       }
+      #endif
     `;
 export function patchShaders() {
   if (patched) return; patched = true;
   { const C = THREE.ShaderChunk, k = "shadowmap_pars_fragment", a = C[k].indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )"), b = C[k].indexOf("#elif defined( SHADOWMAP_TYPE_VSM )", a); if (a > 0 && b > a) C[k] = C[k].slice(0, a) + SOFT + C[k].slice(b); }
   const L = THREE.ShaderLib;
-  const noise = "varying vec3 vVhW;\n#if defined(VH_BODY) || defined(VH_KIT)\nvarying vec3 vBP;\n#endif\nfloat vhH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vhN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vhH(i), vhH(i + vec2(1.0, 0.0)), f.x), mix(vhH(i + vec2(0.0, 1.0)), vhH(i + vec2(1.0, 1.0)), f.x), f.y); }\n";
+  const noise = "varying vec3 vVhW;\n#if defined(VH_BODY) || defined(VH_KIT)\nvarying vec3 vBP;\n#endif\nuniform highp sampler2D vhNT;\nfloat vhH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vhN(vec2 p){ vec2 i = floor(p), f = p - i; return texture2D(vhNT, (mod(i, 256.0) + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0).r; }\n";
   const vcode = "#include <fog_vertex>\n#if defined(VH_BODY) || defined(VH_KIT)\n  vBP = position;\n#endif\n  { vec4 vhw = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  vhw = instanceMatrix * vhw;\n  #endif\n  vVhW = (modelMatrix * vhw).xyz; }";
   const hfog = "#include <fog_fragment>\n#ifdef USE_FOG\n  { float vhf = exp(-max(vVhW.y - min(cameraPosition.y - 5.0, 0.0), 0.0) * 0.42) * (1.0 - exp(-vFogDepth * 0.028)) * 0.5; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(vhf, 0.0, 0.5)); }\n#endif";
   // haze lit by the sun: distance fog warms towards the light (lit materials only; it reads the scene's own sun)
@@ -94,7 +101,7 @@ export function patchShaders() {
     sh.vertexShader = "varying vec3 vVhW;\n#if defined(VH_BODY) || defined(VH_KIT)\nvarying vec3 vBP;\n#endif\n" + sh.vertexShader.replace("#include <fog_vertex>", vcode);
     const std = k === "standard" || k === "physical"; let f = noise + sh.fragmentShader.replace("#include <fog_fragment>", std ? sfog : hfog).replace("#include <map_fragment>", macro);
     if (k === "standard" || k === "physical") f = f.replace("#include <map_fragment>", "#include <map_fragment>\n" + BODY).replace("#include <roughnessmap_fragment>", rough).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n#if defined(VH_BODY) || defined(VH_KIT)\n  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (dFdx(vhH9) * r1 + dFdy(vhH9) * r2); normal = normalize(abs(dt) * normal - clamp(gr, -abs(dt) * 0.8, abs(dt) * 0.8)); }\n#endif").replace("#include <opaque_fragment>", through + sheen + rim);
-    sh.fragmentShader = f;
+    sh.fragmentShader = f; sh.uniforms.vhNT = { value: NOISE };
   }
 }
 patchShaders();
@@ -235,7 +242,7 @@ export function groundMat(art, a, b, puddles, c, snow) {
     if (tC) { sh.uniforms.mapC = { value: tC }; sh.uniforms.gainC = { value: tC.userData.gain / tA.userData.gain }; }
     sh.uniforms.mapB = { value: tB }; if (rel) sh.uniforms.normB = { value: nB }; sh.uniforms.gainB = { value: tB.userData.gain / tA.userData.gain }; sh.uniforms.pud = { value: pk };
     sh.vertexShader = "attribute float aBlend;\nvarying float vBlend;\n" + sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vBlend = aBlend;");
-    sh.fragmentShader = (rel ? "uniform sampler2D normB;\n" : "") + "uniform sampler2D mapB;\nuniform float gainB; uniform vec3 pud; float pd = 0.0;\nvarying float vBlend;\nfloat gh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), f.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), f.x), f.y); }\n" + sh.fragmentShader
+    sh.fragmentShader = (rel ? "uniform sampler2D normB;\n" : "") + "uniform sampler2D mapB;\nuniform float gainB; uniform vec3 pud; float pd = 0.0;\nvarying float vBlend;\n#define gn vhN\n" + sh.fragmentShader
       .replace("#include <map_fragment>", `
   vec4 gA = texture2D(map, vMapUv); vec4 gB = texture2D(mapB, vMapUv * 0.83 + 0.37) * gainB;
   float gnz = gn(vMapUv * 0.8) * 0.6 + gn(vMapUv * 3.3) * 0.4;
@@ -329,12 +336,12 @@ export function paintedSky(top, horizon, sunDir, sunCol, voidAmt, voidCol, cloud
   const geo = new THREE.SphereGeometry(330, 32, 16);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(top) }, hor: { value: new THREE.Color(horizon) }, sunD: { value: sunDir.clone().normalize() }, sunC: { value: new THREE.Color(sunCol) }, vAmt: { value: voidAmt || 0 }, vCol: { value: new THREE.Color(voidCol) }, t: { value: 0 }, cAmt: { value: cloudAmt == null ? 0.6 : cloudAmt } },
+    uniforms: { vhNT: { value: NOISE }, top: { value: new THREE.Color(top) }, hor: { value: new THREE.Color(horizon) }, sunD: { value: sunDir.clone().normalize() }, sunC: { value: new THREE.Color(sunCol) }, vAmt: { value: voidAmt || 0 }, vCol: { value: new THREE.Color(voidCol) }, t: { value: 0 }, cAmt: { value: cloudAmt == null ? 0.6 : cloudAmt } },
     vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
     fragmentShader: `
-      uniform vec3 top, hor, sunC, vCol, sunD; uniform float vAmt, t, cAmt; varying vec3 vD;
+      uniform highp sampler2D vhNT; uniform vec3 top, hor, sunC, vCol, sunD; uniform float vAmt, t, cAmt; varying vec3 vD;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      float n(vec2 p){ vec2 i = floor(p), f = p - i; return texture2D(vhNT, (mod(i, 256.0) + f*f*(3.0-2.0*f) + 0.5) / 256.0).r; }
       float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += n(p) * a; p *= 2.03; a *= 0.5; } return s; }
       void main(){
         vec3 d = normalize(vD); float y = d.y;

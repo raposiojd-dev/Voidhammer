@@ -4,6 +4,7 @@
 // chests, exits, dialogue) runs exactly as before; the bridge hands this module a read-only view of it plus a few
 // input calls (move, strike, talk, shoot). So every quest, flag, number and save key is untouched.
 // One sim pixel is PX metres; one 16 px tile is T metres. Sim x runs east (+x), sim y runs south (+z).
+import { Lamp } from "./lamps.js";
 import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
@@ -176,8 +177,8 @@ function buildArea(st, api, A) {
   if (L.sky) { L.env = useSkyEnv(st, scene, L.sky); st.track(L.env); }
   timeOfDay();
   // the hero carries a lantern underground
-  const lantern = cave ? new THREE.PointLight(0xffc080, 70, 26, 1.15) : null; if (lantern) scene.add(lantern);
-  const lanternFill = cave ? new THREE.PointLight(0xffd8a8, 11, 12, 1) : null; if (lanternFill) scene.add(lanternFill); // a softer light just ahead and above, so the hero's face and the next few strides show
+  const lantern = cave ? new Lamp(0xffc080, 70, 26, 1.15) : null; if (lantern) scene.add(lantern);
+  const lanternFill = cave ? new Lamp(0xffd8a8, 11, 12, 1) : null; if (lanternFill) scene.add(lanternFill); // a softer light just ahead and above, so the hero's face and the next few strides show
 
   // ---------- ground: one vertex per tile corner, coloured by tile ----------
   // On the big overland (a whole continent, ~1.9 km) the ground, water, trees and rocks are built in chunks around the hero
@@ -328,7 +329,7 @@ function buildArea(st, api, A) {
   }
   // molten ground lights whatever stands near it: one lamp that follows the nearest stretch
   const hotT = []; if (liqT) for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const k = liqT[y * W + x]; if (k && LIQ[LQ[k - 1]].tex) hotT.push(x, y); }
-  const hotL = hotT.length && st.gfx !== "low" ? new THREE.PointLight(0xff6a22, 0, 22, 1.4) : null; if (hotL) { hotL.userData.hillBaked = 1; scene.add(hotL); }
+  const hotL = hotT.length && st.gfx !== "low" ? new Lamp(0xff6a22, 0, 22, 1.4) : null; if (hotL) { hotL.userData.hillBaked = 1; scene.add(hotL); }
   function hotTick(hx, hz) { let b = 1e9, bx = 0, by = 0; for (let i = 0; i < hotT.length; i += 2) { const d = Math.abs(hotT[i] * T - hx) + Math.abs(hotT[i + 1] * T - hz); if (d < b) { b = d; bx = hotT[i]; by = hotT[i + 1]; } } const x = (bx + 0.5) * T, z = (by + 0.5) * T; hotL.intensity = 60 * clamp(1 - (b - 14) / 14, 0, 1); hotL.position.set(x, hgt(x, z) + 1.6, z); }
   if (!big) for (const w0 of waterMesh(0, 0, W, H)) { st.track(w0.geometry); scene.add(w0); }
   st.onFrame = (t) => { if (liqTex) { liqTex.offset.set(t * 0.012, t * 0.004); for (const m of LM) if (m.userData.q.tex) m.emissiveIntensity = m.userData.q.i * (0.9 + 0.12 * Math.sin(t * 0.9)); } };
@@ -955,7 +956,7 @@ function buildArea(st, api, A) {
       for (const k of [-1, 1]) for (const e of [-0.2, 0.2]) M.add("cyl", mBeam, px + k * 0.95, 0.7, pz + e, 0.07, 1.5, 0.07, 0, 0x5a4028, e * 1.6); M.add("cyl", mBeam, px, 1.36, pz, 0.07, 2.2, 0.07, 0, 0x5a4028, 0, { rz: Math.PI / 2 }); MP("cauldron", px, pz, 0.62, 0, 0.42);
       c.fl = new THREE.Mesh(kit.g.flame, kit.glow(0xff7a2a)); c.fl.position.set(px, 0.3, pz); c.fl.scale.setScalar(3); grp.add(c.fl);
       const glow = new THREE.Mesh(kit.g.pool || (kit.g.pool = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ map: kit.glowTex, color: 0xff9a40, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(bigC ? 12 : 8); glow.position.set(px, 0.06, pz); glow.renderOrder = 2; grp.add(glow); c.glow = glow;
-      const L9 = new THREE.PointLight(0xff8a3a, st.gfx === "high" ? 30 : 0, 15, 1.8); L9.position.set(px, 1.5, pz); if (st.gfx === "high") { grp.add(L9); c.li = L9; }
+      const L9 = new Lamp(0xff8a3a, st.gfx === "high" ? 30 : 0, 15, 1.8); L9.position.set(px, 1.5, pz); if (st.gfx === "high") { grp.add(L9); c.li = L9; }
     };
     const loot = (px, pz, n) => { for (let i = 0; i < n; i++) { const a = rr() * 6.28, d = rr() * 1.3, k = ["crate", "barrel", "bags", "crate", "barrel"][Math.floor(rr() * 5)]; MP(k, px + Math.cos(a) * d, pz + Math.sin(a) * d, 0.6 + rr() * 0.12, rr() * 6); } };
     const stake = (px, pz, h) => { M.add("cyl", mBeam, px, h / 2 - 0.15, pz, 0.32, h, 0.32, rr() * 6, shade(0x6a4c30, 0.75 + rr() * 0.45)); M.add("cone", mBeam, px, h + 0.12, pz, 0.32, 0.55, 0.32, 0, 0xa8845a); };
@@ -1529,9 +1530,10 @@ function buildArea(st, api, A) {
   let ring = null;
   if (big && !cave && st.gfx !== "low") {
     const tint = GRASS_TINT[info.realm] || [0x6a8a3a, 0x9aa84a], dn = { frost: 0.3, shadow: 0.5, ember: 0.42, metal: 0.5, stone: 0.75 }[info.realm] || 0.95;
-    ring = grassRing((x) => st.track(x), st.gfx === "high" ? (st.coarse ? 68 : 84) : 48, 0.62, (x, z, h) => { const tx = Math.floor(x / T), tz = Math.floor(z / T); if (tx < 0 || tz < 0 || tx >= W || tz >= H) return null; const t = g[tz][tx], k = tz * W + tx; if ((t !== 0 && t !== 8) || (inTownT && inTownT[k]) || capT[k]) return null; if (h > dn * (0.25 + 1.25 * vnoise(x * 0.11, z * 0.11))) return null; return hgt(x, z); }, tint[0], tint[1]);
+    ring = grassRing((x) => st.track(x), st.gfx === "high" ? (st.coarse ? 54 : 84) : 44, st.coarse ? 0.7 : 0.62, (x, z, h) => { const tx = Math.floor(x / T), tz = Math.floor(z / T); if (tx < 0 || tz < 0 || tx >= W || tz >= H) return null; const t = g[tz][tx], k = tz * W + tx; if ((t !== 0 && t !== 8) || (inTownT && inTownT[k]) || capT[k]) return null; if (h > dn * (0.25 + 1.25 * vnoise(x * 0.11, z * 0.11))) return null; return hgt(x, z); }, tint[0], tint[1]);
     scene.add(ring); st.onGfx.push((q) => { ring.visible = q !== "low"; });
   }
+  st.lampMax = st.gfx === "low" ? 2 : st.coarse ? 4 : 6; // a fixed number of real lights: lamps.js
   // dust, ash or snow from feet, hooves and wheels
   const kick = footDust((x) => st.track(x), kit.glowTex, info.realm === "frost" && !cave ? 0xdfe8f0 : cave ? 0x5a5450 : mix(P.path, 0xb0a48c, 0.35), st.coarse ? 80 : 130); scene.add(kick); let kickT = 0;
   function kickTick(dt, hx, hz, spd, ride) {
