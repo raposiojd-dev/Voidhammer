@@ -43,16 +43,16 @@ export const KIT_LOOK = { // the body underneath, and whether it carries a shiel
   march: { base: "soldier", cloth: 0x7e2a24, cloth2: 0x2b2523, leather: 0x2b2523, legs: 0x2b2523, boots: 0x2a2420, metal: 0x3d5268, dark: 0x4a3426, skin: 0x9a6c4c, hair: 0x241a14, shield: 1 }
 };
 
-function mats(ck) {
+function mats(ck, unit) {
   if (ck.oMats) return ck.oMats; const t = ck.track || ((x) => x);
   const metal = t(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.62, side: THREE.DoubleSide })), cloth = t(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide })), glow = t(new THREE.MeshBasicMaterial({ vertexColors: true }));
-  metal.defines = { VH_RIM: "", VH_MACRO: "" }; cloth.defines = { VH_RIM: "", VH_MACRO: "" }; metal.userData.vhEnv = 1; cloth.userData.vhEnv = 1; return (ck.oMats = { m: metal, c: cloth, g: glow });
+  metal.defines = { VH_RIM: "", VH_KIT: "4.0", VH_UNIT: unit }; cloth.defines = { VH_RIM: "", VH_KIT: "2.0", VH_UNIT: unit }; metal.userData.vhEnv = 1; cloth.userData.vhEnv = 1; return (ck.oMats = { m: metal, c: cloth, g: glow });
 }
 function paint(g, hex, wear) { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), c = new THREE.Color(hex), P = g.attributes.position; for (let i = 0; i < n; i++) { const k = 1 + (wear || 0) * (Math.sin(P.getX(i) * 91 + P.getY(i) * 57) * Math.cos(P.getZ(i) * 73 + P.getY(i) * 31)); a[i * 3] = Math.min(1.6, c.r * k); a[i * 3 + 1] = Math.min(1.6, c.g * k); a[i * 3 + 2] = Math.min(1.6, c.b * k); } g.setAttribute("color", new THREE.BufferAttribute(a, 3)); for (const k of Object.keys(g.attributes)) if (!/position|normal|color/.test(k)) g.deleteAttribute(k); g.morphAttributes = {}; return g; }
 
 // a tailor: pieces are measured in metres, upright, from the bone's own joint; limbs run down -Y whichever way the bone points
 export function dress(ck, root, id, look) {
-  const K = C[id]; if (!K) return null; const M = mats(ck), B = (n) => root.getObjectByName(n), bag = new Map(), V = new THREE.Vector3(), W = new THREE.Vector3(), wq = new THREE.Quaternion(); root.updateMatrixWorld(true); root.getWorldQuaternion(wq);
+  const K = C[id]; if (!K) return null; const M = mats(ck, "1.0"), B = (n) => root.getObjectByName(n), bag = new Map(), V = new THREE.Vector3(), W = new THREE.Vector3(), wq = new THREE.Quaternion(); root.updateMatrixWorld(true); root.getWorldQuaternion(wq);
   const woman = look.base === "woman", sc = new THREE.Vector3(); B("Hips").matrixWorld.decompose(V, new THREE.Quaternion(), sc); const unit = sc.x; const H = (woman ? 0.95 : 1);
   function frame(bone, child) { const key = bone + (child || ""); if (bag.has(key)) return bag.get(key); const b = B(bone); if (!b) return null; const p = new THREE.Vector3().setFromMatrixPosition(b.matrixWorld), m = new THREE.Matrix4(); let X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), len = 0;
     if (child) { const c = B(child); W.setFromMatrixPosition(c.matrixWorld); len = W.distanceTo(p); Y = p.clone().sub(W).normalize(); Z = new THREE.Vector3(0, 0, 1).addScaledVector(Y, -Y.z).normalize(); if (Z.lengthSq() < 0.1) Z.set(1, 0, 0); X = new THREE.Vector3().crossVectors(Y, Z); }

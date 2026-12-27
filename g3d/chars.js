@@ -17,8 +17,8 @@ const DEF = {
   woman: [0xcdac85, 0x352921, 0x30251e, 0xb3b3b3, 0x6e4729, 0x504b34, 0x534830, 0x695a3c, 0x252525, 0x737373, 0x505150, 0x4b321e, 0xae864a, 0, 0x3b3b3b, 0x34322f]
 };
 const SLOT0 = { skin: [0], hair: [1], cloth: [4], cloth2: [5], legs: [6, 7], boots: [8], metal: [9], dark: [10], leather: [11], trim: [12], hood: [15] };
-// the hooded woman's parts sit in other cells: hood 1, hair 3, dark under-layers 15
-const SLOTS = { man: SLOT0, soldier: SLOT0, woman: Object.assign({}, SLOT0, { hood: [1], hair: [3], cloth2: [15] }) };
+// the hooded woman's parts sit in other cells: eyes and brows 1, hair 3, hood and sleeves 11 (leather), dark under-layers 15
+const SLOTS = { man: SLOT0, soldier: SLOT0, woman: Object.assign({}, SLOT0, { hood: [], hair: [3], cloth2: [15] }) };
 const MESH = { man: "Man", soldier: "Soldier", woman: "Woman" };
 const BONE = { hand: "WristR", handL: "WristL", head: "Head", armL: "UpperArmL", foreL: "LowerArmL" };
 
@@ -71,7 +71,7 @@ export function makeCharKit(track) {
     if (!mr) mr = tex4(mrCanvas(), false, track);
     const m = track(new THREE.MeshStandardMaterial({ map: tex4(p.cv, true, track), roughnessMap: mr, metalnessMap: mr, roughness: 1, metalness: 1 }));
     m.userData.vhEnv = 1; // High: lit by the painted sky too (art.js useSkyEnv)
-    m.defines = { VH_RIM: "" }; // a warm rim so figures read against the ground and sky (art.js)
+    m.defines = { VH_RIM: "", VH_BODY: "" }; if (base === "woman") m.defines.VH_WOMAN = ""; // a warm rim so figures read against the ground and sky (art.js)
     mats.set(p.key, m); return m;
   }
   // props are built along simple axes in metres; attach() puts them into bone space
@@ -89,14 +89,19 @@ export function makeCharKit(track) {
     else if (kind === "hammer") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.018, 0.022, 0.5, 6).rotateZ(-Math.PI / 2).translate(0.2, 0, 0), 0x6a4a28), vc(new THREE.BoxGeometry(0.12, 0.24, 0.12).translate(0.45, 0, 0), 0x8a8e94)]);
     else if (kind === "straw") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.1, 0.34, 0.07, 14), 0xe2c56a), vc(new THREE.CylinderGeometry(0.1, 0.145, 0.15, 12).translate(0, 0.09, 0), 0xe8cf7c), vc(new THREE.CylinderGeometry(0.148, 0.15, 0.035, 12).translate(0, 0.045, 0), 0x2f6a3a)]);
     else if (kind === "flat") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.19, 0.155, 0.07, 12).translate(0, 0.05, 0), 0xffffff), vc(new THREE.BoxGeometry(0.17, 0.015, 0.1).translate(0, 0.02, 0.17), 0xcccccc)]);
-    else if (kind === "apron") g = mergeGeometries([vc(new THREE.BoxGeometry(0.3, 0.34, 0.03).translate(0, 0.06, 0.01), 0xffffff), vc(new THREE.BoxGeometry(0.42, 0.5, 0.035).translate(0, -0.34, 0.0), 0xf0f0f0), vc(new THREE.BoxGeometry(0.46, 0.05, 0.05).translate(0, -0.1, 0), 0xb0a090), vc(new THREE.BoxGeometry(0.12, 0.1, 0.03).translate(0.1, -0.3, 0.025), 0xc0c0c0)]);
+    else if (kind === "apron") { // cloth: a bib and a skirt that wrap round the body and hang in folds, a tied waistband, neck straps and a pocket
+      const sheet = (w0, w1, y0, y1, bend, out, rip, z, x) => { const N = 14, M = 8, P = [], I = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1, v = j / M, w = w0 + (w1 - w0) * v; P.push((x || 0) + u * w * (1 - bend * 0.35 * u * u), y0 + (y1 - y0) * v - (v > 0.98 ? Math.abs(u) * -0.012 : 0), (z || 0) - bend * u * u * 0.2 + out * v + rip * v * Math.sin(u * 8.5 + 0.6)); if (j < M && i < N) { const q = j * (N + 1) + i; I.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } } const s = new THREE.BufferGeometry(); s.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); s.setIndex(I); s.computeVertexNormals(); return s; };
+      const strap = (s) => sheet(0.013, 0.013, 0.0, 0.085, 0, -0.085, 0, 0).rotateZ(0.42 * s).translate(0.1 * s, 0.19, -0.034);
+      g = mergeGeometries([vc(sheet(0.115, 0.155, 0.2, -0.1, 0.42, 0.0, 0.002, 0), 0xffffff), vc(sheet(0.19, 0.235, -0.09, -0.56, 0.75, 0.035, 0.013, 0.004), 0xf4f4f4), vc(sheet(0.2, 0.2, -0.07, -0.115, 0.8, 0, 0, 0.012), 0xb4a894), vc(sheet(0.055, 0.05, -0.2, -0.3, 0.05, 0, 0, 0.022, 0.07), 0xd8d8d8), vc(strap(1), 0xe0e0e0), vc(strap(-1), 0xe0e0e0)]); }
     else if (kind === "lantern") g = vc(new THREE.BoxGeometry(0.1, 0.14, 0.1), 0xffffff);
     else if (kind === "bow") g = mergeGeometries([vc(new THREE.TorusGeometry(0.62, 0.018, 4, 14, Math.PI * 0.62).rotateZ(-Math.PI * 0.31 - Math.PI / 2).translate(0.62, 0.42, 0).scale(1, 0.5, 1), 0x6a4a28), vc(new THREE.BoxGeometry(0.008, 0.008, 0.008).translate(0.4, 0, 0), 0xe8e0c8)]);
     geos[kind] = track(g); return g;
   }
   const vcMats = new Map();
   function vcMat(hex, metal) { const key = hex + "|" + metal; if (vcMats.has(key)) return vcMats.get(key); const m = track(new THREE.MeshStandardMaterial({ color: hex, vertexColors: true, roughness: metal ? 0.42 : 0.8, metalness: metal ? 0.4 : 0, flatShading: !metal, side: metal ? THREE.DoubleSide : THREE.FrontSide })); if (metal) m.userData.vhEnv = 1; vcMats.set(key, m); return m; }
-  return { matFor, geo, vcMat, track };
+  // woven things worn on top (aprons, caps, straw hats): smooth, two-sided, with the cloth detail from art.js
+  function clothMat(hex) { const key = hex + "|c"; if (vcMats.has(key)) return vcMats.get(key); const m = track(new THREE.MeshStandardMaterial({ color: hex, vertexColors: true, roughness: 0.94, side: THREE.DoubleSide })); m.defines = { VH_KIT: "2.0", VH_UNIT: "1.0" }; vcMats.set(key, m); return m; }
+  return { matFor, geo, vcMat, clothMat, track };
 }
 
 // attach a prop to a bone; offsets are metres along the bone's own axes, whatever the rig's unit scale
@@ -135,8 +140,8 @@ export function makeChar(ck, look) {
   let kit = null; if (look.kit) { try { kit = dress(ck, o, look.kit, look); } catch (e) { console.warn("outfit", e); } }
   if (!kit && look.weapon && look.weapon !== "mug" && hand) attach(hand, new THREE.Mesh(ck.geo(look.weapon), ck.vcMat(0xffffff, look.weapon !== "spear")), PROP.sword[0], look.weapon === "bow" ? [0, 0, 0] : PROP.sword[1]);
   if (!kit && look.shieldKind && handL) attach(handL, new THREE.Mesh(ck.geo("shield"), ck.vcMat(look.shield || 0x6a4a2a, false)), PROP.shield[0], PROP.shield[1]);
-  if (look.hat && head) attachUp(head, new THREE.Mesh(ck.geo(look.hat), ck.vcMat(look.hatc || 0xffffff, false)), [0, 0.19, 0]);
-  const chest = look.apron ? o.getObjectByName("Chest") || o.getObjectByName("Torso") : null; if (chest) attachUp(chest, new THREE.Mesh(ck.geo("apron"), ck.vcMat(look.apron, false)), [0, 0, 0.17]);
+  if (look.hat && head) attachUp(head, new THREE.Mesh(ck.geo(look.hat), ck.clothMat(look.hatc || 0xffffff)), [0, 0.19, 0]);
+  const chest = look.apron ? o.getObjectByName("Chest") || o.getObjectByName("Torso") : null; if (chest) attachUp(chest, new THREE.Mesh(ck.geo("apron"), ck.clothMat(look.apron)), [0, 0, 0.165]);
   if (!kit && look.helm && head) attach(head, new THREE.Mesh(ck.geo(look.helm === "spike" ? "spike" : "helm"), ck.vcMat(look.metal || 0x8a8e94, true)), [PROP.helm[0][0], PROP.helm[0][1] - (base === "woman" ? 0.012 : 0), PROP.helm[0][2]], PROP.helm[1]);
   if (!kit && look.lantern && handL) attach(handL, new THREE.Mesh(ck.geo("lantern"), new THREE.MeshBasicMaterial({ color: look.lantern })), [0, 0.12, 0], null);
   const mixer = new THREE.AnimationMixer(o);

@@ -20,6 +20,38 @@ export function gfxSet(v) { try { localStorage.setItem(GFX_KEY, v); } catch (e) 
 // Grass sways with VH_TIME (driven by the stage loop). All of it is a few ALU ops per pixel; no extra textures or passes.
 export const VH_TIME = { value: 0 };
 let patched = false;
+// people (28 Dec): what each part of a figure is made of, worked out from where it sits on the body, so it moves with them.
+// Cloth has a weave and hanging folds and muddies at the hem, leather has grain, metal is dented and scratched, hair is in
+// strands, and faces have colour in the cheeks and lips. VH_BODY: the shared bodies, by palette cell. VH_KIT: armour, cloaks,
+// aprons and hats (2 cloth, 4 metal). Detail fades out by about fourteen metres.
+const BODY = `
+float vhH9 = 0.0;
+#if defined(VH_BODY) || defined(VH_KIT)
+{ float nd = length(vViewPosition), nk = 1.0 - smoothstep(6.0, 15.0, nd), T = 0.0; vec3 b = vBP; vec2 p;
+  #ifdef VH_KIT
+    T = VH_KIT; b *= VH_UNIT; p = vec2(b.x + b.z * 0.9, b.y); b.z = 0.0;
+  #else
+    float cl = floor(vMapUv.x * 4.0) + 4.0 * floor(vMapUv.y * 4.0);
+    #ifdef VH_WOMAN
+      T = cl < 0.5 ? 0.0 : cl == 3.0 ? 1.0 : cl == 9.0 || cl == 12.0 ? 4.0 : cl == 1.0 ? 9.0 : 2.0;
+    #else
+      T = cl < 0.5 ? 0.0 : cl == 1.0 ? 1.0 : cl < 3.5 ? 9.0 : cl == 9.0 || cl == 10.0 || cl == 12.0 ? 4.0 : cl == 8.0 || cl == 11.0 || cl == 14.0 ? 3.0 : 2.0;
+    #endif
+    p = abs(b.x) > 0.24 && b.z > 0.08 ? vec2(b.z * 1.2 + b.y, b.x) : vec2(b.x + b.y * 0.9, b.z);
+  #endif
+  if (T == 2.0) {
+    float f = vhN(vec2(p.x * 12.0 + vhN(p * 5.0) * 1.6, p.y * 3.3)) * 0.65 + vhN(vec2(p.x * 27.0, p.y * 7.0 + 3.0)) * 0.35, wk = 1.0 - smoothstep(0.35, 0.9, fwidth(p.x * 150.0)), wv = vhN(p * vec2(150.0, 46.0)) * 0.5 + vhN(p.yx * vec2(150.0, 46.0) + 9.0) * 0.5;
+    diffuseColor.rgb *= mix(1.0, 0.66 + 0.62 * f, nk) * (1.0 + (wv - 0.5) * 0.5 * wk) * (0.9 + 0.2 * vhN(p * 3.1 + 4.0)); vhH9 = (f * 0.016 + wv * 0.0012 * wk) * nk;
+    #ifdef VH_BODY
+    float mud = smoothstep(-0.85, -1.42, b.z) * (0.35 + 0.65 * vhN(p * 14.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.06, 0.042), mud * 0.55);
+    #endif
+  } else if (T == 3.0) { float g = vhN(p * 60.0) * 0.55 + vhN(p * 17.0) * 0.45; diffuseColor.rgb *= mix(1.0, 0.62 + 0.8 * g, nk); vhH9 = g * 0.0035 * nk;
+  } else if (T == 4.0) { float g = vhN(p * 21.0), sc = smoothstep(0.7, 0.92, vhN(vec2(p.x * 190.0 + p.y * 90.0, p.y * 13.0 - p.x * 9.0))) + smoothstep(0.74, 0.94, vhN(vec2(p.x * 11.0 + p.y * 14.0, p.y * 170.0 - p.x * 120.0))); diffuseColor.rgb *= mix(1.0, 0.76 + 0.4 * g, nk); diffuseColor.rgb += sc * 0.022 * nk; vhH9 = g * 0.004 * nk;
+  } else if (T == 1.0) { float a = atan(b.x, -b.y) * 9.0, s = vhN(vec2(a * 4.0 + b.z * 3.0, b.z * 7.0)) * 0.55 + vhN(vec2(a * 7.0, b.z * 9.0)) * 0.45, hk = nk * (1.0 - smoothstep(0.5, 1.4, fwidth(a * 7.0))); diffuseColor.rgb *= mix(1.0, 0.64 + 0.7 * s, hk); vhH9 = s * 0.0025 * hk;
+  } else if (T == 0.0) { vec3 q = vec3(abs(b.x), b.y, b.z); float ck = exp(-dot(q - vec3(0.062, -0.1, 0.45), q - vec3(0.062, -0.1, 0.45)) * 900.0) + 0.7 * exp(-dot(b - vec3(0.0, -0.15, 0.46), b - vec3(0.0, -0.15, 0.46)) * 2200.0); vec3 l = (b - vec3(0.0, -0.125, 0.413)) * vec3(26.0, 22.0, 90.0); float lp = exp(-dot(l, l));
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.1, 0.8, 0.76), min(1.0, ck) * 0.55 * nk) * mix(vec3(1.0), vec3(0.98, 0.66, 0.64), lp * 0.7 * nk) * (0.94 + 0.12 * vhN(p * 42.0)); vhH9 = vhN(p * 70.0) * 0.0007 * nk; }
+}
+#endif`;
 // soft shadows (28 Dec): sharp where a thing touches the ground, softer the further its shadow falls. Six reads look for what
 // blocks the sun, and fully lit ground stops there, so open country costs less than the old fixed 5x5 filter.
 const SOFT = `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
@@ -44,8 +76,8 @@ export function patchShaders() {
   if (patched) return; patched = true;
   { const C = THREE.ShaderChunk, k = "shadowmap_pars_fragment", a = C[k].indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )"), b = C[k].indexOf("#elif defined( SHADOWMAP_TYPE_VSM )", a); if (a > 0 && b > a) C[k] = C[k].slice(0, a) + SOFT + C[k].slice(b); }
   const L = THREE.ShaderLib;
-  const noise = "varying vec3 vVhW;\nfloat vhH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vhN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vhH(i), vhH(i + vec2(1.0, 0.0)), f.x), mix(vhH(i + vec2(0.0, 1.0)), vhH(i + vec2(1.0, 1.0)), f.x), f.y); }\n";
-  const vcode = "#include <fog_vertex>\n  { vec4 vhw = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  vhw = instanceMatrix * vhw;\n  #endif\n  vVhW = (modelMatrix * vhw).xyz; }";
+  const noise = "varying vec3 vVhW;\n#if defined(VH_BODY) || defined(VH_KIT)\nvarying vec3 vBP;\n#endif\nfloat vhH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vhN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vhH(i), vhH(i + vec2(1.0, 0.0)), f.x), mix(vhH(i + vec2(0.0, 1.0)), vhH(i + vec2(1.0, 1.0)), f.x), f.y); }\n";
+  const vcode = "#include <fog_vertex>\n#if defined(VH_BODY) || defined(VH_KIT)\n  vBP = position;\n#endif\n  { vec4 vhw = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  vhw = instanceMatrix * vhw;\n  #endif\n  vVhW = (modelMatrix * vhw).xyz; }";
   const hfog = "#include <fog_fragment>\n#ifdef USE_FOG\n  { float vhf = exp(-max(vVhW.y - min(cameraPosition.y - 5.0, 0.0), 0.0) * 0.42) * (1.0 - exp(-vFogDepth * 0.028)) * 0.5; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(vhf, 0.0, 0.5)); }\n#endif";
   // haze lit by the sun: distance fog warms towards the light (lit materials only; it reads the scene's own sun)
   const sfog = hfog.replace("#include <fog_fragment>", "#ifdef USE_FOG\n  float vhff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);\n  vec3 vhfc = fogColor;\n  #if NUM_DIR_LIGHTS > 0\n  { float vhs = max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.0); vhfc += directionalLights[0].color * (vhs * vhs * vhs * 0.15 + pow(vhs, 20.0) * 0.28); }\n  #endif\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vhfc, vhff);\n#endif").replace("fogColor, clamp(vhf", "vhfc, clamp(vhf");
@@ -59,9 +91,9 @@ export function patchShaders() {
   const rim = "#ifdef VH_RIM\n  { float vr = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight += vec3(1.0, 0.86, 0.66) * (vr * vr * vr) * 0.24 * (0.4 + 0.6 * clamp(dot(outgoingLight, vec3(0.33)) * 3.0, 0.0, 1.0)); }\n#endif\n#include <opaque_fragment>";
   for (const k of ["standard", "physical", "lambert", "phong", "basic"]) {
     const sh = L[k]; if (!sh || sh.vertexShader.indexOf("vVhW") >= 0) continue;
-    sh.vertexShader = "varying vec3 vVhW;\n" + sh.vertexShader.replace("#include <fog_vertex>", vcode);
+    sh.vertexShader = "varying vec3 vVhW;\n#if defined(VH_BODY) || defined(VH_KIT)\nvarying vec3 vBP;\n#endif\n" + sh.vertexShader.replace("#include <fog_vertex>", vcode);
     const std = k === "standard" || k === "physical"; let f = noise + sh.fragmentShader.replace("#include <fog_fragment>", std ? sfog : hfog).replace("#include <map_fragment>", macro);
-    if (k === "standard" || k === "physical") f = f.replace("#include <roughnessmap_fragment>", rough).replace("#include <opaque_fragment>", through + sheen + rim);
+    if (k === "standard" || k === "physical") f = f.replace("#include <map_fragment>", "#include <map_fragment>\n" + BODY).replace("#include <roughnessmap_fragment>", rough).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n#if defined(VH_BODY) || defined(VH_KIT)\n  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (dFdx(vhH9) * r1 + dFdy(vhH9) * r2); normal = normalize(abs(dt) * normal - clamp(gr, -abs(dt) * 0.8, abs(dt) * 0.8)); }\n#endif").replace("#include <opaque_fragment>", through + sheen + rim);
     sh.fragmentShader = f;
   }
 }
