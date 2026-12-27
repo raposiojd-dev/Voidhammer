@@ -11,10 +11,10 @@ import { K3 } from "./scene3d.js";
 import { KIT_LOOK } from "./outfit.js";
 import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
-import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
+import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, footDust, grassRing } from "./art.js";
 import { buildSiege } from "./siege3d.js";
 import { FORM, formNow, decide, plansFor } from "./tactics.js";
-const { THREE, REALMS, VOIDC, GROUND_TEX, GRASS_TINT, GRASS_N, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
+const { THREE, REALMS, VOIDC, GROUND_TEX, GRASS_TINT, GRASS_N, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
   makeStage, makeKit, whenChars, heroLook, canonPal, kaelLook, figure, animFigure, Batch, lights, particles, followCam, moveIntent, esc } = K3;
 
 const G = 9.8;
@@ -110,7 +110,7 @@ function buildBattle(st, api, info, done) {
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = H0(x, z) * (siegeOn ? 0.35 : 1); pos.setY(i, y); uv.setXY(i, x / 6, z / 6); const n = vnoise(x * 0.1, z * 0.1); c.copy(c0).multiplyScalar(0.8 + n * 0.32 + y * 0.012); if (!isVoid && vnoise(x * 0.06 + 7, z * 0.06) > 0.66) c.lerp(cd, 0.45); if (isVoid && vnoise(x * 0.07 + 3, z * 0.07) > 0.62) c.lerp(cv, 0.5); col.push(c.r, c.g, c.b); }
     tg.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); tg.setAttribute("aBlend", new THREE.BufferAttribute(new Float32Array(pos.count), 1)); tg.computeVertexNormals(); }
   const BGT = isVoid ? "dirt" : GROUND_TEX[info.realm] || "grass";
-  const terr = new THREE.Mesh(tg, groundMat(art, BGT, BGT === "grass" || BGT === "plaster" ? "dirt" : "grass", !isVoid && info.realm !== "frost" && info.realm !== "light")); terr.receiveShadow = true; scene.add(terr); st.track(tg);
+  const terr = new THREE.Mesh(tg, groundMat(art, BGT, BGT === "grass" || BGT === "plaster" ? "dirt" : "grass", isVoid ? 0 : PUD(info.realm), null, info.realm === "frost" && !isVoid)); scene.userData.vhWet = !isVoid && !!PUD(info.realm); terr.receiveShadow = true; scene.add(terr); st.track(tg);
   const B = new Batch(kit), M = new Merge();
   // The soldiers' weapons, timings and spacing come from the same seeded stream as the scenery. The model scenery draws
   // its own choices from a second stream, while the battle stream takes exactly the draws the simple scenery always took,
@@ -136,10 +136,16 @@ function buildBattle(st, api, info, done) {
   for (let i = 0; i < 16 * 5; i++) rand(); // (the old cones took these draws; the battle plays out the same)
   const range = mountains((x) => st.track(x), info.realm, isVoid ? Object.assign({}, P, { stone: 0x2a2438 }) : P, fogC, L.sun.position, hashStr(info.realm || "x") % 97); scene.add(range);
   B.build(scene); M.build(scene, (g) => st.track(g));
+  let ring = null;
   { const tint = isVoid ? [0x3a3048, 0x5a4a6a] : GRASS_TINT[info.realm] || [0x6a8a3a, 0x9aa84a];
     const n = Math.round((st.gfx === "low" ? 0 : st.coarse ? 4200 : 7000) * (isVoid ? 0.5 : GRASS_N[info.realm] || 1));
     const gf = grassField((x) => st.track(x), n, () => { const x = (rand() - 0.5) * 110, z = (rand() - 0.5) * 120; if (siegeOn && z < -26) return null; return [x, H0(x, z) * (siegeOn ? 0.35 : 1), z]; }, tint[0], tint[1]);
-    if (gf) { scene.add(gf); st.onGfx.push((q) => { gf.visible = q !== "low"; }); } }
+    if (gf) { scene.add(gf); st.onGfx.push((q) => { gf.visible = q !== "low"; }); }
+    // and a thicker carpet that keeps with you across the field
+    if (st.gfx !== "low" && !isVoid) { const dn = (GRASS_N[info.realm] || 1) * 0.75; ring = grassRing((x) => st.track(x), st.gfx === "high" ? (st.coarse ? 56 : 72) : 40, 0.66, (x, z, h) => (siegeOn && z < -24) || Math.abs(x) > 120 || Math.abs(z) > 120 || h > dn * (0.2 + 1.2 * vnoise(x * 0.11, z * 0.11)) ? null : H0(x, z) * (siegeOn ? 0.35 : 1), tint[0], tint[1]); scene.add(ring); st.onGfx.push((q) => { ring.visible = q !== "low"; }); } }
+  // dust off the horses and the runners nearest you: looks only, its own random numbers
+  const kick = footDust((x) => st.track(x), kit.glowTex, isVoid ? 0x5a4a78 : info.realm === "frost" ? 0xdfe8f0 : mix(P.path, 0xb0a48c, 0.35), st.coarse ? 150 : 240); scene.add(kick); let kickT = 0, kickI = 0;
+  const kickTick = (dt) => { kick.userData.tick(dt, 1, st.canvas.height * 0.9); if (st.gfx === "low") return; kickT -= dt; if (kickT > 0) return; kickT = 0.05; let n = 0; for (let i = 0; i < units.length && n < 3; i++) { const u = units[kickI++ % units.length], v = Math.hypot(u.vx || 0, u.vz || 0); if (u.dead || u.gone || u.onWall || v < (u.cls === "cav" ? 2.5 : 2.2) || Math.hypot(u.x - hero.x, u.z - hero.z) > 32) continue; n++; kick.userData.emit(u.x, u.y || H(u.x, u.z), u.z, u.cls === "cav" ? 3 : 1, u.cls === "cav" ? 2 : 1); } };
   const burst = bursts((x) => st.track(x), kit.glowTex, st.coarse ? 200 : 320), arc = bladeArc((x) => st.track(x)); scene.add(burst, arc);
   const fx = particles(st, isVoid ? "void" : P.fx, isVoid ? 240 : info.realm === "frost" ? 380 : 180, 80, 14, isVoid ? null : P.fxc); scene.add(fx);
 
@@ -813,6 +819,7 @@ function buildBattle(st, api, info, done) {
     vit.set(hero.hp, hero.hpm, dt, (el) => { vitV.set(hero.x, (hero.y || 0) + 2.35, hero.z).project(camera); if (vitV.z > 1 || Math.abs(vitV.x) > 1 || Math.abs(vitV.y) > 1) return false; el.style.transform = "translate(" + ((vitV.x * 0.5 + 0.5) * st.root.clientWidth).toFixed(1) + "px," + ((-vitV.y * 0.5 + 0.5) * st.root.clientHeight).toFixed(1) + "px)"; return true; }); if (elK && kael) elK.style.width = Math.round(100 * clamp(kael.dead ? 0 : kael.hp / kael.hpm, 0, 1)) + "%";
     if (st.frames % 15 === 0) { const c = (s, g) => units.filter((u) => u.side === s && u.cls === g && fighting(u) && !u.lord).length, md = (s, g) => { const v = sideM[s] - shock[s][g] * 0.7; return v > 0.62 ? "" : v > 0.38 ? " · <i>shaken</i>" : " · <i class=\"x\">breaking</i>"; }, ln = (g, n) => (c("p", g) ? "<b>" + n + "</b> " + c("p", g) + " " + FORM[shapeOf("p", g)].n.toLowerCase() + " · " + ORD[shown[g]].toLowerCase().replace("!", "") + (g === "arch" && !fire.p ? " · not shooting" : "") + md("p", g) + "<br>" : "");
       grpEl.innerHTML = ln("inf", "Foot") + ln("arch", "Bows") + ln("cav", "Horse") + "<b>Theirs</b> " + ["inf", "arch", "cav"].filter((g) => c("e", g)).map((g) => c("e", g) + " " + { inf: "foot", arch: "bows", cav: "horse" }[g]).join(", ") + (sideM.e - shock.e.inf * 0.7 > 0.62 ? "" : sideM.e - shock.e.inf * 0.7 > 0.38 ? " · <i>shaken</i>" : " · <i class=\"x\">breaking</i>"); }
+    kickTick(dt); if (ring) ring.userData.tick(hero.x, hero.z);
     if (shk.x || shk.y) { camera.position.x -= shk.x; camera.position.y -= shk.y; shk.x = shk.y = 0; }
     // camera: over the shoulder, or a slow look over the field once you are down
     if (!heroDown) followCam(camera, hero.x, hero.y, hero.z, yaw, pitch, 8 * st.distK, 0.7, dt);

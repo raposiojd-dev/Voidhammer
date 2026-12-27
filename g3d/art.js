@@ -20,22 +20,48 @@ export function gfxSet(v) { try { localStorage.setItem(GFX_KEY, v); } catch (e) 
 // Grass sways with VH_TIME (driven by the stage loop). All of it is a few ALU ops per pixel; no extra textures or passes.
 export const VH_TIME = { value: 0 };
 let patched = false;
+// soft shadows (28 Dec): sharp where a thing touches the ground, softer the further its shadow falls. Six reads look for what
+// blocks the sun, and fully lit ground stops there, so open country costs less than the old fixed 5x5 filter.
+const SOFT = `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+      vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
+      float vhA = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+      float vhS = texelSize.x * 6.0, vhB = 0.0, vhN9 = 0.0;
+      for ( int i = 0; i < 6; i ++ ) {
+        float a = vhA + float( i ) * 2.39996, r = vhS * sqrt( ( float( i ) + 0.3 ) / 6.0 );
+        float d = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r ) );
+        if ( d < shadowCoord.z - r * 0.42 ) { vhB += d; vhN9 += 1.0; }
+      }
+      if ( vhN9 > 0.0 ) {
+        float vhR = clamp( ( shadowCoord.z - vhB / vhN9 ) * 0.1, texelSize.x * 1.1, texelSize.x * 13.0 ), o = 0.0;
+        for ( int i = 0; i < 11; i ++ ) {
+          float a = vhA + float( i ) * 2.39996, r = vhR * sqrt( ( float( i ) + 0.5 ) / 11.0 );
+          o += texture2DCompare( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r, shadowCoord.z - r * 0.42 );
+        }
+        shadow = o / 11.0;
+      }
+    `;
 export function patchShaders() {
   if (patched) return; patched = true;
+  { const C = THREE.ShaderChunk, k = "shadowmap_pars_fragment", a = C[k].indexOf("#elif defined( SHADOWMAP_TYPE_PCF_SOFT )"), b = C[k].indexOf("#elif defined( SHADOWMAP_TYPE_VSM )", a); if (a > 0 && b > a) C[k] = C[k].slice(0, a) + SOFT + C[k].slice(b); }
   const L = THREE.ShaderLib;
   const noise = "varying vec3 vVhW;\nfloat vhH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vhN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vhH(i), vhH(i + vec2(1.0, 0.0)), f.x), mix(vhH(i + vec2(0.0, 1.0)), vhH(i + vec2(1.0, 1.0)), f.x), f.y); }\n";
   const vcode = "#include <fog_vertex>\n  { vec4 vhw = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  vhw = instanceMatrix * vhw;\n  #endif\n  vVhW = (modelMatrix * vhw).xyz; }";
   const hfog = "#include <fog_fragment>\n#ifdef USE_FOG\n  { float vhf = exp(-max(vVhW.y - min(cameraPosition.y - 5.0, 0.0), 0.0) * 0.42) * (1.0 - exp(-vFogDepth * 0.028)) * 0.5; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(vhf, 0.0, 0.5)); }\n#endif";
   // haze lit by the sun: distance fog warms towards the light (lit materials only; it reads the scene's own sun)
-  const sfog = hfog.replace("#include <fog_fragment>", "#ifdef USE_FOG\n  float vhff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);\n  vec3 vhfc = fogColor;\n  #if NUM_DIR_LIGHTS > 0\n  { float vhs = max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.0); vhfc += directionalLights[0].color * (vhs * vhs * vhs * 0.10 + pow(vhs, 24.0) * 0.16); }\n  #endif\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vhfc, vhff);\n#endif").replace("fogColor, clamp(vhf", "vhfc, clamp(vhf");
-  const macro = "#include <map_fragment>\n#ifdef VH_MACRO\n  { vec2 mp = vVhW.xz * 0.09 + vVhW.y * 0.06; float mn = vhN(mp) * 0.6 + vhN(mp * 3.7 + 1.7) * 0.4; diffuseColor.rgb *= 0.86 + 0.28 * mn; }\n#endif\n#ifdef VH_GRAIN\n  { vec2 gp = vec2(vVhW.x + vVhW.z, vVhW.y * 1.7 + vVhW.z * 0.3); diffuseColor.rgb *= 0.8 + 0.24 * vhN(gp * 5.3) + 0.16 * vhN(gp * 19.0); }\n#endif";
-  const rough = "#include <roughnessmap_fragment>\n#ifdef VH_MACRO\n  roughnessFactor = clamp(roughnessFactor * (0.84 + 0.32 * vhN(vVhW.xz * 0.43 + 3.1)), 0.05, 1.0);\n#endif";
+  const sfog = hfog.replace("#include <fog_fragment>", "#ifdef USE_FOG\n  float vhff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);\n  vec3 vhfc = fogColor;\n  #if NUM_DIR_LIGHTS > 0\n  { float vhs = max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.0); vhfc += directionalLights[0].color * (vhs * vhs * vhs * 0.15 + pow(vhs, 20.0) * 0.28); }\n  #endif\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vhfc, vhff);\n#endif").replace("fogColor, clamp(vhf", "vhfc, clamp(vhf");
+  const macro = "#include <map_fragment>\n#ifdef VH_MACRO\n  { vec2 mp = vVhW.xz * 0.09 + vVhW.y * 0.06; float mn = vhN(mp) * 0.6 + vhN(mp * 3.7 + 1.7) * 0.4; diffuseColor.rgb *= 0.86 + 0.28 * mn; }\n#endif\n#ifdef VH_GROUND\n  { float gd = length(vViewPosition); if (gd < 34.0) { float n1 = vhN(vVhW.xz * 6.3) - 0.5, n2 = vhN(vVhW.xz * 23.0 + 5.0) - 0.5; diffuseColor.rgb *= 1.0 + n1 * 0.34 * exp(-gd * 0.06) + n2 * 0.42 * exp(-gd * 0.13); } }\n#endif\n#ifdef VH_GRAIN\n  { vec2 gp = vec2(vVhW.x + vVhW.z, vVhW.y * 1.7 + vVhW.z * 0.3); diffuseColor.rgb *= 0.8 + 0.24 * vhN(gp * 5.3) + 0.16 * vhN(gp * 19.0); }\n#endif";
+  const rough = "#include <roughnessmap_fragment>\n#ifdef VH_MACRO\n  roughnessFactor = clamp(roughnessFactor * (0.84 + 0.32 * vhN(vVhW.xz * 0.43 + 3.1)), 0.05, 1.0);\n  #ifdef USE_MAP\n  roughnessFactor *= mix(1.1, 0.66, smoothstep(0.12, 0.62, dot(sampledDiffuseColor.rgb, vec3(0.33)))); roughnessFactor = min(roughnessFactor, 1.0);\n  #endif\n#endif";
+  // sheen: smooth stone, ice and metal pick up the sky at a low angle, by how rough the surface is
+  const sheen = "#if defined(VH_MACRO) && NUM_HEMI_LIGHTS > 0\n  { float sf = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), sm = 1.0 - roughnessFactor; sf *= sf; outgoingLight += hemisphereLights[0].skyColor * (0.02 + 0.5 * sf * sf) * sm * sm * 0.55; }\n#endif\n";
+  // light through things: snow holds blue in its shade and glitters, leaves and grass glow with the sun behind them, skin
+  // warms where the light turns away
+  const through = "#if NUM_DIR_LIGHTS > 0\n  { vec3 sL = directionalLights[0].direction, sC = directionalLights[0].color, sV = normalize(vViewPosition); float lit = clamp(dot(reflectedLight.directDiffuse, vec3(0.6)), 0.0, 1.0);\n  #ifdef VH_SNOW\n    outgoingLight += diffuseColor.rgb * vec3(0.05, 0.13, 0.26) * (1.0 - smoothstep(0.0, 0.5, lit)) * dot(sC, vec3(0.33)) * 0.55;\n    float sd = length(vViewPosition); if (sd < 26.0) { vec2 sc = floor(vVhW.xz * 34.0); float h = vhH(sc); if (h > 0.972) { float tw = sin(h * 9000.0 + dot(sV, vec3(61.0, 43.0, 57.0))); outgoingLight += vec3(1.3, 1.45, 1.6) * smoothstep(0.75, 1.0, tw) * (0.15 + lit) * (1.0 - sd / 26.0); } }\n  #endif\n  #ifdef VH_LEAF\n    float bk = max(dot(-sV, sL), 0.0); outgoingLight += diffuseColor.rgb * sC * vec3(1.0, 1.08, 0.45) * (0.1 + bk * bk * 0.36);\n  #endif\n  #if defined(VH_RIM) && defined(USE_MAP)\n    if (vMapUv.x < 0.25 && vMapUv.y < 0.25) { float nl = dot(normal, sL), tm = smoothstep(-0.45, 0.05, nl) * (1.0 - smoothstep(0.05, 0.55, nl)); outgoingLight += diffuseColor.rgb * sC * vec3(0.17, 0.045, 0.02) * tm; }\n  #endif\n  }\n#endif\n";
   const rim = "#ifdef VH_RIM\n  { float vr = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight += vec3(1.0, 0.86, 0.66) * (vr * vr * vr) * 0.24 * (0.4 + 0.6 * clamp(dot(outgoingLight, vec3(0.33)) * 3.0, 0.0, 1.0)); }\n#endif\n#include <opaque_fragment>";
   for (const k of ["standard", "physical", "lambert", "phong", "basic"]) {
     const sh = L[k]; if (!sh || sh.vertexShader.indexOf("vVhW") >= 0) continue;
     sh.vertexShader = "varying vec3 vVhW;\n" + sh.vertexShader.replace("#include <fog_vertex>", vcode);
     const std = k === "standard" || k === "physical"; let f = noise + sh.fragmentShader.replace("#include <fog_fragment>", std ? sfog : hfog).replace("#include <map_fragment>", macro);
-    if (k === "standard" || k === "physical") f = f.replace("#include <roughnessmap_fragment>", rough).replace("#include <opaque_fragment>", rim);
+    if (k === "standard" || k === "physical") f = f.replace("#include <roughnessmap_fragment>", rough).replace("#include <opaque_fragment>", through + sheen + rim);
     sh.fragmentShader = f;
   }
 }
@@ -163,28 +189,33 @@ export function makeArt(track, quality) {
 
 // ---------- ground: two textures blended by noise and a per-vertex aBlend (paths, yards), with optional puddles ----------
 // c (optional): a third texture for paved ground, mixed over b by a per-vertex aCob (town streets on the open world)
-export function groundMat(art, a, b, puddles, c) {
+// puddles: 0 none, 1 the odd puddle on paths and yards, "rain" many, "ice" frozen ones. They write how much they mirror into the
+// frame's alpha, and High's reflection pass (post.js) fills them in.
+export function groundMat(art, a, b, puddles, c, snow) {
   const tA = art.tex(a), tB = art.tex(b);
   const nA = art.normal(a), nB = art.normal(b), rel = !!(nA && nB);
   const m = new THREE.MeshStandardMaterial(Object.assign({ map: tA, vertexColors: true, roughness: 1, metalness: 0 }, rel ? { normalMap: nA } : {}));
-  m.defines = { VH_MACRO: "" };
-  m.color.setScalar(tA.userData.gain);
+  m.defines = { VH_MACRO: "", VH_GROUND: "" }; if (snow) m.defines.VH_SNOW = "";
+  m.color.setScalar(tA.userData.gain); if (rel) m.normalScale.setScalar(1.35);
+  const pk = puddles === "ice" ? new THREE.Vector3(0.86, 0.5, 1) : puddles === "rain" ? new THREE.Vector3(1, 0.7, 0) : new THREE.Vector3(puddles ? 1 : 0, 0.8, 0);
   const tC = c ? art.tex(c) : null;
   m.onBeforeCompile = (sh) => {
     if (tC) { sh.uniforms.mapC = { value: tC }; sh.uniforms.gainC = { value: tC.userData.gain / tA.userData.gain }; }
-    sh.uniforms.mapB = { value: tB }; if (rel) sh.uniforms.normB = { value: nB }; sh.uniforms.gainB = { value: tB.userData.gain / tA.userData.gain }; sh.uniforms.pud = { value: puddles ? 1 : 0 };
+    sh.uniforms.mapB = { value: tB }; if (rel) sh.uniforms.normB = { value: nB }; sh.uniforms.gainB = { value: tB.userData.gain / tA.userData.gain }; sh.uniforms.pud = { value: pk };
     sh.vertexShader = "attribute float aBlend;\nvarying float vBlend;\n" + sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vBlend = aBlend;");
-    sh.fragmentShader = (rel ? "uniform sampler2D normB;\n" : "") + "uniform sampler2D mapB;\nuniform float gainB, pud;\nvarying float vBlend;\nfloat gh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), f.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), f.x), f.y); }\n" + sh.fragmentShader
+    sh.fragmentShader = (rel ? "uniform sampler2D normB;\n" : "") + "uniform sampler2D mapB;\nuniform float gainB; uniform vec3 pud; float pd = 0.0;\nvarying float vBlend;\nfloat gh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1.0, 0.0)), f.x), mix(gh(i + vec2(0.0, 1.0)), gh(i + vec2(1.0, 1.0)), f.x), f.y); }\n" + sh.fragmentShader
       .replace("#include <map_fragment>", `
   vec4 gA = texture2D(map, vMapUv); vec4 gB = texture2D(mapB, vMapUv * 0.83 + 0.37) * gainB;
   float gnz = gn(vMapUv * 0.8) * 0.6 + gn(vMapUv * 3.3) * 0.4;
   float gk = clamp(smoothstep(0.5, 0.78, gnz) * 0.75 + vBlend, 0.0, 1.0);
-  diffuseColor *= mix(gA, gB, gk);
-  float pd = pud * smoothstep(0.8, 0.86, gn(vMapUv * 1.1 + 7.3)) * clamp(gk * 1.5, 0.0, 1.0);
-  diffuseColor.rgb *= 1.0 - pd * 0.5;`)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.34, pd);")
+  vec4 sampledDiffuseColor = mix(gA, gB, gk); diffuseColor *= sampledDiffuseColor;
+  pd = pud.x * smoothstep(pud.y, pud.y + 0.07, gn(vMapUv * 1.1 + 7.3) * 0.9 + gn(vMapUv * 5.7) * 0.1) * clamp(gk * 1.5, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - pd * 0.5), vec3(0.34, 0.5, 0.62), pd * pud.z * 0.75);`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.12, pd);")
       // both layers' relief, eased off in puddles and with distance (where it would only shimmer)
-      .replace("#include <normal_fragment_maps>", rel ? "vec3 mapN = mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(normB, vNormalMapUv * 0.83 + 0.37).xyz, gk) * 2.0 - 1.0;\n  mapN.xy *= normalScale * (1.0 - pd * 0.9) * exp(-length(vViewPosition) * 0.03);\n  normal = normalize(tbn * mapN);" : "#include <normal_fragment_maps>");
+      .replace("#include <normal_fragment_maps>", rel ? "vec3 mapN = mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(normB, vNormalMapUv * 0.83 + 0.37).xyz, gk) * 2.0 - 1.0;\n  mapN.xy *= normalScale * (1.0 - pd * 0.9) * exp(-length(vViewPosition) * 0.03);\n  normal = normalize(tbn * mapN);" : "#include <normal_fragment_maps>")
+      .replace("#include <opaque_fragment>", "#ifdef USE_FOG\n  if (pd > 0.01) { float pf = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight = mix(outgoingLight, fogColor * 1.05, pd * (0.1 + 0.75 * pf * pf * pf)); }\n#endif\n#include <opaque_fragment>")
+      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 1.0 - pd * 0.8;");
   };
   if (tC) { const f0 = m.onBeforeCompile; m.onBeforeCompile = (sh) => { f0(sh);
     sh.vertexShader = "attribute float aCob;\nvarying float vCob;\n" + sh.vertexShader.replace("  vBlend = aBlend;", "  vBlend = aBlend; vCob = aCob;");
@@ -281,11 +312,16 @@ export function paintedSky(top, horizon, sunDir, sunCol, voidAmt, voidCol, cloud
         c = mix(c, hor * 1.12 + sunC * 0.06, smoothstep(0.22, 0.0, abs(y)) * 0.55);
         c += sunC * (pow(sd, 6.0) * 0.2 + pow(sd, 90.0) * 0.6 + smoothstep(0.9993, 0.9997, sd) * 1.2);
         if (y > 0.0) {
-          vec2 uv = d.xz / (y + 0.18) * 1.6 + vec2(t * 0.012, t * 0.004);
-          float k = fbm(uv) * 0.75 + fbm(uv * 3.1) * 0.25;
-          float cov = smoothstep(0.62 - cAmt * 0.28, 0.9, k) * smoothstep(0.0, 0.22, y);
-          vec3 cc = mix(hor * 1.08, mix(hor, vec3(1.0), 0.35), smoothstep(0.55, 0.95, k)) + sunC * pow(sd, 4.0) * 0.25;
-          c = mix(c, cc, cov * 0.75);
+          // clouds with depth: seven thin slices through a slab of cloud, dark underneath, lit on the sun's side and on top
+          vec2 bp = d.xz / (y + 0.17), wd = vec2(t * 0.012, t * 0.004), sx = normalize(sunD.xz + 1e-3) * 0.3; float tr = 1.0, th = 0.66 - cAmt * 0.27, jt = h(gl_FragCoord.xy * 0.37); vec3 acc = vec3(0.0);
+          for (int i = 0; i < 7; i++) {
+            float hh = (float(i) + jt) / 7.0; vec2 q = bp * (1.45 + hh * 0.5) + wd; float dn = n(q) * 0.56 + n(q * 2.6 + 3.1) * 0.27 + n(q * 6.3 + 1.7) * 0.17, pr = (hh - 0.32) * (hh - 0.32) * 0.75;
+            float a = smoothstep(th, th + 0.24, dn - pr); if (a < 0.01) continue; a *= 0.42;
+            float ls = clamp((dn - n(q + sx) * 0.62 - 0.17) * 2.2 + 0.4, 0.0, 1.0);
+            vec3 cc = mix(hor * 0.62, mix(hor * 1.2, vec3(1.05), 0.34), clamp(hh * 0.65 + ls * 0.55, 0.0, 1.0)) + sunC * (ls * 0.07 + pow(sd, 5.0) * 0.28 + pow(sd, 18.0) * tr * 0.5);
+            acc += cc * a * tr; tr *= 1.0 - a; if (tr < 0.06) break;
+          }
+          float ck = (1.0 - tr) * smoothstep(0.0, 0.2, y); if (ck > 0.0) c = mix(c, acc / max(1.0 - tr, 1e-3), ck * 0.92);
         }
         if (vAmt > 0.0) c = mix(c, vCol, vAmt * 0.55 * smoothstep(0.35, 0.0, abs(y - 0.06)) * smoothstep(0.1, -0.9, d.z));
         gl_FragColor = vec4(c, 1.0);
@@ -352,8 +388,7 @@ export function horizonBand(realm, fogCol, track, opts) {
 export function loadArt(st, realm) { try { const l = st.$(".v3-load"); l.style.backgroundImage = "linear-gradient(rgba(11,9,7,.35),rgba(11,9,7,.82)),url(" + backdropURL(realm) + ")"; l.style.backgroundSize = "cover"; l.style.backgroundPosition = "center"; l.style.alignItems = "end"; l.style.paddingBottom = "12vh"; l.style.textShadow = "0 2px 8px #000"; } catch (e) {} }
 
 // ---------- scattered grass tufts (instanced crossed cards) ----------
-export function grassField(track, count, place, tint, tint2) {
-  if (count <= 0) return null;
+function tuft(track, tint) {
   const c = canvas(128), x = c.getContext("2d");
   for (let i = 0; i < 46; i++) {
     const bx = 8 + Math.random() * 112, lean = (Math.random() - 0.5) * 34, h = 60 + Math.random() * 64, w = 3 + Math.random() * 3, l = 0.65 + Math.random() * 0.35;
@@ -366,13 +401,17 @@ export function grassField(track, count, place, tint, tint2) {
   const geo = track(mergeGeometries(parts)); parts.forEach((g) => g.dispose());
   // normals point up, so tufts take the same light as the ground they stand on
   { const nr = geo.attributes.normal; for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 1, 0); }
-  const m = track(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, roughness: 1, color: tint }));
+  const m = track(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, roughness: 1, color: tint })); m.defines = { VH_LEAF: "" };
   // the tufts sway in the wind: tips move, roots stay; each tuft has its own phase from where it stands
   m.onBeforeCompile = (sh) => {
     sh.uniforms.vhT = VH_TIME;
     sh.vertexShader = "uniform float vhT;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { float ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.45; float k = position.y * position.y; transformed.x += (sin(vhT * 1.7 + ph) * 0.11 + sin(vhT * 3.9 + ph * 2.3) * 0.03) * k; transformed.z += cos(vhT * 1.3 + ph) * 0.07 * k; }\n#endif");
   };
   m.customProgramCacheKey = () => "vh-grass-sway";
+  return { geo, m };
+}
+export function grassField(track, count, place, tint, tint2) {
+  if (count <= 0) return null; const { geo, m } = tuft(track, tint);
   const im = new THREE.InstancedMesh(geo, m, count);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color(), c1 = new THREE.Color(tint), c2 = new THREE.Color(tint2 || tint);
   let n = 0;
@@ -388,30 +427,102 @@ export function grassField(track, count, place, tint, tint2) {
   return im;
 }
 
+// ---------- grass that follows you over open country: one draw call, a K x K lattice wrapped round the hero ----------
+// Each lattice point always grows the same tuft (hashed from where it stands), so nothing shifts as you walk. Tufts shrink
+// away towards the rim, so the edge of the carpet never shows. at(x, z) gives the height, or null where nothing grows.
+export function grassRing(track, K, gap, at, tint, tint2) {
+  const { geo, m } = tuft(track, tint), im = new THREE.InstancedMesh(geo, m, K * K), cen = { value: new THREE.Vector3(0, 0, K * gap * 0.5) }, cellX = new Int32Array(K * K).fill(1e9), cellZ = new Int32Array(K * K).fill(1e9);
+  const f0 = m.onBeforeCompile; m.onBeforeCompile = (sh) => { f0(sh); sh.uniforms.vhC = cen; sh.vertexShader = "uniform vec3 vhC;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed *= 1.0 - smoothstep(vhC.z * 0.62, vhC.z * 0.97, distance(instanceMatrix[3].xz, vhC.xy));"); };
+  m.customProgramCacheKey = () => "vh-grass-ring"; m.color.set(0xffffff);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color(), c1 = new THREE.Color(tint), c2 = new THREE.Color(tint2 || tint);
+  im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(K * K * 3), 3); im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; let lx = 1e9, lz = 1e9;
+  im.userData.hillBaked = 1;
+  im.userData.tick = (hx, hz) => {
+    cen.value.x = hx; cen.value.y = hz; const cx = Math.round(hx / gap), cz = Math.round(hz / gap); if (Math.abs(cx - lx) < 3 && Math.abs(cz - lz) < 3) return; lx = cx; lz = cz;
+    const h = K >> 1; let ch = false;
+    for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) {
+      const X = cx - h + (((i - cx + h) % K) + K) % K, Z = cz - h + (((j - cz + h) % K) + K) % K, n = j * K + i; if (cellX[n] === X && cellZ[n] === Z) continue; cellX[n] = X; cellZ[n] = Z; ch = true;
+      const a = hash2(X, Z, 5), b = hash2(X, Z, 9), x = (X + a - 0.5) * gap, z = (Z + b - 0.5) * gap, y = at(x, z, hash2(X, Z, 13));
+      if (y === null) { m4.makeScale(0, 0, 0); m4.setPosition(x, -50, z); im.setMatrixAt(n, m4); continue; }
+      const sc = 0.2 + Math.pow(hash2(X, Z, 17), 1.6) * 0.46; p.set(x, y - 0.03, z); q.setFromAxisAngle(up, a * 97); s.set(sc * (1 + b * 0.7), sc, sc); m4.compose(p, q, s); im.setMatrixAt(n, m4);
+      im.setColorAt(n, col.copy(c1).lerp(c2, hash2(X, Z, 21)).multiplyScalar(1.85 + b * 0.75));
+    }
+    if (ch) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+  };
+  return im;
+}
+
+// ---------- water: moving ripples, the sky in it, clear shallows, a broken line of foam at the bank ----------
+// aShore runs from 0 at the bank to 1 in the deep. The frame's alpha keeps how much of each pixel is water, so High's
+// reflection pass knows where to mirror the banks, trees and people. o: { color, sky (the painted sky or null), still, foam }
+export function waterMat(track, o) {
+  const su = o.sky && o.sky.material.uniforms, dark = new THREE.Color(o.dark || 0x0c0c14), m = track(new THREE.MeshStandardMaterial(Object.assign({ color: o.color, roughness: 0.1, metalness: 0, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }, o.mat || {})));
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { vhT: VH_TIME, wTop: su ? su.top : { value: dark }, wHor: su ? su.hor : { value: dark }, wSw: { value: o.swell || 0 }, wK: { value: new THREE.Vector4(o.still ? 0.12 : 1, o.foam === undefined ? 1 : o.foam, o.still ? 0 : 1, o.clear === undefined ? 1 : o.clear) } });
+    sh.vertexShader = "attribute float aShore; varying float vShore; uniform float vhT, wSw;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vShore = aShore; { float k = wSw * smoothstep(0.35, 1.0, aShore); transformed.y += k * (sin(position.x * 0.9 + vhT * 1.1 + sin(position.z * 0.37)) * 0.5 + sin(position.z * 1.25 - vhT * 1.4 + sin(position.x * 0.51) * 1.3) * 0.35 + sin((position.x + position.z) * 2.1 + vhT * 2.1) * 0.15); }");
+    sh.fragmentShader = "uniform float vhT, wSw; uniform vec3 wTop, wHor; uniform vec4 wK; varying float vShore;\n" + sh.fragmentShader
+      .replace("void main() {", "float wv(vec2 p){ float t = vhT * wK.z; return vhN(p * 0.9 + vec2(t * 0.35, t * 0.2)) * 0.6 + vhN(p * 2.3 - vec2(t * 0.5, -t * 0.32)) * 0.32 + vhN(vec2(p.x + p.y, p.x - p.y) * 3.9 + vec2(-t * 0.8, t * 0.6)) * 0.08; }\nvec3 wN; float wCov;\nvoid main() {")
+      .replace("#include <map_fragment>", `
+  { float wd = length(vViewPosition), e = 0.06 + wd * 0.006; vec2 p = vVhW.xz; float h0 = wv(p); vec2 g = vec2(wv(p + vec2(e, 0.0)) - h0, wv(p + vec2(0.0, e)) - h0) / e; float sk9 = wSw * smoothstep(0.35, 1.0, vShore), w1 = p.x * 0.9 + vhT * 1.1 + sin(p.y * 0.37), w2 = p.y * 1.25 - vhT * 1.4 + sin(p.x * 0.51) * 1.3;
+    wN = normalize(vec3(-g.x * 0.1 * wK.x / (1.0 + wd * 0.03) - sk9 * 0.45 * cos(w1), 1.0, -g.y * 0.1 * wK.x / (1.0 + wd * 0.03) - sk9 * 0.44 * cos(w2)));
+    float cap = smoothstep(0.05, 0.1, wSw) * smoothstep(0.62, 0.95, sin(w1) * 0.5 + sin(w2) * 0.35 + h0 * 0.35) * smoothstep(0.45, 0.62, vhN(p * 4.7 + vhT * 0.2));
+    float wob = (vhN(p * 0.55 + 7.0) - 0.5) * 0.34 + (vhN(p * 1.7) - 0.5) * 0.18 + (vhN(p * 5.3 + 2.0) - 0.5) * 0.06, dp = clamp(vShore + wob * (1.0 - vShore), 0.0, 1.0);
+    wCov = smoothstep(0.12, 0.3, dp) * mix(0.7, 0.96, smoothstep(0.25, 0.9, dp)); if (wK.w < 0.5) wCov = smoothstep(0.1, 0.16, dp);
+    diffuseColor.rgb *= mix(1.5, 0.5, smoothstep(0.2, 1.0, dp)) * (0.9 + 0.2 * h0);
+    float fl = smoothstep(0.1, 0.17, dp) * (1.0 - smoothstep(0.2, 0.36, dp + 0.05 * sin(vhT * 0.9 + p.x * 0.7 + p.y))) * smoothstep(0.42, 0.62, vhN(p * 5.5 + vec2(vhT * 0.14 * wK.z, 0.0)) * 0.6 + vhN(p * 13.0) * 0.4);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.82, 0.84), max(fl * 0.6, cap * 0.7) * wK.y); wCov = max(wCov, fl * 0.6 * wK.y);
+  }`)
+      .replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);")
+      .replace("#include <opaque_fragment>", `
+  { vec3 V = normalize(cameraPosition - vVhW), R = reflect(-V, wN); float F = 0.04 + 0.9 * pow(1.0 - clamp(dot(V, wN), 0.0, 1.0), 4.0); vec3 sk = mix(wHor, wTop, smoothstep(-0.02, 0.55, R.y)); outgoingLight = mix(outgoingLight, sk * 0.72, F); diffuseColor.a = wCov; }
+#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => "vh-water"; return m;
+}
+
+// ---------- dust, snow and ash kicked up by feet, hooves and wheels ----------
+export function footDust(track, tex, col, max) {
+  const N = max || 90, P = new Float32Array(N * 3).fill(-999), V = new Float32Array(N * 3), A = new Float32Array(N * 2), L = new Float32Array(N), D = new Float32Array(N).fill(1), S = new Float32Array(N);
+  const g = track(new THREE.BufferGeometry()); g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("a", new THREE.BufferAttribute(A, 2));
+  const u = { map: { value: tex }, c: { value: new THREE.Color(col) }, k: { value: 400 } }, m = track(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u,
+    vertexShader: "attribute vec2 a; varying float v; uniform float k; void main(){ v = a.x; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = min(a.y * k / max(-p.z, 0.5), 150.0); }",
+    fragmentShader: "uniform sampler2D map; uniform vec3 c; varying float v; void main(){ float t = texture2D(map, gl_PointCoord).a * texture2D(map, gl_PointCoord).r; gl_FragColor = vec4(c, t * v); if (gl_FragColor.a < 0.004) discard;\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" }));
+  const o = new THREE.Points(g, m); o.frustumCulled = false; o.userData.hillBaked = 1; let n = 0, live = 0;
+  o.userData.emit = (x, y, z, q, sz) => { live = 1; for (let k = 0; k < (q || 2); k++) { const i = n++ % N, j = i * 3; P[j] = x + (Math.random() - 0.5) * 0.35; P[j + 1] = y + 0.06; P[j + 2] = z + (Math.random() - 0.5) * 0.35; V[j] = (Math.random() - 0.5) * 0.7; V[j + 1] = 0.35 + Math.random() * 0.55; V[j + 2] = (Math.random() - 0.5) * 0.7; D[i] = L[i] = 0.7 + Math.random() * 0.6; S[i] = (sz || 1) * (0.32 + Math.random() * 0.25); } };
+  o.userData.tick = (dt, light, h) => { if (h) u.k.value = h; if (light) u.c.value.set(col).multiplyScalar(light); if (!live) return; live = 0;
+    for (let i = 0; i < N; i++) { if (L[i] <= 0) continue; L[i] -= dt; const j = i * 3; if (L[i] <= 0) { P[j + 1] = -999; A[i * 2] = 0; continue; } live = 1; const f = 1 - L[i] / D[i]; V[j] *= 1 - dt * 1.4; V[j + 1] -= dt * 0.7; V[j + 2] *= 1 - dt * 1.4; P[j] += V[j] * dt; P[j + 1] += V[j + 1] * dt; P[j + 2] += V[j + 2] * dt; A[i * 2] = Math.min(1, f * 8) * (1 - f) * 0.55; A[i * 2 + 1] = S[i] * (0.7 + f * 2.1); }
+    g.attributes.position.needsUpdate = true; g.attributes.a.needsUpdate = true; };
+  return o;
+}
+
 // ---------- mountains: two ridged ranges on the horizon in place of the old plain cones ----------
+// Water has cut them (28 Dec): gullies run down from every ridge, branch and widen towards the foot, with pale scree below.
 // Shape and light are baked once into vertex colours: a sunlit and a shaded face, snow where the Realm has it, haze pooled at
 // the foot and more of it on the far range. Two draw calls, no texture, and they move with the camera like the sky does.
 const PEAK = { ember: [1, 0], stone: [1.35, 0.5], storm: [1.1, 0.25], light: [0.6, 0], frost: [1.4, 1], spirit: [0.8, 0], shadow: [1.1, 0], metal: [0.9, 0], march: [0.8, 0] };
 function ridge(x, y, s) { let t = 0, a = 0.55, f = 1; for (let i = 0; i < 5; i++) { const n = 1 - Math.abs(vn(x * f, y * f, s + i * 13, 24 * f) * 2 - 1); t += n * n * a; a *= 0.48; f *= 2; } return t; }
+function gully(u, v, s) { // 0 on a spur, 1 in the bed of a gully; the pattern hangs down the slope and splits as it falls
+  const wx = u + (vn(u * 2, v * 3, s + 71, 48) - 0.5) * 0.5 + (vn(u * 7, v * 6, s + 72, 168) - 0.5) * 0.12, a = 1 - Math.abs(vn(wx * 6, v * 1.3, s + 73, 144) * 2 - 1), b = 1 - Math.abs(vn(wx * 15, v * 2.1, s + 74, 360) * 2 - 1);
+  return Math.min(1, a * a * a * 0.8 + b * b * b * 0.5 * (1.15 - v)); }
 export function mountains(track, realm, P, fogCol, sunDir, seed) {
   const grp = new THREE.Group(), [hk, snow] = PEAK[realm] || PEAK.march, fog = new THREE.Color(fogCol), sd = sunDir.clone().normalize(), mats = [];
   for (const [R, H, haze, sx] of [[285, 74, 0.8, 5], [205, 40, 0.58, 0]]) {
-    const N = 288, K = 9, pos = [], idx = [], ht = [];
+    const N = 460, K = 15, pos = [], idx = [], ht = [], gl = [];
     for (let j = 0; j <= K; j++) for (let i = 0; i <= N; i++) {
       const u = i / N * 24, v = j / K, a = i / N * Math.PI * 2, r = R + (v - 0.5) * R * 0.3;
       const big = 0.35 + 0.65 * vn(u / 3, 0.5, seed + sx, 8), h = Math.max(0, ridge(u, v * 3 + sx, seed + sx) - 0.12) * big * Math.sin(Math.min(1, v * 1.25) * Math.PI * 0.5) * H * hk * 1.5;
-      pos.push(Math.cos(a) * r, h - 9, Math.sin(a) * r); ht.push(h);
+      const e9 = gully(u, v, seed + sx), hc = Math.max(0, h * (1 - e9 * 0.42 * Math.sin(Math.min(1, v * 1.15) * Math.PI))); pos.push(Math.cos(a) * r, hc - 9, Math.sin(a) * r); ht.push(hc); gl.push(e9);
     }
     for (let j = 0; j < K; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
-    let g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("h", new THREE.Float32BufferAttribute(ht, 1)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals();
-    const nr = g.attributes.normal, hh = g.attributes.h, col = new Float32Array(nr.count * 3), rock = new THREE.Color(P.stone).lerp(new THREE.Color(P.ground), 0.35), sun = new THREE.Color(P.sun), c = new THREE.Color(), top = H * hk;
+    let g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("h", new THREE.Float32BufferAttribute(ht, 1)); g.setAttribute("gl", new THREE.Float32BufferAttribute(gl, 1)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals();
+    const gg = g.attributes.gl, nr = g.attributes.normal, hh = g.attributes.h, col = new Float32Array(nr.count * 3), rock = new THREE.Color(P.stone).lerp(new THREE.Color(P.ground), 0.35), sun = new THREE.Color(P.sun), c = new THREE.Color(), top = H * hk;
     for (let i = 0; i < nr.count; i++) {
       const up = Math.abs(nr.getY(i)), s = nr.getY(i) < 0 ? -1 : 1, l = Math.max(0, (nr.getX(i) * sd.x + nr.getY(i) * sd.y + nr.getZ(i) * sd.z) * s), e = hh.getX(i) / top;
-      c.copy(rock); if (snow && e > 0.62 - snow * 0.45 && up > 0.28) c.setRGB(0.78, 0.83, 0.9);
+      c.copy(rock).multiplyScalar(1.12 - gg.getX(i) * 0.42); if (e < 0.3 && gg.getX(i) > 0.45) c.lerp(sun, 0.12); if (snow && e > 0.62 - snow * 0.45 && up > 0.28 + (gg.getX(i) < 0.12 ? 0.12 : 0)) c.setRGB(0.78, 0.83, 0.9);
       const k = 0.3 + l * 1.15; c.r *= k * (0.75 + sun.r * 0.35); c.g *= k * (0.75 + sun.g * 0.35); c.b *= k * (0.8 + sun.b * 0.35);
       const f = Math.min(1, haze + (1 - haze) * Math.pow(Math.max(0, 1 - e * 1.6), 2)); c.lerp(fog, f); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.deleteAttribute("normal"); g.deleteAttribute("h"); track(g);
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.deleteAttribute("normal"); g.deleteAttribute("h"); g.deleteAttribute("gl"); track(g);
     const m = track(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })), o = new THREE.Mesh(g, m); o.frustumCulled = false; mats.push(m); grp.add(o);
   }
   grp.userData.tick = (x, z) => { grp.position.x = x; grp.position.z = z; };

@@ -28,6 +28,8 @@ const VOIDC = 0x9a7cd0;
 const WALL_STYLE = { ember: "frame", stone: "stone", storm: "frame", light: "ashlar", frost: "planks", spirit: "ashlar", shadow: "stone", metal: "brick" };
 const ROOF_TEX = { ember: "tile", stone: "stone", storm: "slate", light: "tile", frost: "slate", spirit: "slate", shadow: "slate", metal: "slate" };
 const GROUND_TEX = { ember: "dirt", stone: "dirt", storm: "grass", light: "grass", frost: "plaster", spirit: "grass", shadow: "dirt", metal: "dirt" };
+// puddles by Realm: rain country is wet, Frostgrave's are frozen, Luminant is dry
+const PUD = (r) => r === "storm" ? "rain" : r === "frost" ? "ice" : r === "light" ? 0 : 1;
 const GRASS_TINT = { ember: [0x6a5a34, 0x8a6a3a], stone: [0x6a7448, 0x8a8a5a], storm: [0x4a7040, 0x6a8a4a], light: [0x9a9a4a, 0xc8b860], frost: [0xb8c0b0, 0xd8dcd0], spirit: [0x5a7a6a, 0x8a9a8a], shadow: [0x34343e, 0x4a4656], metal: [0x4a4a38, 0x6a5a40] };
 const GRASS_N = { ember: 0.55, metal: 0.4, shadow: 0.6, frost: 0.35, stone: 0.7 };
 const CLOUD = { ember: 0.55, stone: 0.5, storm: 0.95, light: 0.3, frost: 0.75, spirit: 0.6, shadow: 0.7, metal: 0.65 };
@@ -70,8 +72,8 @@ function styleOnce() {
   st.textContent = `
 #vh3d{position:absolute;inset:0;z-index:30;background:#0b0907;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--serif,Georgia,serif)}
 #vh3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
-#vh3d .v3-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,rgba(0,0,0,0) 52%,rgba(4,3,2,.46) 100%),linear-gradient(rgba(6,5,3,.5),rgba(6,5,3,0) 16%,rgba(6,5,3,0) 84%,rgba(6,5,3,.42))}
-#vh3d .v3-grain{position:absolute;inset:-64px;pointer-events:none;opacity:.075;mix-blend-mode:overlay;background-size:128px 128px;animation:v3grain .5s steps(4) infinite}
+#vh3d .v3-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,rgba(0,0,0,0) 52%,rgba(4,3,2,.32) 100%),linear-gradient(rgba(6,5,3,.4),rgba(6,5,3,0) 16%,rgba(6,5,3,0) 84%,rgba(6,5,3,.42))}
+#vh3d .v3-grain{position:absolute;inset:-64px;pointer-events:none;opacity:.05;mix-blend-mode:overlay;background-size:128px 128px;animation:v3grain .5s steps(4) infinite}
 @keyframes v3grain{0%{transform:translate(0,0)}25%{transform:translate(-37px,21px)}50%{transform:translate(19px,-43px)}75%{transform:translate(-11px,-17px)}100%{transform:translate(0,0)}}
 #vh3d.lowfx .v3-grain{animation:none}
 #vh3d .v3-hud{position:absolute;left:0;right:0;top:0;padding:calc(.7rem + env(safe-area-inset-top,0px)) 1rem 0;pointer-events:none;color:#efe6cf;text-shadow:0 1px 3px #000}
@@ -166,14 +168,15 @@ body.vh3d-stage #musbtn,body.vh3d-stage #savebtn{display:none!important}
 }
 
 // ---------- control settings (23 Dec): one set for every 3D scene, kept in this browser ----------
-const CTL = { sens: 1, inv: false, follow: true, help: true };
+const CTL = { sens: 1, inv: false, follow: true, help: true, blur: !matchMedia("(prefers-reduced-motion: reduce)").matches };
 try { Object.assign(CTL, JSON.parse(localStorage.getItem("vh3d-ctl") || "{}")); } catch (e) {}
 const ctlSave = () => { try { localStorage.setItem("vh3d-ctl", JSON.stringify(CTL)); } catch (e) {} };
 const LOOKS = [["Slow", 0.6], ["Normal", 1], ["Fast", 1.5], ["Fastest", 2.1]];
 const CTL_ROWS = [
   { label: "Follow camera", sub: "Swings in behind you while you walk, on touch and gamepad", icon: "auto", on: () => CTL.follow, run: () => { CTL.follow = !CTL.follow; ctlSave(); } },
   { label: "Fight camera", sub: "Turns gently to keep the nearest enemy in view", icon: "sneak", on: () => CTL.help, run: () => { CTL.help = !CTL.help; ctlSave(); } },
-  { label: "Invert look", icon: "gfx", on: () => CTL.inv, run: () => { CTL.inv = !CTL.inv; ctlSave(); } }];
+  { label: "Invert look", icon: "gfx", on: () => CTL.inv, run: () => { CTL.inv = !CTL.inv; ctlSave(); } },
+  { label: "Motion blur", sub: "Softens the distance as you turn or ride. High graphics only", icon: "gfx", on: () => CTL.blur, run: () => { CTL.blur = !CTL.blur; ctlSave(); } }];
 const CTL_HELP = {
   touch: "Left thumb: walk. Push to the rim to run. Right thumb: look around. Tap the buttons to strike, dodge, crouch, shoot or cast. The gold button does whatever is in front of you.",
   mouse: "WASD walk · Shift run · mouse look · left click strike · right click block (battles) · Space dodge · C crouch · E use or talk · R shoot · Q cast · T lock on · M map · Esc menu. In battle, 1 to 6 give orders and F opens them.",
@@ -337,9 +340,10 @@ function makeStage(loadText, opts) {
     // and if the resolution is already at its floor, High's post-processing switches itself off for this scene
     // (11 Nov) it used to sink as low as 0.6 and never come back, which is what made phones look blocky. Now: drop the
     // post pass first, keep at least 1:1 pixels unless the frame rate is truly bad, and climb back when frames are quick.
-    if (!firstFrame && raw < 1) { slowAcc += raw; slowN++; if (slowN >= 45) { const av = slowAcc / slowN, cap = prCap();
+    if (!firstFrame && raw < 1 && !window.__vhHold) { slowAcc += raw; slowN++; if (slowN >= 45) { const av = slowAcc / slowN, cap = prCap();
       if (av > 1 / 34) {
-        if (post && !postAuto && gfx === "high" && pr <= 1.5) postAuto = true;
+        if (post && !postAuto && gfx === "high" && !post.low) post.low = true; // reflections, sun shafts and motion blur go first
+        else if (post && !postAuto && gfx === "high" && pr <= 1.5) postAuto = true;
         else if (pr > 1) { pr = Math.max(1, pr * 0.85); renderer.setPixelRatio(pr); resize(); }
         else if (av > 1 / 24 && pr > 0.8) { pr = Math.max(0.8, pr * 0.9); renderer.setPixelRatio(pr); resize(); }
       } else if (av < 1 / 55 && pr < cap) { pr = Math.min(cap, pr * 1.1); renderer.setPixelRatio(pr); resize(); }
@@ -348,7 +352,7 @@ function makeStage(loadText, opts) {
     { let br = 1; try { br = window.__vhBright || 1; } catch (e) {} renderer.toneMappingExposure = (EXPO[grade] || 1.3) * br; } // Brightness setting (Save game sheet); caves get a little extra
     if (gfx === "high" && !postFail && !postAuto) {
       if (!post) { try { post = makePost(renderer); post.setGrade(grade, gradeOpt); } catch (e) { postFail = true; post = null; } }
-      if (post) { try { post.render(scene, camera); } catch (e) { postFail = true; renderer.setRenderTarget(null); renderer.render(scene, camera); } }
+      if (post) { post.blur = CTL.blur ? 0.55 : 0; try { post.render(scene, camera); } catch (e) { postFail = true; renderer.setRenderTarget(null); renderer.render(scene, camera); } }
       else renderer.render(scene, camera);
     } else renderer.render(scene, camera);
     if (firstFrame) { firstFrame = false; setTimeout(() => { const l = $(".v3-load"); if (l) l.classList.add("off"); }, 60); }
@@ -697,7 +701,7 @@ class Batch {
 
 // cold Realms keep their own light (Spiritveil is silver); the rest get a warmer, lower key light
 // how bright each Realm's daylight sits: the dark-stoned Realms need more of it before faces and doorways read on a phone
-const EXPO = { ember: 2.2, metal: 2.1, stone: 1.6, storm: 1.65, spirit: 1.7, shadow: 2.7, light: 1.05, frost: 1.1, cave: 1.55 };
+const EXPO = { ember: 2.2, metal: 2.1, stone: 1.6, storm: 1.65, spirit: 1.7, shadow: 3.5, light: 1.05, frost: 1.1, cave: 1.55 };
 const SUN = [30, 44, 26]; // where the sun stands from whatever it lights
 const COLD = { spirit: 1, shadow: 1, frost: 1, storm: 1 };
 function lights(stage, P, center, span, opts) {
@@ -817,7 +821,7 @@ function buildWalk(st, api, info, done) {
     const bl = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), d = Math.min(Math.abs(x) - 2.2, Math.abs(z) < R ? Math.abs(z) - 2.2 : 99, Math.hypot(x, z) - (isV0 ? 5 : 7.5), walled ? Math.abs(Math.max(Math.abs(x), Math.abs(z)) - R) - 1 : 99); bl[i] = clamp(1 - d / 3.5, 0, 0.85) * (Math.hypot(x, z) < R + 6 ? 1 : 0.3); }
     gg.setAttribute("aBlend", new THREE.BufferAttribute(bl, 1)); }
-  const ground = new THREE.Mesh(gg, groundMat(art, GT, GT === "grass" || GT === "plaster" ? "dirt" : "grass", info.realm !== "frost" && info.realm !== "light")); ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(gg, groundMat(art, GT, GT === "grass" || GT === "plaster" ? "dirt" : "grass", PUD(info.realm), null, info.realm === "frost")); scene.userData.vhWet = !!PUD(info.realm); ground.receiveShadow = true; scene.add(ground);
   const groundY = (x, z) => { const d = Math.hypot(x, z); return d > R + 14 ? (vnoise(x * 0.03, z * 0.03) - 0.3) * Math.min(14, (d - R - 14) * 0.25) : 0; };
 
   // streets: main street north-south (gate at +Z), cross street east-west, plaza in the middle (cobbles in towns, packed dirt in villages)
@@ -1250,7 +1254,7 @@ function buildBattle(st, api, info, done) {
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = H(x, z); pos.setY(i, y); uv.setXY(i, x / 6, z / 6); const n = vnoise(x * 0.1, z * 0.1); c.copy(c0).multiplyScalar(0.8 + n * 0.32 + y * 0.012); if (!isVoid && vnoise(x * 0.06 + 7, z * 0.06) > 0.66) c.lerp(cd, 0.45); if (isVoid && vnoise(x * 0.07 + 3, z * 0.07) > 0.62) c.lerp(cv, 0.5); col.push(c.r, c.g, c.b); }
     tg.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); tg.computeVertexNormals(); }
   const BGT = isVoid ? "dirt" : GROUND_TEX[info.realm] || "grass";
-  const terr = new THREE.Mesh(tg, groundMat(art, BGT, BGT === "grass" || BGT === "plaster" ? "dirt" : "grass", !isVoid && info.realm !== "frost" && info.realm !== "light")); terr.receiveShadow = true; scene.add(terr);
+  const terr = new THREE.Mesh(tg, groundMat(art, BGT, BGT === "grass" || BGT === "plaster" ? "dirt" : "grass", isVoid ? 0 : PUD(info.realm), null, info.realm === "frost" && !isVoid)); scene.userData.vhWet = !isVoid && !!PUD(info.realm); terr.receiveShadow = true; scene.add(terr);
   // props
   const tc = info.realm === "frost" ? 0x3a5048 : info.realm === "light" ? 0x7a8a3a : isVoid ? 0x2a2434 : 0x2e4a2a;
   for (let i = 0; i < 140; i++) {
@@ -1513,5 +1517,5 @@ function buildBattle(st, api, info, done) {
 }
 
 // shared pieces for the other scene modules (area3d.js, siege3d.js)
-export const K3 = { SUN, THREE, REALMS, townTone, VOIDC, WALL_STYLE, ROOF_TEX, GROUND_TEX, GRASS_TINT, GRASS_N, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
+export const K3 = { SUN, THREE, REALMS, townTone, VOIDC, WALL_STYLE, ROOF_TEX, GROUND_TEX, GRASS_TINT, GRASS_N, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
   makeStage, makeKit, whenChars, charLook, heroLook, canonPal, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc };

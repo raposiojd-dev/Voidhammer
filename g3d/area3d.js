@@ -10,12 +10,12 @@ import { longWagon } from "./wagon.js";
 import { makeWork } from "./work.js";
 import { buildArena, buildHall, buildHouse, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
-import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
+import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
 import { BARKS } from "./barks.js";
 import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
-const { THREE, REALMS, townTone, VOIDC, GROUND_TEX, GRASS_TINT, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
+const { THREE, REALMS, townTone, VOIDC, GROUND_TEX, GRASS_TINT, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
   SUN, makeStage, makeKit, whenChars, heroLook, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc } = K3;
 
 export const T = 1.35, PX = T / 16;
@@ -117,6 +117,8 @@ export function area(api, done) {
 // ======================================================================
 // one place
 // ======================================================================
+// open water by Realm (towns with their own liquid keep it: towns3d.js LIQ)
+const WATERC = { ember: 0x34403e, stone: 0x2c4a56, storm: 0x1f4a58, light: 0x2f7078, frost: 0x3c6c80, spirit: 0x2c4c5c, shadow: 0x1c2036, metal: 0x3a443e };
 function buildArea(st, api, A) {
   const sp = A.sp, W = A.W, H = A.H, g = A.g, info = api.info(A);
   setBiome(info.cave ? "shadow" : info.realm);
@@ -129,7 +131,7 @@ function buildArea(st, api, A) {
   const realmG = new THREE.Color(P.ground);
   [cG0, cG1].forEach((c) => c.lerp(realmG, cave ? 0.2 : 0.35).multiplyScalar(0.9));
   cPath.lerp(new THREE.Color(P.path), 0.3); cPlaza.lerp(new THREE.Color(P.path), 0.25);
-  const cWater = new THREE.Color(over ? 0x5e5a6e : hex(th.water, 0x2d6aa8)), cTree = new THREE.Color(hex(th.tree, 0x1f4d2a)), cTree2 = new THREE.Color(hex(th.tree2, 0x2d6a38)), cRock = new THREE.Color(hex(th.rock, 0x7b7b80)), cRoof = new THREE.Color(hex(th.roof, P.roof)), cWall = new THREE.Color(hex(th.wall, P.wall));
+  const cWater = new THREE.Color(over ? WATERC[info.realm] || 0x2a4450 : hex(th.water, 0x2d6aa8)), cTree = new THREE.Color(hex(th.tree, 0x1f4d2a)), cTree2 = new THREE.Color(hex(th.tree2, 0x2d6a38)), cRock = new THREE.Color(hex(th.rock, 0x7b7b80)), cRoof = new THREE.Color(hex(th.roof, P.roof)), cWall = new THREE.Color(hex(th.wall, P.wall));
   const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 2 : g[y][x];
   const isWater = (x, y) => at(x, y) === 3;
 
@@ -251,25 +253,32 @@ function buildArea(st, api, A) {
     });
   }
   const GT = cave ? "dirt" : (GROUND_TEX[info.realm] === "plaster" ? "plaster" : "grass");
-  const gMat = groundMat(art, GT, cave ? "stone" : over ? "dirt" : info.type && info.type !== "village" ? "cobble" : "dirt", !cave && info.realm !== "frost" && info.realm !== "light", over && sp.stamps ? "cobble" : null);
+  const gMat = groundMat(art, GT, cave ? "stone" : over ? "dirt" : info.type && info.type !== "village" ? "cobble" : "dirt", cave ? 1 : PUD(info.realm), over && sp.stamps ? "cobble" : null, !cave && info.realm === "frost");
+  scene.userData.vhWet = cave || !!PUD(info.realm) || big || g.some((r) => r.indexOf(3) >= 0);
+  // how wet the ground is at any point (in tiles): water tiles and the bridges over them, blurred, so banks curve instead of
+  // following the map's squares. The bank sits where this passes about 0.4.
+  const wetTile = (x, y) => { const t = at(x, y); return t === 3 || (t === 1 && ((isWater(x - 1, y) && isWater(x + 1, y)) || (isWater(x, y - 1) && isWater(x, y + 1)))) ? 1 : 0; };
+  const wetF = (px, py) => { const cx = Math.floor(px), cy = Math.floor(py); let s = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const dx = cx + i + 0.5 - px, dy = cy + j + 0.5 - py, w = Math.exp(-(dx * dx + dy * dy) * 0.55); n += w; if (wetTile(cx + i, cy + j)) s += w; } return s / n; };
+  const sst = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
   function groundGeo(x0, y0, nx, ny) {
     const gg = new THREE.PlaneGeometry(nx * T, ny * T, nx, ny); gg.rotateX(-Math.PI / 2); gg.translate(x0 * T + nx * T / 2, 0, y0 * T + ny * T / 2);
     const pos = gg.attributes.position, uv = gg.attributes.uv, n = pos.count, col = new Float32Array(n * 3), bl = new Float32Array(n), cb = new Float32Array(n), c = new THREE.Color(), tmp = new THREE.Color();
     for (let i = 0; i < n; i++) {
-      const ix = x0 + i % (nx + 1), j = y0 + Math.floor(i / (nx + 1)); let r = 0, gr = 0, b = 0, k = 0, blend = 0, wet = 0, cob = 0;
+      const ix = x0 + i % (nx + 1), j = y0 + Math.floor(i / (nx + 1)); let r = 0, gr = 0, b = 0, k = 0, blend = 0, wet = 0, cob = 0, road = 0, wc = null;
       for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
         const tx = ix + dx, ty = j + dy; if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue;
         const t = g[ty][tx], v = vnoise(tx * 0.7, ty * 0.7); if (inTownT && inTownT[ty * W + tx] === 2) cob++;
-        const ti = ty * W + tx, cp9 = capT[ti]; if (t === 1) { tmp.copy(cp9 ? cpP : cPath); blend += 1; } else if (t === 9) { tmp.copy(cp9 ? cpP : cPlaza).multiplyScalar(cp9 ? 1.12 : 1); blend += 1; } else if (t === 3) { if (liqT && liqT[ti]) tmp.copy(wetC[liqT[ti] - 1]); else tmp.copy(cWater).multiplyScalar(0.35); wet++; }
+        const ti = ty * W + tx, cp9 = capT[ti]; if (t === 1) { tmp.copy(cp9 ? cpP : cPath); blend += 1; } else if (t === 9) { tmp.copy(cp9 ? cpP : cPlaza).multiplyScalar(cp9 ? 1.12 : 1); blend += 1; } else if (t === 3) { wc = liqT && liqT[ti] ? wetC[liqT[ti] - 1] : cWater; tmp.copy(cp9 ? cpG : v > 0.5 ? cG1 : cG0); wet++; }
         else if (cp9) { tmp.copy(cpG).multiplyScalar(0.85 + v * 0.3); blend += 0.55; }
         else if (t === 2 && cave) tmp.copy(cTree2).multiplyScalar(0.8); else if (t === 2 || t === 10) tmp.copy(cG0).lerp(cTree, 0.35 + v * 0.15); else if (t === 11) tmp.copy(cG0).lerp(cRock, 0.45 + v * 0.2); else tmp.copy(v > 0.5 ? cG1 : cG0);
         if (over && sp.reg && api.regTint && !(inTownT && inTownT[ty * W + tx])) { const rt = api.regTint(sp.reg[ty * W + tx]); if (rt !== null && rt !== undefined) tmp.lerp(c.set(rt), 0.1); }
         if (landT && landT[ti] && !cp9 && t !== 3 && t !== 1 && !(inTownT && inTownT[ti])) tmp.lerp(LT[v > 0.6 ? 1 : 0], landT[ti] / 255);
-        r += tmp.r; gr += tmp.g; b += tmp.b; k++;
+        if (t === 9 || (t === 1 && wetTile(tx, ty))) road = 1; r += tmp.r; gr += tmp.g; b += tmp.b; k++;
       }
       k = k || 1; const nz = 0.86 + vnoise(ix * 0.31, j * 0.31) * 0.28;
       col[i * 3] = r / k * nz; col[i * 3 + 1] = gr / k * nz; col[i * 3 + 2] = b / k * nz; bl[i] = Math.min(0.9, blend / k * 1.1); cb[i] = cob / k;
-      { const h9 = HC ? HC[j * (W + 1) + ix] : 0; pos.setY(i, wet === k && k > 0 ? h9 - 0.45 : h9); if (HC && landT && landT[Math.min(H - 1, j) * W + Math.min(W - 1, ix)] && ix > 0 && ix < W && !capT[Math.min(H - 1, j) * W + ix]) { const s9 = Math.abs(HC[j * (W + 1) + ix + 1] - HC[j * (W + 1) + ix - 1]) / (2 * T); if (s9 > 0.3) { const q9 = Math.min(1, (s9 - 0.3) * 1.6) * 0.8; col[i * 3] += (LT[2].r * nz - col[i * 3]) * q9; col[i * 3 + 1] += (LT[2].g * nz - col[i * 3 + 1]) * q9; col[i * 3 + 2] += (LT[2].b * nz - col[i * 3 + 2]) * q9; bl[i] = Math.max(bl[i], q9 * 0.6); } } }
+      let dip = 0; if (wet || isWater(ix - 2, j) || isWater(ix + 1, j) || isWater(ix, j - 2) || isWater(ix, j + 1) || isWater(ix - 2, j - 1) || isWater(ix + 1, j - 1) || isWater(ix - 1, j - 2) || isWater(ix - 1, j + 1)) { const f = wetF(ix, j), m = sst(0.2, 0.62, f), q = wc || cWater, s9 = wc && wc !== cWater ? 1 : 0.3; dip = road ? (wet ? 0.14 : 0) : 0.55 * sst(0.2, 0.85, f); if (!road) { col[i * 3] += (q.r * s9 - col[i * 3]) * m; col[i * 3 + 1] += (q.g * s9 - col[i * 3 + 1]) * m; col[i * 3 + 2] += (q.b * s9 - col[i * 3 + 2]) * m; bl[i] = Math.max(bl[i], m * 0.85, sst(0.05, 0.3, f) * 0.7); } }
+      { const h9 = HC ? HC[j * (W + 1) + ix] : 0; pos.setY(i, h9 - dip); if (HC && landT && landT[Math.min(H - 1, j) * W + Math.min(W - 1, ix)] && ix > 0 && ix < W && !capT[Math.min(H - 1, j) * W + ix]) { const s9 = Math.abs(HC[j * (W + 1) + ix + 1] - HC[j * (W + 1) + ix - 1]) / (2 * T); if (s9 > 0.3) { const q9 = Math.min(1, (s9 - 0.3) * 1.6) * 0.8; col[i * 3] += (LT[2].r * nz - col[i * 3]) * q9; col[i * 3 + 1] += (LT[2].g * nz - col[i * 3 + 1]) * q9; col[i * 3 + 2] += (LT[2].b * nz - col[i * 3 + 2]) * q9; bl[i] = Math.max(bl[i], q9 * 0.6); } } }
       uv.setXY(i, pos.getX(i) / 3.5, pos.getZ(i) / 3.5);
     }
     gg.setAttribute("color", new THREE.BufferAttribute(col, 3)); gg.setAttribute("aBlend", new THREE.BufferAttribute(bl, 1)); gg.setAttribute("aCob", new THREE.BufferAttribute(cb, 1)); gg.computeVertexNormals();
@@ -277,7 +286,7 @@ function buildArea(st, api, A) {
   }
   const ground = big ? null : new THREE.Mesh(st.track(groundGeo(0, 0, W, H)), gMat); if (ground) { ground.receiveShadow = true; scene.add(ground); }
   // the land beyond the edge: low hills, so the horizon is never empty
-  if (!cave && !over && sp.look) scene.add(surround({ st, kit, art, P, realm: info.realm, look: sp.look, W, H, exits: sp.exits || [], gMat: groundMat(art, { light: "grass", spirit: "grass", storm: "grass", frost: "plaster" }[info.realm] || "dirt", info.realm === "frost" ? "plaster" : "stone", false, null), tree: (B9, x, y, z, h, r9) => tree(B9, white, x, y - 0.2, z, h, cTree.getHex(), r9) }));
+  if (!cave && !over && sp.look) scene.add(surround({ st, kit, art, P, realm: info.realm, look: sp.look, W, H, exits: sp.exits || [], gMat: groundMat(art, { light: "grass", spirit: "grass", storm: "grass", frost: "plaster" }[info.realm] || "dirt", info.realm === "frost" ? "plaster" : "stone", 0, null, info.realm === "frost"), tree: (B9, x, y, z, h, r9) => tree(B9, white, x, y - 0.2, z, h, cTree.getHex(), r9) }));
   else if (!cave && !big) {
     const S2 = Math.max(W, H) * T + 220, sg = new THREE.PlaneGeometry(S2, S2, 70, 70); sg.rotateX(-Math.PI / 2); sg.translate(W * T / 2, -0.06, H * T / 2);
     const pos = sg.attributes.position, uv = sg.attributes.uv, col = [], c = new THREE.Color();
@@ -295,19 +304,26 @@ function buildArea(st, api, A) {
   }
 
   // ---------- water ----------
-  const wm = st.track(new THREE.MeshStandardMaterial({ color: cWater.clone().multiplyScalar(cave ? 0.6 : 0.85), roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.86, emissive: cWater, emissiveIntensity: cave ? 0.15 : 0.05 }));
+  const wm = waterMat((x) => st.track(x), { color: cWater.clone().multiplyScalar(cave ? 0.6 : 0.85), sky: P.roofed ? null : L.sky, foam: cave ? 0.3 : 1, swell: cave ? 0 : { storm: 0.11, shadow: 0.02, light: 0.04, spirit: 0.03 }[info.realm] || 0.055, mat: { emissive: cWater, emissiveIntensity: cave ? 0.12 : 0.02 } });
   // lava, black sea, ice and the rest: their own light, their own slow drift
   const liqTex = LQ.some((k) => LIQ[k].tex) ? st.track(radialLava()) : null;
-  const LM = LQ.map((k) => { const q = LIQ[k], m = st.track(new THREE.MeshStandardMaterial({ color: q.c, roughness: q.r, metalness: q.tex ? 0 : 0.35, transparent: q.o < 1, opacity: q.o, emissive: q.e, emissiveIntensity: q.i })); if (q.tex) { m.emissiveMap = liqTex; m.map = null; } m.userData.q = q; return m; });
+  const LM = LQ.map((k) => { const q = LIQ[k], m = !q.tex ? waterMat((x) => st.track(x), { color: q.c, sky: P.roofed ? null : L.sky, still: k === "ice", swell: k === "black" || k === "drift" ? 0.07 : k === "ice" ? 0 : 0.03, clear: k === "ice" ? 0 : 1, foam: /ice|black|silt/.test(k) ? 0.15 : 0.8, mat: { roughness: q.r, emissive: q.e, emissiveIntensity: q.i * 0.7 } }) : st.track(new THREE.MeshStandardMaterial({ color: q.c, roughness: q.r, metalness: q.tex ? 0 : 0.35, transparent: q.o < 1, opacity: q.o, emissive: q.e, emissiveIntensity: q.i })); if (q.tex) { m.emissiveMap = liqTex; m.map = null; } m.userData.q = q; return m; });
   function radialLava() { // dark crust, bright seams: drawn once, tiles both ways
     const n = 256, c = document.createElement("canvas"); c.width = c.height = n; const x = c.getContext("2d"), d = x.createImageData(n, n), P9 = []; const rr = rng("lava"); for (let i = 0; i < 26; i++) P9.push([rr() * n, rr() * n]);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let a = 1e9, b = 1e9; for (const q of P9) { let dx = Math.abs(q[0] - i), dy = Math.abs(q[1] - j); dx = Math.min(dx, n - dx); dy = Math.min(dy, n - dy); const e = Math.hypot(dx, dy); if (e < a) { b = a; a = e; } else if (e < b) b = e; } const seam = clamp(1 - (b - a) / 13, 0, 1), v = 0.2 + 0.8 * seam * seam + (vnoise(i * 0.09, j * 0.09) - 0.5) * 0.24, k = (j * n + i) * 4, l = clamp(v, 0.06, 1) * 255; d.data[k] = l; d.data[k + 1] = l * (0.55 + 0.45 * seam); d.data[k + 2] = l * (0.35 + 0.5 * seam); d.data[k + 3] = 255; }
     x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   function waterMesh(xa, ya, xb, yb) {
-    const V = [[]].concat(LQ.map(() => [])), W1 = W + 1, h9 = (x, y) => (HC ? HC[y * W1 + x] : 0);
-    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) if (g[y][x] === 3) { const v = V[liqT ? liqT[y * W + x] : 0], x0 = x * T, z0 = y * T, x1 = x0 + T, z1 = z0 + T, a = h9(x, y), b = h9(x, y + 1), c = h9(x + 1, y), d = h9(x + 1, y + 1); v.push(x0, a, z0, x0, b, z1, x1, c, z0, x1, c, z0, x0, b, z1, x1, d, z1); }
-    const out = []; V.forEach((v, i) => { if (!v.length) return; const wg = new THREE.BufferGeometry(), uv = []; for (let q = 0; q < v.length; q += 3) uv.push(v[q] / 9, v[q + 2] / 9); wg.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); wg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); wg.computeVertexNormals(); const water = new THREE.Mesh(wg, i ? LM[i - 1] : wm); water.position.y = -0.12; water.receiveShadow = true; water.userData.hillBaked = 1; out.push(water); });
+    // four small quads to a tile, reaching one tile past the wet ones, so the bank can curve anywhere
+    const V = [[]].concat(LQ.map(() => [])), W1 = W + 1, h9 = (x, y) => (HC ? HC[y * W1 + x] : 0), FC = new Map(), wf = (a, b) => { const k = a * 100003 + b; let v = FC.get(k); if (v === undefined) FC.set(k, v = Math.max(0, (wetF(a / 2, b / 2) - 0.32) / 0.6)); return v; };
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
+      let q = -1; if (g[y][x] === 3) q = y * W + x; else if (g[y][x] !== 5) for (let j = -1; j <= 1 && q < 0; j++) for (let i = -1; i <= 1; i++) if (isWater(x + i, y + j)) { q = (y + j) * W + x + i; break; }
+      if (q < 0) continue; const v = V[liqT ? liqT[q] : 0], S9 = (v.s = v.s || []), a = h9(x, y), b = h9(x, y + 1), c = h9(x + 1, y), d = h9(x + 1, y + 1), hh = (u, w) => (a * (1 - u) + c * u) * (1 - w) + (b * (1 - u) + d * u) * w;
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const A2 = x * 2 + i, B2 = y * 2 + j, f0 = wf(A2, B2), f1 = wf(A2, B2 + 1), f2 = wf(A2 + 1, B2), f3 = wf(A2 + 1, B2 + 1); if (f0 + f1 + f2 + f3 <= 0) continue;
+        const X0 = A2 * T / 2, Z0 = B2 * T / 2, X1 = X0 + T / 2, Z1 = Z0 + T / 2, y0 = hh(i / 2, j / 2), y1 = hh(i / 2, (j + 1) / 2), y2 = hh((i + 1) / 2, j / 2), y3 = hh((i + 1) / 2, (j + 1) / 2);
+        if ((i + j) & 1) { v.push(X0, y0, Z0, X0, y1, Z1, X1, y3, Z1, X0, y0, Z0, X1, y3, Z1, X1, y2, Z0); S9.push(f0, f1, f3, f0, f3, f2); } else { v.push(X0, y0, Z0, X0, y1, Z1, X1, y2, Z0, X1, y2, Z0, X0, y1, Z1, X1, y3, Z1); S9.push(f0, f1, f2, f2, f1, f3); } }
+    }
+    const out = []; V.forEach((v, i) => { if (!v.length) return; const wg = new THREE.BufferGeometry(), uv = []; for (let q = 0; q < v.length; q += 3) uv.push(v[q] / 9, v[q + 2] / 9); wg.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); wg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); wg.setAttribute("aShore", new THREE.Float32BufferAttribute(v.s, 1)); wg.computeVertexNormals(); const water = new THREE.Mesh(wg, i ? LM[i - 1] : wm); water.position.y = -0.12; water.receiveShadow = true; water.userData.hillBaked = 1; out.push(water); });
     return out;
   }
   // molten ground lights whatever stands near it: one lamp that follows the nearest stretch
@@ -315,7 +331,7 @@ function buildArea(st, api, A) {
   const hotL = hotT.length && st.gfx !== "low" ? new THREE.PointLight(0xff6a22, 0, 22, 1.4) : null; if (hotL) { hotL.userData.hillBaked = 1; scene.add(hotL); }
   function hotTick(hx, hz) { let b = 1e9, bx = 0, by = 0; for (let i = 0; i < hotT.length; i += 2) { const d = Math.abs(hotT[i] * T - hx) + Math.abs(hotT[i + 1] * T - hz); if (d < b) { b = d; bx = hotT[i]; by = hotT[i + 1]; } } const x = (bx + 0.5) * T, z = (by + 0.5) * T; hotL.intensity = 60 * clamp(1 - (b - 14) / 14, 0, 1); hotL.position.set(x, hgt(x, z) + 1.6, z); }
   if (!big) for (const w0 of waterMesh(0, 0, W, H)) { st.track(w0.geometry); scene.add(w0); }
-  st.onFrame = (t) => { wm.emissiveIntensity = (cave ? 0.15 : 0.05) + 0.03 * Math.sin(t * 1.3); if (liqTex) { liqTex.offset.set(t * 0.012, t * 0.004); for (const m of LM) if (m.userData.q.tex) m.emissiveIntensity = m.userData.q.i * (0.9 + 0.12 * Math.sin(t * 0.9)); } };
+  st.onFrame = (t) => { if (liqTex) { liqTex.offset.set(t * 0.012, t * 0.004); for (const m of LM) if (m.userData.q.tex) m.emissiveIntensity = m.userData.q.i * (0.9 + 0.12 * Math.sin(t * 0.9)); } };
 
   // ---------- chunks: trees, rocks, cave walls, flowers (culled by distance) ----------
   const chunks = [], solidH = new Float32Array(W * H); // tile heights for the camera
@@ -1505,10 +1521,24 @@ function buildArea(st, api, A) {
       if (gf) { gf.frustumCulled = false; gf.userData.hillBaked = 1; scene.add(gf); st.onGfx.push((q) => { gf.visible = q !== "low"; }); }
     }
     if (!cave && townBox.some((b) => b.town)) {
-      const cMat = st.track(groundMat(art, GT, "cobble", info.realm !== "frost" && info.realm !== "light")); cMat.polygonOffset = true; cMat.polygonOffsetFactor = -1; cMat.polygonOffsetUnits = -2;
+      const cMat = st.track(groundMat(art, GT, "cobble", PUD(info.realm), null, info.realm === "frost")); cMat.polygonOffset = true; cMat.polygonOffsetFactor = -1; cMat.polygonOffsetUnits = -2;
       for (const b of townBox) if (b.town) { const m = new THREE.Mesh(st.track(groundGeo(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0)), cMat); m.position.y = 0.012; m.receiveShadow = true; m.userData.hillBaked = 1; scene.add(m); }
     }
   }
+  // open country: grass grows wherever you go (Medium and High); towns keep their own
+  let ring = null;
+  if (big && !cave && st.gfx !== "low") {
+    const tint = GRASS_TINT[info.realm] || [0x6a8a3a, 0x9aa84a], dn = { frost: 0.3, shadow: 0.5, ember: 0.42, metal: 0.5, stone: 0.75 }[info.realm] || 0.95;
+    ring = grassRing((x) => st.track(x), st.gfx === "high" ? (st.coarse ? 68 : 84) : 48, 0.62, (x, z, h) => { const tx = Math.floor(x / T), tz = Math.floor(z / T); if (tx < 0 || tz < 0 || tx >= W || tz >= H) return null; const t = g[tz][tx], k = tz * W + tx; if ((t !== 0 && t !== 8) || (inTownT && inTownT[k]) || capT[k]) return null; if (h > dn * (0.25 + 1.25 * vnoise(x * 0.11, z * 0.11))) return null; return hgt(x, z); }, tint[0], tint[1]);
+    scene.add(ring); st.onGfx.push((q) => { ring.visible = q !== "low"; });
+  }
+  // dust, ash or snow from feet, hooves and wheels
+  const kick = footDust((x) => st.track(x), kit.glowTex, info.realm === "frost" && !cave ? 0xdfe8f0 : cave ? 0x5a5450 : mix(P.path, 0xb0a48c, 0.35), st.coarse ? 80 : 130); scene.add(kick); let kickT = 0;
+  function kickTick(dt, hx, hz, spd, ride) {
+    kick.userData.tick(dt, 0.55 + 0.45 * (1 - tod.night), st.canvas.height * 0.9); if (st.gfx === "low" || p9k(spd, ride)) return; kickT -= dt; if (kickT > 0) return; kickT = ride ? 0.07 : 0.15; const y = hgt(hx, hz), t = at(Math.floor(hx / T), Math.floor(hz / T)), pv = t === 9 || (inTownT && inTownT[Math.floor(hz / T) * W + Math.floor(hx / T)] === 2);
+    kick.userData.emit(hx, y, hz, pv ? 1 : ride ? 3 : 2, ride ? 1.7 : pv ? 0.6 : 0.9);
+  }
+  const p9k = (spd, ride) => spd < (ride ? 3.5 : 3.0) || spd > 40;
   const fogBase = scene.fog ? scene.fog.color.clone() : null, fogTown = scene.fog ? new THREE.Color(townTone(P, info.realm).fog) : null; let townK = 0, gradeTown = false;
   function townAir(dt, hx, hz) {
     if (!townBox.length || !scene.fog) return; const tx = hx / T, tz = hz / T; let k = 0, tn = false;
@@ -1876,10 +1906,10 @@ function buildArea(st, api, A) {
     { const f9 = A.fall, ch9 = me.userData.ch; if (f9 && !fallK) { fallK = 1; root.classList.add("v3-fall"); if (ch9) ch9.die(); fallYaw = 0; } if (f9 && f9.up && fallK === 1) { fallK = 2; fallT9 = 1.5; } if (fallK === 2) { fallT9 -= dt; if (fallT9 <= 0) { fallK = 3; if (ch9) ch9.rise(); } } if (!f9 && fallK) { if (fallK < 3 && ch9) ch9.rise(); fallK = 0; root.classList.remove("v3-fall"); }
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
     animFigure(me, t, moveAmt, atkK, false, dt); if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
-    if (horseTick(dt, hx, hz, spd) && work) { work.ride(); me.position.y = 0.86; } for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
+    const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
-    if (room9) room9.tick(dt, t, hx, hz); if (lantern) { lantern.position.set(hx, 2.6, hz); lantern.intensity = lerp(70, 34, crouchK); lanternFill.intensity = lerp(11, 6, crouchK); } tickEye(dt);
+    if (room9) room9.tick(dt, t, hx, hz); if (lantern) { lantern.position.set(hx, 2.6, hz); lantern.intensity = lerp(42, 24, crouchK); lanternFill.intensity = lerp(8, 5, crouchK); } tickEye(dt);
     if (lanternFill) lanternFill.position.set(hx + Math.sin(heroYaw) * 2.2, 1.8, hz + Math.cos(heroYaw) * 2.2);
 
     // NPCs: markers, names, turning to look at you, chests that open
@@ -1989,7 +2019,7 @@ function buildArea(st, api, A) {
       dist = Math.min(dist, free); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
-      if (!hillSkip.size) { [L.sky, L.band, L.range, fx, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
+      if (!hillSkip.size) { [L.sky, L.band, L.range, fx, kick, ring, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o === L.sun.target || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
       cy = hgt(cx, cz) + (A.fall || A.drive ? cy : 0);
     }

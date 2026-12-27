@@ -136,7 +136,7 @@ export function modelMats(track, gfx) {
       sh.vertexShader = "attribute float _role;\nvarying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\n  vRole9 = _role; { mat4 im9 = modelMatrix;\n#ifdef USE_INSTANCING\n  im9 = modelMatrix * instanceMatrix;\n#endif\n  vVhN9 = normalize(mat3(im9) * normal); vVhB9 = im9[3].y; }");
       sh.fragmentShader = "varying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE); };
     solid.customProgramCacheKey = () => "vh-model-surface"; }
-  const sway = track(new THREE.MeshStandardMaterial(gfx === "low" ? base : Object.assign({}, base, { map: leafSheet(), alphaTest: 0.42, side: THREE.DoubleSide }))); sway.defines = { VH_MACRO: "" };
+  const sway = track(new THREE.MeshStandardMaterial(gfx === "low" ? base : Object.assign({}, base, { map: leafSheet(), alphaTest: 0.42, side: THREE.DoubleSide }))); sway.defines = gfx === "low" ? { VH_MACRO: "" } : { VH_MACRO: "", VH_LEAF: "" };
   if (gfx !== "low") {
     sway.onBeforeCompile = (sh) => {
       sh.uniforms.vhT = VH_TIME;
