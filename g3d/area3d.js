@@ -1943,7 +1943,7 @@ function buildArea(st, api, A) {
     if (toastEl && frameN % 3 === 0) {
       if (toastEl.hidden) { toastK = ""; toastEl.classList.remove("v3-tfade"); }
       else if (toastEl.textContent !== toastK) { toastK = toastEl.textContent; toastT = performance.now(); toastEl.classList.remove("v3-tfade"); }
-      else if (performance.now() - toastT > 3000) toastEl.classList.add("v3-tfade");
+      else if (performance.now() - toastT > (toastEl.classList.contains("tap9") ? 7000 : 3000)) toastEl.classList.add("v3-tfade");
     }
     // foes (create lazily near the player), items, missiles, effects
     syncFoes(dt, t, hx, hz); syncParties(dt, t, hx, hz); if (camps3.length) tickCamps(t); if (farMarks.length) tickFar(t, hx, hz); if (escort) tickEscort(dt, t, hx, hz); if (wildOn) { wildT -= dt; syncWild(Math.min(dt, 0.1), hx, hz, wildT <= 0); if (wildT <= 0) wildT = 1.5; } if (frameN % 10 === 0) { syncSigns(hx, hz); syncQuestBeams(hx, hz); if (camps3.length) syncCamps(hx, hz); if (big) lazyNpcs(hx, hz); for (const l of townNames) { const d = Math.hypot(l.position.x - hx, l.position.z - hz); l.material.opacity = clamp((110 - d) / 40, 0, 1) * clamp((d - 8) / 10, 0, 1); l.visible = l.material.opacity > 0.02; } }

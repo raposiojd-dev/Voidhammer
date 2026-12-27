@@ -904,12 +904,64 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (S.journal.length > 160) S.journal.shift();
   }
   var toastTimer = null;
-  function toast(t) {
+  function toast(t, m) {
+    var al = alertNote(t, m); // kept in your alerts even when a page is open over it
     if (menuHush()) return;
-    if (AR) aToast(t);
-    var el = $("toast"); el.textContent = t; el.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 3600);
+    if (AR) { aToast(t, "", al); if (!sheet) { $("toast").hidden = true; return; } } // one note on the screen, not two
+    var el = $("toast"); if (!al && el._al && !el.hidden && performance.now() - el._at < 4000) { if (!AR) setTimeout(function () { toast(t); }, 4100); return; } // let an alert be read, and tapped
+    el.textContent = t; tapNote(el, al); el._at = performance.now(); el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, al ? 7000 : 3600);
   }
+  // ================= Alerts you can tap (John, 27 Dec): anything that happens somewhere can be marked, and the marker leads you there =================
+  // S.alerts: the last few, newest last. S.mark: the one you're following. k is e (a band or army, which moves), s (a place) or r (a grey edge)
+  var ALRE = /raid|attack|siege|rebel|out of grain|anger|void|has fallen|you lost|come back|coming back|relief/i;
+  function alertNote(t, m) {
+    try {
+      if (!S || !S.sites) return null; var k, id, nm;
+      if (m) { k = m.k; id = m.id; nm = m.nm; }
+      else if (ALRE.test(t)) { var b = null; S.sites.forEach(function (q) { if (t.indexOf(q.name) >= 0 && (!b || q.name.length > b.name.length)) b = q; }); if (b) { k = "s"; id = b.id; nm = b.name; } }
+      if (!k) return null; var L = S.alerts = (S.alerts || []).filter(function (q) { return !(q.k === k && q.id === id && q.t === t); }), o = { n: (S.aln = (S.aln || 0) + 1), d: dayN(), t: t, k: k, id: id, nm: nm };
+      L.push(o); if (L.length > 14) L.shift(); S.alnew = Math.min(9, (S.alnew || 0) + 1); return o;
+    } catch (e) { return null; } }
+  function tapNote(el, al) { // the whole note is the button
+    el.classList.toggle("tap9", !!al); el._al = al || null; if (al) { var b = document.createElement("b"); b.className = "tapb"; b.textContent = "Show me"; el.appendChild(b); }
+    if (!el._tap) { el._tap = 1; ["pointerdown", "touchstart"].forEach(function (v) { el.addEventListener(v, function (e) { if (el._al) e.stopPropagation(); }, { passive: true }); }); el.addEventListener("click", function (e) { if (!el._al) return; e.stopPropagation(); var a = el._al; el.hidden = true; markSet(a); }); } }
+  function eMark(e) { return { k: "e", id: e.id, nm: e.kind === "bandit" ? "Bandits" : e.kind === "void" ? "The Void host" : e.title || e.name || "The army" }; }
+  function markPos(m) { // where it is this minute, on the big map; null once it's over
+    if (!m) return null; if (m.k === "e") { var e = enemyById(m.id); return e ? { x: e.x, y: e.y, e: e } : null; } if (m.k === "r") { var g = S.rifts.filter(function (q) { return q.id === m.id; })[0]; return g ? riftPos(g) : null; } var s = site(m.id); return s ? { x: s.x, y: s.y } : null; }
+  function markFar(p) { // how far, and which way
+    if (cellAt(p.x, p.y) !== curCell()) { var c = ovConts()[cellAt(p.x, p.y)]; return "in " + (c ? c.n : "another Realm") + ", across the Between"; }
+    var dx = p.x - S.px, dy = p.y - S.py, m = Math.hypot(dx, dy) * 1.35; if (m < 45) return "right here"; return (m < 1000 ? Math.round(m / 10) * 10 + " m " : (m / 1000).toFixed(1) + " km ") + ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"][(Math.round(Math.atan2(dy, dx) / 0.7854) + 8) % 8]; }
+  function markSet(a, march) {
+    var p = markPos(a); if (!p) { if (AR) aToast("That's over. There's nothing left to see."); else toast("That's over. There's nothing left to see."); return; }
+    FIND = null; S.mark = { k: a.k, id: a.id, nm: a.nm, n: a.n }; S.alnew = 0; try { sfx("click"); } catch (e) {}
+    var far = markFar(p), w = a.nm + ", " + far + ". ";
+    if (AR) { if (AR.dlg) dlgClose(); aToast(w + (/across/.test(far) ? "Follow the arrows to the Realm Bridge." : "Follow the arrows.")); }
+    else { if (march && cellAt(p.x, p.y) === curCell()) S.target = a.k === "e" ? { t: "e", id: a.id } : { t: "p", x: p.x, y: p.y, site: a.k === "s" ? a.id : undefined }; else if (window.__glide9 && cellAt(p.x, p.y) === curCell()) window.__glide9(p); toast(w + (march ? "Your column is on the way." : "It's ringed in gold on the map.")); }
+    try { save(); } catch (e) {} }
+  function markOff(why) { S.mark = null; if (why) { if (AR) aToast(why); else toast(why); } }
+  function markLine() { var m = S && S.mark, p = m && markPos(m); return p ? "Marked: " + m.nm + ", " + markFar(p) + "." : ""; }
+  function markGoal() { // the same marker, trail and pillar a quest uses
+    var m = S.mark, a = AR; if (!m || !a || a.tour || a.rob || a.job) return null; var p = markPos(m); if (!p) return null;
+    if (!a.sp.over) { var b = null, bd = 1e9; (a.sp.exits || []).forEach(function (e) { if (e.lock && e.lock() || e.live && !e.live()) return; var x = (e.x + e.w / 2) * ATS, y = (e.y + e.h / 2) * ATS, d = Math.hypot(x - a.p.x, y - a.p.y) + (e.to === "world" ? 0 : 5000); if (d < bd) { bd = d; b = { x: x, y: y, lab: "Way out", exit: 1 }; } }); return b; }
+    if (m.k === "s" || cellAt(p.x, p.y) !== OVW.cell) return overTarget({ site: m.k === "s" ? m.id : "\u0000" }, a);
+    var co = cellOrg(OVW.cell), q = ATS / OT; return { x: (p.x - co[0]) * q, y: (p.y - co[1]) * q - 8, lab: m.nm }; }
+  var mkAsk = 0;
+  function markTick() { // it ended, or you got there
+    var m = S && S.mark; if (!m || B) return; var p = markPos(m); if (!p) { var al = (S.alerts || []).filter(function (q) { return q.n === m.n; })[0]; markOff(m.k === "e" ? m.nm + (/s$/.test(m.nm) ? " are" : " is") + " gone. Marker cleared." : m.k === "r" ? "The grey edge has closed. Marker cleared." : ""); return; }
+    if (!AR || !AR.sp.over || AR.dlg || sheet || cellAt(p.x, p.y) !== OVW.cell) return; var d = Math.hypot(p.x - S.px, p.y - S.py), tn = ovTownAt(AR), at = m.k === "s" ? site(m.id) : tn && site(tn), foe = m.k === "e" ? p.e : at && ovAttacker(at);
+    if (m.k === "s" && tn !== m.id && d > 14) return; if (m.k === "e" && (!tn || d > 60)) return; if (m.k === "r") return; // out in the open they meet you themselves
+    var hostile = foe && (foe.kind !== "lord" || S.pwar[foe.fac]); if (hostile && performance.now() > mkAsk) { mkAsk = performance.now() + 45000; dlgOpen({ n: at.name, t: (foe.name || foe.title || (foe.kind === "void" ? "The Void host" : "The bandits")) + ", about " + Math.round(foe.n) + " strong, at " + at.name + ". You have " + Math.round(T()) + " men" + (at.gar > 0 && at.owner === "player" ? ", and " + Math.round(at.gar) + " on the walls" : "") + ".", c: [{ t: "Give battle.", req: function () { return T() >= 1; }, fn: function () { S.mark = null; setTimeout(function () { if (ovAttacker(at)) ovDefend(at); else startBattle(foe); }, 60); } }, { t: "Not yet." }] }); return; }
+    if (m.k === "s" && !hostile) { S.mark = null; aToast("You're at " + at.name + ". Marker cleared."); } }
+  function handTick() { // a parcel is delivered when you walk into the town it's for: there's no gate to step through any more
+    if (!AR || !AR.sp.over) return; jobFoes(); var c = cp(), W = c.wq || {}, tn = null; WQ.forEach(function (q) { if (q.kind !== "deliver" || W[q.id] !== 1) return; tn = tn || ovTownAt(AR) || "-"; if (wqTarget(q) !== tn) return; c.vis = c.vis || {}; if (c.vis[tn]) return; c.vis[tn] = 1; wqState(q); aToast("Delivered to " + site(tn).name + ". Go back to " + q.who + "."); }); }
+  setInterval(function () { try { markTick(); } catch (e) {} try { handTick(); } catch (e) {} }, 700);
+  function alertSec() { // on the Quest and Realms pages, newest first
+    S.alnew = 0; var L = (S.alerts || []).slice().reverse().filter(function (a) { return dayN() - a.d < 45 && markPos(a); }), h = ""; if (!L.length && !S.mark) return ""; h = '<div class="sec">Alerts</div>';
+    if (S.mark && markPos(S.mark)) h += row("Following: " + S.mark.nm, markFar(markPos(S.mark)).replace(/^./, function (c) { return c.toUpperCase(); }) + ".", "Stop", "mkoff", "", "", false);
+    L.slice(0, 6).forEach(function (a) { var p = markPos(a), on = S.mark && S.mark.k === a.k && S.mark.id === a.id; if (on) return; h += row(a.t, "Day " + a.d + " · " + markFar(p) + (p.e ? " · about " + Math.round(p.e.n) + " strong, and you have " + Math.round(T()) + " men" : ""), AR || cellAt(p.x, p.y) !== curCell() ? "Mark it" : "March there", "mkgo", a.n, "", false); });
+    return h; }
+  function markAct(a, x) { if (a === "mkoff") { markOff(); renderSheet(); return; } var q = (S.alerts || []).filter(function (z) { return z.n === +x; })[0]; if (!q) return; if (sheet) closeSheet(true); markSet(q, !AR); }
   function gearBattle() {
     if (!(S.camp && S.camp.on)) return { atk: 1, def: 1, hero: 1, hp: 1 };
     var sw = Math.max(0, atkDmg() - 0.8), ar = armRed(), bw = eIt("r") ? eIt("r").bw : null, bonus = bw ? Math.max(0, bw.dmg * (0.55 + 0.45 * gearEff()) - 1) * 0.02 : 0;
@@ -1439,7 +1491,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     } return h; }
   function findSet(k, sid) {
     if (!k) { FIND = null; renderSheet(); return; } var z = AR && findAt(k, sid); if (!z) { toast("Can't find one from here."); return; } var f = FKN.filter(function (q) { return q[0] === k; })[0];
-    FIND = { k: k, sid: z.sid, x: z.x, y: z.y, id: AR.id, nm: f ? f[1] : z.nm }; closeSheet(true); if (AR.dlg) dlgClose(); aToast("Follow the arrows: " + FIND.nm.toLowerCase() + ", " + fDist(z.d) + "."); }
+    S.mark = null; FIND = { k: k, sid: z.sid, x: z.x, y: z.y, id: AR.id, nm: f ? f[1] : z.nm }; closeSheet(true); if (AR.dlg) dlgClose(); aToast("Follow the arrows: " + FIND.nm.toLowerCase() + ", " + fDist(z.d) + "."); }
   function findGoal() {
     var a = AR, f = FIND; if (!f || !a || a.sp.room9) return null; if (a.id !== f.id) { FIND = null; return null; }
     if (findD(f.x, f.y) < 3) { FIND = null; aToast(f.k === "armo" || f.k === "weap" ? "Here it is. Tap Go in." : f.k === "home" ? "This is the door. Tap the button to try it." : f.k === "lbox" ? "Here's the strongbox. See who's watching first." : "Here you are: " + f.nm.toLowerCase() + "."); return null; }
@@ -1688,7 +1740,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       if (x.indexOf("won:") === 0) return { n: "The master of the lists", t: "“Listen to that. They'll be telling their grandchildren they had a better seat than they did.”<br>You win " + x.slice(4) + ". +" + TPAY[2][1] + " fame. You're " + (fameLv() ? FAMES[fameLv()][1].toLowerCase() : "still a stranger, but not here") + ", " + fame() + " in all.", c: [{ t: "Wave to them.", fn: function () { crowd9(5); } }] }; return tourNode(x); };
     var bp = buyPrice; buyPrice = function (k, s) { return Math.max(1, Math.round(bp(k, s) * priceK(s)), Math.ceil(lootPrice(k, s) * 1.05)); };
     var it0 = itemTxt; itemTxt = function (it) { return it0(it) + (it && it.st && FAC[it.st] ? " · stolen in " + FAC[it.st].name : ""); };
-    var tp = targetPos; targetPos = function () { var a = AR; if (a && a.sp.room9 && (a.tour || a.th9 || a.rob)) return null; return findGoal() || tp.apply(this, arguments); };
+    var tp = targetPos; targetPos = function () { var a = AR; if (a && a.sp.room9 && (a.tour || a.th9 || a.rob)) return null; return findGoal() || markGoal() || tp.apply(this, arguments); };
     var ds = diploSheet; diploSheet = function () { return ds().replace('<p class="dim-t">Realms make war', function (m) { return fameHtml() + m; }); };
     var ok0 = ovKill; ovKill = function (e) { var r = ok0.apply(this, arguments); try { campHit(e); } catch (x) {} return r; };
     var cc = checkClear; checkClear = function () { var c = cp().cleared, id = AR && AR.id, was = id && c[id], r = cc.apply(this, arguments); if (id && !was && c[id] && /^cave\d/.test(id)) { good9(cellFac(curCell()), 4, "You cleared a bandits' cave.", 3); aToast("The cave is clear, and word gets round. +4 standing, +3 fame."); } return r; };
@@ -1819,7 +1871,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function nearSite() { var a = AR, b = null, bd = 1e9; if (a && !a.sp.over) { var sid = siteOfArea(a.id); if (sid) return site(sid); } if (a && a.sp.over) a.npcs.forEach(function (n) { if (!n.jobm || !n.town) return; var d = Math.hypot(n.px - a.p.x, n.py - a.p.y); if (d < bd) { bd = d; b = site(n.town); } }); if (!b) S.sites.forEach(function (v) { var d = dist(v.x, v.y, S.px, S.py); if (d < bd) { bd = d; b = v; } }); return b; }
   window.__vhHints = function () {
     if (!S || !AR) return {}; var o = {}, sp = 0, n = myLand().length, w = jtAll(), ob = ""; try { sp = points() || 0; } catch (e) {} try { var e9 = document.createElement("i"); e9.innerHTML = objective().text; ob = e9.textContent; } catch (e) {}
-    o.top = clockTxt().replace(/ night$/, "").replace(/^(Day \d+) /, "$1, ") + "  ·  " + Math.floor(S.crowns) + " crowns"; o.aleave = ["Travel anywhere"]; o.wkfind = [FIND ? "Showing you: " + FIND.nm.toLowerCase() : "Armour, weapons, traders, chests, houses"]; o.quest = [ob || "What to do next"]; o.agear = ["Pack " + packN() + " of " + packCap()]; o.askills = [sp ? sp + (sp === 1 ? " point" : " points") + " to spend" : "Level " + lvl(), sp]; o.wkcraft = [w ? w + (w === 1 ? " point" : " points") + " to spend" : n ? n + (n === 1 ? " plot" : " plots") + " owned" : "Trades and land", w]; o.army = [T() + " of " + capNow() + " men"]; return o; };
+    o.top = clockTxt().replace(/ night$/, "").replace(/^(Day \d+) /, "$1, ") + "  ·  " + Math.floor(S.crowns) + " crowns"; o.aleave = ["Travel anywhere"]; o.wkfind = [FIND ? "Showing you: " + FIND.nm.toLowerCase() : "Armour, weapons, traders, chests, houses"]; o.quest = [ob || "What to do next", S.alnew || 0]; o.agear = ["Pack " + packN() + " of " + packCap()]; o.askills = [sp ? sp + (sp === 1 ? " point" : " points") + " to spend" : "Level " + lvl(), sp]; o.wkcraft = [w ? w + (w === 1 ? " point" : " points") + " to spend" : n ? n + (n === 1 ? " plot" : " plots") + " owned" : "Trades and land", w]; o.army = [T() + " of " + capNow() + " men"]; return o; };
   // small round badges, shared by the signs over each yard and the small map
   window.__vhTI = { col: { smith: "#7a2e1c", seller: "#2f6a3a", baker: "#9a6420", farmer: "#5f7a24", woodcutter: "#3f5a30", miner: "#55555f", weaver: "#6a3a6a", cart: "#2f5a74", horse: "#6a4226", must: "#8a2f2a", dril: "#4a5a34", aren: "#9a6a14", armo: "#3f5670", weap: "#6a2a2a", fenc: "#3a3444" }, pin: {}, draw: function (x, k) { // x: a 128 canvas, centred on 64
       var q = k === "cart" ? "trader" : k; if (k === "smith" || k === "seller" || !CRI[q] && !/^(horse|must|dril|aren|armo|weap|fenc)$/.test(k)) return false; x.save(); x.translate(64, 64); x.scale(3.1, 3.1); x.translate(-12, -12); x.lineWidth = 2; x.stroke(new Path2D(k === "horse" ? "M7 20c-3-4-4-15 5-16 9 1 8 12 5 16h-3c2-5 3-11-2-12-5 1-4 7-2 12z M6.500 10h.1 M7 15h.1 M17.500 10h.1 M17 15h.1" : k === "must" ? "M12 3l7 2.500v5.500c0 5-3 8-7 10-4-2-7-5-7-10V5.500z M12 8v8 M8.500 11.500h7" : k === "fenc" ? "M8 13a4.500 4.500 0 1 1 3.500-3.500L20 18v3h-3v-2h-2v-2h-2l-2.500-2.500 M6.500 8h.1" : k === "aren" ? "M6 4h12v5a6 6 0 0 1-12 0z M6 6H3c0 4 1.500 5 3.500 5.500 M18 6h3c0 4-1.500 5-3.500 5.500 M12 15v4 M8 20h8" : k === "armo" ? "M8 4L4 7l2 5 1.500-1V20h9v-9l1.500 1 2-5-4-3c-1 2-7 2-8 0z" : k === "weap" ? "M19 4L9 14 M19 4l-1 5-7 7 M19 4l-5 1-7 7 M6 12l6 6 M8.500 15.500L4 20" : k === "dril" ? "M5 4l12 13 M19 4L7 17 M14.500 18.500l4-4 M9.500 18.500l-4-4 M17.500 17.500l2.500 2.500 M6.500 17.500L4 20" : CRI[q])); x.restore(); return true; } };
@@ -1879,9 +1931,26 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       '<div class="sec">On you</div>' + grid([cell("Pack slots", packN() + " / " + packCap()), cell("Arrows", c.arrows || 0)]) +
       (gear.length ? '<div class="sec">Spare gear and valuables</div>' + grid(gear.map(function (k) { return cell(LOOT[k].name, Math.floor(S.loot[k])); })) : "");
   }
+  // ---------- feeding everyone who looks to you: who's short, and one button that sends what they need ----------
+  function eatsDay(v) { return v.type === "village" ? cons(v) : v.type === "town" ? 2.5 : 1.5; }
+  function feedList() { // your places, the hungriest first: d is days of grain left, up is what fifteen days would take
+    return S.sites.filter(function (v) { return v.owner === "player"; }).map(function (v) { var e = eatsDay(v), f = gflow(v).n, d = f >= -0.05 ? 99 : v.stock / -f; return { v: v, d: v.stock <= 0 ? 0 : d, f: f, up: Math.max(0, Math.ceil(Math.min(capOf(v), e * 15) - v.stock)) }; }).sort(function (a, b) { return a.d - b.d; }); }
+  function feedPlan() { // from your own wagons first, keeping ten days for your men, then bought at market
+    var L = feedList().filter(function (q) { return q.d < 12 && q.up > 0; }), need = L.reduce(function (a, q) { return a + q.up; }, 0), own = Math.min(need, Math.max(0, Math.floor(S.grain - eatDay() * 10))), buy = need - own, can = Math.max(0, Math.floor((S.crowns - 30) / 2.4)), b = Math.min(buy, can);
+    return { L: L, need: need, own: own, buy: b, cost: Math.ceil(b * 2.4), got: own + b }; }
+  function feedSec() {
+    var A = feedList(), P = feedPlan(), n = A.length, fr = 0, h; if (!n) return ""; A.forEach(function (q) { if (q.v.type === "village" && owned(q.v, "farm") && (q.v.mode || "sell") !== "village" && q.f < 0) fr++; });
+    h = '<div class="sec">Feeding your people</div><p>' + (P.L.length ? (n - P.L.length) + " of your " + n + " towns and villages have enough. " + P.L.length + (P.L.length === 1 ? " is" : " are") + " running short." : "All " + n + " of your towns and villages have grain and to spare.") + "</p>";
+    if (P.L.length) h += row("Send grain to all of them", "Fifteen days' worth each, " + P.need + " grain. " + (P.own ? P.own + " from your wagons" + (P.buy ? " and " : ". ") : "") + (P.buy ? P.buy + " bought for " + P.cost + " crowns. " : "") + (P.got < P.need ? "That's all you can manage today." : "") , P.cost ? "Send, " + P.cost : "Send", "ecofeed", "", "", P.got < 1);
+    if (fr) h += row("Set " + fr + (fr === 1 ? " farm" : " farms") + " to feed the village", "The grain stays where it's grown until they're steady. You earn less from it.", "Do it", "ecofarms", "", "", false);
+    P.L.slice(0, 5).forEach(function (q) { h += row(q.v.name, (q.d < 1 ? "Nothing left" : "About " + Math.floor(q.d) + (Math.floor(q.d) === 1 ? " day" : " days") + " left") + ", losing " + Math.abs(q.f).toFixed(1) + " a day." + (q.v.type === "village" && !(q.v.has && q.v.has.mill) ? " A mill would settle it for good." : ""), "Open", "ecosite", q.v.id, "", false); });
+    return h; }
+  function feedAll() { var P = feedPlan(), left = P.got; if (left < 1) return; S.grain -= P.own; S.crowns -= P.cost; ecoLog("o", "Grain for your people", P.cost); P.L.forEach(function (q) { var g = Math.min(left, q.up); if (g < 1) return; left -= g; q.v.stock = Math.min(capOf(q.v), q.v.stock + g); q.v.starving = false; q.v.starved = false; bump(q.v, 4); if (q.v.credit !== undefined) q.v.credit += 0.2; }); toast("The wagons are loaded. " + P.got + " grain on the road" + (P.cost ? ", " + P.cost + " crowns spent" : "") + "."); }
+  function feedFarms() { var n = 0; feedList().forEach(function (q) { if (q.v.type === "village" && owned(q.v, "farm") && (q.v.mode || "sell") !== "village" && q.f < 0) { q.v.mode = "village"; n++; } }); toast(n + (n === 1 ? " farm feeds its village now." : " farms feed their villages now.")); }
   function ecoSheet() {
     var e = S.eco || {}, y = e.y || { i: {}, o: {} }, sum = function (o) { return Object.keys(o).reduce(function (a, k) { return a + o[k]; }, 0); }, I = sum(y.i), O = sum(y.o), h = '<h2>Money and stores</h2><p class="sub">Yesterday, and where it leaves you</p>', ln = function (o, sg) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).map(function (k) { return '<div class="row"><div class="rd">' + k + '</div><b style="color:' + (sg > 0 ? "#9bc27a" : "#e0644a") + '">' + (sg > 0 ? "+" : "−") + Math.round(o[k]) + "</b></div>"; }).join(""); };
     var net = I - O, dl = net < 0 ? Math.floor(S.crowns / -net) : 0; h += "<p>" + Math.floor(S.crowns) + " crowns. " + (I + O < 1 ? "Nothing came in or went out yesterday." : net >= 0 ? "You're gaining about " + Math.round(net) + " a day." : "You're losing about " + Math.round(-net) + " a day. That lasts " + dl + " day" + (dl === 1 ? "" : "s") + ".") + " Feeding the column takes " + eatDay().toFixed(1) + " grain a day. You have " + Math.floor(S.grain) + ", and other food worth " + Math.floor(foodAll() - S.grain) + " more.</p>"; h += storesHtml();
+    h += feedSec();
     if (e.hist && e.hist.length > 3) { var mx = Math.max.apply(null, e.hist.concat([10])), n = e.hist.length; h += '<svg viewBox="0 0 240 54" style="width:100%;height:54px;display:block" role="img" aria-label="Crowns over the last ' + n + ' days"><polyline fill="none" stroke="#e3b45a" stroke-width="2" points="' + e.hist.map(function (q, i) { return (i * 240 / (n - 1)).toFixed(1) + "," + (50 - q / mx * 44).toFixed(1); }).join(" ") + '"/></svg><p class="dim-t">Crowns over the last ' + n + " days. The top of the line is " + mx + ".</p>"; }
     if (I > 0) h += '<div class="sec">Came in</div>' + ln(y.i, 1); if (O > 0) h += '<div class="sec">Went out</div>' + ln(y.o, -1);
     
@@ -1889,6 +1958,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     else h += '<p class="dim-t">You own nothing yet. Take work, put crowns by, then buy a plot of ground or the deed to a building. That\'s when money starts coming in while you\'re somewhere else.</p>'; return h; }
   function ecoAct(a, x, y) {
     var v = x && site(x), k = y;
+    if (a === "ecofeed") { feedAll(); renderSheet(); return true; } if (a === "ecofarms") { feedFarms(); renderSheet(); return true; }
     if (a === "ecosheet") { openSheet("eco"); return true; } if (a === "ecosite") { openSheet("site", x); return true; }
     if (!/^eco(up|take|give|buy|sell|deed)$/.test(a) || !v) return false;
     if (a === "ecodeed") buyDeed(v, k);
@@ -1944,7 +2014,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var a = rnd(0, 6.283), r = S.voidR - 8, cx = ccx(S.px), cy = ccy(S.py);
     var _lr = S.rifts.filter(function (r) { return r.c === curCell(); }); if (_lr.length) { var rf = _lr[rndInt(0, _lr.length - 1)], p = riftPos(rf); cx = p.x; cy = p.y; r = 0; }
     S.enemies.push({ id: S.eid++, kind: "void", x: cx + Math.cos(a) * (r || 22), y: cy + Math.sin(a) * (r || 22), n: vRaidN(), q: 1.35, cool: 0, dest: null });
-    toast("Something has walked out of the Void.");
+    toast("Something has walked out of the Void.", eMark(S.enemies[S.enemies.length - 1]));
   }
   function countKind(k) { return S.enemies.filter(function (e) { return e.kind === k; }).length; }
 
@@ -2019,7 +2089,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       }
       if (v.stock <= 0) {
         v.stock = 0;
-        if (!v.starving) { v.starving = true; log(v.name + " is out of grain.", "e"); toast(v.name + " is out of grain."); }
+        if (!v.starving) { v.starving = true; if (v.owner === "player" || cellAt(v.x, v.y) === curCell() && dist(v.x, v.y, S.px, S.py) < 320) { log(v.name + " is out of grain.", "e"); toast(v.name + " is out of grain."); } }
         v.W = Math.floor(v.W * 0.975); v.I = Math.floor(v.I * 0.975); v.D = Math.floor(v.D * 0.975);
         v.m = Math.max(0, v.m - 3);
         v.cause = "The grain ran out and no one brought more.";
@@ -2040,7 +2110,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         if (dist(e.x, e.y, s.x, s.y) > 24) return;
         if (e.kind === "bandit" && s.type === "village") {
           s.stock = Math.max(0, s.stock - (s.has && s.has.palisade ? 0 : s.has && s.has.granary ? 3 : 6)); s.cause = "Bandits took grain on day " + dayN() + ".";
-          if (dayN() - s.lastRaid > 3) { s.lastRaid = dayN(); toast("Bandits are raiding " + s.name + "."); log("Bandits raided " + s.name + ".", "e"); }
+          if (dayN() - s.lastRaid > 3) { s.lastRaid = dayN(); toast("Bandits are raiding " + s.name + ".", { k: "e", id: e.id, nm: "Bandits at " + s.name }); log("Bandits raided " + s.name + ".", "e"); }
           if (Math.random() < 0.25) e.dest = null;
         }
         if (e.kind === "void") {
@@ -2266,7 +2336,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function incomeOf(s) {
     var base = s.type === "town" ? 18 : 13, vs = S.sites.filter(function (v) { return v.seat === s.id && v.owner === "player"; }).length, nh = S.sites.filter(function (q) { return q.owner === "player" && q.type !== "village"; }).length;
     var bx = 0; Object.keys(s.has || {}).forEach(function (k) { var b = HOLDB[k]; if (b) bx += (b.inc || 0) - b.upkeep; });
-    var iv = (base + vs * 2) / (1 + 0.25 * Math.max(0, nh - 1)) - 0.3 * s.gar + bx; return iv > 0 ? iv * (1 + 0.1 * sk("steward")) : iv;
+    var iv = (base + vs * 2) / Math.min(3, 1 + 0.25 * Math.max(0, nh - 1)) - 0.2 * s.gar + bx; return iv > 0 ? iv * (1 + 0.1 * sk("steward")) : iv;
   }
   function captureSite0(s, f) {
     if (f === "player" && S.dip && S.dip.vas) { vassalCapture(s); return; }
@@ -2389,7 +2459,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     dominionDay(); allyDay(); S.enemies = S.enemies.filter(function (e) { return !e.dead; });
     // rifts
     if (false) { S.rifts.push(ovNewRift()); S.nextRift = S.day + 25; toast("A new grey edge has opened."); news("A new grey edge opened where the Void presses in."); }
-    if (!S.sealed && !noVoid() && S.riftBack && S.riftBack.length) { var rdue = S.riftBack.filter(function (d) { return S.day >= d; }); if (rdue.length) { S.riftBack = S.riftBack.filter(function (d) { return S.day < d; }); S.pushes = Math.max(0, S.pushes - rdue.length); rdue.forEach(function () { S.rifts.push(ovNewRift()); }); toast("A grey edge you closed has opened again. Seal progress " + S.pushes + " of " + SEAL_AT + "."); news("A closed grey edge reopened. The Void is pushing back."); } }
+    if (!S.sealed && !noVoid() && S.riftBack && S.riftBack.length) { var rdue = S.riftBack.filter(function (d) { return S.day >= d; }); if (rdue.length) { S.riftBack = S.riftBack.filter(function (d) { return S.day < d; }); S.pushes = Math.max(0, S.pushes - rdue.length); rdue.forEach(function () { S.rifts.push(ovNewRift()); }); toast("A grey edge you closed has opened again. Seal progress " + S.pushes + " of " + SEAL_AT + ".", { k: "r", id: S.rifts[S.rifts.length - 1].id, nm: "The grey edge" }); news("A closed grey edge reopened. The Void is pushing back."); } }
   }
 
   function moveEnemies(dd) {
@@ -3324,6 +3394,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       ctx.beginPath(); ctx.moveTo(S.px, S.py); ctx.lineTo(S.target.x, S.target.y); ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(S.target.x, S.target.y, 5 + Math.sin(now / 200), 0, 6.283); ctx.stroke();
     }
+    var mk9 = S.mark && markPos(S.mark); if (mk9) { var mr9 = 22 + 4 * Math.sin(now / 220); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(10,6,3,.7)"; ctx.beginPath(); ctx.arc(mk9.x, mk9.y - 4, mr9 + 2, 0, 6.283); ctx.stroke(); ctx.strokeStyle = "#ffd84a"; ctx.beginPath(); ctx.arc(mk9.x, mk9.y - 4, mr9, 0, 6.283); ctx.stroke(); label(S.mark.nm, mk9.x, mk9.y + 34, "#ffd84a"); }
     ctx.beginPath(); ctx.strokeStyle = "rgba(200,135,58," + (0.28 + 0.18 * Math.sin(now / 400)) + ")"; ctx.lineWidth = 1.5; ctx.ellipse(S.px, S.py + 1, 17, 7, 0, 0, 6.283); ctx.stroke();
     drawParty(now);
     label(T() + (T() === 1 ? " man" : " men"), S.px, S.py - 48, "#efe6cf");
@@ -4122,7 +4193,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function realmsSheet() {
     var h = "<h2>The Realms</h2><p class=\"sub\">Day " + dayN() + "" + "</p>";
-    h += heatBlock() + dominionBlock();
+    h += alertSec() + heatBlock() + dominionBlock();
     realmList().forEach(function (f) {
       var hs = holdings(f), vs = S.sites.filter(function (s) { return s.owner === f && s.type === "village"; }).length;
       var ls = S.enemies.filter(function (e) { return e.kind === "lord" && e.fac === f; }), str = 0; ls.forEach(function (e) { str += e.n * e.q; });
@@ -5103,7 +5174,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         { id: "venn", name: "Venn the Trader", x: 23, y: 12, col: "#7a8a3a", hair: "#6a3a1a", d: function () { return "shop:ashford"; } }] },
     millroad: { name: "Millbrook Road", th: "grass", w: 40, h: 22, seed: 23, spawn: [2, 10],
       paths: [[0, 10, 39, 10], [30, 0, 30, 10]], water: [[12, 15, 7, 5], [6, 0, 2, 7]], houses: [], trees: 120, rocks: 14,
-      exits: [{ x: 30, y: 0, w: 2, h: 1, to: "cave1", tx: 3, ty: 13 }, { x: 0, y: 10, w: 1, h: 2, to: "ashford", tx: 29, ty: 13 }, { x: 39, y: 10, w: 1, h: 2, to: "emberfall", tx: 2, ty: 13, lock: function () { return !cfl("q1done") ? "The road east is not safe for you yet. Finish what you started in Ashford." : ""; } }],
+      exits: [{ x: 30, y: 0, w: 2, h: 1, to: "sqc1", tx: 3, ty: 13 }, { x: 0, y: 10, w: 1, h: 2, to: "ashford", tx: 29, ty: 13 }, { x: 39, y: 10, w: 1, h: 2, to: "emberfall", tx: 2, ty: 13, lock: function () { return !cfl("q1done") ? "The road east is not safe for you yet. Finish what you started in Ashford." : ""; } }],
       chests: [[13, 8], [30, 14]], lv: 1,
       enemies: [["bandit", 20, 9], ["bandit", 23, 12], ["bandit", 26, 8], ["slinger", 29, 12], ["bandit", 31, 9], ["rusk", 35, 10]],
       clear: function () { if (!cfl("q1clear")) { cp().f.q1clear = 1; aToast("The road is clear. Return to Elder Mara."); } },
@@ -5122,33 +5193,33 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         { id: "veyra", name: "Veyra", x: 22, y: 15, col: "#7a3a8a", hair: "#d9ccff", d: function () { return "veyra"; } }] },
     hollow: { name: "The Hollow", th: "ember", w: 36, h: 26, seed: 47, spawn: [17, 24],
       paths: [[17, 6, 17, 25], [0, 12, 17, 12]], water: [], houses: [[4, 4, 4, 3], [28, 4, 4, 3]], trees: 20, rocks: 70,
-      exits: [{ x: 17, y: 25, w: 2, h: 1, to: "emberfall", tx: 17, ty: 25 }, { x: 0, y: 12, w: 1, h: 2, to: "cave2", tx: 3, ty: 14 }],
+      exits: [{ x: 17, y: 25, w: 2, h: 1, to: "emberfall", tx: 17, ty: 25 }, { x: 0, y: 12, w: 1, h: 2, to: "sqc2", tx: 3, ty: 14 }],
       chests: [[6, 14], [29, 16]], lv: 1,
       enemies: [["bandit", 12, 18], ["bandit", 22, 17], ["slinger", 9, 12], ["slinger", 26, 12], ["bandit", 14, 9], ["bandit", 20, 9], ["bandit", 17, 12], ["grath", 17, 4]],
       npcs: [{ id: "chest", name: "Chest", x: 20, y: 3, col: "#a07030", chest: 1, d: function () { var f = cp().f; return f.writ ? "chest_empty" : f.grathdead ? "chest_open" : "chest_locked"; } }] },
     highmarch: { name: "Highmarch", th: "stone", w: 34, h: 26, seed: 59, safe: 1, spawn: [16, 23], chests: [[29, 8]],
       paths: [[0, 13, 33, 13], [16, 0, 16, 25]], plaza: [13, 10, 7, 7], water: [[27, 20, 5, 4]],
       houses: [[3, 4, 6, 5], [24, 4, 6, 5], [3, 17, 6, 5], [22, 17, 5, 5], [10, 4, 4, 4]], trees: 24,
-      exits: [{ x: 16, y: 25, w: 2, h: 1, to: "emberfall", tx: 17, ty: 2 }, { x: 33, y: 13, w: 1, h: 2, to: "world" }, { x: 0, y: 13, w: 1, h: 2, to: "cave3", tx: 3, ty: 15 },
+      exits: [{ x: 16, y: 25, w: 2, h: 1, to: "emberfall", tx: 17, ty: 2 }, { x: 33, y: 13, w: 1, h: 2, to: "world" }, { x: 0, y: 13, w: 1, h: 2, to: "sqc3", tx: 3, ty: 15 },
         { x: 16, y: 0, w: 2, h: 1, to: "pass", tx: 17, ty: 26, lock: function () { return !cfl("q3") ? "The gate to Greywater Pass is shut. Lord Dunmor holds the key." : ""; } }],
       npcs: [{ id: "brannoch", name: "Lord Dunmor", x: 15, y: 12, col: "#7a8498", hair: "#bbbbbb", mk: function () { var f = cp().f; return (f.q2done && !f.q3) || (f.q3done && !f.q4) || (f.domRule && !f.q7) ? 1 : ((f.sable && !f.q3done) || (f.foundry && !f.q7done)) ? 2 : 0; }, d: function () { var f = cp().f; if (!f.q3done) return f.sable ? "b_back" : f.q3 ? "b_wait" : f.q2done ? "b_1" : "b_early"; if (!f.q4) return "b_4"; if (!f.q4done) return "b_4wait"; if (f.domRule && !f.q7) return "b_7"; if (f.q7 && !f.q7done) return f.foundry ? "b_7back" : "b_7wait"; return "b_done"; } },
         { id: "serra", name: "Serra the Cartographer", x: 8, y: 12, col: "#5a7a6a", hair: "#c8c0b0", mk: function () { var f = cp().f; return !f.sq3 ? 1 : (f.sq3clear && !f.sq3done) ? 2 : 0; }, d: function () { var f = cp().f; return f.sq3done ? "serra_done" : f.sq3clear ? "serra_back" : f.sq3 ? "serra_wait" : "serra_1"; } },
         { id: "guard", name: "Gate guard", x: 19, y: 11, col: "#5a6a8a", hair: "#2a2a2a", d: function () { return "guard"; } },
         { id: "merch", name: "Merchant", x: 11, y: 15, col: "#8a7a3a", hair: "#5a3a1a", d: function () { return "shop:highmarch"; } },
         { id: "hsmith", name: "Highmarch Smith", x: 20, y: 15, col: "#5a5a6a", hair: "#2a2a2a", d: function () { return "smith:highmarch"; } }] },
-    cave1: { name: "Thornfall Cave", th: "cave", w: 40, h: 26, seed: 83, spawn: [2, 13], lv: 1, trees: 240, rocks: 30, houses: [], water: [],
+    sqc1: { name: "Thornfall Cave", th: "cave", w: 40, h: 26, seed: 83, spawn: [2, 13], lv: 1, trees: 240, rocks: 30, houses: [], water: [],
       paths: [[0, 13, 38, 13], [12, 3, 12, 13], [24, 14, 24, 22], [30, 4, 30, 13]],
       exits: [{ x: 0, y: 13, w: 1, h: 2, to: "millroad", tx: 30, ty: 2 }],
       chests: [[12, 3, 1], [24, 22, 1], [30, 4, 2], [37, 13, 2]],
       enemies: [["bandit", 8, 13], ["bandit", 12, 8], ["slinger", 12, 5], ["bandit", 18, 14], ["slinger", 24, 18], ["bandit", 24, 21], ["bandit", 30, 9], ["slinger", 30, 6], ["bandit", 33, 14], ["vane", 36, 14]],
       clear: function () { if (!cfl("sq1clear")) { cp().f.sq1clear = 1; aToast("Thornfall Cave is clear. Odd will want to hear."); } }, npcs: [] },
-    cave2: { name: "Emberdeep Mine", th: "mine", w: 44, h: 28, seed: 91, spawn: [2, 14], lv: 2, trees: 280, rocks: 30, houses: [], water: [],
+    sqc2: { name: "Emberdeep Mine", th: "mine", w: 44, h: 28, seed: 91, spawn: [2, 14], lv: 2, trees: 280, rocks: 30, houses: [], water: [],
       paths: [[0, 14, 42, 14], [14, 3, 14, 14], [26, 15, 26, 25], [34, 4, 34, 14]],
       exits: [{ x: 0, y: 14, w: 1, h: 2, to: "hollow", tx: 3, ty: 12 }],
       chests: [[14, 3, 2], [26, 25, 2], [34, 4, 2], [42, 14, 3]],
       enemies: [["bandit", 8, 14], ["slinger", 14, 6], ["bandit", 14, 10], ["scout", 20, 14], ["bandit", 26, 19], ["slinger", 26, 23], ["scout", 30, 14], ["bandit", 34, 8], ["slinger", 34, 5], ["scout", 36, 15], ["ironjaw", 39, 14]],
       clear: function () { if (!cfl("sq2clear")) { cp().f.sq2clear = 1; aToast("Ironjaw is down. Dask will want to hear."); } }, npcs: [] },
-    cave3: { name: "The Warden's Barrow", th: "cave", w: 46, h: 30, seed: 103, spawn: [2, 15], lv: 3, trees: 320, rocks: 36, houses: [], water: [],
+    sqc3: { name: "The Warden's Barrow", th: "cave", w: 46, h: 30, seed: 103, spawn: [2, 15], lv: 3, trees: 320, rocks: 36, houses: [], water: [],
       paths: [[0, 15, 44, 15], [10, 4, 10, 15], [20, 16, 20, 26], [30, 3, 30, 15], [38, 16, 38, 26]],
       exits: [{ x: 0, y: 15, w: 1, h: 2, to: "highmarch", tx: 3, ty: 13 }],
       chests: [[10, 4, 3], [20, 26, 3], [30, 3, 3], [38, 26, 3], [44, 15, 3]],
@@ -5432,7 +5503,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var f = cp().f; if (q.leg) return q.leg(f);
     if (f["qd_" + q.id]) return 4; if (!ACTOPEN[q.act](f) || (q.need && !q.need(f))) return 0;
     if (!f["qo_" + q.id]) return 1;
-    return f["z_" + q.zone] && (q.kind === "boss" || f["p_" + q.zone]) ? 3 : 2;
+    return (f["z_" + q.zone] || qOldKill(q)) && (q.kind === "boss" || f["p_" + q.zone]) ? 3 : 2;
   }
   // follow up to three side quests: each gets a marker on the road and the minimap; the newest one drives the tracker line
   function trk(id) { var f = cp().f; return f.track === id || (f.tracks || []).indexOf(id) >= 0; }
@@ -5636,7 +5707,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (e) { if (how === "killed") { e.dead = true; AR.fx.push({ x: e.x, y: e.y, t: 0.4 }); } else e.gone = true; }
     addXp(how === "spared" ? 25 : 15); checkClear();
   }
-  function aToast(m, col) { var el = $("atoast"); if (!el || menuHush()) return; el.textContent = m; el.style.color = col || ""; el.style.borderColor = col || ""; el.hidden = false; aToastT = 3; }
+  function aToast(m, col, al) { var el = $("atoast"); if (!el || menuHush()) return; if (!al && el._al && !el.hidden && aToastT > 4) return; el.textContent = m; tapNote(el, al); el.style.color = col || ""; el.style.borderColor = col || ""; el.hidden = false; aToastT = al ? 7 : 3; }
 
   // ---- build ----
   // ================= Towns at full size (John, 23 Dec): "make the towns massive" =================
@@ -5970,7 +6041,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       ".crm footer{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px 8px 14px;border-radius:16px;background:rgba(255,255,255,.07)}.crm footer>div{flex:1;min-width:0}.crm footer b{font:600 .92rem Inter,sans-serif;color:#fff}#sheet.cr footer button{flex:none;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:.88rem;font-weight:600}#sheet.cr footer .crgo{background:#f0b860;color:#1b1206}.crg{color:#8fe0a2;font-size:.85rem;font-weight:500}.crh{max-width:12rem;font-size:.8rem;line-height:1.3;color:#f7c978;text-align:right}" +
       ".crh9{gap:12px!important;padding-right:6rem}.crh9 b{font:600 .95rem Inter,sans-serif;color:#fff}#sheet.cr .crh9 p{margin-top:2px;font-size:.88rem;max-width:62ch}@keyframes vhteach{50%{box-shadow:0 0 0 7px rgba(240,184,96,.35)}}body.vhteach #vh3d .v3-menu{box-shadow:0 0 0 3px #f0b860;animation:vhteach 1.4s ease-in-out infinite}.crl{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}.crp{flex:none;display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-radius:14px;background:rgba(255,255,255,.07)}.crp>div{flex:1;min-width:0;font-size:.92rem}.crp b{font-weight:600;color:#fff}.crp small{display:block;margin-top:2px;color:#b9b2a4;font-size:.78rem}#sheet.cr .crp button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-size:.84rem;font-weight:600}#sheet.cr .crp button[data-act=wkclear]{background:#f0b860;color:#1b1206}" +
       "@media (orientation:portrait){.crw{flex-direction:column}.crn{width:auto;flex-direction:row;overflow:auto hidden;padding-top:44px}#sheet.cr .crn button{flex:none}.crm{overflow-y:auto}.crm header{padding-right:0}.crt{display:flex;flex-direction:column;overflow:visible;flex:none}.crr::after,.crb::before{display:none}#sheet.cr .crr .crk{flex-direction:row;min-height:52px}.crr{width:100%}.crb>div{gap:8px}#sheet.cr .crb .crk{flex-direction:column;text-align:center;min-height:72px;font-size:.74rem}.crb .crk+.crk::before{display:none}.crm footer{flex-wrap:wrap}.crp{flex-wrap:wrap}.crp>div{flex-basis:100%}}" +
-      "html body #toast{z-index:60!important}" + // messages used to open underneath the page you were reading
+      "html body #toast{z-index:60!important}#toast.tap9,#atoast.tap9{pointer-events:auto!important;cursor:pointer;border-color:#e3b45a!important}#atoast.tap9.v3-tfade{pointer-events:none!important}.tapb{display:inline-block;margin-left:.7em;padding:.32em .75em;border-radius:3px;background:#e3b45a;color:#1a1208;font-weight:700;white-space:nowrap}" + // messages used to open underneath the page you were reading
       "@media (orientation:landscape){html body .sheet{left:calc(2.6rem + env(safe-area-inset-left,0px));right:calc(2.6rem + env(safe-area-inset-right,0px))}}"; document.head.appendChild(s);
     var seenK = "", seenT = 0, eat = 0;
     setInterval(function () { var k = AR && AR.dlg && !$("adlg").hidden ? "d" + AR.dlg : sheet ? "s" + sheet.kind : ""; if (k !== seenK) { seenK = k; seenT = Date.now(); } }, 60);
@@ -6004,7 +6075,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function nearTalk() {
     var p = AR.p, best = null, bd = 22;
-    AR.npcs.forEach(function (n) { if (n.vis && !n.vis()) return; var d = Math.hypot(n.px - p.x, n.py - p.y); if (n.r) d = d < n.r ? d * 22 / n.r : 99; if (d < bd) { bd = d; best = { npc: n }; } });
+    AR.npcs.forEach(function (n) { if (n.vis && !n.vis()) return; var d = Math.hypot(n.px - p.x, n.py - p.y); if (n.r) d = d < n.r ? d * 22 / n.r : 99; if (d < 22 && (n.id === "prop" || n.mk && n.mk())) d *= 0.55; if (d < bd) { bd = d; best = { npc: n }; } });
     AR.en.forEach(function (e) { if (e.yield && !e.dead && !e.gone) { var d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = { en: e }; } } });
     return best;
   }
@@ -6042,6 +6113,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     AR.en.forEach(function (e) { if (e.dead || e.gone) return; var dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d < 66) dmgEn(e, 3, dx, dy, 240); });
     aToast("A memory burns. The wave breaks outward.");
   }
+  function qBossOf(zone) { for (var i = 0; i < QS.length; i++) if (QS[i].zone === zone) return QS[i].boss || null; return null; }
+  function qOldKill(q) { // beaten before the kill was being counted: the boss is down in the save, so the quest is too
+    try { var bd = cp().bdown, en = bd && AREAS[q.zone] && AREAS[q.zone].enemies; if (!en) return false; for (var i = 0; i < en.length; i++) if (en[i][0] === q.boss && bd[q.zone + ":" + i]) { cp().f["z_" + q.zone] = 1; return true; } } catch (e) {} return false; }
   function killEn00(e) {
     if (e.dead) return; e.dead = true; sfx("kill"); if (e.d.boss && e.ix !== undefined && AR && AR.id) { var bdc = cp(); bdc.bdown = bdc.bdown || {}; bdc.bdown[AR.id + ":" + e.ix] = 1; } if (AR.sp.over) ovKill(e); if (e.ns) { AR.floats.push({ x: e.x, y: e.y - 20, t: 1, s: e.type === "assassin" ? "+30" : "+8", col: "#b69cff" }); S.crowns += e.type === "assassin" ? 30 : 8; } cp().kills = (cp().kills || 0) + 1; addXp((e.d.boss ? 30 : 8) * (1 + tier()));
     var c = Math.round(Math.floor(3 + Math.random() * 7) * (e.d.boss ? 5 : 1) * (1 + affSum("gold") + skfx("loot")) * (1 + 0.6 * tier())); S.crowns += c; if (affSum("life") > 0) AR.p.hp = Math.min(AR.p.max, AR.p.hp + affSum("life")); AR.floats.push({ x: e.x, y: e.y - 14, t: 1, s: "+" + c });
@@ -6065,7 +6139,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (e.type === "unwritten") { cp().f.page = 1; aToast("You take the Twin-Spark page. Bring it to Lume."); }
     if (e.type === "hollowknife") { cp().f.vaultclear = 1; }
     if (e.type === "dravik") { cp().f.foundry = 1; }
-    if (e.d.zb && AR) { cp().f["z_" + AR.id] = 1; aToast(e.d.name + " is down."); }
+    if (AR && (e.d.zb && !AR.sp.over || qBossOf(AR.id) === e.type)) { cp().f["z_" + AR.id] = 1; aToast(e.d.name + " is down."); }
     if (e.type === "quill") { setTimeout(function () { if (AR) dlgOpen("quill_after"); }, 700); }
     checkClear();
   }
@@ -6138,6 +6212,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         var lk = e.lock ? e.lock() : "";
         if (lk) { if (!a.exitMsg || a.t - a.exitMsg > 2.5) { a.exitMsg = a.t; aToast(lk); } if (e.x === 0) p.x += 10; else if (e.x >= a.W - 1) p.x -= 10; if (e.y === 0) p.y += 10; else if (e.y >= a.H - 1) p.y -= 10; if (a.sp.over) p.y += 22; }
         else if (e.to === "world") { if (OVR.on && !a.sp.over) overBack(); else if (!a.sp.over && ovOutToLand(a, e)) { } else leaveArea(); return; }
+        else if (hubOut(a, e)) return;
         else { checkClear(); if (a.sp.over) ovLeaving(e); var to = e.to, ttx = e.tx, tty = e.ty; startArea(to, ttx, tty); return; }
       }
     }
@@ -6291,7 +6366,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   // where the story wants you in the open world: the person themselves, the door or trail into the quest's own ground, the town,
   // or the Realm Bridge when the place lies on another continent
   // how much help you asked for at the start: full (trail, marker, pillar, map), marker, map or off
-  function guideLv() { if (FIND) return "full"; var g = (S && S.opt && S.opt.guide) || OPT.guide; return g === "marker" || g === "map" || g === "off" ? g : "full"; }
+  function guideLv() { if (FIND || S && S.mark) return "full"; var g = (S && S.opt && S.opt.guide) || OPT.guide; return g === "marker" || g === "map" || g === "off" ? g : "full"; }
   function overTarget(o, a) {
     if (o.wild) return o.wild; if (!o.site) return null;
     var sp = a.sp, near = function (L, x, y) { var b = null, bd = 1e9; L.forEach(function (q) { var d = Math.hypot(x(q) - a.p.x, y(q) - a.p.y); if (d < bd) { bd = d; b = q; } }); return b; };
@@ -6317,6 +6392,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       var best = null, bd = 1e9;
       if (o.npc) a.npcs.forEach(function (n) { if (n.id === o.npc) best = { x: n.px, y: n.py - 8, lab: n.name }; });
       if (!best && o.en) a.en.forEach(function (e) { if (e.dead || e.gone) return; if (o.en !== "*" && e.type !== o.en) return; var d = Math.hypot(e.x - a.p.x, e.y - a.p.y); if (d < bd) { bd = d; best = { x: e.x, y: e.y - 8, lab: e.d.name }; } });
+      if (!best && !o.en && !a.sp.over) (a.sp.exits || []).forEach(function (e) { var d = Math.hypot((e.x + e.w / 2) * ATS - a.p.x, (e.y + e.h / 2) * ATS - a.p.y); if (d < bd && !(e.lock && e.lock())) { bd = d; best = { x: (e.x + e.w / 2) * ATS, y: (e.y + e.h / 2) * ATS, lab: "Way out", exit: 1 }; } });
       return best;
     }
     if (a.sp.over && o.area) { var on = o.npc ? a.npcs.filter(function (n) { return n.id === o.area + ":" + o.npc; })[0] : null; if (on) return { x: on.px, y: on.py - 8, lab: on.name };
@@ -6324,6 +6400,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var hop = areaHop(a.id, o.area), ex = null;
     var gt = hop && a.npcs.filter(function (n) { return (n.gate === hop || n.down === hop) && (!n.vis || n.vis()); })[0]; if (gt) return { x: gt.px, y: gt.py - 8, lab: getSpec(hop).name };
     var exd = 1e9; (a.sp.exits || []).forEach(function (e) { if (hop ? e.to === hop : e.to === "world") { var dd2 = Math.hypot((e.x + e.w / 2) * ATS - a.p.x, (e.y + e.h / 2) * ATS - a.p.y); if (dd2 < exd) { exd = dd2; ex = e; } } });
+    if (!ex) (a.sp.exits || []).forEach(function (e) { if (e.lock && e.lock() || e.live && !e.live()) return; var d3 = Math.hypot((e.x + e.w / 2) * ATS - a.p.x, (e.y + e.h / 2) * ATS - a.p.y); if (d3 < exd) { exd = d3; ex = e; } }); // the next place is far off: any way out will do
     return ex ? { x: (ex.x + ex.w / 2) * ATS, y: (ex.y + ex.h / 2) * ATS, lab: ex.to === "world" ? "Way out" : getSpec(ex.to).name, exit: 1 } : null;
   }
   function drawGuide(g, VW, VH, cx, cy) {
@@ -6372,7 +6449,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
 
   function questSheet() {
     var o = objective(), f = cp().f, an = actNow(), h = "<h2>Campaign</h2><p class=\"sub\">Act " + an.n + " · " + an.t + "</p>";
-    if (!cp().on) return h + "<p>This game is in sandbox mode. Start a new game and choose Campaign to follow the story.</p>";
+    h += alertSec(); if (!cp().on) return h + "<p>This game is in sandbox mode. Start a new game and choose Campaign to follow the story.</p>";
     h += "<p><b>" + o.text + "</b></p>";
     var s = o.site ? site(o.site) : null;
     if (s) h += row("Go to " + s.name, "Walk there on the map, then tap Explore to step inside.", "Travel", "qgo", s.id, "", false);
@@ -6704,7 +6781,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     { id: "w5", kind: "cave", cave: 0, n: "A Debt in the Dark", who: "Old Miner Dask", off: "“My brother went into the cave to the east owing me nothing and did not come out. Go in. Bring his pick back if there is one.”", hint: "Clear out the cave. Chests inside.", done: "“His pick. I knew it. Take what the cave gave you; I will keep the pick.”", rw: { cr: 180, xp: 80, rar: 2, pt: 1 } },
     { id: "w6", kind: "cave", cave: 1, n: "What the Lantern Saw", who: "Lamplighter Ode", off: "“My lantern went dark at the mouth of the cave. Not out. Dark. Something in there is eating the light. Put an end to it.”", hint: "Clear the cave where lanterns go dark.", done: "“The lantern lit as I walked up. I owe you a year of oil.”", rw: { cr: 200, xp: 90, rar: 2, pt: 1 } },
     { id: "w7", kind: "cave", cave: 2, n: "The Singing Dark", who: "Bard Fenn", off: "“There is a song in that cave and it is not one of mine. I would like to know who is singing it and why they sound so sad.”", hint: "Find who sings in the cave.", done: "“Silence. Then a kind of sigh. I think that was them saying thank you.”", rw: { cr: 240, xp: 100, rar: 3, pt: 1 } },
-    { id: "w8", kind: "deliver", n: "A Letter Unsent", who: "Courier Pell", off: "“I cannot go on. My leg. This letter has to reach {T}, and it has already waited six weeks. Walk it in for me.”", hint: "Walk to {T} and step through its gate.", done: "“You delivered it? Then I can stop dreading it. Here.”", rw: { cr: 100, xp: 50, rar: 1 } },
+    { id: "w8", kind: "deliver", n: "A Letter Unsent", who: "Courier Pell", off: "“I cannot go on. My leg. This letter has to reach {T}, and it has already waited six weeks. Walk it in for me.”", hint: "Walk the letter to {T}.", done: "“You delivered it? Then I can stop dreading it. Here.”", rw: { cr: 100, xp: 50, rar: 1 } },
     { id: "w9", kind: "deliver", n: "Seed for the Spring", who: "Farmer Odo", off: "“I have a sack of good seed-barley, and a cousin in {T} with a failed harvest. Carry it for me.”", hint: "Bring the seed-barley to {T}.", done: "“Her letter says it arrived. Hearth keep you. Take this for the road.”", rw: { cr: 120, xp: 55, rar: 1 } },
     { id: "w10", kind: "deliver", n: "The Last Ledger", who: "Clerk Ithren", off: "“Every debt owed to my master is in this book, and he is dead. {T} has the right to know who owes what. Take it there.”", hint: "Carry the ledger to {T}.", done: "“Then it is theirs now. I have never felt so light.”", rw: { cr: 150, xp: 65, rar: 2 } },
     { id: "w11", kind: "hunt", boss: 0, n: "Redjaw", who: "Hunter Vesk", off: "“There is a beast the size of a cart that the locals call Redjaw. It has taken six dogs. I cannot track it any more. You can.”", hint: "Hunt the beast near its den.", done: "“Redjaw is dead. I will be telling that story for years.”", rw: { cr: 220, xp: 110, rar: 3, pt: 1 } },
@@ -6906,7 +6983,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     });
     P.caves.forEach(function (cv, k) { sp.exits.push({ x: cv.x, y: cv.y, w: 2, h: 1, rx: cv.x, ry: cv.y + 2, cave: k, to: "cave" + k }); });
     // quest places: no more gates in town squares; each quest's place stands out in the country near the town that sent you
-    sp.qsites = []; var qAt = [];
+    sp.qsites = []; var qAt = P.caves.map(function (z) { return [z.x, z.y]; }); // and never on top of a cave mouth
     if (OVK > 1) QS.forEach(function (q) {
       if (!q.zone || !AREAS[q.zone] || q.leg) return; var st = qSt(q); if (q.zone === "well") return; // Bodkin's well is the one in Ashford's square
       var hq = byId[HUBSITE[q.gateAt || q.hub] || q.gateAt || q.hub] || byId[HUBSITE[q.hub] || q.hub]; if (!hq) return;
@@ -6933,11 +7010,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       if ((cm.big || k % 6 === 0) && !(od["b" + k] !== undefined && S.day - od["b" + k] < 8)) sp.enemies.push([BTIER[Math.min(3, cm.lv - 1)][k % BTIER[Math.min(3, cm.lv - 1)].length], cm.x, cm.y, cm.lv, "b" + k]);
     });
     c.wq = c.wq || {};
-    WQ.forEach(function (q, k) {
-      if ((q.kind !== "camp" && q.kind !== "hunt") || c.wq[q.id] !== 1 || (c.wqd && c.wqd[q.id])) return; var qc = P.qc[k], lv = qc.lv, j;
-      if (q.kind === "camp") { var tp2 = lv <= 2 ? ["bandit", "slinger"] : ["bandit", "slinger", "scout"]; for (j = 0; j < 5; j++) { var an2 = j * 1.2566; sp.enemies.push([tp2[j % tp2.length], qc.x + Math.round(Math.cos(an2) * 1.7), qc.y + Math.round(Math.sin(an2) * 1.7), lv, "", q.id]); } }
-      else { var bt = BTIER[Math.min(3, lv - 1 + (q.boss ? 1 : 0))]; sp.enemies.push([bt[q.boss % bt.length], qc.x, qc.y, lv, "", q.id]); for (j = 0; j < 2; j++) sp.enemies.push([ETIER[Math.min(3, lv - 1)][j], qc.x + (j ? 2 : -2), qc.y + 1, lv, "", q.id]); }
-    });
+    wqEnemies(sp, c, P);
     rtEnemies(sp, c, P);
     sp.pre = function (g, keep, r) { sp.pre0(g, keep, r); try { ovApplyFelled(g); } catch (e) {} };
     sp.pre0 = function (g, keep, r) {
@@ -7182,6 +7255,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (!cp().f.ovhint) { cp().f.ovhint = 1; setTimeout(function () { if (AR && AR.sp.over) aToast("Walk to a glowing gate to go in. Caves, camps, chests and wayfarers are out here too."); }, 3200); }
   }
   function overBack() { checkClear(); startOverland({ back: 1 }); }
+  // a door that says it leads to a town leads to the town that stands in the open world, with its yards, gates and people, not to a second copy of it
+  function hubOut(a, e) {
+    if (window.__vhK3 === false || a.sp.over) return false; var sid = HUBSITE[e.to] || siteOfArea(e.to), s = sid && AREAS[e.to] && site(sid); if (!s || cellAt(s.x, s.y) !== curCell()) return false; var c = cellOrg(curCell());
+    if (OVR.on && OVR.ret && Math.hypot(OVR.ret.x * OT - (s.x - c[0]), OVR.ret.y * OT - (s.y - c[1])) < 140) { overBack(); return true; }
+    checkClear(); leaveArea(); S.px = s.x; S.py = s.y; ovLoading(function () { startOverland({ site: sid }); }); return true; }
   // out of a town's edge (when it was entered from the map): into the open world, beside the town, on the side you left by
   // the first walk out into a Realm builds ~3 km of land: say so, and let the screen paint before the work starts
   function ovLoading(fn) {
@@ -7731,7 +7809,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var R = FAC[f].name;
     try { opAdd(f, -Math.round(amt / 2), why); } catch (e) {}
     if (was < 20 && now >= 20) { news(R + " has posted your description at every gate."); toast(R + ": you are an outlaw. Bounty " + bountyOf(f) + " crowns."); }
-    if (was < 50 && now >= 50) { ovHunters(f); news(R + " has sent bounty riders after you."); toast(R + " has sent bounty riders after you."); }
+    if (was < 50 && now >= 50) { ovHunters(f); news(R + " has sent bounty riders after you."); var hr9 = S.enemies.filter(function (e) { return e.kind === "hunter" && e.fac === f; })[0]; toast(R + " has sent bounty riders after you.", hr9 && eMark(hr9)); }
     if (was < 80 && now >= 80 && !S.pwar[f]) { S.pwar[f] = true; S.wantWar = S.wantWar || {}; S.wantWar[f] = 1; news(R + " has declared war on you, for " + why + "."); toast(R + " declares war on you."); log(R + " declared war on me, for " + why + ".", "e"); }
     else if (now < 20 && was < 20) toast(R + " will remember that. (Wanted " + now + ")");
   }
@@ -7801,6 +7879,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (id && id.indexOf("ovportal:") === 0) {
       var kind = id.slice(9), cc = OVW.cell, open = kind === "gate" ? ovGateOpen() : (ovTunnelsOpen() || cc === 7), P2 = kind === "gate" ? S.gates : S.tunnels;
       var nm = kind === "gate" ? (ovConts()[cc].f ? ovConts()[cc].n + " Gate" : "The Silent Gate") : "The Shadow Tunnels";
+      if (!open && kind === "gate" && gateCanOpen()) return { n: nm, t: "The arch hums as you come near, and the seal on the Grey Writ in your coat hums back.", c: [{ t: "Hold up the Grey Writ.", fn: function () { ovGateOpening(); }, go: "ovgatewake" }, { t: "Leave it for now." }] };
       if (!open) return { n: nm, t: kind === "gate" ? "The arch hums when you touch it, and nothing else. Someone carrying the Grey Writ, who has learned to show it, could pass. Learn Gatewalker in Memory and Spark." : "A black mouth in the hillside, and a cold draught that smells of nothing. Do Shadowdeep a service at Hush and they may show you the way.", c: [{ t: "Leave it." }] };
       return { n: nm, t: kind === "gate" ? "The old gate remembers every Realm. Each passage costs " + ovGateToll() + " crowns and a day, and you walk out onto the other shore." : "No toll, no light. Two days underground, and one in five of your men come up Void-touched.",
         c: function () {
@@ -7826,6 +7905,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       var nm = e.kind === "lord" ? (e.name || "A column") : e.kind === "void" ? "Void-touched" : e.kind === "hunter" ? e.title : "Bandits";
       out.push({ k: "e" + e.id, x: (e.x - co[0]) * k, y: (e.y - co[1]) * k, n: e.n, kind: e.kind, col: e.fac && FAC[e.fac] ? FAC[e.fac].col : e.kind === "void" ? "#9a88c4" : "#b2503c", name: nm, hostile: hostile, talk: !hostile && e.kind === "lord" ? "lordtalk:" + e.id : "" });
     });
+    S.rifts.forEach(function (r) { var p = riftPos(r); if (!near(p)) return; out.push({ k: "r" + r.id, x: (p.x - co[0]) * k, y: (p.y - co[1]) * k, n: 34, kind: "void", col: "#9a88c4", name: "A grey edge", hostile: true, talk: "" }); });
     (S.caravans || []).forEach(function (c) { if (!near(c)) return; out.push({ k: "c" + c.id, x: (c.x - co[0]) * k, y: (c.y - co[1]) * k, n: c.n, kind: "caravan", col: FAC[c.fac].col, name: "Caravan · " + cvName(c), hostile: false, talk: "car:" + c.id }); });
     OVW.ev.locals.forEach(function (l) { out.push({ k: "l" + l.id, x: l.x, y: l.y, n: l.n, kind: l.kind === "patrol" ? "lord" : "folk", sub: l.kind, col: l.kind === "patrol" && FAC[l.fac] ? FAC[l.fac].col : "#8a7a5a", name: l.name, hostile: false, talk: "ovev:" + l.id, folk: l.n, scene: l.scene || (l.kind === "cart" ? "wagon" : l.kind === "refugees" ? "rest" : l.kind === "trader" ? "pack" : ""), solo: l.solo }); });
     (S.allies || []).forEach(function (h, i) { if (h.away || !near(h)) return; out.push({ k: "h" + i, x: (h.x - co[0]) * k, y: (h.y - co[1]) * k, n: h.n, kind: "ally", col: "#f0d060", name: String(h.name || "Ally").split(",")[0], hostile: false, talk: "" }); });
@@ -7844,7 +7924,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         if (st === 1 || st === 3) { var hq = sp.byId[HUBSITE[q.hub] || q.hub]; if (hq) out.push({ id: id, x: hq.cx * ATS + 8, y: hq.cy * ATS, lab: (st === 3 ? "Report: " : "") + (HUBNAME[q.hub] || q.hub) }); }
       } catch (e) {}
     });
-    return out.slice(0, 3);
+    // the three old errands: the way into the cave while it's open, and whoever sent you once it's clear
+    [["sq1", ["sqc1", "millroad"], "tam", "millroad"], ["sq2", ["sqc2", "hollow"], "dask"], ["sq3", ["sqc3"], "serra"]].forEach(function (z) {
+      if (!f[z[0]] || f[z[0] + "done"]) return; var cl = f[z[0] + "clear"], n = cl && AR.npcs.filter(function (q) { return String(q.id).split(":").pop() === z[2]; })[0]; if (n) { out.push({ id: z[0], x: n.px, y: n.py - 8, lab: "Report: " + n.name }); return; }
+      (cl ? [z[3]] : z[1]).some(function (t) { var e = (sp.exits || []).filter(function (q) { return q.to === t; })[0]; if (e) out.push({ id: z[0], x: (e.x + e.w / 2) * ATS, y: (e.y + e.h / 2) * ATS, lab: getSpec(t).name }); return !!e; }); });
+    return out.slice(0, 4);
   };
   // ---- walls, rope and sabotage: a town or castle at war with you shuts its gates; a merchant's rope gets you over ----
   function ovSabDone(s, k) { return !!(s && s.sab && s.sab.until > S.day && s.sab[k]); }
@@ -8734,7 +8818,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (f.fm1 && !f.fmspawn && !(AR && (AR.dlg || AR.spar || AR.job)) && !sheet && !B && T() >= 5) {
       var a = rnd(0, 6.283);
       S.enemies.push({ id: S.eid++, kind: "bandit", tut: 1, x: S.px + Math.cos(a) * 80, y: S.py + Math.sin(a) * 80, n: 4, q: 0.6, cool: 0, dest: null });
-      f.fmspawn = 1; (AR ? aToast : toast)("A small bandit band is coming down on Ashford!");
+      f.fmspawn = 1; toast("A small bandit band is coming down on Ashford!", eMark(S.enemies[S.enemies.length - 1]));
     }
     if (f.fmspawn && !f.fmwon && !S.enemies.some(function (e) { return e.tut; })) { f.fmwon = 1; toast("The bandits are beaten. Tell Elder Mara."); }
   }
@@ -9177,6 +9261,18 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (!left) { c.wqd = c.wqd || {}; c.wqd[e.wq] = 1; c.rt = c.rt || {}; c.rt[e.wq] = 2; aToast("The trial is won. Go back to " + q.who + ".", RAR[5].c); }
     else if (e.type === q.boss) aToast("The champion falls. " + left + " of his guard remain.");
   }
+  function wqEnemies(sp, c, P) {
+    WQ.forEach(function (q, k) {
+      if ((q.kind !== "camp" && q.kind !== "hunt") || c.wq[q.id] !== 1 || (c.wqd && c.wqd[q.id])) return; var qc = P.qc[k], lv = qc.lv, j;
+      if (q.kind === "camp") { var tp2 = lv <= 2 ? ["bandit", "slinger"] : ["bandit", "slinger", "scout"]; for (j = 0; j < 5; j++) { var an2 = j * 1.2566; sp.enemies.push([tp2[j % tp2.length], qc.x + Math.round(Math.cos(an2) * 1.7), qc.y + Math.round(Math.sin(an2) * 1.7), lv, "", q.id]); } }
+      else { var bt = BTIER[Math.min(3, lv - 1 + (q.boss ? 1 : 0))]; sp.enemies.push([bt[q.boss % bt.length], qc.x, qc.y, lv, "", q.id]); for (j = 0; j < 2; j++) sp.enemies.push([ETIER[Math.min(3, lv - 1)][j], qc.x + (j ? 2 : -2), qc.y + 1, lv, "", q.id]); }
+    });
+  }
+  function jobFoes() { // take the work out here and the camp is there now, not the next time you come back to the map
+    var a = AR, c = cp(), P = a.sp.P, F = { enemies: [] }; if (!P || !P.qc || !P.rt || P !== ovPoi()) return; c.wq = c.wq || {}; wqEnemies(F, c, P); rtEnemies(F, c, P);
+    var have = {}; a.en.forEach(function (e) { if (e.wq && !e.dead && !e.gone) have[e.wq] = 1; });
+    F.enemies.forEach(function (q, i) { if (have[q[5]]) return; var d = q[7] ? Object.assign({}, ET[q[0]], q[7]) : ET[q[0]], tm = (1 + 0.8 * tier()) * (d.boss ? 1 + 0.55 * (lvScale() - 1) : lvScale()) * (d.boss ? 3 : 1.8) * (1 + 0.4 * ((q[3] || 1) - 1)) * (q[6] > 0 ? q[6] : 1) * 1.2, x = q[1] * ATS + 8, y = q[2] * ATS + 14; if (!boxFree(a, x, y)) { var f = ovFind(a, q[1], q[2]); x = f[0] * ATS + 8; y = f[1] * ATS + 14; }
+      a.en.push({ type: q[0], d: d, x: x, y: y, hx: x, hy: y, hp: d.hp * tm, hpm: d.hp * tm, cd: 0.5, kx: 0, ky: 0, flash: 0, dead: false, aggro: false, shot: 1 + i * 0.2, ok: "", wq: q[5], rp: 0, ix: 8000 + i }); }); }
   function rtEnemies(sp, c, P) {
     c.rt = c.rt || {};
     RT.forEach(function (q, k) {
@@ -10386,7 +10482,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var a = AR; if (!a || !a.sp.exits || !a.sp.exits.length) return;
     var e = a.sp.exits[0];
     if (e.to === "world") { if (OVR.on && !a.sp.over) overBack(); else leaveArea(); }
-    else { checkClear(); startArea(e.to, e.tx, e.ty); }
+    else if (!hubOut(a, e)) { checkClear(); startArea(e.to, e.tx, e.ty); }
   }
   function ovExitInit() {
     if ($("aexit")) return;
@@ -10982,7 +11078,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     tgt.atk = { id: e.id, name: e.name, day: S.day };
     if (!first) return;
     S.speed = 0; try { sfx("sting"); } catch (er) {}
-    toast(tgt.name + " is under attack by " + e.name + "! Rush there to defend it.");
+    toast(tgt.name + " is under attack by " + e.name + "! Rush there to defend it.", { k: "s", id: tgt.id, nm: tgt.name });
     news(e.name + " has laid siege to " + tgt.name + ".");
   }
   function ovRelief(eid) {
@@ -11049,7 +11145,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     toast(d.n + " built at the siege camp. The garrison watches it rise.");
     if (Math.random() < 0.08 * d.d && S.enemies.filter(function (q) { return q.kind === "lord" && q.fac === v.owner; }).length < 4) {
       S.enemies.push({ id: S.eid++, kind: "lord", fac: v.owner, name: "A relief army", x: v.x + 60, y: v.y + 40, n: Math.round(v.gmax * 0.5), q: 1.1, cool: 0, dest: null });
-      log("A relief army marched out of " + v.name + ".", "e"); toast("A relief army marches from " + v.name + "!");
+      log("A relief army marched out of " + v.name + ".", "e"); toast("A relief army marches from " + v.name + "!", eMark(S.enemies[S.enemies.length - 1]));
     }
   }
   function ovSgTerrain(terr) {
@@ -11654,7 +11750,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (CAMP.dn === 1) toast("Riders leave " + s.name + ". The realm will hear of the siege.");
     if (CAMP.dn >= 2 && Math.random() < 0.2 + 0.05 * CAMP.dn && S.enemies.filter(function (q) { return q.kind === "lord" && q.fac === s.owner && q.name === "A relief army"; }).length < 3) {
       S.enemies.push({ id: S.eid++, kind: "lord", fac: s.owner, name: "A relief army", x: s.x + 70, y: s.y + 50, n: Math.round(s.gmax * (0.6 + 0.1 * Math.min(4, CAMP.dn / 3))), q: 1.15, cool: 0, dest: { x: s.x, y: s.y } });
-      log("A relief army marched out to break the siege of " + s.name + ".", "e"); toast("A relief army is coming to break the siege of " + s.name + "!"); S.speed = 0; try { sfx("sting"); } catch (er) {} CAMP.wait = false; ovCampUi();
+      log("A relief army marched out to break the siege of " + s.name + ".", "e"); toast("A relief army is coming to break the siege of " + s.name + "!", eMark(S.enemies[S.enemies.length - 1])); S.speed = 0; try { sfx("sting"); } catch (er) {} CAMP.wait = false; ovCampUi();
     }
     return true;
   }
@@ -16502,6 +16598,7 @@ function drawMini() {
   S.enemies.forEach(function (e) { if (cellAt(e.x, e.y) !== cc) return; g.fillStyle = e.kind === "lord" ? FAC[e.fac].col : e.kind === "void" ? "#9a88c4" : "#b2503c"; g.beginPath(); g.arc((e.x - o[0]) * k, (e.y - o[1]) * k, e.kind === "lord" ? 2.4 : 1.6, 0, 6.283); g.fill(); });
   S.allies.forEach(function (h) { if (cellAt(h.x, h.y) !== cc) return; g.fillStyle = "#f0d060"; g.beginPath(); g.arc((h.x - o[0]) * k, (h.y - o[1]) * k, 2.6, 0, 6.283); g.fill(); g.strokeStyle = "#000"; g.lineWidth = 0.6; g.stroke(); });
   S.rifts.forEach(function (r) { var p = riftPos(r); if (cellAt(p.x, p.y) !== cc) return; g.fillStyle = "#e0d0ff"; g.beginPath(); g.arc((p.x - o[0]) * k, (p.y - o[1]) * k, 3, 0, 6.283); g.fill(); });
+  var mk9 = S.mark && markPos(S.mark); if (mk9 && cellAt(mk9.x, mk9.y) === cc) { g.strokeStyle = "#ffd84a"; g.lineWidth = 1.8; g.beginPath(); g.arc((mk9.x - o[0]) * k, (mk9.y - o[1]) * k, 6, 0, 6.283); g.stroke(); }
   g.strokeStyle = "#fff"; g.fillStyle = "#c8873a"; g.lineWidth = 1.2; g.beginPath(); g.arc((S.px - o[0]) * k, (S.py - o[1]) * k, 3.2, 0, 6.283); g.fill(); g.stroke();
   var vw = W / cam.z * k, vh = H / cam.z * k; g.strokeStyle = "rgba(255,255,255,0.45)"; g.strokeRect((cam.x - o[0]) * k - vw / 2, (cam.y - o[1]) * k - vh * 0.45, vw, vh);
   // the realm's name, small, in the corner
@@ -16689,7 +16786,7 @@ function areaUnlocked(id) { if (id === "unmadecity") return true; return areaUnl
 
 // the objective says when it lies across the Between
 function objective() {
-  var o = objective0(); try { var wl9 = workLine(); if (wl9) return Object.assign({}, o || {}, { text: wl9 }); } catch (e) {}
+  var o = objective0(); try { var wl9 = markLine() || workLine(); if (wl9) return Object.assign({}, o || {}, { text: wl9 }); } catch (e) {}
   try { if (o && o.site && S && S.gates) { var s = site(o.site); if (s && cellAt(s.x, s.y) !== curCell() && !/across the Between/.test(o.text)) { o = Object.assign({}, o); o.text += " (" + ovConts()[cellAt(s.x, s.y)].n + ", across the Between: " + (ovGateOpen() ? "use the Realm Bridge)" : "you need the Gatewalker skill)"); } } } catch (e) {}
   return o;
 }
@@ -16797,7 +16894,7 @@ function ovVoidDay() {
   if (!v.mig) { v.mig = 1; if (!ovGateOpen()) S.rifts.forEach(function (r) { r.c = 4; delete r.x; delete r.y; }); }
   if (!ovGateOpen() && !v.on) {
     var want = S.day >= 280 ? 3 : S.day >= 160 ? 2 : S.day >= 60 ? 1 : 0, pend = (S.riftBack || []).length;
-    if (S.rifts.length + pend < want && S.day >= (S.nextRift || 0)) { S.rifts.push(ovNewRift(4)); S.nextRift = S.day + 45; toast("A grey edge has opened on the Flameborne shore."); news("A grey edge has opened on the Flameborne shore."); }
+    if (S.rifts.length + pend < want && S.day >= (S.nextRift || 0)) { S.rifts.push(ovNewRift(4)); S.nextRift = S.day + 45; toast("A grey edge has opened on the Flameborne shore.", { k: "r", id: S.rifts[S.rifts.length - 1].id, nm: "The grey edge" }); news("A grey edge has opened on the Flameborne shore."); }
     return;
   }
   if (!v.on) {
@@ -16809,7 +16906,7 @@ function ovVoidDay() {
   if (S.day >= v.nr) {
     if (S.rifts.length + (S.riftBack || []).length < cells.length * 2) {
       var r = ovNewRift(); S.rifts.push(r); news("A grey edge has opened on the " + ovConts()[r.c].n + " coast.");
-      if (r.c === curCell()) toast("A new grey edge has opened on this shard.");
+      toast(r.c === curCell() ? "A new grey edge has opened on this shard." : "A grey edge has opened on the " + ovConts()[r.c].n + " coast.", { k: "r", id: r.id, nm: "The grey edge" });
     }
     v.nr = S.day + Math.max(90, 150 - Math.floor(S.rifts.length * 1.5));
   }
@@ -18352,6 +18449,7 @@ ovGateOpen = function () { return ovGateOpenGT() || !!(S && S.camp && S.camp.f &
 (function () {
   DLG.mara_gate = { n: "Elder Mara", t: "You raised a farm and a column, and Ashford slept easy for a change. There is one more thing before you go out into the world.<br><br>On the Flameborne coast stands a Realm Bridge: an old stone arch the first realms built in the first age of the Realms. It has not answered anyone in a century. It hums for the Grey Writ's seal, and you carry it. If you show it to the arch, it will wake, and not only for you. Caravans, lords and every column that follows will be able to pass.<br><br>Highmarch, Meridian and every other realm lie across the Between. The gate is how you reach them.", c: [{ t: "I will go to the gate.", set: { gatetold: 1 }, toast: "New quest: The Open Gate." }, { t: "What is the cost?", go: "mara_gatecost" }, { t: "Later." }] };
   DLG.mara_gatecost = { n: "Elder Mara", t: "Ten crowns and a day for each crossing, and more as you hold more land. The realm on the other side will know a stranger has come. The gate wakes for everyone, which means it wakes for your enemies too. Every crossing frays the arch a little, child. But nothing else will take you across the Between.", c: [{ t: "I will go to the gate.", set: { gatetold: 1 }, toast: "New quest: The Open Gate." }, { t: "Later." }] };
+  DLG.ovgatewake = { n: "The Bridge Wakes", t: "The arch drinks the light off the seal. Stones that have sat silent for a hundred years begin to hum, one note at a time, until the whole coast is singing.<br><br>A column of pale light stands in the arch. It's open, and not only for you. Caravans will use it, and lords, and every column that dares.<br><span style=\"opacity:.75\">Touch the arch to cross. You need crowns for the toll, and it takes a day.</span>", c: [{ t: "Step back and look at it." }] };
   DLG.mara_gatedone = { n: "Elder Mara", t: "I felt it from here. The whole coast hummed. Go on, child. Be kind to the people on the other side of that arch. They are afraid of what comes through." };
   var marDlgGT = marDlg;
   marDlg = function (f) { if (f.q1done && f.fmdone && !f.gateopen) return "mara_gate"; if (f.gateopen && !f.q2) return "mara_gatedone"; return marDlgGT(f); };
@@ -18548,7 +18646,7 @@ var VLORDS = [
   function homeAll() { vAllies().forEach(function (a) { a.mode = "hold"; a.tid = null; a.dest = null; }); toast("The lords ride home."); }
   var actOld = act;
   act = function (a, x, y) {
-    if (typeof a === "string" && a.indexOf("w9") === 0 && w9act(a, x)) return; if (a === "robv") { robVillage(site(x)); renderSheet(); return; } if (typeof a === "string" && a.indexOf("eco") === 0 && ecoAct(a, x, y)) return; if (typeof a === "string" && /^wk(open|tool|go|big|order|give|craft|tab|node|learn|clear|near|walk|eat|builds|btake|bsite|must|find|show)$/.test(a) && wkAct(a, x, y)) return;
+    if (typeof a === "string" && a.indexOf("w9") === 0 && w9act(a, x)) return; if (a === "mkgo" || a === "mkoff") { markAct(a, x); return; } if (a === "robv") { robVillage(site(x)); renderSheet(); return; } if (typeof a === "string" && a.indexOf("eco") === 0 && ecoAct(a, x, y)) return; if (typeof a === "string" && /^wk(open|tool|go|big|order|give|craft|tab|node|learn|clear|near|walk|eat|builds|btake|bsite|must|find|show)$/.test(a) && wkAct(a, x, y)) return;
     if (!/^vas/.test(a)) return actOld(a, x, y);
     if (a === "vasapp") appoint(x, y);
     else if (a === "vascall") callBanners();
@@ -18770,7 +18868,7 @@ var LFACE = { "Lady Cinder": "cinder", "Lord Dunmor": "brannoch", "Lord Hald": "
       document.body.classList.toggle("vh-over", !!over); document.body.classList.toggle("vh-sheet", !!sheet);
     } catch (e) {}
   }, 400);
-  var toast0 = toast; toast = function (t) { if (/^Level \d+\. You have a skill point\.$/.test(String(t))) return; return toast0(t); };
+  var toast0 = toast; toast = function (t, m) { if (/^Level \d+\. You have a skill point\.$/.test(String(t))) return; return toast0(t, m); };
   // money is whole crowns; fractional upkeep never reaches the screen
   setInterval(function () { try { if (S && typeof S.crowns === "number" && S.crowns % 1) S.crowns = Math.round(S.crowns); if (S && typeof S.grain === "number" && S.grain % 1 > 0.0001 && S.grain % 1 < 0.9999) S.grain = Math.round(S.grain * 10) / 10; } catch (e) {} }, 250);
   // straight apostrophes between letters become curly, everywhere text appears
@@ -18837,17 +18935,17 @@ function heatDay() {
   // the Void: a host walks out of the grey for one of your holds
   if (l > 1 && !noVoid() && !S.sealed && mine.length && S.day >= H.vn && S.enemies.filter(function (e) { return e.hunt; }).length < l - 1) {
     var tg = mine.filter(function (s) { return s.id !== "irontown" || mine.length === 1; }), s = tg[rndInt(0, tg.length - 1)], p = s && heatSpot(s, 170, 280);
-    if (p) { S.enemies.push({ id: S.eid++, kind: "void", name: "A Void host", hunt: s.id, x: p[0], y: p[1], n: Math.round(vRaidN() * (0.75 + 0.25 * l)), q: 1.35, cool: 0, dest: null }); news("A Void host has come out of the grey and turned toward " + s.name + "."); toast("A Void host is walking toward " + s.name + "."); }
+    if (p) { S.enemies.push({ id: S.eid++, kind: "void", name: "A Void host", hunt: s.id, x: p[0], y: p[1], n: Math.round(vRaidN() * (0.75 + 0.25 * l)), q: 1.35, cool: 0, dest: null }); news("A Void host has come out of the grey and turned toward " + s.name + "."); toast("A Void host is walking toward " + s.name + ".", eMark(S.enemies[S.enemies.length - 1])); }
     H.vn = S.day + rndInt(22, 34) * (5 - l);
   }
   // a Realm you erased still has lords
   if (l > 1 && S.day >= H.ex) {
     H.ex = S.day + rndInt(28, 40) * (5 - l); var lost = mine.filter(function (s) { return s.hf && FAC[s.hf] && s.hf !== "metal" && s.id !== "irontown" && !holdings(s.hf).length && !S.enemies.some(function (e) { return e.exile === s.hf; }); });
-    if (lost.length) { var h = lost[rndInt(0, lost.length - 1)], q = heatSpot(h, 150, 240); if (q) { S.pwar[h.hf] = true; S.enemies.push({ id: S.eid++, kind: "lord", exile: h.hf, fac: h.hf, name: FAC[h.hf].lords[rndInt(0, FAC[h.hf].lords.length - 1)], x: q[0], y: q[1], n: 24 + 4 * l, q: 1.2 + 0.1 * l, cool: 0, dest: { x: h.x, y: h.y } }); news("The exiled lords of " + dnm(h.hf) + " have come back for " + h.name + "."); toast("The exiled lords of " + dnm(h.hf) + " have come back for " + h.name + "."); } }
+    if (lost.length) { var h = lost[rndInt(0, lost.length - 1)], q = heatSpot(h, 150, 240); if (q) { S.pwar[h.hf] = true; S.enemies.push({ id: S.eid++, kind: "lord", exile: h.hf, fac: h.hf, name: FAC[h.hf].lords[rndInt(0, FAC[h.hf].lords.length - 1)], x: q[0], y: q[1], n: 24 + 4 * l, q: 1.2 + 0.1 * l, cool: 0, dest: { x: h.x, y: h.y } }); news("The exiled lords of " + dnm(h.hf) + " have come back for " + h.name + "."); toast("The exiled lords of " + dnm(h.hf) + " have come back for " + h.name + ".", eMark(S.enemies[S.enemies.length - 1])); } }
   }
   // Iron Throne City in your hands: Metalcrown never stops coming for it
   var it = site("irontown"); if (it && it.owner === "player" && mcOn() && S.day >= (H.ir || 0)) {
-    H.ir = S.day + 16; if (S.enemies.filter(function (e) { return e.iron; }).length < 3) { var z = heatSpot(it, 130, 220); if (z) { S.enemies.push({ id: S.eid++, kind: "lord", iron: 1, fac: "metal", name: FAC.metal.lords[rndInt(0, FAC.metal.lords.length - 1)], x: z[0], y: z[1], n: 160, q: 2, cool: 0, dest: { x: it.x, y: it.y } }); news("Metalcrown is coming back for Iron Throne City."); toast("Metalcrown is coming back for Iron Throne City."); } }
+    H.ir = S.day + 16; if (S.enemies.filter(function (e) { return e.iron; }).length < 3) { var z = heatSpot(it, 130, 220); if (z) { S.enemies.push({ id: S.eid++, kind: "lord", iron: 1, fac: "metal", name: FAC.metal.lords[rndInt(0, FAC.metal.lords.length - 1)], x: z[0], y: z[1], n: 160, q: 2, cool: 0, dest: { x: it.x, y: it.y } }); news("Metalcrown is coming back for Iron Throne City."); toast("Metalcrown is coming back for Iron Throne City.", eMark(S.enemies[S.enemies.length - 1])); } }
   }
 }
 // ---- ovNGP: New Game+. Begin again carrying a Legacy. The world remembers, and it is harder. ----
@@ -19037,7 +19135,7 @@ setInterval(function () {
           toast("The garrison dropped from about " + before + " to " + Math.round(v.gar) + ".");
           if (Math.random() < 0.35 && S.enemies.filter(function (q) { return q.kind === "lord" && q.fac === v.owner; }).length < 4) {
             S.enemies.push({ id: S.eid++, kind: "lord", fac: v.owner, name: "A relief army", x: v.x + 60, y: v.y + 40, n: Math.round(v.gmax * 0.5), q: 1.1, cool: 0, dest: null });
-            log("A relief army marched out of " + v.name + ".", "e"); toast("A relief army marches from " + v.name + "!");
+            log("A relief army marched out of " + v.name + ".", "e"); toast("A relief army marches from " + v.name + "!", eMark(S.enemies[S.enemies.length - 1]));
           }
         } break;
       case "vbuy": if (v && vSpare(v) >= 10 && S.crowns >= 14) { v.stock -= 10; S.crowns -= 14; S.grain += 10; } break;
@@ -20549,6 +20647,7 @@ setInterval(function () {
 
         // ---- the camera: eased glides to a settlement you tap, pinch to zoom ----
         var G = null, lastTgt = null;
+        window.__glide9 = function (p) { glideTo(p, true); };
         function eio(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
         function glideTo(s, sound) { if (!s) return; G = { t: 0, sx: cam.x, sy: cam.y, x: s.x, y: s.y }; if (sound) P2.cue("focus"); }
         var upP2 = update;
