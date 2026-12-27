@@ -6354,7 +6354,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function areaFrame(t) {
     if (!AR) { aRun = false; return; } var dt = Math.min(0.05, (t - aLast) / 1000 || 0); aLast = t;
     requestAnimationFrame(areaFrame); // asked for first, so one bad moment can never freeze the game
-    try { if (!menuUp()) aUpdate(dt); if (!AR) return; aDraw(); aUpdateHud(); } catch (e) { if (!areaFrame.e || t - areaFrame.e > 4000) { areaFrame.e = t; setTimeout(function () { throw e; }, 0); } if (AR && AR.dlg && !$("adlg").innerHTML) dlgClose(); }
+    try { if (!menuUp() && !CAMP) aUpdate(dt); if (!AR) return; aDraw(); aUpdateHud(); } catch (e) { if (!areaFrame.e || t - areaFrame.e > 4000) { areaFrame.e = t; setTimeout(function () { throw e; }, 0); } if (AR && AR.dlg && !$("adlg").innerHTML) dlgClose(); }
   }
 
   // ---- quest log ----
@@ -11739,47 +11739,75 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   }
 
   // ---- the siege camp: pick what to build, watch it go up, then assault ----
+  // (28 Dec) A real camp in front of the real wall (g3d/camp3d.js), with the orders in a panel that scrolls and the three big
+  // buttons always on the screen. The flat drawing below is only for phones that can't show 3D.
   var CAMP = null, CAMPDAY = 1.4;
+  var SGICO = { lad: "M8 3l-2 18 M16 3l2 18 M7.700 6h8.600 M7.300 10h9.400 M6.900 14h10.200 M6.400 18h11.200", ram: "M3 9l9-5 9 5 M5 9v8 M19 9v8 M2 13h15l4 0 M21 11.500v3 M7 19.500a1.500 1.500 0 1 0 .1 0 M17 19.500a1.500 1.500 0 1 0 .1 0", twr: "M7 21V5h10v16 M5 5V2h3v2h2.500V2h3v2H16V2h3v3z M7 10h10 M7 15h10 M10.500 21v-4h3v4", cat: "M3 18h18 M6 18l5-7 5 7 M11 11L19 4 M17.500 3l3 3 M6 20.500a1.500 1.500 0 1 0 .1 0 M18 20.500a1.500 1.500 0 1 0 .1 0" };
   (function () {
-    var el = document.createElement("div"); el.id = "sgcamp";
-    el.style.cssText = "position:fixed;inset:0;z-index:75;background:#0e0c09;display:none;flex-direction:column;font-family:Georgia,serif;color:#e8dcc0";
-    el.innerHTML = '<div id="sgc_hd" style="padding:12px 14px 4px;font:600 17px Georgia,serif;color:#e8c880"></div><canvas id="sgc_cv" style="width:100%;flex:0 0 40%;min-height:0"></canvas><div id="sgc_st" style="padding:8px 14px;font-size:13px;color:#cdbf9c;line-height:1.5"></div><div id="sgc_bt" style="padding:0 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px"></div><div id="sgc_ac" style="padding:12px;display:flex;gap:8px;margin-top:auto"></div>';
+    var st = document.createElement("style"), GO = "linear-gradient(180deg,#6a4718,#2b1c0b)";
+    st.textContent = "#sgcamp{position:fixed;inset:0;z-index:75;background:#0b0907;display:none;color:#e8dcc0;font-family:var(--serif,Georgia,serif);overflow:hidden}#sgcamp *{box-sizing:border-box}#sgc_view,#sgc_cv{position:absolute;inset:0;width:100%;height:100%}#sgc_view{z-index:0;isolation:isolate}#sgc_hd,#sgc_note,#sgc_pan{z-index:2}#sgc_cv{display:none}#sgcamp.flat #sgc_cv{display:block}#sgcamp.flat #sgc_view{display:none}" +
+      "#sgcamp #vh3d.v3-camp::before,#sgcamp .v3-stick,#sgcamp .v3-menu,#sgcamp .v3-keys,#sgcamp .v3-hud,#sgcamp .v3-msg{display:none!important}#sgcamp .v3-load{padding-right:min(25rem,45%);z-index:1}" +
+      "#sgc_hd{position:absolute;left:calc(1.1rem + env(safe-area-inset-left,0px));top:calc(.8rem + env(safe-area-inset-top,0px));max-width:52%;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px #000}#sgc_hd h2{margin:0;font:600 1.45rem/1.1 'Cinzel',Georgia,serif;color:#f2d38a}#sgc_hd p{margin:.25rem 0 0;font-size:1rem;color:#efe3c4}" +
+      "#sgc_note{position:absolute;left:calc(1.1rem + env(safe-area-inset-left,0px));bottom:calc(1rem + env(safe-area-inset-bottom,0px));max-width:46%;padding:.55rem .8rem;border-left:3px solid #e3a24a;background:rgba(12,9,6,.86);font-size:1rem;line-height:1.3;opacity:0;transition:opacity .25s;pointer-events:none}#sgc_note.on{opacity:1}" +
+      "#sgc_pan{position:absolute;right:0;top:0;bottom:0;width:min(25rem,45%);padding-right:env(safe-area-inset-right,0px);display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(26,21,16,.95),rgba(11,9,7,.97));border-left:1px solid #5a4320;box-shadow:-12px 0 40px rgba(0,0,0,.55)}" +
+      "#sgc_scr{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:.5rem .9rem .6rem}#sgc_ms{flex:0 0 auto;padding:calc(.7rem + env(safe-area-inset-top,0px)) .9rem .5rem;border-bottom:1px solid #4a3820}" +
+      "#sgc_ms b{display:block;font-size:1.08rem;font-weight:600;color:#f6e6bd}#sgc_ms .sgpb{height:5px;margin:.4rem 0 .1rem;background:#2c2318;border-radius:3px;overflow:hidden}#sgc_ms .sgpb i{display:block;height:100%;background:#e3a24a}#sgc_st .nm{display:grid;grid-template-columns:repeat(4,1fr);gap:.3rem;margin:.1rem 0 .2rem}#sgc_st .nm span{font-size:.82rem;color:#a99b7c;line-height:1.15}#sgc_st .nm em{display:block;font:600 1.12rem/1.2 Inter,system-ui,sans-serif;color:#f3e6c6}#sgc_st .nm em.bad{color:#ec7a5c}#sgc_st p{margin:.35rem 0 0;font-size:.95rem;line-height:1.3;color:#c9bb99}" +
+      "#sgc_bt{display:grid;gap:.45rem;margin-top:.7rem}#sgc_bt button{display:grid;grid-template-columns:34px 1fr auto;gap:.1rem .7rem;align-items:center;width:100%;min-height:58px;padding:.5rem .7rem;text-align:left;border:1px solid #6a5028;border-radius:4px;background:linear-gradient(180deg,#2b2117,#17110b);color:#efe2bf;font:400 .9rem/1.25 var(--serif,Georgia,serif);letter-spacing:0;text-transform:none;cursor:pointer}#sgc_bt svg{grid-row:1/3;width:32px;height:32px;fill:none;stroke:#e3b866;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#sgc_bt b{font:600 1.02rem/1.2 var(--serif,Georgia,serif);color:#f6e6bd}#sgc_bt u{text-decoration:none;font:600 .92rem Inter,system-ui,sans-serif;color:#f0c878;white-space:nowrap}#sgc_bt small{grid-column:2/4;font-size:.88rem;color:#b9aa88}#sgc_bt .pp{display:inline-flex;gap:3px;margin-left:.45rem;vertical-align:middle}#sgc_bt .pp i{width:8px;height:8px;border-radius:50%;border:1px solid #a8803c}#sgc_bt .pp i.h{background:#e3b866}#sgc_bt .pp i.w{background:repeating-linear-gradient(90deg,#e3b866 0 2px,transparent 2px 4px)}#sgc_bt button:disabled{opacity:1;border-color:#3a2e1c;background:#15110c}#sgc_bt button:disabled b,#sgc_bt button:disabled u{color:#a3967a}#sgc_bt button:disabled svg{stroke:#7c6a48}#sgc_bt button:disabled small{color:#c98f72}#sgc_bt button:active:not(:disabled){background:" + GO + "}" +
+      "#sgc_ac{flex:0 0 auto;display:grid;grid-template-columns:1fr 1.25fr auto;gap:.5rem;padding:.6rem .9rem calc(.7rem + env(safe-area-inset-bottom,0px));border-top:1px solid #4a3820;background:#0f0b08}#sgc_ac button{min-height:50px;padding:.3rem .7rem;border-radius:4px;border:1px solid #7a5c2c;background:#1c150e;color:#efe2bf;font:600 .95rem/1.15 var(--serif,Georgia,serif);letter-spacing:0;text-transform:none;cursor:pointer}#sgc_ac .on{background:" + GO + ";border-color:#e3c27a}#sgc_ac .go{background:linear-gradient(180deg,#a83626,#5c150d);border-color:#e9b45e;color:#fff1d2;font-size:1.08rem}#sgc_ac .go:disabled{opacity:.5}#sgcamp button:focus-visible{outline:2px solid #ffe2a6;outline-offset:2px}" +
+      "@media (orientation:portrait){#sgc_view,#sgc_cv{height:46%;bottom:auto}#sgc_pan{left:0;top:46%;width:100%;padding-right:0;border-left:0;border-top:1px solid #5a4320}#sgc_ms{padding-top:.7rem}#sgc_hd{max-width:90%}#sgc_note{bottom:auto;top:calc(46% - 4rem);max-width:90%}}@media (prefers-reduced-motion:reduce){#sgc_note{transition:none}}";
+    document.head.appendChild(st);
+    var el = document.createElement("div"); el.id = "sgcamp"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Siege camp");
+    el.innerHTML = '<div id="sgc_view"></div><canvas id="sgc_cv"></canvas><div id="sgc_hd"></div><div id="sgc_note" role="status"></div><div id="sgc_pan"><div id="sgc_ms"></div><div id="sgc_scr"><div id="sgc_st"></div><div id="sgc_bt"></div></div><div id="sgc_ac"></div></div>';
     document.body.appendChild(el);
     el.addEventListener("click", function (ev) {
       var t = ev.target.closest("[data-sg]"); if (!t || t.disabled || !CAMP) return; ev.stopPropagation();
       var a = t.getAttribute("data-sg"), k = t.getAttribute("data-k");
+      if (a !== "assault") CAMP.sure = 0;
       if (a === "build") ovCampQueue(k); else if (a === "wait") { CAMP.wait = !CAMP.wait; ovCampUi(); }
-      else if (a === "leave") ovCampClose(); else if (a === "assault") { var id = CAMP.id; ovCampClose(); act("assault", id); }
+      else if (a === "leave") ovCampClose(); else if (a === "assault") {
+        if ((CAMP.cur || CAMP.q.length) && !CAMP.sure) { CAMP.sure = 1; ovCampUi(); ovCampNote("What the carpenters haven't finished stays behind. Tap again to go now."); return; }
+        var id = CAMP.id; ovCampClose(); act("assault", id); }
     });
+    var tw = toast; toast = function (t) { if (CAMP) ovCampNote(t); return tw.apply(this, arguments); };
   })();
+  function ovCampPut(id, h) { var e = $(id); if (e._h !== h) { e._h = h; e.innerHTML = h; } } // a redraw must never swallow a tap in progress
+  function ovCampNote(t) { var n = $("sgc_note"); n.textContent = t; n.classList.add("on"); clearTimeout(n._t); n._t = setTimeout(function () { n.classList.remove("on"); }, 4200); }
   function ovCampOpen(id) {
     var s = site(id); if (!s || !hostileSite(s)) return;
     if (sheet) closeSheet(true);
     S.speed = 0; S.target = null;
-    CAMP = { id: id, q: [], cur: null, wait: false, prog: 0, last: 0, t: 0, sparks: [] };
-    $("sgcamp").style.display = "flex"; ovCampUi(); requestAnimationFrame(ovCampFrame);
+    CAMP = { id: id, q: [], cur: null, wait: false, prog: 0, last: 0, t: 0, sparks: [], gar0: Math.max(s.gar, 1) };
+    $("sgcamp").style.display = "block"; $("sgc_note").classList.remove("on"); $("sgc_scr").scrollTop = 0;
+    $("sgcamp").classList.toggle("flat", !(window.__vhCamp && window.__vhCamp.open(id, $("sgc_view"), function () { $("sgcamp").classList.add("flat"); })));
+    ovCampUi(); requestAnimationFrame(ovCampFrame);
   }
-  function ovCampClose() { CAMP = null; $("sgcamp").style.display = "none"; lastHud = ""; save(); }
+  function ovCampClose() { CAMP = null; $("sgcamp").style.display = "none"; try { if (window.__vhCamp) window.__vhCamp.close(); } catch (e) {} lastHud = ""; save(); }
   function ovCampQueue(k) {
-    var d = SGE[k], e = ovEngOf(CAMP.id), pend = CAMP.q.filter(function (x) { return x === k; }).length + (CAMP.cur && CAMP.cur.k === k ? 1 : 0);
+    var d = SGE[k], e = ovEngOf(CAMP.id), pend = ovCampPend(k);
     if (!d || S.crowns < d.c || e[k] + (pend + 1) * d.q > d.m) return;
     S.crowns -= d.c; CAMP.q.push(k); ovCampUi();
   }
+  function ovCampPend(k) { return CAMP.q.filter(function (x) { return x === k; }).length + (CAMP.cur && CAMP.cur.k === k ? 1 : 0); }
   function ovCampUi() {
-    if (!CAMP) return; var s = site(CAMP.id), e = ovEngOf(CAMP.id), k, h = "";
-    $("sgc_hd").textContent = "Siege camp \u00b7 " + s.name;
+    if (!CAMP) return; var s = site(CAMP.id), e = ovEngOf(CAMP.id), k, i, h = "", n = ovSgN(s);
+    $("sgc_hd").innerHTML = "<h2>Siege of " + s.name + "</h2><p>" + (n === 3 ? "Outer wall, inner wall and keep" : "Outer wall and inner ward") + "</p>";
     for (k in SGE) {
-      var d = SGE[k], pend = CAMP.q.filter(function (x) { return x === k; }).length + (CAMP.cur && CAMP.cur.k === k ? 1 : 0), dis = S.crowns < d.c || e[k] + (pend + 1) * d.q > d.m;
-      h += '<button data-sg="build" data-k="' + k + '"' + (dis ? " disabled" : "") + ' style="padding:9px 6px;background:' + (dis ? "#2a241a" : "#4a3418") + ';color:' + (dis ? "#7a7060" : "#f0d9a0") + ';border:1px solid #7a6030;border-radius:5px;font:600 13px Georgia,serif;text-align:left;line-height:1.35">' + d.n + "<br><small style=\"font-weight:400;color:#bfae88\">" + d.c + " crowns \u00b7 " + d.d + (d.d > 1 ? " days" : " day") + " \u00b7 have " + e[k] + (pend ? " (+" + pend + ")" : "") + "</small></button>";
+      var d = SGE[k], pend = ovCampPend(k), full = e[k] + (pend + 1) * d.q > d.m, dis = full || S.crowns < d.c, pp = "", nn = Math.round(d.m / d.q);
+      for (i = 0; i < nn; i++) pp += '<i class="' + (i < Math.floor(e[k] / d.q) ? "h" : i < Math.floor(e[k] / d.q) + pend ? "w" : "") + '"></i>';
+      h += '<button data-sg="build" data-k="' + k + '"' + (dis ? " disabled" : "") + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + SGICO[k] + '"/></svg><b>' + d.n + '<span class="pp" role="img" aria-label="' + e[k] + " ready, " + pend * d.q + " on the way, room for " + d.m + '">' + pp + "</span></b><u>" + d.c + " crowns, " + d.d + (d.d > 1 ? " days" : " day") + "</u><small>" + (full ? (pend ? "All you can use, once these are done." : "You have all you can use.") : dis ? "You need " + Math.ceil(d.c - S.crowns) + " more crowns." : d.t) + "</small></button>";
     }
-    $("sgc_bt").innerHTML = h;
-    $("sgc_ac").innerHTML = '<button data-sg="wait" style="flex:1;padding:12px;background:' + (CAMP.wait ? "#6a3a22" : "#2a241a") + ';color:#f0d9a0;border:1px solid #7a6030;border-radius:5px;font:600 13px Georgia,serif">' + (CAMP.wait ? "Stop waiting" : "Starve them out") + '</button><button data-sg="assault" style="flex:1;padding:12px;background:#a8382a;color:#fff;border:1px solid #e8b050;border-radius:5px;font:700 13px Georgia,serif;letter-spacing:1px">ASSAULT</button><button data-sg="leave" style="flex:0 0 auto;padding:12px;background:#1a1610;color:#cdbf9c;border:1px solid #5a4a30;border-radius:5px;font:600 13px Georgia,serif">Leave</button>';
+    ovCampPut("sgc_bt", h);
+    ovCampPut("sgc_ac", '<button data-sg="wait"' + (CAMP.wait ? ' class="on" aria-pressed="true"' : "") + ">" + (CAMP.wait ? "Stop waiting" : "Starve them out") + '</button><button data-sg="assault" class="go"' + (T() < 3 ? " disabled" : "") + ">" + (CAMP.sure ? "Go now" : "Begin the assault") + '</button><button data-sg="leave">Leave</button>');
     ovCampStatus();
   }
   function ovCampStatus() {
-    if (!CAMP) return; var s = site(CAMP.id), c = CAMP.cur, msg = c ? "Building " + SGE[c.k].n.toLowerCase() + " \u00b7 day " + (SGE[c.k].d - c.dleft + 1) + " of " + SGE[c.k].d : CAMP.q.length ? "Next: " + SGE[CAMP.q[0]].n.toLowerCase() : CAMP.wait ? "Waiting. The garrison is eating its stores." : "Choose what to build, starve them out, or assault.";
-    $("sgc_st").innerHTML = "<b>" + msg + "</b><br>Day " + Math.floor(S.day) + " \u00b7 your column " + T() + " men \u00b7 grain " + Math.floor(S.grain) + " \u00b7 crowns " + Math.floor(S.crowns) + " \u00b7 garrison about " + Math.max(0, Math.round(s.gar)) + "<br><span style=\"color:#8a7e62\">Your army eats and is paid every day you camp. Engines you build are used up in the assault.</span>" + (CAMP.cur || CAMP.q.length ? "<br><b style=\"color:#e0644a\">Engines still being built are lost if you assault now.</b>" : "");
+    if (!CAMP) return; var s = site(CAMP.id), c = CAMP.cur, q = CAMP.q.length, eat = eatDay(), fd = eat > 0 ? Math.floor(foodAll() / eat) : 99, my = Math.round(pStrength()), eff = Math.round(s.gar * s.wall * ovDefAdv(s)), P9 = ovCampP();
+    var msg = c ? "Building: " + SGE[c.k].n.toLowerCase() + ", day " + (SGE[c.k].d - c.dleft + 1) + " of " + SGE[c.k].d + (q ? ". " + q + " more to come" : "") : q ? "Next: " + SGE[CAMP.q[0]].n.toLowerCase() : CAMP.wait ? "Waiting. The garrison is eating its stores." : "Build engines, starve them out, or attack.";
+    $("sgc_ms").innerHTML = "<b>" + msg + "</b>" + (c ? '<div class="sgpb"><i id="sgc_pb" style="width:' + Math.round(P9 * 100) + '%"></i></div>' : "");
+    $("sgc_st").innerHTML = '<div class="nm"><span><em>' + T() + "</em>your men</span><span><em>" + Math.max(0, Math.round(s.gar)) + "</em>garrison</span><span><em" + (fd < 4 ? ' class="bad"' : "") + ">" + (fd > 98 ? "99+" : fd) + "</em>days of food</span><span><em" + (S.crowns < wageDay() * 3 ? ' class="bad"' : "") + ">" + Math.floor(S.crowns) + "</em>crowns</span></div>" +
+      "<p>" + (T() < 3 ? "You need at least three men to assault the walls." : my > eff * 1.15 ? "You're strong enough to try the walls." : my > eff * 0.7 ? "It would be close. Engines and hunger will help." : ovIron(s) ? "They would cut you down today, and this city bakes its own bread, so waiting won't starve it." : "They would cut you down today. Build, and let them go hungry.") + " Your army eats and draws pay each day you camp, and the engines are used up in the assault.</p>";
   }
+  function ovCampP() { var c = CAMP.cur; return c ? Math.max(0, Math.min(1, (SGE[c.k].d - c.dleft + CAMP.prog / CAMPDAY) / SGE[c.k].d)) : 0; }
   function ovCampDay() {
     var s = site(CAMP.id); S.sieging = CAMP.id; S.px = s.x; S.py = s.y; passDays(1); S.sieging = null;
     if (sheet || B) { ovCampClose(); return false; }
@@ -11789,7 +11817,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (CAMP.dn === 1) toast("Riders leave " + s.name + ". The realm will hear of the siege.");
     if (CAMP.dn >= 2 && Math.random() < 0.2 + 0.05 * CAMP.dn && S.enemies.filter(function (q) { return q.kind === "lord" && q.fac === s.owner && q.name === "A relief army"; }).length < 3) {
       S.enemies.push({ id: S.eid++, kind: "lord", fac: s.owner, name: "A relief army", x: s.x + 70, y: s.y + 50, n: Math.round(s.gmax * (0.6 + 0.1 * Math.min(4, CAMP.dn / 3))), q: 1.15, cool: 0, dest: { x: s.x, y: s.y } });
-      log("A relief army marched out to break the siege of " + s.name + ".", "e"); toast("A relief army is coming to break the siege of " + s.name + "!", eMark(S.enemies[S.enemies.length - 1])); S.speed = 0; try { sfx("sting"); } catch (er) {} CAMP.wait = false; ovCampUi();
+      log("A relief army marched out to break the siege of " + s.name + ".", "e"); toast("A relief army is coming to break the siege of " + s.name + "!", eMark(S.enemies[S.enemies.length - 1])); S.speed = 0; try { sfx("sting"); } catch (er) {} CAMP.wait = false; CAMP.sure = 0; ovCampUi();
     }
     return true;
   }
@@ -11805,7 +11833,8 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         else ovCampStatus();
       }
     }
-    ovCampDraw(now); requestAnimationFrame(ovCampFrame);
+    if (window.__vhCamp && window.__vhCamp.on()) { var c9 = CAMP.cur, st9 = site(CAMP.id), pb = $("sgc_pb"); window.__vhCamp.set({ eng: ovEngOf(CAMP.id), cur: c9 ? { k: c9.k, p: ovCampP() } : null, gar: st9.gar, gar0: CAMP.gar0 }); if (pb) pb.style.width = (ovCampP() * 100).toFixed(1) + "%"; } else { ovCampDraw(now); if ($("sgc_pb")) $("sgc_pb").style.width = (ovCampP() * 100).toFixed(1) + "%"; }
+    requestAnimationFrame(ovCampFrame);
   }
   function ovCampDraw(now) {
     var cv = $("sgc_cv"), r = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
@@ -18896,7 +18925,7 @@ var LFACE = { "Lady Cinder": "cinder", "Lord Dunmor": "brannoch", "Lord Hald": "
 // ---- ovPOLISH: the nitpick pass. Safe areas, edge tabs, typography. ----
 (function () {
   var st = document.createElement("style");
-  st.textContent = "#sgcamp{padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}" +
+  st.textContent = "" +
     "body.vh-over .vhtab{display:none!important}body.vh-sheet #vhalert,body.vh-sheet #hkb,body.vh-sheet #hkc{display:none!important}";
   document.head.appendChild(st);
   // the Backup / Co-op edge tabs sit on top of text; show them on the bare map only
@@ -20184,6 +20213,15 @@ setInterval(function () {
       return true;
     }
     window.__vhField = function () { return !!glOk(); };
+    // the siege camp: the walking view steps aside while you are in it and comes back when you leave
+    window.__vhCamp = {
+      on: function () { return !!(cur && cur.kind === "camp" && cur.ctl); }, set: function (o) { if (cur && cur.ctl) cur.ctl.set(o); },
+      open: function (id, host, flat) {
+        var s = site(id); if (!s || cur || !glOk()) return false; prepUi(); if (A3) A3.stop(); var me = cur = { kind: "camp" };
+        var fac = s.owner && FAC[s.owner] ? s.owner : null, no = function (e) { if (e) api.fail(e); if (cur === me) { cur = null; flat(); } };
+        import("./g3d/camp3d.js").then(function (m) { if (cur !== me) return; try { me.ctl = m.camp(api, { host: host, title: s.name, realm: realmOf(s), fac: fac, ecol: fac ? FAC[fac].col : "#7a6a52", voidHeld: !!s.vh, banner: api.banner(), voidNear: voidNear(s.x, s.y), men: T(), failed: function () { no(); } }); } catch (e) { no(e); } }, no);
+        return true; },
+      close: function () { if (!cur || cur.kind !== "camp") return; var c = cur.ctl; cur = null; if (c) c.stop(); } };
     function startFight(test) {
       if (!B || cur || !glOk() || T() < 1) return false;
       prepUi();

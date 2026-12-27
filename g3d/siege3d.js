@@ -17,7 +17,7 @@ export function buildSiege(st, kit, art, P, info, H0, defendP) {
   const scene = st.scene, mStone = art.mat("stone"), mPlank = art.mat("planks", { roughness: 0.85 }), mBeam = art.mat("beam", { roughness: 0.85 }), mRoof = art.mat("slate", { roughness: 0.7 }), mCloth = art.mat("cloth"), mDirt = art.mat("dirt");
   const wallZ = -22, WH = 8.6, TH = 3.4, X0 = -36, X1 = 36, GATE = 3, innerZ = wallZ - 7, OUT = wallZ + TH / 2, IN = wallZ - TH / 2;
   const sc = P.stone || 0x7c7870, tone = (k) => new THREE.Color(sc).multiplyScalar(k).getHex(), dark = tone(0.78), lite = tone(1.12), rnd = K3.rng("siege" + (info.title || "") + (info.realm || ""));
-  const E = info.eng || {}, attacker = defendP ? "e" : "p", nL = defendP ? 4 : Math.min(6, 2 + Math.ceil((E.lad || 0) / 2)), nT = defendP ? 1 : Math.min(2, E.twr || 0), nC = defendP ? 0 : Math.min(3, E.cat || 0), goodRam = defendP || (E.ram || 0) > 0;
+  const E = info.eng || {}, attacker = defendP ? "e" : "p", nL = info.camp ? 1 : defendP ? 4 : Math.min(6, 2 + Math.ceil((E.lad || 0) / 2)), nT = info.camp ? 1 : defendP ? 1 : Math.min(2, E.twr || 0), nC = info.camp ? 1 : defendP ? 0 : Math.min(3, E.cat || 0), goodRam = defendP || (E.ram || 0) > 0;
   const flagC = (() => { try { const C = window.VH_CANON, r = C && C.realm(info.realm); return r && r.id === info.realm ? r.look.cloth : null; } catch (e) { return null; } })() || P.accent || 0x9e2b25;
   const M = new Merge(), box = (m, x, y, z, w, h, d, ry, c, o) => M.box(m, x, y, z, w, h, d, ry || 0, c, o);
 
@@ -106,6 +106,7 @@ export function buildSiege(st, kit, art, P, info, H0, defendP) {
   function dropOff(L, why) { L.st = "fallen"; L.t = 0; L.push = 0; L.falls++; for (const u of L.on.slice()) { const k = u.climb ? u.climb.k || 0 : 0; u.climb = null; u.onWall = false; u.z = FOOT + 1.4 + Math.random(); u.x += (Math.random() - 0.5) * 2; u.stag = u.hero ? 0 : 0.9; u.kx = 0; u.kz = 2; if (SG.hurt) SG.hurt(u, u.hero ? 1 : (u.hpm || 1) * (0.25 + k * 0.75), u._pusher || null, "fall"); if (u.hero) { u.downT = -1; say("The ladder goes over!", 2.4); } } L.on.length = 0; snd("hit"); for (let i = 0; i < 4; i++) sparks(L.x + (Math.random() - 0.5) * 2, 0.6, FOOT + 3 + Math.random() * 4, 0xc8a878, true); }
 
   const SG = {
+    parts: info.camp ? { lad: ladders[0].g, twr: towers[0].g, ram: rg, cat: cats[0].g, glows } : null, // the siege camp (camp3d.js) copies these
     wallZ, innerZ, wallW: (X1 - X0) - 10, WH, front: wallZ + 40,
     get breached() { return breached; }, get wallTaken() { return wallTaken; },
     height: (x, z, h) => h,
