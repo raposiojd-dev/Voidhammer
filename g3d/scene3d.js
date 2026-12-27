@@ -344,10 +344,10 @@ function makeStage(loadText, opts) {
     // post pass first, keep at least 1:1 pixels unless the frame rate is truly bad, and climb back when frames are quick.
     // (28 Dec) what a phone settles on is kept for the next scene, so it doesn't start each one by struggling, and it only climbs
     // back while nothing has had to be dropped: going up and down rebuilt the picture's buffers and hitched every time
-    if (!firstFrame && raw < 0.12 && !window.__vhHold) { slowAcc += raw; slowN++; if (slowN >= 40) { const av = slowAcc / slowN, cap = prCap(); let ch = false; const setPr = (v) => { pr = v; ch = true; renderer.setPixelRatio(pr); resize(); };
+    if (!firstFrame && raw < 1 && !window.__vhHold) { slowAcc += Math.min(raw, 0.1); slowN++; if (slowN >= 40) { const av = slowAcc / slowN, cap = prCap(); let ch = false; const setPr = (v) => { pr = v; ch = true; renderer.setPixelRatio(pr); resize(); };
       if (av > 1 / 42) {
         if (post && !postAuto && gfx === "high" && !post.low) { post.low = true; ch = true; } // reflections, sun shafts and motion blur go first
-        else if (pr > 1.4) setPr(Math.max(1.35, pr * 0.8));
+        else if (pr > 1.45) setPr(Math.max(1.35, pr * 0.8));
         else if (post && !postAuto && gfx === "high") { postAuto = true; ch = true; }
         else if (pr > 1) setPr(Math.max(1, pr * 0.85));
         else if (av > 1 / 24 && pr > 0.8) setPr(Math.max(0.8, pr * 0.9));
@@ -383,6 +383,7 @@ function makeStage(loadText, opts) {
     setGrade(k, opt) { grade = k || "none"; gradeOpt = opt || null; if (post) post.setGrade(grade, gradeOpt); },
     // test hooks (tests/aspect-probe.js): High's post target size, so it can be checked against the drawing buffer
     postSize() { return post && gfx === "high" && !postFail && !postAuto ? post.dims() : null; },
+    get quality() { return { low: !!(post && post.low), auto: postAuto, pr }; },
     get post() { return !!post && gfx === "high" && !postFail && !postAuto; },
     start(fn) { frameFn = fn; raf = requestAnimationFrame(loop); },
     msg(t, secs) { const m = $(".v3-msg"); m.textContent = t; m.classList.add("on"); clearTimeout(msgT); msgT = setTimeout(() => m.classList.remove("on"), (secs || 3) * 1000); },
