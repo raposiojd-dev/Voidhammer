@@ -33,6 +33,8 @@ Keep the game's existing per-realm costs where they fit. Fix the identities.
 | **The Unstable Shard** | The ninth Realm, raw possibility, collapsed at its birth; reality cannot hold there | **Rename the "Stilled Isle" display name to "The Unstable Shard"** and describe it this way |
 Emberhold does not exist in this era. Its site is **Hearthward**, the joint Flameborne–Stonehold keep on the Ember March.
 
+**Game-only exception (John, 27 Dec 2026):** if the player lets the Void take every Realm, survivors fall back to Hearthward and start calling it Emberhold. It is a what-if inside a playthrough, not book history. The arch there is never shown or explained.
+
 ## CHARACTERS (this era)
 - **Kaelren**: a young **Flameborne** warrior, about 17. Steady, notices what things cost, never chooses himself. **NOT Stormreach / "Stormborne".** **He cannot permanently die** (canon needs him alive): replace death with "carried from the field / wounded, returns later". The King's flame and oath are NOT given in the game, and the game does not hint at them.
 - **The Flameborne King**: warm, generous, scholarship patron, writes unsent letters to people he failed. Under strain as the Edict nears. Any "Ember King" content means him.
