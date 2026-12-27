@@ -1043,8 +1043,18 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var HINC = { mill: 3, tavern: 4, smithy: 3, market: 6, granary: 2 }, PUBLIC = { palisade: 1, walls: 1, beacon: 1, barracks: 1, yard: 1 };
   function deeds(v) { if (!S.deeds) { S.deeds = 1; S.sites.forEach(function (q) { if (q.has && (q.type === "village" || q.owner === "player")) { q.own = q.own || {}; Object.keys(q.has).forEach(function (k) { q.own[k] = 1; }); } }); } return v.own || (v.own = {}); } // older saves keep what they already built
   function lordOf(v) { return !!v && v.owner === "player" && v.type !== "village"; }
-  function owned(v, id) { return !!(v && v.has && v.has[id]) && (lordOf(v) || !!deeds(v)[id]); }
-  function deedCount() { var n = 0; S.sites.forEach(function (v) { if (lordOf(v)) return; n += Object.keys(deeds(v)).filter(function (k) { return v.has && v.has[k]; }).length; }); return n; }
+  // (28 Dec) Take a town or castle and its villages come with it. In all of them every building is yours, you can raise anything without
+  // learning its trade first, and they live out of one shared store: see landDay.
+  function rules(v) { return !!v && v.owner === "player"; }
+  function landHold(v) { return !v ? null : v.type === "village" ? site(v.seat) : v; }
+  function landOf(h) { return !h ? [] : S.sites.filter(function (v) { return v.owner === "player" && (v.id === h.id || (v.type === "village" && v.seat === h.id)); }); }
+  function modeOf(v) { // land: feed the city and its villages, then me
+    if (!S.land9) { S.land9 = 1; S.sites.forEach(function (q) { if (q.owner === "player" && q.mode !== "army" && q.mode !== "off") delete q.mode; }); }
+    var m = v.mode || (v.autosell === false ? "off" : rules(v) ? "land" : "sell"); return m === "village" && rules(v) ? "land" : m === "land" && !rules(v) ? "village" : m; }
+  function modeNm(v, m) { return { land: "feed " + ((landHold(v) || v).name) + " and its villages, then me", sell: "sell for crowns", army: "send to my column", village: "feed " + v.name, off: "store it" }[m]; }
+  function modeNext(v) { var o = rules(v) ? ["land", "sell", "army", "off"] : ["sell", "army", "village", "off"]; return o[(o.indexOf(modeOf(v)) + 1) % 4]; }
+  function owned(v, id) { return !!(v && v.has && v.has[id]) && (rules(v) || !!deeds(v)[id]); }
+  function deedCount() { var n = 0; S.sites.forEach(function (v) { if (rules(v)) return; n += Object.keys(deeds(v)).filter(function (k) { return v.has && v.has[k]; }).length; }); return n; }
   function deedPrice(v, id) { var L = lvOf(v, id) || 1; return Math.round(bTable(v)[id].cost * 3 * [1, 1.9, 3.2][L - 1] * (v.type === "village" ? 1 : 1.3) * (1 + 0.05 * Math.min(20, deedCount())) / 5) * 5; }
   function landPrice(v) { var n = Object.keys(v.land || {}).length; return Math.round((v.type === "village" ? 80 : v.type === "castle" ? 130 : 190) * (1 + 0.3 * n) / 5) * 5; }
   function landRent(v) { return v.type === "village" ? 0.7 : 1.5; }
@@ -1059,24 +1069,24 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function ecoPay(v, id, L, job) { var o = ecoNeed(id, L), k; if (!job) { S.crowns -= ecoCost(v, id, L); ecoLog("o", "Building", ecoCost(v, id, L)); } for (k in o) S[k] = (S[k] || 0) - o[k]; }
   function ecoBuildable(v) { return canBuild(v) && v.gone !== true; }
   // how: "job" (they commission it), "mine" (your ground), "lord" (you rule here), "gift" (Mara's farm)
-  function ecoHow(v, id, k) { return isGift(v, id) ? "gift" : lordOf(v) ? "lord" : (k !== undefined && k >= 0 ? (v.land || {})[k] : freeLand(v, id) >= 0 && !jtRaise(id)) ? "mine" : "job"; }
+  function ecoHow(v, id, k) { return isGift(v, id) ? "gift" : rules(v) ? "lord" : (k !== undefined && k >= 0 ? (v.land || {})[k] : freeLand(v, id) >= 0 && !jtRaise(id)) ? "mine" : "job"; }
   function ecoWhy(v, id, L, how) {
-    var b = bTable(v)[id]; how = how || (L > 1 ? "mine" : ecoHow(v, id)); if (!ecoBuildable(v)) return warWhy(v); if (how === "mine" && L < 2 && jtRaise(id)) return jtRaise(id); if (v.build) return "Another job is under way."; if (b.town && v.type !== "town") return "Only a town can have one."; if (v.type === "village" && v.I < (L > 1 ? 2 : b.jobs)) return "Needs " + (L > 1 ? 2 : b.jobs) + " idle men. They have " + Math.floor(v.I) + ".";
+    var b = bTable(v)[id]; how = how || (L > 1 ? "mine" : ecoHow(v, id)); if (!ecoBuildable(v)) return warWhy(v); if (how === "mine" && L < 2 && jtRaise(id)) return jtRaise(id); if (v.build) return "Another job is under way."; if (b.town && v.type !== "town") return "Only a town can have one."; if (v.type === "village" && !rules(v) && v.I < (L > 1 ? 2 : b.jobs)) return "Needs " + (L > 1 ? 2 : b.jobs) + " idle men. They have " + Math.floor(v.I) + ".";
     if (how === "gift") return S.crowns >= ecoCost(v, id, L) ? "" : "Not enough crowns."; if (how === "job") { if (!hasTool("builder")) return "You need a builder's kit. Any smith sells one for " + TRADES.builder.tool[1] + " crowns."; if (Object.keys(v.has || {}).length >= worksMax(v)) return v.name + " can't pay for another building yet. It needs to prosper first."; }
     return ecoShort(v, id, L, how === "job"); }
   function ecoRaise(v, id, k, as) { // as "job": take it as paid work, even where you own ground of your own
     if (!v || !bTable(v)[id] || (v.has && v.has[id]) || !ecoBuildable(v)) return false; deeds(v); if (k !== undefined && plotsOf(v)[k] !== undefined) return false;
     var how = as || ecoHow(v, id, k); if (ecoWhy(v, id, 1, how)) return false; var b = bTable(v)[id], fee = how === "job" ? commission(v, id) : 0; if (how === "mine" && k === undefined) k = freeLand(v, id); if (k !== undefined && k >= 0 && how !== "gift" && wooded(v, k)) return false;
-    if (how === "gift") S.crowns -= ecoCost(v, id, 1); else ecoPay(v, id, 1, how === "job"); if (v.type === "village") { v.I -= b.jobs; bump(v, 10); }
+    if (how === "gift") S.crowns -= ecoCost(v, id, 1); else ecoPay(v, id, 1, how === "job"); if (v.type === "village") { v.build9 = Math.min(b.jobs, Math.floor(v.I)); v.I = Math.max(0, v.I - b.jobs); bump(v, 10); }
     v.build = { id: id, left: jt("builder", "a1") ? Math.max(1, Math.ceil(b.days * 0.75)) : b.days, mine: how === "job" ? 0 : 1, fee: fee }; if (k !== undefined && k >= 0) { v.plots = v.plots || {}; v.plots[k] = id; }
     log("Began " + artOf(b.name.replace(/^Your /, "")) + " at " + v.name + (fee ? ". They'll pay " + fee + " crowns when it's done." : "."), "e"); return true; }
   function ecoDone(v) { // called the day a building is finished, whoever holds the place
-    var b = v.build; if (!b || b.up) return; if (b.mine || lordOf(v)) deeds(v)[b.id] = 1; else { var fee = b.fee || 0; S.crowns += fee; ecoLog("i", "Building work", fee); if (jt("builder", "b2")) v.pr = Math.min(100, prospOf(v) + 5); if (jt("builder", "b3")) { S.wood = (S.wood || 0) + 6; S.stone = (S.stone || 0) + 4; } gainRank("builder", 3); toast(v.name + " pays you " + fee + " crowns for the work."); log(v.name + " paid me " + fee + " crowns. The " + bTable(v)[b.id].name.replace(/^Your /, "").toLowerCase() + " is theirs unless I buy the deed.", "e"); } v.pr = Math.min(100, prospOf(v) + 2); }
+    var b = v.build; if (!b || b.up) return; if (b.mine || rules(v)) deeds(v)[b.id] = 1; else { var fee = b.fee || 0; S.crowns += fee; ecoLog("i", "Building work", fee); if (jt("builder", "b2")) v.pr = Math.min(100, prospOf(v) + 5); if (jt("builder", "b3")) { S.wood = (S.wood || 0) + 6; S.stone = (S.stone || 0) + 4; } gainRank("builder", 3); toast(v.name + " pays you " + fee + " crowns for the work."); log(v.name + " paid me " + fee + " crowns. The " + bTable(v)[b.id].name.replace(/^Your /, "").toLowerCase() + " is theirs unless I buy the deed.", "e"); } v.pr = Math.min(100, prospOf(v) + 2); }
   function buyDeed(v, id) { if (!v || !v.has || !v.has[id] || PUBLIC[id] || owned(v, id) || !canBuild(v)) return false; if (jtRaise(id)) { toast(jtRaise(id)); return false; } var p = deedPrice(v, id); if (S.crowns < p) return false; S.crowns -= p; deeds(v)[id] = 1; ecoLog("o", "Deeds and land", p); v.credit = (v.credit || 0) + 1; log("Bought the deed to the " + bTable(v)[id].name.replace(/^Your /, "").toLowerCase() + " at " + v.name + ".", "e"); toast("The deed is yours."); return true; }
-  function buyLand(v, k) { if (!v || lordOf(v) || !canBuild(v) || (v.land && v.land[k]) || plotsOf(v)[k] !== undefined) return false; if (jtLand(v, k)) { toast(jtLand(v, k)); return false; } var p = landPrice(v); if (S.crowns < p) return false; S.crowns -= p; (v.land = v.land || {})[k] = 1; ecoLog("o", "Deeds and land", p); log("Bought a plot of ground in " + v.name + ".", "e"); toast("The ground is yours."); return true; }
+  function buyLand(v, k) { if (!v || rules(v) || !canBuild(v) || (v.land && v.land[k]) || plotsOf(v)[k] !== undefined) return false; if (jtLand(v, k)) { toast(jtLand(v, k)); return false; } var p = landPrice(v); if (S.crowns < p) return false; S.crowns -= p; (v.land = v.land || {})[k] = 1; ecoLog("o", "Deeds and land", p); log("Bought a plot of ground in " + v.name + ".", "e"); toast("The ground is yours."); return true; }
   function artOf(n) { return /s$|hall$/i.test(n) && !/house$/i.test(n) ? "the " + n.toLowerCase() : (/^[aeiou]/i.test(n) ? "an " : "a ") + n.toLowerCase(); }
   function ecoGrow(v, id) {
-    var L = lvOf(v, id) + 1; if (!L || L < 2 || L > 3 || !ecoBuildable(v) || !owned(v, id) || ecoWhy(v, id, L)) return false; ecoPay(v, id, L); if (v.type === "village") v.I -= 2;
+    var L = lvOf(v, id) + 1; if (!L || L < 2 || L > 3 || !ecoBuildable(v) || !owned(v, id) || ecoWhy(v, id, L)) return false; ecoPay(v, id, L); if (v.type === "village") v.I = Math.max(0, v.I - 2);
     v.build = { id: id, left: Math.max(3, Math.round(bTable(v)[id].days * 0.8)), up: 1, mine: 1 }; v._up = id; bump(v, 6); log("Work began on a bigger " + bTable(v)[id].name.replace(/^Your /, "").toLowerCase() + " at " + v.name + ".", "e"); return true; }
   function ecoOut(v, id) { // what one works makes in a day, with its level, the town's prosperity and hunger counted in
     var L = lvOf(v, id), b = ECO[id], o = {}, k, m = L * (0.7 + 0.006 * prospOf(v)) * (v.starving || v.starved ? 0.5 : 1) * (id === "timberyard" && owned(v, id) && jt("woodcutter", "c3") ? 1.5 : 1); if (id === "farm") { o.grain = 2.2 * L * (v.stock > 0 ? 1 : 0.4); return o; } if (b) for (k in b.make) o[k] = b.make[k] * m; return o; }
@@ -1096,11 +1106,29 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function larder(short) {
     var got = 0, ate = []; ["meat", "veg", "fruit", "ale", "bread"].forEach(function (k) { if (got >= short) return; var n = Math.min(foodHas(k), Math.ceil((short - got) / EAT[k].a)); if (n < 1) return; foodTake(k, n); got += n * EAT[k].a; ate.push(k === "bread" ? n + (n === 1 ? " loaf" : " loaves") : n + " " + EAT[k].n.toLowerCase()); });
     if (ate.length) { var m = "No grain, so the men ate " + ate.join(", ").replace(/, ([^,]*)$/, " and $1") + "."; if (S.larderDay !== S.tickDay - 1) toast(m); S.larderDay = S.tickDay; log(m, "e"); } return got; }
+  // ---------- a city and its villages share one store (John, 28 Dec) ----------
+  // Each night all their grain is pooled and dealt out so every place is as full as the next: a farm in one village feeds them all.
+  // They keep six tenths of what the barns hold. Above that a fifth of the spare comes to you every day.
+  function landTable(v, k, q) { // food onto whichever table has least of it
+    var L = landOf(landHold(v)), g = 0; if (!L.length) L = [v]; while (q - g >= 1) { var b = null, m = 7; L.forEach(function (x) { var t = (x.table || {})[k] || 0; if (t < m) { m = t; b = x; } }); if (!b) break; ecoPut(b, k, 1); g++; } return g; }
+  function landNote(v, k, q) { var h = landHold(v); if (h) { h.gvF = h.gvF || {}; h.gvF[k] = (h.gvF[k] || 0) + q; } }
+  function landFlow(h) { var i = 0, o = 0, st = 0, cp9 = 0; landOf(h).forEach(function (v) { var f = gflow(v); i += f.i; o += f.o; st += v.stock; cp9 += capOf(v); }); return { i: i, o: o, n: i - o, st: st, cap: cp9 }; }
+  function landDay() {
+    S.sites.forEach(function (h) { if (!lordOf(h)) return; var L = landOf(h), st = 0, cp9 = 0, give = 0, f; L.forEach(function (v) { st += v.stock; cp9 += capOf(v); }); if (cp9 <= 0) return;
+      if (st > cp9 * 0.6) { give = Math.floor((st - cp9 * 0.6) * 0.2 + (h.gvc || 0)); h.gvc = (st - cp9 * 0.6) * 0.2 + (h.gvc || 0) - give; st -= give; S.grain += give; } h.gvG = give; h.gvY = h.gvF || {}; h.gvF = {};
+      f = Math.min(1, st / cp9); L.forEach(function (v) { v.stock = capOf(v) * f; if (v.stock > 0) v.starved = false; if (v.type === "village" && v.stock > cons(v)) v.starving = false; }); }); }
+  function landCrowns(h) { var t = incomeOf(h); landOf(h).forEach(function (v) { t += (v.type === "village" ? 0.02 : v.type === "town" ? 0.09 : 0.05) * prospOf(v); if (v.type === "village") Object.keys(v.has || {}).forEach(function (k) { if (HINC[k]) t += hinc(k) * (0.6 + 0.008 * prospOf(v)); }); }); return t; }
+  function landSec(v) { // the same block on the city's page and on each village's
+    var h = landHold(v); if (!rules(v) || !h || !lordOf(h)) return ""; var F = landFlow(h), n = landOf(h).length - 1, d = F.n < -0.05 ? Math.floor(F.st / -F.n) : 99, gy = h.gvY || {}, got = Object.keys(gy).filter(function (k) { return gy[k] > 0; }).map(function (k) { return gy[k] + " " + RES[k].n.toLowerCase(); }), c = Math.round(landCrowns(h) * 10) / 10, col = function (q) { return q < 0 ? "#e0644a" : "#9bc27a"; };
+    return '<div class="sec">' + h.name + (n ? " and its " + (n === 1 ? "village" : n + " villages") : "") + '</div><p class="dim-t">' + (n ? "They share one store and you share in it. A farm in any of them feeds them all, and what they can spare comes to you." : "No villages follow this place yet, so its own farms have to feed it.") + "</p>" +
+      '<div class="row"><div class="rd">Shared grain<small>' + Math.floor(F.st) + " of " + Math.floor(F.cap) + " in store. Fields make " + F.i.toFixed(1) + " a day, people eat " + F.o.toFixed(1) + "." + (d < 99 ? " It runs out in about " + d + (d === 1 ? " day." : " days.") + " Another farm or a mill would help." : "") + '</small></div><b style="color:' + col(F.n) + '">' + gfmt(F.n) + "</b></div>" +
+      '<div class="row"><div class="rd">Sent to you yesterday<small>' + (h.gvG || got.length ? (h.gvG ? h.gvG + " grain" : "") + (got.length ? (h.gvG ? ", " : "") + got.join(", ") : "") + "." : "Nothing. Grain comes to you once their stores are more than six tenths full.") + '</small></div><b style="color:' + col(1) + '">' + (h.gvG ? "+" + h.gvG : "0") + "</b></div>" +
+      '<div class="row"><div class="rd">Crowns to you<small>Rents, tolls and buildings from all of them, after the garrison\'s pay.</small></div><b style="color:' + col(c) + '">' + (c < 0 ? "\u2212" : "+") + Math.abs(c).toFixed(1) + "</b></div>"; }
   // the end of each day, after everyone has eaten and been paid
   function ecoDay() {
     if (!S || !S.sites) return; deeds(S.sites[0]); var e = S.eco || (S.eco = {}); ecoLog("o", "Wages", S.unpaid ? 0 : wageDay());
     S.sites.forEach(function (v) {
-      var vil = v.type === "village", mine = ecoBuildable(v), has = v.has || {}, k, id, mode = v.mode || (v.autosell === false ? "off" : "sell"), O9 = function (q) { return owned(v, q); };
+      var vil = v.type === "village", mine = ecoBuildable(v), has = v.has || {}, k, id, mode = modeOf(v), O9 = function (q) { return owned(v, q); };
       if (v.build && !vil && !lordOf(v)) { v.build.left--; if (v.build.left <= 0) { v.has = v.has || {}; v.has[v.build.id] = true; has = v.has; toast("The " + HOLDB[v.build.id].name.replace(/^Your /, "").toLowerCase() + " at " + v.name + " is finished."); ecoDone(v); v.build = null; } }
       if (v._up && !v.build) { v.lv = v.lv || {}; v.lv[v._up] = Math.min(2, (v.lv[v._up] || 0) + 1); delete v._up; }
       if (v.gsat) for (k in v.gsat) v.gsat[k] *= 0.97;
@@ -1112,12 +1140,13 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         if (!lordOf(v) && v.land) { var pl9 = plotsOf(v); for (k in v.land) if (pl9[k] === undefined) rent += landRent(v); }
         if (rent) { v.rcar = (v.rcar || 0) + rent; if (v.rcar >= 1) { var rc = Math.floor(v.rcar); v.rcar -= rc; S.crowns += rc; ecoLog("i", "Rents", rc); } }
         if (has.farm && !O9("farm")) v.stock = Math.min(capOf(v), v.stock + 2.2); else if (has.farm && lvOf(v, "farm") > 1) v.farm = Math.min(60 * lvOf(v, "farm"), (v.farm || 0) + 2.2 * (lvOf(v, "farm") - 1) * (v.stock > 0 ? 1 : 0.4));
-        if (!vil && has.farm && O9("farm")) { v.farm = Math.min(60 * lvOf(v, "farm"), (v.farm || 0) + 2.2); if (mode !== "off" && v.farm >= 6) { var q = Math.floor(v.farm); v.farm -= q; if (mode === "army") S.grain += Math.floor(q * 0.9); else if (mode === "village") v.stock = Math.min(capOf(v), v.stock + q); else { var c0 = Math.floor(q * v.gs * 0.85 * (1 - Math.min(0.7, v.sat || 0))); S.crowns += c0; ecoLog("i", "Grain sold", c0); } } }
+        if (!vil && has.farm && O9("farm")) { v.farm = Math.min(60 * lvOf(v, "farm"), (v.farm || 0) + 2.2); if (mode !== "off" && v.farm >= 6) { var q = Math.floor(v.farm); v.farm -= q; if (mode === "army") S.grain += Math.floor(q * 0.9); else if (mode === "village" || mode === "land") v.stock = Math.min(capOf(v), v.stock + q); else { var c0 = Math.floor(q * v.gs * 0.85 * (1 - Math.min(0.7, v.sat || 0))); S.crowns += c0; ecoLog("i", "Grain sold", c0); } } }
         if (has.weaver && O9("weaver")) { var w = Math.min(G.wool || 0, 1.2 * lvOf(v, "weaver") * (jt("weaver", "c3") ? 1.5 : 1)); if (w > 0) { G.wool -= w; G.cloth = (G.cloth || 0) + w; } }
         if (any) RESK.forEach(function (k) {
           var q = Math.floor(G[k] || 0); if (q < 1) return; if (k === "wool" && has.weaver && O9("weaver")) return;
           if (mode === "off") { G[k] = Math.min(room, G[k]); return; } G[k] -= q;
           if (mode === "army") { S[k] = (S[k] || 0) + Math.max(1, Math.floor(q * 0.9)); return; }
+          if (mode === "land" && RES[k].f) { q -= landTable(v, k, q); if (q > 0) { S[k] = (S[k] || 0) + q; landNote(v, k, q); } return; }
           if (mode === "village" && RES[k].f) { q -= Math.floor(ecoPut(v, k, q)); if (q < 1) return; }
           var mt = vil ? farmMarket(v) : v, pay = q * goodsPrice(k, mt) * 0.85; if (mt) { mt.gsat = mt.gsat || {}; mt.gsat[k] = Math.min(0.6, (mt.gsat[k] || 0) + q * 0.006); } v.gcar = (v.gcar || 0) + pay;
         });
@@ -1131,10 +1160,11 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         if (vil) { if (!v.starving && v.W + v.I + v.D < v.pop0 * (1.25 + 0.3 * prospOf(v) / 100) && Math.random() < 0.06 * d + (v.table.fruit > 0 ? 0.15 : 0)) v.D++; }
         else v.unrest = Math.max(0, (v.unrest || 0) - 0.3 * d - (v.table.ale > 0 ? 0.4 : 0));
       }
-      var works = Object.keys(has).length, want = 28 + 8 * d + (v.stock > capOf(v) * 0.4 ? 14 : 0) + Math.min(24, works * 2.4) + Math.max(-10, Math.min(12, (v.credit || 0) * 2)) - (v.stock <= 0 ? 40 : 0) - 2 * (v.unrest || 0) - (v.lastRaid !== undefined && dayN() - v.lastRaid < 12 ? 12 : 0);
+      var works = Object.keys(has).length, want = 28 + 8 * d + (v.stock > capOf(v) * 0.4 ? 14 : 0) + Math.min(24, works * 2.4) + (rules(v) && has.farm && mode === "land" ? 8 : 0) + Math.max(-10, Math.min(12, (v.credit || 0) * 2)) - (v.stock <= 0 ? 40 : 0) - 2 * (v.unrest || 0) - (v.lastRaid !== undefined && dayN() - v.lastRaid < 12 ? 12 : 0);
       var p0 = prospOf(v); v.pr = Math.max(0, Math.min(100, p0 + (want - p0) * 0.035));
       if (v.owner === "player") { var tx = (vil ? 0.02 : v.type === "town" ? 0.09 : 0.05) * v.pr; v.tax = (v.tax || 0) + tx; if (v.tax >= 1) { var tf = Math.floor(v.tax); v.tax -= tf; S.crowns += tf; ecoLog("i", "Rents and tolls", tf); } }
     });
+    landDay();
     var hold = 0; S.sites.forEach(function (s) { if (s.owner === "player" && s.type !== "village") hold += incomeOf(s); }); if (hold > 0) ecoLog("i", "Towns and castles", hold); else ecoLog("o", "Garrisons and upkeep", -hold);
     e.hist = (e.hist || []).concat([Math.round(S.crowns)]).slice(-24); e.y = e.t || { i: {}, o: {} }; e.t = { i: {}, o: {} };
   }
@@ -1185,12 +1215,12 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function jtBefore(k) { return k === "r" ? "" : k[1] === "1" ? "r" : k[0] + (k[1] - 1); }
   function jtWhy(t, k) { var b = jtBefore(k); if (jt(t, k)) return "Learned."; if (b && !jt(t, b)) return "Learn " + jtDef(t, b)[0] + " first."; if (jtPts(t) < 1) { var L = jtLv(t), n = Math.ceil(jtNeed(L + 1) - (wk().xp[t] || 0)), j = Math.ceil(n / 3); return "Next point after " + j + " more " + (t === "trader" ? "deliver" + (j === 1 ? "y" : "ies") : t === "builder" ? "building" + (j === 1 ? "" : "s") : "job" + (j === 1 ? "" : "s")) + "."; } return ""; }
   function jtLearn(t, k) { if (!TRADES[t] || JTK.indexOf(k) < 0 || jtWhy(t, k)) return false; jtTree(t)[k] = 1; try { sfx("item"); } catch (e) {} toast("Learned: " + jtDef(t, k)[0] + "."); save(); return true; }
-  function jtLand(v, k) { return lordOf(v) || (k >= 12 ? jt("farmer", "c1") : Object.keys(TRADES).some(function (t) { return t !== "farmer" && jt(t, "c1"); })) ? "" : k >= 12 ? "To buy fields, learn Ground of your own in the farmer's tree." : "To buy building plots, learn Ground of your own in any trade but farming."; }
+  function jtLand(v, k) { return rules(v) || (k >= 12 ? jt("farmer", "c1") : Object.keys(TRADES).some(function (t) { return t !== "farmer" && jt(t, "c1"); })) ? "" : k >= 12 ? "To buy fields, learn Ground of your own in the farmer's tree." : "To buy building plots, learn Ground of your own in any trade but farming."; }
   function jtRaise(id) { var p = (JTB[id] || "").split("."); return !p[1] || jt(p[0], p[1]) ? "" : "Learn " + jtDef(p[0], p[1])[0] + " in the " + TRADES[p[0]].n.toLowerCase() + "'s tree first."; }
   function hinc(id) { return HINC[id] * (id === "smithy" && jt("smith", "c3") ? 2 : 1); }
   // ---- trees on a plot: a day's work before anything can go up there ----
   function wooded(v, k) { return !!v && (Math.imul(nhash(v.id + ":" + k), 2654435761) >>> 16) % 100 < 45 && !(v.clr && v.clr[k]) && plotsOf(v)[k] === undefined; }
-  function clearLand(v, k) { if (!wooded(v, k) || !(lordOf(v) || (v.land || {})[k])) return false; (v.clr = v.clr || {})[k] = 1; var n = 3 + Math.floor(Math.random() * 3) + (jt("woodcutter", "r") ? 1 : 0); S.wood = (S.wood || 0) + n; passDays(1); toast("A day's work. The ground is clear, and you keep " + n + " timber."); log("Cleared the trees off a plot in " + v.name + ".", "e"); try { sfx("kill"); save(); } catch (e) {} return true; }
+  function clearLand(v, k) { if (!wooded(v, k) || !(rules(v) || (v.land || {})[k])) return false; (v.clr = v.clr || {})[k] = 1; var n = 3 + Math.floor(Math.random() * 3) + (jt("woodcutter", "r") ? 1 : 0); S.wood = (S.wood || 0) + n; passDays(1); toast("A day's work. The ground is clear, and you keep " + n + " timber."); log("Cleared the trees off a plot in " + v.name + ".", "e"); try { sfx("kill"); save(); } catch (e) {} return true; }
   // what they hand you instead of coin
   function jobGoods(t, val) { // worth about val crowns
     var P = { farmer: [["grain", 0.5], ["veg", 0.5]], woodcutter: [["wood", 1]], miner: [["stone", 0.6], ["iron", 0.4]], smith: [["iron", 1]], baker: [["bread", 0.5], ["grain", 0.5]], weaver: [["cloth", 1]] }[t], o = {}; (P || []).forEach(function (q) { var k = q[0], n = val * q[1] / (k === "grain" ? 1.3 : k === "bread" ? 8 : RES[k].p); n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); if (k === "bread") { var r = Math.max(0, breadCap() - (cp().bread || 0)); if (n > r) { o.grain = (o.grain || 0) + (n - r) * 5; n = r; } } if (n) o[k] = (o[k] || 0) + n; }); return o; }
@@ -1825,7 +1855,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function buildSheet(v) {
     if (!v) return ""; var tab = bTable(v), hs = v.has || {}, B9 = v.build, nm = function (k) { return tab[k].name.replace(/^Your /, ""); }, dy = function (n) { n = Math.ceil(n); return n + (n === 1 ? " day" : " days"); }, h = "<h2>Builder's jobs in " + v.name + '</h2><p class="sub">Timber ' + Math.floor(S.wood || 0) + ", stone " + Math.floor(S.stone || 0) + ", iron " + Math.floor(S.iron || 0) + '</p><div class="btns"><button data-act="wkopen" data-a="' + v.id + '">Back to work</button></div>';
     if (!ecoBuildable(v)) return h + '<div class="warn">' + warWhy(v) + "</div>";
-    if (lordOf(v)) return h + row("This place is yours", "Nobody pays you to build here. You choose what goes up.", "Town page", "ecosite", v.id, "", false);
+    if (rules(v)) return h + row("This place is yours", "Nobody pays you to build here. You choose what goes up, and you don't need to know the trade.", "Open", "ecosite", v.id, "", false);
     if (B9) { h += '<div class="sec">Under way</div>' + row(nm(B9.id), dy(B9.left) + " to go." + (B9.fee ? " They pay you " + B9.fee + " crowns when it stands." : "") + " Work beside the crew to finish sooner.", "Go to the site", "wkbsite", v.id, B9.id, false) + '<p class="dim-t">The crew builds one thing at a time. The next job opens when this one is done.</p>'; return h; }
     if (!hasTool("builder")) return h + row("You need a builder's kit", "Hammer, saw, line and level. You buy it once.", "Buy, " + TRADES.builder.tool[1], "wktool", v.id, "builder", S.crowns < TRADES.builder.tool[1]);
     if (Object.keys(hs).length >= worksMax(v)) return h + '<div class="warn"><b>No jobs today.</b> ' + v.name + " can't pay for another building until it prospers. Work a trade here, bring food, or try another town.</div>";
@@ -1853,15 +1883,16 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       ["Choose your pay", "Learn the first node of a trade and you can take crowns, goods, or both. Later nodes pay you more of each, or let you give your work to the town for its goodwill."],
       ["Level up", "Jobs fill the bar at the top of a trade. Each level gives one point. The work makes you faster, The pay earns you more, Land and buildings lets you own things."],
       ["Drive the cart", "Load up at a cart yard and drive the goods to another town. Bandits may ride after you. Tap Shoot from the seat, or outrun them. Drop a rider and you get back whatever he took."],
-      ["Buy ground", "Learn Ground of your own, then tap a staked plot in any town. Your plots show in green on the small map. Empty ground earns a little rent."],
-      ["Clear and build", "A tree on the plot means a day's clearing first, and you keep the timber. Then plant a field or raise a workshop. Each building is opened by its own trade. Bigger ones need timber, stone or iron."],
+      ["Rule a town", "Take a town and you can build anything in it and its villages, whatever trades you know. They share one store, and what they can spare comes to you."],
+      ["Buy ground", "Elsewhere, learn Ground of your own, then tap a staked plot in any town. Your plots show in green on the small map. Empty ground earns a little rent."],
+      ["Clear and build", "A tree on the plot means a day's clearing first, and you keep the timber. Then plant a field or raise a workshop. In a town you don't rule, each building is opened by its own trade. Bigger ones need timber, stone or iron."],
       ["Let it earn", "Buildings make goods every day while you're away. Tap one to sell what it makes, send it to your column, feed the town or store it."],
       ["Eat and feed your men", "Meat, greens, fruit, bread and ale all heal you. Tap the food button when you're hurt, or hold it to choose. Your men eat grain first, then any other food you carry. Butcher what you hunt for meat."],
       ["Forge your own gear", "Smiths can learn Your own work, then use the forge to make weapons and armour out of iron and timber."],
       ["Ride", "The horse dealer stands by the cart yard. Once you own a horse, tap the horse button to ride."]
     ].map(function (q) { return "<div><b>" + q[0] + "</b><p>" + q[1] + "</p></div>"; }).join("") + "</div></div>";
     if (crT === "land") {
-      var L = myLand(); h += '<div class="crl"><h3>My land</h3>'; if (!L.length) h += "<p>You don't own any ground yet. Learn a trade, open <b>Ground of your own</b> in its tree, then tap a staked plot in any town to buy it.</p><p>Plots you own show in green on the small map, with a tree on any that still need clearing.</p>";
+      var L = myLand(); h += '<div class="crl"><h3>My land</h3>'; if (!L.length) h += "<p>You don't own any ground yet. Learn a trade, open <b>Ground of your own</b> in its tree, then tap a staked plot in any town to buy it. In a town you rule you can build anything without learning a trade.</p><p>Plots you own show in green on the small map, with a tree on any that still need clearing.</p>";
       L.forEach(function (q) { var v = q.v, wd = wooded(v, q.k), b = q.id && bTable(v)[q.id], go = v.build && v.build.id === q.id; h += '<div class="crp"><div><b>' + v.name + ", " + plotNm(q.k).toLowerCase() + "</b><small>" + (b ? b.name.replace(/^Your /, "") + (go ? ", " + Math.ceil(v.build.left) + " days to go" : worthDay(v, q.id) ? ", about " + worthDay(v, q.id).toFixed(1) + " crowns a day" : "") : wd ? "Trees on it. Let for " + landRent(v).toFixed(1) + " crowns a day" : "Clear and ready. Let for " + landRent(v).toFixed(1) + " crowns a day") + "</small></div>" + (wd ? '<button data-act="wkclear" data-a="' + v.id + '" data-b="' + q.k + '">Clear, 1 day</button>' : "") + '<button data-act="wkwalk" data-a="' + v.id + '" data-b="' + q.k + '">Go there</button></div>'; });
       return h + "</div></div>"; }
     var t = crT, d = TRADES[t], x = W.xp[t] || 0, lv = jtLv(t), p = jtPts(t), full = Object.keys(jtTree(t)).length >= 10, lo = lv ? jtNeed(lv) : 0, hi = jtNeed(lv + 1), n = crN, why = jtWhy(t, n), def = jtDef(t, n), node = function (k) { var on = jt(t, k), can = !jtWhy(t, k), nx = !on && (!jtBefore(k) || jt(t, jtBefore(k))); return '<button data-act="wknode" data-a="' + k + '" class="crk' + (on ? " got" : can ? " can" : nx ? " nx" : " no") + (k === n ? " sel" : "") + '">' + cri(on ? "ok" : nx ? (k === "r" ? "r" : k[0]) : "lock") + "<span>" + jtDef(t, k)[0] + "</span></button>"; };
@@ -1904,8 +1935,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (oth.length) { h += '<div class="sec">Deeds</div><p class="dim-t">These belong to ' + v.name + ". Buy the deed and what they earn comes to you.</p>"; oth.forEach(function (k) { var b9 = bTable(v)[k], p9 = deedPrice(v, k); h += PUBLIC[k] ? row(b9.name.replace(/^Your /, ""), "Kept for everyone's defence. Not for sale.", "Public", "", "", "", true) : row(b9.name.replace(/^Your /, "") + ": " + p9 + " crowns", (ecoMakes(v, k) || "Rent of about " + (hinc(k) * (0.6 + 0.008 * prospOf(v))).toFixed(1) + " crowns a day") + (ECO[k] || HINC[k] || k === "farm" ? ". Earns about " + worthDay(v, k).toFixed(1) + " crowns a day." : "."), "Buy deed", "ecodeed", v.id, k, S.crowns < p9); }); }
     if (!lordOf(v) && v.land) { var fl = Object.keys(v.land).filter(function (k) { return plotsOf(v)[k] === undefined; }); if (fl.length) h += '<p class="dim-t">You own ' + fl.length + " empty plot" + (fl.length > 1 ? "s" : "") + " here, let to tenants for " + (fl.length * landRent(v)).toFixed(1) + " crowns a day until you build.</p>"; }
     if (!ids.length) return h;
-    h += '<div class="sec">Your farms and workshops</div>'; var mode = v.mode || (v.autosell === false ? "off" : "sell"), G = v.goods || {}, wait = RESK.filter(function (k) { return (G[k] || 0) >= 1; });
-    h += row("Everything they make: " + { sell: "sell for crowns", army: "send to my column", village: "feed " + v.name, off: "store it" }[mode], { sell: "Carts take it to the nearest town. The carter keeps 15%. Selling a lot of one thing brings its price down, so grow different things.", army: "Goods and food reach you wherever you are, less a tenth lost on the road.", village: "Food goes on the town's table and grain into its stores. What can't be eaten is sold.", off: "It waits here for you, up to what the sheds hold." }[mode], "Change", "farmauto", v.id, "", false);
+    h += '<div class="sec">Your farms and workshops</div>'; var mode = modeOf(v), G = v.goods || {}, wait = RESK.filter(function (k) { return (G[k] || 0) >= 1; });
+    h += row("Everything they make: " + modeNm(v, mode), { land: "Grain goes into the shared stores and food onto every table that's short. What they don't need comes to your column, and goods nobody can eat are sold.", sell: "Carts take it to the nearest town. The carter keeps 15%. Selling a lot of one thing brings its price down, so grow different things.", army: "Goods and food reach you wherever you are, less a tenth lost on the road.", village: "Food goes on the town's table and grain into its stores. What can't be eaten is sold.", off: "It waits here for you, up to what the sheds hold." }[mode], "Change", "farmauto", v.id, "", false);
     ids.forEach(function (id) { var L = lvOf(v, id), b = bTable(v)[id], up = L < 3 && !(v._up === id), why = up ? ecoWhy(v, id, L + 1) : ""; h += row(b.name + ' <span style="color:#e3b45a">' + "●".repeat(L) + '<span style="opacity:.3">' + "●".repeat(3 - L) + "</span></span>", ecoMakes(v, id) + (v._up === id ? ". Being enlarged." : up ? ".<br>Next level: " + ecoCost(v, id, L + 1) + " crowns" + (ecoNeedTxt(id, L + 1) ? ", " + ecoNeedTxt(id, L + 1) : "") + (v.build ? ". " + why : "") : ". As big as it gets."), up ? "Enlarge" : "Full", "ecoup", v.id, id, !up || !!why); });
     if (wait.length) h += row("Waiting here: " + wait.map(function (k) { return Math.floor(G[k]) + " " + RES[k].n.toLowerCase(); }).join(", "), "Load it onto your own wagons.", "Take all", "ecotake", v.id, "", false); return h; }
   function ecoTable(v) { // feeding them more than bread
@@ -1919,8 +1950,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function ecoList(v) { // what can still be raised, sorted into homes, fields and workshops
     var tab = bTable(v), hs = v.has || {}, act = v.type === "village" ? "build" : "hbuild", h = "", grp = [["Halls and defences", function (k) { return !canGrow(k); }], ["Farms", isField], ["Workshops", function (k) { return ECO[k] && !ECO[k].field; }]];
     grp.forEach(function (g) { var ks = Object.keys(tab).filter(function (k) { return g[1](k) && !hs[k] && !(v.build && v.build.id === k) && !(tab[k].town && v.type !== "town"); }); if (!ks.length) return; h += '<div class="sec">' + g[0] + "</div>";
-      ks.forEach(function (k) { var b = tab[k], how = ecoHow(v, k), why = ecoWhy(v, k, 1, how), nt = how === "gift" ? "" : ecoNeedTxt(k, 1); h += row(b.name.replace(/^Your /, "") + ": " + b.desc.replace(/^Yours\. /, ""), (how === "job" ? "<b>They pay you " + commission(v, k) + " crowns.</b> You bring " + (nt || "nothing but your hands") : (how === "gift" ? b.cost + " crowns from the village chest, and the deed is yours" : b.cost + " crowns" + (nt ? ", " + nt : "") + (how === "mine" ? ". On your own ground, so it's yours" : ""))) + " · " + b.days + " days" + (v.type === "village" ? " · " + b.jobs + " idle men" : "") + (why ? "<br>" + why : ""), why ? (/builder's kit/.test(why) && S.crowns >= TRADES.builder.tool[1] ? "Buy the kit, " + TRADES.builder.tool[1] : "Not yet") : how === "job" ? "Take job" : "Build", why ? (/builder's kit/.test(why) && S.crowns >= TRADES.builder.tool[1] ? "wktool" : "ecowhy") : act, v.id, why && /builder's kit/.test(why) && S.crowns >= TRADES.builder.tool[1] ? "builder" : k, false); }); });
-    if (!hasTool("builder") && !lordOf(v) && ecoBuildable(v)) h = row("To take building work you need a builder's kit", "Hammer, saw, line and level. Buy it once and every building job opens up." + (S.crowns < TRADES.builder.tool[1] ? " You have " + Math.floor(S.crowns) + " crowns. A few pieces at the bakehouse or the field will cover it." : ""), S.crowns >= TRADES.builder.tool[1] ? "Buy, " + TRADES.builder.tool[1] : "Find work", S.crowns >= TRADES.builder.tool[1] ? "wktool" : "wkopen", v.id, "builder", false) + h;
+      ks.forEach(function (k) { var b = tab[k], how = ecoHow(v, k), why = ecoWhy(v, k, 1, how), nt = how === "gift" ? "" : ecoNeedTxt(k, 1); h += row(b.name.replace(/^Your /, "") + ": " + b.desc.replace(/^Yours\. /, ""), (how === "job" ? "<b>They pay you " + commission(v, k) + " crowns.</b> You bring " + (nt || "nothing but your hands") : (how === "gift" ? b.cost + " crowns from the village chest, and the deed is yours" : b.cost + " crowns" + (nt ? ", " + nt : "") + (how === "mine" ? ". On your own ground, so it's yours" : ""))) + " · " + b.days + " days" + (v.type === "village" && !rules(v) ? " · " + b.jobs + " idle men" : "") + (why ? "<br>" + why : ""), why ? (/builder's kit/.test(why) && S.crowns >= TRADES.builder.tool[1] ? "Buy the kit, " + TRADES.builder.tool[1] : "Not yet") : how === "job" ? "Take job" : "Build", why ? (/builder's kit/.test(why) && S.crowns >= TRADES.builder.tool[1] ? "wktool" : "ecowhy") : act, v.id, why && /builder's kit/.test(why) && S.crowns >= TRADES.builder.tool[1] ? "builder" : k, false); }); });
+    if (!hasTool("builder") && !rules(v) && ecoBuildable(v)) h = row("To take building work you need a builder's kit", "Hammer, saw, line and level. Buy it once and every building job opens up." + (S.crowns < TRADES.builder.tool[1] ? " You have " + Math.floor(S.crowns) + " crowns. A few pieces at the bakehouse or the field will cover it." : ""), S.crowns >= TRADES.builder.tool[1] ? "Buy, " + TRADES.builder.tool[1] : "Find work", S.crowns >= TRADES.builder.tool[1] ? "wktool" : "wkopen", v.id, "builder", false) + h;
     return h; }
   function storesHtml() {
     var c = cp(), cell = function (n, v) { return '<div style="display:flex;justify-content:space-between;gap:.5rem;padding:.3rem .1rem;border-bottom:1px solid #3a3226' + (v ? "" : ";opacity:.5") + '"><span>' + n + "</span><b>" + v + "</b></div>"; }, grid = function (a) { return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:0 1rem">' + a.join("") + "</div>"; };
@@ -1934,19 +1965,19 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   // ---------- feeding everyone who looks to you: who's short, and one button that sends what they need ----------
   function eatsDay(v) { return v.type === "village" ? cons(v) : v.type === "town" ? 2.5 : 1.5; }
   function feedList() { // your places, the hungriest first: d is days of grain left, up is what fifteen days would take
-    return S.sites.filter(function (v) { return v.owner === "player"; }).map(function (v) { var e = eatsDay(v), f = gflow(v).n, d = f >= -0.05 ? 99 : v.stock / -f; return { v: v, d: v.stock <= 0 ? 0 : d, f: f, up: Math.max(0, Math.ceil(Math.min(capOf(v), e * 15) - v.stock)) }; }).sort(function (a, b) { return a.d - b.d; }); }
+    return S.sites.filter(function (v) { return v.owner === "player"; }).map(function (v) { var e = eatsDay(v), h9 = landHold(v), F9 = h9 && lordOf(h9) ? landFlow(h9) : null, f = F9 ? F9.n : gflow(v).n, d = f >= -0.05 ? 99 : (F9 ? F9.st : v.stock) / -f; return { v: v, d: v.stock <= 0 ? 0 : d, f: f, up: Math.max(0, Math.ceil(Math.min(capOf(v), e * 15) - v.stock)) }; }).sort(function (a, b) { return a.d - b.d; }); }
   function feedPlan() { // from your own wagons first, keeping ten days for your men, then bought at market
     var L = feedList().filter(function (q) { return q.d < 12 && q.up > 0; }), need = L.reduce(function (a, q) { return a + q.up; }, 0), own = Math.min(need, Math.max(0, Math.floor(S.grain - eatDay() * 10))), buy = need - own, can = Math.max(0, Math.floor((S.crowns - 30) / 2.4)), b = Math.min(buy, can);
     return { L: L, need: need, own: own, buy: b, cost: Math.ceil(b * 2.4), got: own + b }; }
   function feedSec() {
-    var A = feedList(), P = feedPlan(), n = A.length, fr = 0, h; if (!n) return ""; A.forEach(function (q) { if (q.v.type === "village" && owned(q.v, "farm") && (q.v.mode || "sell") !== "village" && q.f < 0) fr++; });
+    var A = feedList(), P = feedPlan(), n = A.length, fr = 0, h; if (!n) return ""; A.forEach(function (q) { if (q.v.type === "village" && owned(q.v, "farm") && !/^(village|land)$/.test(modeOf(q.v)) && q.f < 0) fr++; });
     h = '<div class="sec">Feeding your people</div><p>' + (P.L.length ? (n - P.L.length) + " of your " + n + " towns and villages have enough. " + P.L.length + (P.L.length === 1 ? " is" : " are") + " running short." : "All " + n + " of your towns and villages have grain and to spare.") + "</p>";
     if (P.L.length) h += row("Send grain to all of them", "Fifteen days' worth each, " + P.need + " grain. " + (P.own ? P.own + " from your wagons" + (P.buy ? " and " : ". ") : "") + (P.buy ? P.buy + " bought for " + P.cost + " crowns. " : "") + (P.got < P.need ? "That's all you can manage today." : "") , P.cost ? "Send, " + P.cost : "Send", "ecofeed", "", "", P.got < 1);
-    if (fr) h += row("Set " + fr + (fr === 1 ? " farm" : " farms") + " to feed the village", "The grain stays where it's grown until they're steady. You earn less from it.", "Do it", "ecofarms", "", "", false);
+    if (fr) h += row("Set " + fr + (fr === 1 ? " farm" : " farms") + " to feed your people first", "The grain goes into the shared stores. What they don't need comes to you.", "Do it", "ecofarms", "", "", false);
     P.L.slice(0, 5).forEach(function (q) { h += row(q.v.name, (q.d < 1 ? "Nothing left" : "About " + Math.floor(q.d) + (Math.floor(q.d) === 1 ? " day" : " days") + " left") + ", losing " + Math.abs(q.f).toFixed(1) + " a day." + (q.v.type === "village" && !(q.v.has && q.v.has.mill) ? " A mill would settle it for good." : ""), "Open", "ecosite", q.v.id, "", false); });
     return h; }
   function feedAll() { var P = feedPlan(), left = P.got; if (left < 1) return; S.grain -= P.own; S.crowns -= P.cost; ecoLog("o", "Grain for your people", P.cost); P.L.forEach(function (q) { var g = Math.min(left, q.up); if (g < 1) return; left -= g; q.v.stock = Math.min(capOf(q.v), q.v.stock + g); q.v.starving = false; q.v.starved = false; bump(q.v, 4); if (q.v.credit !== undefined) q.v.credit += 0.2; }); toast("The wagons are loaded. " + P.got + " grain on the road" + (P.cost ? ", " + P.cost + " crowns spent" : "") + "."); }
-  function feedFarms() { var n = 0; feedList().forEach(function (q) { if (q.v.type === "village" && owned(q.v, "farm") && (q.v.mode || "sell") !== "village" && q.f < 0) { q.v.mode = "village"; n++; } }); toast(n + (n === 1 ? " farm feeds its village now." : " farms feed their villages now.")); }
+  function feedFarms() { var n = 0; feedList().forEach(function (q) { if (q.v.type === "village" && owned(q.v, "farm") && !/^(village|land)$/.test(modeOf(q.v)) && q.f < 0) { q.v.mode = "land"; q.v.autosell = true; n++; } }); toast(n + (n === 1 ? " farm feeds your people now." : " farms feed your people now.")); }
   function ecoSheet() {
     var e = S.eco || {}, y = e.y || { i: {}, o: {} }, sum = function (o) { return Object.keys(o).reduce(function (a, k) { return a + o[k]; }, 0); }, I = sum(y.i), O = sum(y.o), h = '<h2>Money and stores</h2><p class="sub">Yesterday, and where it leaves you</p>', ln = function (o, sg) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).map(function (k) { return '<div class="row"><div class="rd">' + k + '</div><b style="color:' + (sg > 0 ? "#9bc27a" : "#e0644a") + '">' + (sg > 0 ? "+" : "−") + Math.round(o[k]) + "</b></div>"; }).join(""); };
     var net = I - O, dl = net < 0 ? Math.floor(S.crowns / -net) : 0; h += "<p>" + Math.floor(S.crowns) + " crowns. " + (I + O < 1 ? "Nothing came in or went out yesterday." : net >= 0 ? "You're gaining about " + Math.round(net) + " a day." : "You're losing about " + Math.round(-net) + " a day. That lasts " + dl + " day" + (dl === 1 ? "" : "s") + ".") + " Feeding the column takes " + eatDay().toFixed(1) + " grain a day. You have " + Math.floor(S.grain) + ", and other food worth " + Math.floor(foodAll() - S.grain) + " more.</p>"; h += storesHtml();
@@ -1973,8 +2004,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function prod(v) { return v.W * 0.075 * (v.W < v.W0 * 0.4 ? 0.5 : 1) * (v.has && v.has.mill ? 1.25 : 1); }
   function gflow(s) {
     var i, o;
-    if (s.type === "village") { i = prod(s); o = cons(s); if (s.has && s.has.farm && (!owned(s, "farm") || (s.mode || "sell") === "village")) i += 2.2; }
-    else { i = ovSupply(s) + (s.owner !== "player" && s.owner !== "rebel" ? 0.8 : 0); o = s.type === "town" ? 2.5 : 1.5; }
+    if (s.type === "village") { i = prod(s); o = cons(s); if (s.has && s.has.farm && (!owned(s, "farm") || /^(village|land)$/.test(modeOf(s)))) i += 2.2 * (owned(s, "farm") ? lvOf(s, "farm") : 1); }
+    else { i = ovSupply(s) + (s.owner !== "player" && s.owner !== "rebel" ? 0.8 : 0); o = s.type === "town" ? 2.5 : 1.5; if (rules(s) && s.has && s.has.farm && modeOf(s) === "land") i += 2.2 * lvOf(s, "farm"); }
     return { i: i, o: o, n: i - o };
   }
   function gfmt(n) { return (n >= 0.05 ? "+" : n <= -0.05 ? "−" : "±") + Math.abs(n).toFixed(1); }
@@ -2066,9 +2097,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       v.stock = Math.min(capOf(v), v.stock + prod(v) - cons(v));
       if (owned(v, "farm")) {
         v.farm = Math.min(60, (v.farm || 0) + (v.stock > 0 ? 2.2 : 0.8));
-        var fmode = v.mode || (v.autosell === false ? "off" : "sell");
+        var fmode = modeOf(v);
         if (fmode === "army" && v.farm >= 6) { var aq = Math.floor(v.farm); v.farm -= aq; var got = Math.floor(aq * 0.9); S.grain += got; v.farmDelivered = (v.farmDelivered || 0) + got; }
-        else if (fmode === "village" && v.farm >= 6) { var vq = Math.floor(v.farm); v.farm -= vq; v.stock = Math.min(capOf(v), v.stock + vq); v.credit += vq * 0.03; bump(v, vq * 0.04); }
+        else if ((fmode === "village" || fmode === "land") && v.farm >= 6) { var vq = Math.floor(v.farm); v.farm -= vq; v.stock = Math.min(capOf(v), v.stock + vq); v.credit += vq * 0.03; bump(v, vq * 0.04); }
         else if (fmode === "sell" && v.farm >= 6) {
           var mt = farmMarket(v);
           if (mt) {
@@ -2083,7 +2114,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       if (v.build) {
         v.build.left--; bump(v, 1.5);
         if (v.build.left <= 0) { ecoDone(v);
-          var bd = BUILDINGS[v.build.id]; v.has = v.has || {}; v.has[v.build.id] = true; if (v.build.up) v.W += 2; else if (v.build.id === "farm") v.farm = 0; else v.W += bd.jobs;
+          var bd = BUILDINGS[v.build.id]; v.has = v.has || {}; v.has[v.build.id] = true; if (v.build.up) v.W += 2; else if (v.build.id === "farm") v.farm = 0; else v.W += v.build9 === undefined ? bd.jobs : v.build9; delete v.build9;
           log((/^your /i.test(bd.name) ? "" : "The ") + bd.name + " at " + v.name + (v.build.up ? " is bigger now." : " is finished. The crew who built it work here now."), "e"); toast((/^your /i.test(bd.name) ? "" : "The ") + bd.name + " at " + v.name + " is finished."); v.build = null;
         }
       }
@@ -2341,7 +2372,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function captureSite0(s, f) {
     if (f === "player" && S.dip && S.dip.vas) { vassalCapture(s); return; }
     var old = s.owner; if (f === "player" && old !== "rebel" && old !== "player" && FAC[old]) s.hf = old; s.owner = f; if (f === "player" && FAC[old]) { S.realmU = S.realmU || {}; S.realmU[old] = 1; }
-    S.sites.forEach(function (v) { if (v.seat === s.id) v.owner = f; });
+    S.sites.forEach(function (v) { if (v.seat === s.id) { v.owner = f; if (f === "player") delete v.mode; } }); if (f === "player") delete s.mode;
     TERRDIRTY = true;
     dominionCaptured(s, old, f);
     if (f === "player") {
@@ -2349,6 +2380,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       s.gar = Math.max(6, left * 1.5); s.m = Math.max(s.m, 40);
       s.unrest = 0; if (s.stock < 30) s.stock = 30;
       log(FAC.player.name + " took " + s.name + " from " + FAC[old].name + ". " + left + (left === 1 ? " man holds" : " men hold") + " it.", "e");
+      var ln9 = landOf(s).length - 1; log((ln9 ? (ln9 === 1 ? "Its village comes" : "Its " + ln9 + " villages come") + " with it. They share one store and send me what they can spare. " : "") + "I can build anything here, whatever trades I know.", "e");
       toast("The banner of " + FAC.player.name + " flies over " + s.name + "."); news(FAC.player.name + " took " + s.name + " from " + FAC[old].name + ".");
       addXp(70);
     } else {
@@ -3720,10 +3752,13 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function villageBody(v) {
     var away = S.from[v.id] || 0, h = "";
     h += "<p>Working " + v.W + " · Idle " + v.I + " · Dependents " + v.D + (away ? " · With you " + away : "") + "</p>";
+    h += landSec(v);
     var days = vDays(v);
     var gf = gflow(v);
+    if (!landSec(v)) {
     h += '<div class="row"><div class="rd">Grain per day<small>Fields make ' + gf.i.toFixed(1) + ", people eat " + gf.o.toFixed(1) + (gf.n < -0.05 ? ". Stores run out in about " + Math.floor(v.stock / -gf.n) + " days." : gf.n > 0.05 ? ". Stores are growing." : ".") + '</small></div><b style="color:' + (gf.n < -0.05 ? "#e0644a" : "#9bc27a") + '">' + gfmt(gf.n) + "</b></div>";
     h += "<p class=\"dim-t\">" + (v.stock <= 0 ? "There is no grain." : days < 2 ? "Grain for a day, no more." : "Grain for about " + Math.floor(days) + " days.") + "</p>";
+    }
     if (vHungry(v)) {
       var needG = Math.max(1, Math.ceil(cons(v) * 10 - v.stock));
       h += '<div class="warn"><b>Hunger.</b> They need about ' + needG + " grain to be safe." + (v.cause ? "<br><span class=\"dim-t\">Why: " + v.cause + "</span>" : "") + "</div>";
@@ -3867,8 +3902,8 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (S.skills.counting) cin.push(["Counting skill", S.skills.counting * (2 + T() / 12)]);
     var tav = 0, smi = 0, fsell = 0, farm = 0, fgrain = 0;
     villages().forEach(function (v) {
-      Object.keys(HINC).forEach(function (k) { if (owned(v, k)) tav += hinc(k) * (0.6 + 0.008 * prospOf(v)); }); Object.keys(v.has || {}).forEach(function (k) { if (ECO[k] && owned(v, k) && (v.mode || "sell") === "sell") { var q9 = ecoOut(v, k); for (var g9 in q9) smi += q9[g9] * RES[g9].p * 0.8; } });
-      if (owned(v, "farm")) { var m = v.mode || (v.autosell === false ? "off" : "sell"), mt = farmMarket(v); farm++;
+      Object.keys(HINC).forEach(function (k) { if (owned(v, k)) tav += hinc(k) * (0.6 + 0.008 * prospOf(v)); }); Object.keys(v.has || {}).forEach(function (k) { if (ECO[k] && owned(v, k) && modeOf(v) === "sell") { var q9 = ecoOut(v, k); for (var g9 in q9) smi += q9[g9] * RES[g9].p * 0.8; } });
+      if (owned(v, "farm")) { var m = modeOf(v), mt = farmMarket(v); farm++;
         if (m === "sell" && mt) fsell += 2.2 * mt.gs * (1 - Math.min(0.7, mt.sat)) * (1 + 0.06 * sk("haggler")) * 0.85;
         if (m === "army") fgrain += 2.2 * 0.9; }
     });
@@ -4181,7 +4216,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function ownBody(s) {
     var inc = Math.round(incomeOf(s) * 10) / 10;
-    var h = ovDefRow(s) + '<div class="sec">Your hold</div>';
+    var h = ovDefRow(s) + landSec(s) + '<div class="sec">Your hold</div>';
     h += '<div class="row"><div class="rd">Garrison<small>Each man costs 0.2 crowns a day. Income after costs: ' + inc + ' crowns a day.</small></div><b>' + Math.round(s.gar) + "</b></div>";
     h += row("Add 5 men to the garrison", "They stay here and guard it.", "Add", "garadd", s.id, "", T() < 6);
     h += row("Take 5 men back", "Leaves it weaker.", "Take", "garsub", s.id, "", s.gar < 11);
@@ -6708,22 +6743,22 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       var b = tab[bid], st = bState(v, bid);
       if (st.s === "done" && !owned(v, bid)) { var dp = deedPrice(v, bid), tj = bid === "smithy" ? "smith" : bid === "weaver" ? "weaver" : bid === "bakery" ? "baker" : bid === "quarry" ? "miner" : bid === "timberyard" ? "woodcutter" : isField(bid) ? "farmer" : ""; return { n: b.name.replace(/^Your /, ""), t: b.desc.replace(/^Yours\. /, "") + ".<br>" + v.name + " owns it" + (PUBLIC[bid] ? " and won't sell. It's kept for everyone's defence." : ", and what it earns goes to them. You'd make about " + worthDay(v, bid).toFixed(1) + " crowns a day from it."), c: (PUBLIC[bid] ? [] : [{ t: "Buy the deed (" + dp + " crowns)", req: function () { return S.crowns >= dp; }, fn: function () { buyDeed(v, bid); }, go: id }]).concat(tj ? [{ t: "Ask for a shift.", fn: function () { openWork(v.id); } }] : []).concat([{ t: "Leave it." }]) }; }
       if (st.s === "done") { if (bid === "farm" && !(v._up === "farm")) { var fn9 = farmNode(v, id), L9 = lvOf(v, "farm"); if (L9 < 3) fn9.c.unshift({ t: "Plough another strip (" + ecoCost(v, "farm", L9 + 1) + " crowns" + (ecoNeedTxt("farm", L9 + 1) ? ", " + ecoNeedTxt("farm", L9 + 1) : "") + ")", req: function () { return !ecoWhy(v, "farm", L9 + 1); }, fn: function () { ecoGrow(v, "farm"); aToast("The crew starts on the new strip."); }, go: id }); return fn9; }
-        if (!canGrow(bid)) return { n: b.name, t: b.desc + "." + (HINC[bid] && !lordOf(v) ? " It pays you about " + worthDay(v, bid).toFixed(1) + " crowns a day in rent." : ""), c: [{ t: "Good." }] }; var L8 = lvOf(v, bid), w8 = L8 < 3 ? ecoWhy(v, bid, L8 + 1) : "", md = { sell: "sold for crowns", army: "sent to your column", village: "kept to feed " + v.name, off: "stored here" }[v.mode || "sell"];
-        return { n: b.name + " · level " + L8, t: b.desc + ".<br>" + ecoMakes(v, bid) + ", " + md + "." + (v._up === bid ? "<br>The crew is making it bigger." : ""), c: (L8 < 3 && v._up !== bid ? [{ t: "Make it bigger (" + ecoCost(v, bid, L8 + 1) + " crowns" + (ecoNeedTxt(bid, L8 + 1) ? ", " + ecoNeedTxt(bid, L8 + 1) : "") + ")", req: function () { return !w8; }, fn: function () { ecoGrow(v, bid); aToast("The crew starts on it."); }, go: id }] : []).concat([{ t: "Change where it all goes", fn: function () { var o = ["sell", "army", "village", "off"]; v.mode = o[(o.indexOf(v.mode || "sell") + 1) % 4]; v.autosell = v.mode !== "off"; }, go: id }, { t: "Good." }]) }; }
+        if (!canGrow(bid)) return { n: b.name, t: b.desc + "." + (HINC[bid] && !lordOf(v) ? " It pays you about " + worthDay(v, bid).toFixed(1) + " crowns a day in rent." : ""), c: [{ t: "Good." }] }; var L8 = lvOf(v, bid), w8 = L8 < 3 ? ecoWhy(v, bid, L8 + 1) : "", md = { land: "shared with " + ((landHold(v) || v).name) + " and its villages first, then sent to you", sell: "sold for crowns", army: "sent to your column", village: "kept to feed " + v.name, off: "stored here" }[modeOf(v)];
+        return { n: b.name + " · level " + L8, t: b.desc + ".<br>" + ecoMakes(v, bid) + ", " + md + "." + (v._up === bid ? "<br>The crew is making it bigger." : ""), c: (L8 < 3 && v._up !== bid ? [{ t: "Make it bigger (" + ecoCost(v, bid, L8 + 1) + " crowns" + (ecoNeedTxt(bid, L8 + 1) ? ", " + ecoNeedTxt(bid, L8 + 1) : "") + ")", req: function () { return !w8; }, fn: function () { ecoGrow(v, bid); aToast("The crew starts on it."); }, go: id }] : []).concat([{ t: "Change where it all goes", fn: function () { v.mode = modeNext(v); v.autosell = v.mode !== "off"; }, go: id }, { t: "Good." }]) }; }
       var steps = st.p < 0.2 ? "The crew is marking the ground and setting stakes." : st.p < 0.5 ? "The frame is going up." : st.p < 0.8 ? "The walls are rising." : "They are on the roof now.";
       return { n: b.name.replace(/^Your /, ""), t: steps + " " + Math.ceil(st.left) + (Math.ceil(st.left) === 1 ? " day" : " days") + " of work left." + (v.build && v.build.fee ? " They'll pay you " + v.build.fee + " crowns when it's done." : ""), c: [{ t: "Work beside the crew (2 days)", fn: function () { crewWork(v); }, go: id }, { t: "Wait for the crew (3 days)", fn: function () { passDays(3); aToast("Three days pass."); }, go: id }, { t: "Leave them to it." }] };
     }
-    if (v.build && !wooded(v, k)) { var my8 = lordOf(v) || !!(v.land || {})[k], lp8 = landPrice(v), lw8 = jtLand(v, k); return { n: nm, t: "The crew is busy with the " + tab[v.build.id].name.replace(/^Your /, "").toLowerCase() + ". One build at a time." + (my8 ? " This ground is yours, and it will wait." : " You can still buy the ground now." + (lw8 ? "<br><b>" + lw8 + "</b>" : "")), c: (my8 ? [] : [{ t: "Buy this ground (" + lp8 + " crowns)", req: function () { return !lw8 && S.crowns >= lp8; }, fn: function () { buyLand(v, k); }, go: id }]).concat([{ t: "Leave it." }]) }; }
+    if (v.build && !wooded(v, k)) { var my8 = rules(v) || !!(v.land || {})[k], lp8 = landPrice(v), lw8 = jtLand(v, k); return { n: nm, t: "The crew is busy with the " + tab[v.build.id].name.replace(/^Your /, "").toLowerCase() + ". One build at a time." + (my8 ? " This ground is yours, and it will wait." : " You can still buy the ground now." + (lw8 ? "<br><b>" + lw8 + "</b>" : "")), c: (my8 ? [] : [{ t: "Buy this ground (" + lp8 + " crowns)", req: function () { return !lw8 && S.crowns >= lp8; }, fn: function () { buyLand(v, k); }, go: id }]).concat([{ t: "Leave it." }]) }; }
     var fld = k >= 12, vil = v.type === "village", lot = window.__vhK3 === false, pick = function (test) {
       return Object.keys(tab).filter(function (b2) { return !(v.has && v.has[b2]) && test(b2); }).map(function (b2) {
         var bb = tab[b2], how = ecoHow(v, b2, k), why = ecoWhy(v, b2, 1, how), nt = how === "gift" ? "" : ecoNeedTxt(b2, 1), ok = !why;
-        return { t: '<span class="bch">' + ic(b2, 46) + '<span class="bct"><b>' + bb.name.replace(/^Your /, "") + "</b> · " + (how === "job" ? "pays you " + commission(v, b2) + " crowns" : bb.cost + " crowns") + (nt ? " · bring " + nt : "") + " · " + bb.days + " days" + (vil ? " · " + bb.jobs + " men" : "") + "<br><span style=\"opacity:.7;font-size:.8em\">" + bb.desc.replace(/^Yours\. /, "") + (ok ? "" : "<br><b>" + why + "</b>") + "</span></span></span>", cost: 0, req: function () { return ok; }, fn: function () { if (ecoRaise(v, b2, k)) aToast("The crew breaks ground."); } }; }); };
-    var kd = m[3], my = lordOf(v) || !!(v.land || {})[k], lp = landPrice(v), wd = wooded(v, k), lw = jtLand(v, k), anyG = fld && isGift(v, "farm") && !(v.has && v.has.farm) && !v.build;
-    if (wd && !anyG) return { n: nm, t: "Trees all over it. They have to come down before anything goes up. That's a day's work, and you keep the timber." + (my ? (lordOf(v) ? "" : "<br>It's yours. Tenants pay " + landRent(v).toFixed(1) + " crowns a day for it until you build.") : "<br>It belongs to " + v.name + "." + (lw ? "<br><b>" + lw + "</b>" : "")), c: (my ? [{ t: "Clear the land (1 day)", fn: function () { clearLand(v, k); }, go: id }] : [{ t: "Buy this ground (" + lp + " crowns)", req: function () { return !lw && S.crowns >= lp; }, fn: function () { buyLand(v, k); }, go: id }]).concat([{ t: "Not yet." }]) };
-    if (!kd && !lot && !anyG) return { n: nm, t: (fld ? "Good soil, turned and staked." : "Staked ground, facing the street.") + (lordOf(v) ? " You rule here, so whatever you raise is yours." : my ? " It's yours. Tenants pay " + landRent(v).toFixed(1) + " crowns a day for it until you build." : " It belongs to " + v.name + ". Build for them and they pay you for the work. Buy the ground first, and whatever you raise on it is yours.") + (vil ? "<br>Idle men in " + v.name + ": " + Math.floor(v.I) + "." : "") + (!my && lw ? "<br><b>" + lw + "</b>" : ""),
+        return { t: '<span class="bch">' + ic(b2, 46) + '<span class="bct"><b>' + bb.name.replace(/^Your /, "") + "</b> · " + (how === "job" ? "pays you " + commission(v, b2) + " crowns" : bb.cost + " crowns") + (nt ? " · bring " + nt : "") + " · " + bb.days + " days" + (vil && !rules(v) ? " · " + bb.jobs + " men" : "") + "<br><span style=\"opacity:.7;font-size:.8em\">" + bb.desc.replace(/^Yours\. /, "") + (ok ? "" : "<br><b>" + why + "</b>") + "</span></span></span>", cost: 0, req: function () { return ok; }, fn: function () { if (ecoRaise(v, b2, k)) aToast("The crew breaks ground."); } }; }); };
+    var kd = m[3], my = rules(v) || !!(v.land || {})[k], lp = landPrice(v), wd = wooded(v, k), lw = jtLand(v, k), anyG = fld && isGift(v, "farm") && !(v.has && v.has.farm) && !v.build;
+    if (wd && !anyG) return { n: nm, t: "Trees all over it. They have to come down before anything goes up. That's a day's work, and you keep the timber." + (my ? (rules(v) ? "" : "<br>It's yours. Tenants pay " + landRent(v).toFixed(1) + " crowns a day for it until you build.") : "<br>It belongs to " + v.name + "." + (lw ? "<br><b>" + lw + "</b>" : "")), c: (my ? [{ t: "Clear the land (1 day)", fn: function () { clearLand(v, k); }, go: id }] : [{ t: "Buy this ground (" + lp + " crowns)", req: function () { return !lw && S.crowns >= lp; }, fn: function () { buyLand(v, k); }, go: id }]).concat([{ t: "Not yet." }]) };
+    if (!kd && !lot && !anyG) return { n: nm, t: (fld ? "Good soil, turned and staked." : "Staked ground, facing the street.") + (rules(v) ? " You rule here, so whatever you raise is yours." : my ? " It's yours. Tenants pay " + landRent(v).toFixed(1) + " crowns a day for it until you build." : " It belongs to " + v.name + ". Build for them and they pay you for the work. Buy the ground first, and whatever you raise on it is yours.") + (vil && !rules(v) ? "<br>Idle men in " + v.name + ": " + Math.floor(v.I) + "." : "") + (!my && lw ? "<br><b>" + lw + "</b>" : ""),
       c: (my ? [] : kitChoice(id)).concat(fld ? [{ t: my ? "Plant something here." : "Take a job here.", go: id + ":f" }] : [{ t: my ? "Raise a hall or a defence." : "Take a job: halls and defences.", go: id + ":h" }, { t: my ? "Raise a workshop." : "Take a job: workshops.", go: id + ":w" }]).concat(my ? [] : [{ t: "Buy this ground (" + lp + " crowns)", req: function () { return !lw && S.crowns >= lp; }, fn: function () { buyLand(v, k); }, go: id }]).concat([{ t: "Not yet." }]) };
     var ch = pick(lot ? function () { return true; } : fld ? isField : kd === "w" ? function (q) { return ECO[q] && !ECO[q].field; } : function (q) { return !canGrow(q); }); ch.push({ t: "Not yet.", go: anyG || lot ? undefined : "plot:" + sid + ":" + k });
-    return { n: nm, t: (my || anyG ? (fld ? "What will you grow?" : "What will it be?") : "What " + v.name + " would pay to have here:") + (vil ? "<br>Idle men now: " + Math.floor(v.I) + "." : ""), c: ch };
+    return { n: nm, t: (my || anyG ? (fld ? "What will you grow?" : "What will it be?") : "What " + v.name + " would pay to have here:") + (vil && !rules(v) ? "<br>Idle men now: " + Math.floor(v.I) + "." : ""), c: ch };
   }
   function foreNode(sid) {
     var v = site(sid); if (!v) return null; var tab = bTable(v), pl = plotsOf(v), lines = "";
@@ -7403,7 +7438,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var inT = !over || ovInTown(px, py), pins = [], half = V * 0.55; a.npcs.forEach(function (n) {
       if (n.plot === undefined && !n.jobm && !/(^|:)(hors|must|dril|aren|armo|weap|fenc)_/.test(n.id)) { var tk9 = inT && !n.sign && !n.gate && !n.chest ? ovTrade(n) : ""; if (tk9 && Math.abs(n.x - px) < half && Math.abs(n.y - py) < half && (!n.vis || n.vis())) pins.push([n.x, n.y, tk9]); return; }
       if (Math.abs(n.x - px) > half || Math.abs(n.y - py) > half) return; if (n.plot === undefined) { if (inT) pins.push([n.x, n.y, n.jobm || (/must_/.test(n.id) ? "must" : ((/(dril|aren|armo|weap|fenc)_/.exec(n.id) || [])[1] || "horse"))]); return; }
-      if (n.vis && !n.vis()) return; var v9 = site(jobHere(n)); if (!v9) return; var id9 = plotsOf(v9)[n.plot], mine = lordOf(v9) || (id9 ? owned(v9, id9) : (v9.land || {})[n.plot]), p = P(n.x, n.y - 3); if (!on(p, 8)) return;
+      if (n.vis && !n.vis()) return; var v9 = site(jobHere(n)); if (!v9) return; var id9 = plotsOf(v9)[n.plot], mine = rules(v9) || (id9 ? owned(v9, id9) : (v9.land || {})[n.plot]), p = P(n.x, n.y - 3); if (!on(p, 8)) return;
       if (!mine) { if (inT && !id9) { g.strokeStyle = "rgba(255,244,214,.75)"; g.lineWidth = 2; g.setLineDash([3, 3]); g.strokeRect(p[0] - 5, p[1] - 5, 10, 10); g.setLineDash([]); } return; }
       var r9 = inT ? 10 : 8; g.fillStyle = "#0e1a10"; g.fillRect(p[0] - r9 - 2, p[1] - r9 - 2, r9 * 2 + 4, r9 * 2 + 4); g.fillStyle = "#3fae62"; g.fillRect(p[0] - r9, p[1] - r9, r9 * 2, r9 * 2); g.fillStyle = "#f4ffe9";
       if (id9) { g.beginPath(); g.moveTo(p[0], p[1] - r9 * 0.8); g.lineTo(p[0] + r9 * 0.8, p[1] - r9 * 0.05); g.lineTo(p[0] + r9 * 0.55, p[1] - r9 * 0.05); g.lineTo(p[0] + r9 * 0.55, p[1] + r9 * 0.7); g.lineTo(p[0] - r9 * 0.55, p[1] + r9 * 0.7); g.lineTo(p[0] - r9 * 0.55, p[1] - r9 * 0.05); g.lineTo(p[0] - r9 * 0.8, p[1] - r9 * 0.05); g.fill(); }
@@ -8702,11 +8737,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
 
   // farm settings in the yard
   function farmNode(v, id) {
-    var fm = v.mode || (v.autosell === false ? "off" : "sell"), nm = { sell: "Sell for crowns", army: "Feed my column", village: "Feed " + v.name, off: "Store it" };
-    var ds = { sell: "Carts take the grain to market for steady crowns. The carter keeps 15%.", army: "Carts bring the grain to your column wherever you march. 10% is lost on the road.", village: "Grain goes straight into the village stores. They grow to trust you, give men, and speak well of you.", off: "Grain piles up at the farm until you take it yourself." };
-    var ch = ["sell", "army", "village", "off"].map(function (k) { return { t: (fm === k ? "✔ " : "") + nm[k], fn: function () { v.mode = k; v.autosell = k !== "off"; aToast("Farm output: " + nm[k] + "."); }, go: id }; });
+    var hd9 = (landHold(v) || v).name, fm = modeOf(v), nm = { land: "Feed " + hd9 + " and its villages, then me", sell: "Sell for crowns", army: "Feed my column", village: "Feed " + v.name, off: "Store it" };
+    var ds = { land: "Grain goes into the stores " + hd9 + " and its villages share. Once they're well stocked, the rest comes to your column.", sell: "Carts take the grain to market for steady crowns. The carter keeps 15%.", army: "Carts bring the grain to your column wherever you march. 10% is lost on the road.", village: "Grain goes straight into the village stores. They grow to trust you, give men, and speak well of you.", off: "Grain piles up at the farm until you take it yourself." };
+    var ch = (rules(v) ? ["land", "sell", "army", "off"] : ["sell", "army", "village", "off"]).map(function (k) { return { t: (fm === k ? "✔ " : "") + nm[k], fn: function () { v.mode = k; v.autosell = k !== "off"; aToast("Farm output: " + nm[k] + "."); }, go: id }; });
     ch.push({ t: "Take the grain waiting", req: function () { return (v.farm || 0) >= 1; }, fn: function () { var q = Math.floor(v.farm); v.farm -= q; S.grain += q; aToast("+" + q + " grain."); }, go: id });
-    ch.push({ t: "Give 10 grain to " + v.name, req: function () { return (v.farm || 0) >= 10; }, fn: function () { v.farm -= 10; v.stock = Math.min(capOf(v), v.stock + 10); v.credit += 0.8; bump(v, 8); aToast("Ashford thanks you."); }, go: id });
+    ch.push({ t: "Give 10 grain to " + v.name, req: function () { return (v.farm || 0) >= 10; }, fn: function () { v.farm -= 10; v.stock = Math.min(capOf(v), v.stock + 10); v.credit += 0.8; bump(v, 8); aToast(v.name + " thanks you."); }, go: id });
     ch.push({ t: "Leave." });
     return { n: "Your farm", t: "Output: <b>" + nm[fm] + "</b>. " + ds[fm] + "<br>Waiting: " + Math.floor(v.farm || 0) + " grain · village stores " + Math.floor(v.stock) + " of " + Math.floor(capOf(v)) + ".<br><span style=\"opacity:.7\">Switch any day. Feed them while they are thin, sell when they are full, feed your column when you march far.</span>", c: ch };
   }
@@ -8715,7 +8750,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function ashV() { return site("ashford"); }
   function fqStage() {
     var f = cp().f, v = ashV(); if (!f.fq1) return 0; if (f.fqdone) return 9; if (!v) return 4;
-    if (v.has && v.has.farm) return v.mode === "village" ? 4 : 3;
+    if (v.has && v.has.farm) return v.mode === "village" || modeOf(v) === "land" ? 4 : 3;
     if (v.build && v.build.id === "farm") return 2; return 1;
   }
   function fqSeed() { var v = ashV(); if (!v) return; S.crowns = Math.max(S.crowns, 130); v.stock = Math.min(v.stock, 5); v.I = Math.max(v.I, 14); if (v.has && v.has.farm) deeds(v).farm = 1; log("Elder Mara: the village chest covers your farm. Ashford's storehouse is nearly empty.", "e"); }
@@ -19240,7 +19275,7 @@ setInterval(function () {
           log("Kaelren agreed to ride with me. That night at the fire he told me about [[kael|his mother]].", "e");
           toast("Kaelren rides with you now.");
         } break;
-      case "farmauto": if (v) { var cur = v.mode || (v.autosell === false ? "off" : "sell"), nx = { sell: "army", army: "village", village: "off", off: "sell" }[cur]; v.mode = nx; v.autosell = nx !== "off"; } break;
+      case "farmauto": if (v) { var nx = modeNext(v); v.mode = nx; v.autosell = nx !== "off"; } break;
       case "autobuy": S.auto.buy = !S.auto.buy; break;
       case "autodays": S.auto.days = S.auto.days >= 20 ? 5 : S.auto.days >= 10 ? 20 : 10; break;
       case "farmget":
@@ -20342,7 +20377,7 @@ setInterval(function () {
       guide: function (v) { if (v && S) { S.opt = S.opt || {}; S.opt.guide = v; OPT.guide = v; try { localStorage.setItem(OPTKEY, JSON.stringify(OPT)); save(); } catch (e) {} } return guideLv(); },
       target: function () { try { return cp().on && AR ? targetPos() : null; } catch (e) { return null; } },
       // what stands on a building plot: nothing yet, a frame going up, or a finished farm or workshop and its level
-      plot: function (sid, k) { try { var v = site(sid); if (!v) return null; var id = plotsOf(v)[k]; if (!id) return { s: "empty", wood: wooded(v, k) ? 1 : 0, mine: lordOf(v) || (v.land || {})[k] ? 1 : 0 }; var st = bState(v, id), up = v._up === id && v.build; return { id: id, s: st.s, p: Math.round((up ? 0 : st.p) * 10) / 10, lv: lvOf(v, id) || 1, up: !!up, name: bTable(v)[id].name, left: Math.ceil(st.left || 0) }; } catch (e) { return null; } },
+      plot: function (sid, k) { try { var v = site(sid); if (!v) return null; var id = plotsOf(v)[k]; if (!id) return { s: "empty", wood: wooded(v, k) ? 1 : 0, mine: rules(v) || (v.land || {})[k] ? 1 : 0 }; var st = bState(v, id), up = v._up === id && v.build; return { id: id, s: st.s, p: Math.round((up ? 0 : st.p) * 10) / 10, lv: lvOf(v, id) || 1, up: !!up, name: bTable(v)[id].name, left: Math.ceil(st.left || 0) }; } catch (e) { return null; } },
       prosper: function (sid) { try { var v = site(sid); return v ? prospOf(v) : 50; } catch (e) { return 50; } },
       townTh: function (aid) { try { var sp = getSpec(aid); return d2Theme(ATH[sp.th], sp.th); } catch (e) { return null; } },
       exitName: function (e) { try { if (AR && AR.sp.room9) return "The street"; var to = e.to; if (!to || to === "world") return "The map"; var sp = getSpec(to); return sp ? sp.name : ""; } catch (x) { return ""; } },
