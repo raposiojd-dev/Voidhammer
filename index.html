@@ -2396,6 +2396,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     storyQueue(); tutQueue(); dominionEndCheck(); moveAllies(dd);
     var ps = pStrength();
     S.enemies.forEach(function (e) {
+      if (OVW.called && OVW.called.eid === e.id) return; // called out: ovCallTick brings them to you
       var es = e.n * e.q, dp = dist(e.x, e.y, S.px, S.py), tx = null, ty = null, spd = 50;
       if (e.kind === "bandit") {
         if (e.tut) { tx = S.px; ty = S.py; spd = 36; }
@@ -7506,9 +7507,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   }; }, 0);
   // ---- meeting an army on the road (13 Nov): you see it coming, then call your army, fight alone, or run ----
   var armyP = document.createElement("div"); armyP.id = "aarmy"; armyP.hidden = true;
-  armyP.style.cssText = "position:absolute;left:50%;transform:translateX(-50%);top:calc(4.8rem + env(safe-area-inset-top,0px));z-index:4;display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:.45rem .6rem .5rem;border-radius:10px;background:rgba(14,9,6,.86);border:1px solid #a8743a;box-shadow:0 3px 14px rgba(0,0,0,.6);font-family:Cinzel,Georgia,serif;color:#f4e2b8;max-width:min(92vw,30rem)";
+  armyP.style.cssText = "position:absolute;left:54.5%;transform:translateX(-50%);top:calc(3.5rem + env(safe-area-inset-top,0px));z-index:4;display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:.45rem .6rem .5rem;border-radius:10px;background:rgba(14,9,6,.86);border:1px solid #a8743a;box-shadow:0 3px 14px rgba(0,0,0,.6);font-family:Cinzel,Georgia,serif;color:#f4e2b8;width:max-content;max-width:38vw;box-sizing:border-box";
   armyP.innerHTML = '<div id="aarmyT" style="font-size:.74rem;letter-spacing:.04em;text-align:center"></div><div style="display:flex;gap:.35rem;flex-wrap:wrap;justify-content:center"><button data-a="call"></button><button data-a="solo">Fight alone</button><button data-a="run">Run</button></div>';
-  [].forEach.call(armyP.querySelectorAll("button"), function (b) { b.style.cssText = "padding:.38rem .7rem;border-radius:14px;border:1px solid #c8873a;background:linear-gradient(#6a2a16,#2e1008);color:#ffe8c0;font-family:inherit;font-weight:700;font-size:.68rem;letter-spacing:.05em;touch-action:manipulation"; });
+  [].forEach.call(armyP.querySelectorAll("button"), function (b) { b.style.cssText = "padding:.38rem .6rem;min-height:40px;border-radius:14px;border:1px solid #c8873a;background:linear-gradient(#6a2a16,#2e1008);color:#ffe8c0;font-family:inherit;font-weight:700;font-size:.66rem;letter-spacing:.03em;touch-action:manipulation"; });
   armyP.querySelector('[data-a="run"]').style.background = "linear-gradient(#3a3a3a,#161616)";
   function ovThreat() {
     if (!ovLive() || AR.tn) return null; var best = null, bd = 1e9;
@@ -7520,8 +7521,15 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function ovCallArmy(e) {
     var cell = OVW.cell, came = [], men = Math.round(T());
     (S.allies || []).forEach(function (h) { if (h.away || cellAt(h.x, h.y) !== cell) return; h.mode = "follow"; var d = Math.hypot(h.x - S.px, h.y - S.py); if (d > 110) { var k = 90 / d; h.x = S.px + (h.x - S.px) * k; h.y = S.py + (h.y - S.py) * k; } came.push(h.name || "a warband"); });
-    OVW.called = { eid: e.id, men: men }; try { if (window.__vh3dEscort) window.__vh3dEscort(men); } catch (x) {}
-    aToast(men > 0 ? "You sound the horn. Your " + men + " men form up beside you" + (came.length ? ", and " + came.slice(0, 2).join(" and ") + (came.length > 2 ? " and more" : "") + " ride in" : "") + ". Charge when you're ready." : "You sound the horn, but you have no men with you. Hire soldiers in a town, or fight alone.");
+    if (men > 0) { OVW.called = { eid: e.id, men: men, t: 0, d0: Math.hypot(e.x - S.px, e.y - S.py) }; e.dest = null; } try { if (window.__vh3dEscort) window.__vh3dEscort(men); } catch (x) {}
+    aToast(men > 0 ? "You sound the horn. Your " + men + " men form up beside you" + (came.length ? ", and " + came.slice(0, 2).join(" and ") + (came.length > 2 ? " and more" : "") + " ride in" : "") + ". They heard it too, and they're coming." : "You sound the horn, but you have no men with you. Hire soldiers in a town, or fight alone.");
+  }
+  // John, 27 Dec: sounding the horn used to leave both sides standing there. Now they come for you, and when they reach you the battle starts by itself
+  function ovCallTick(dt) {
+    var c = OVW.called; if (!c || !AR || AR.dlg || sheet || B || OVW.war || OVW.solo) return; var e = S.enemies.filter(function (x) { return x.id === c.eid; })[0]; if (!e || AR.tn) return;
+    c.t += dt; var dx = S.px - e.x, dy = S.py - e.y, d = Math.hypot(dx, dy) || 1, sp = Math.max(7, (c.d0 - 30) / 14) * dt; c.d = d;
+    if (d < 34 || c.t > 30) { armyP.hidden = true; ovArmyFight(e); return; }
+    e.x += dx / d * Math.min(sp, d - 30); e.y += dy / d * Math.min(sp, d - 30);
   }
   // fight alone: the column's front ranks come at you here on the road; break them and the rest of the army falls back
   function ovSoloFight(e) {
@@ -7545,7 +7553,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       var a2 = b.getAttribute("data-a");
       if (a2 === "call") { if (OVW.called && OVW.called.eid === e.id) { armyP.hidden = true; ovArmyFight(e); } else ovCallArmy(e); }
       else if (a2 === "solo") { armyP.hidden = true; OVW.called = null; try { if (window.__vh3dEscort) window.__vh3dEscort(0); } catch (x) {} ovSoloFight(e); }
-      else { armyP.hidden = true; OVW.armyQuiet = 40; OVW.called = null; try { if (window.__vh3dEscort) window.__vh3dEscort(0); } catch (x) {} aToast("You leave the road at a run. They'll be on your trail for a while."); }
+      else { armyP.hidden = true; OVW.armyQuiet = 40; OVW.called = null; e.cool = Math.max(e.cool || 0, 1); var rd = Math.hypot(e.x - S.px, e.y - S.py) || 1; if (rd < 70) { e.x = S.px + (e.x - S.px) / rd * 70; e.y = S.py + (e.y - S.py) / rd * 70; } try { if (window.__vh3dEscort) window.__vh3dEscort(0); } catch (x) {} aToast("You leave the road at a run. They'll be on your trail for a while."); }
     } catch (x) {}
   });
   setInterval(function () {
@@ -7569,8 +7577,8 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       var e = ovThreat(); if (!e) { armyP.hidden = true; if (OVW.called) { OVW.called = null; try { if (window.__vh3dEscort) window.__vh3dEscort(0); } catch (x) {} } return; }
       var show = !OVW.armyQuiet && !AR.dlg && !sheet; armyP.hidden = !show; if (!show) return;
       var men = Math.round(T()), called = OVW.called && OVW.called.eid === e.id, d = Math.round(Math.hypot(e.x - S.px, e.y - S.py) / OT * 1.35 / 10) * 10;
-      armyP.querySelector("#aarmyT").textContent = ovArmyName(e) + " · about " + Math.round(e.n) + " men · " + d + " m away";
-      armyP.querySelector('[data-a="call"]').textContent = called ? "Charge with your army (" + men + ")" : "Call your army (" + men + ")";
+      armyP.querySelector("#aarmyT").textContent = called ? ovArmyName(e) + " is coming for you · " + d + " m" : ovArmyName(e) + " · about " + Math.round(e.n) + " men · " + d + " m away"; armyP.querySelector('[data-a="solo"]').style.display = called ? "none" : "";
+      armyP.querySelector('[data-a="call"]').textContent = called ? "Charge now (" + men + ")" : "Call your army (" + men + ")";
     } catch (x) {}
   }, 1000);
   // ---- your army fights where you stand (14 Nov): no new place, your soldiers and their ranks meet right here ----
@@ -7628,7 +7636,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       else if (tgt && !u.d.ranged && bd < 18 && u.cd <= 0) { u.cd = 0.9; ovAllyHit(u, tgt, u.d.dmg * u.dmgK); }
     });
   }
-  var aUpd0 = aUpdate; aUpdate = function (dt) { aUpd0.apply(this, arguments); try { if (ovLive() && AR && AR.al) ovAllyTick(Math.min(dt, 0.1)); } catch (x) {} };
+  var aUpd0 = aUpdate; aUpdate = function (dt) { aUpd0.apply(this, arguments); try { if (ovLive() && AR && AR.al) ovAllyTick(Math.min(dt, 0.1)); } catch (x) {} try { if (OVW.called && ovLive()) ovCallTick(Math.min(dt, 0.1)); } catch (x) {} };
   function ovWarEnd(msg) { var a = AR; if (a) a.al = null; OVW.war = null; OVW.armyQuiet = 60; warB.hidden = true; warP.hidden = true; if (msg) aToast(msg); try { save(); } catch (x) {} }
   function ovWarTick() {
     var w = OVW.war, a = AR; if (!w || !a) return; var e0 = S.enemies.filter(function (x) { return x.id === w.eid; })[0];
