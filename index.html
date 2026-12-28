@@ -14593,12 +14593,13 @@ function qFinish(q, opt, idx) { if (cp().f["qd_" + q.id]) { aToast("Already clai
   function recordSheet() {
     var h = hkS(), got = DEEDS.filter(function (d) { return h.d[d.id]; }).length;
     var out = "<h2>The Record</h2><p class=\"sub\">Kept by Elyndra Vaelis for the Lantern Codex · entries cannot be removed</p>";
-    out += '<div class="sec">Deeds · ' + got + "/" + DEEDS.length + "</div>";
+    out += '<div class="sec">Deeds · ' + got + "/" + DEEDS.length + '</div><p class="dim-t">' + DEEDS.filter(function (d) { return d.hard; }).length + " of these are hard. " + DEEDS.filter(function (d) { return d.hid; }).length + " are secrets, and nobody's going to tell you.</p>";
     var arr = DEEDS.slice().sort(function (a, b) { var ga = h.d[a.id] ? 1 : 0, gb = h.d[b.id] ? 1 : 0; if (ga !== gb) return ga - gb; var pa = Math.min(1, a.v() / a.n), pb = Math.min(1, b.v() / b.n); return pb - pa; });
     arr.forEach(function (d) {
       var v = 0; try { v = Math.min(d.n, Math.floor(d.v())); } catch (e) {}
       var isg = !!h.d[d.id], pc = Math.round(100 * v / d.n);
-      out += '<div class="hkd' + (isg ? " got" : "") + '"><b>' + d.name + "</b><em>" + (isg ? "DONE" : v + " / " + d.n) + "</em><span>" + d.d + " " + ((d.xp ? d.xp + " xp" : "") + (d.xp && d.cr ? ", " : "") + (d.cr ? d.cr + " crowns" : "")) + "</span>" + (isg ? "" : '<i><u style="width:' + pc + '%"></u></i>') + "</div>";
+      if (d.hid && !isg) { out += '<div class="hkd"><b>???</b><em>SECRET</em><span>Somebody knows. They\'re not saying.</span></div>'; return; }
+      out += '<div class="hkd' + (isg ? " got" : "") + '"><b>' + d.name + (d.hard ? ' <small style="font:600 .55rem ui-monospace,monospace;letter-spacing:.08em;color:#e08a5a">HARD</small>' : "") + "</b><em>" + (isg ? "DONE" : v + " / " + d.n) + "</em><span>" + d.d + " " + ((d.xp ? d.xp + " xp" : "") + (d.xp && d.cr ? ", " : "") + (d.cr ? d.cr + " crowns" : "")) + "</span>" + (isg ? "" : '<i><u style="width:' + pc + '%"></u></i>') + "</div>";
     });
     out += '<div class="sec">The journal</div>';
     out += S.journal.slice().reverse().map(function (r) {
@@ -19723,6 +19724,7 @@ BN("nobody9", "Nobody", 1, 10, 0, "#555", "#777"); var YR9;
   var moY = makeOverSpec; makeOverSpec = function () { var sp = moY.apply(this, arguments); try { seat(sp.npcs, "ashford:"); } catch (e) {} return sp; };
   function into(z) { if (OVR.on && AR && AR.sp.over) { checkClear(); OVR.ret = { x: Math.floor(AR.p.x / ATS), y: Math.floor(AR.p.y / ATS) }; YRET = null; } startArea(z); }
   function home() { if (OVR.on && OVR.ret) overBack(); else startArea("ashford"); }
+  window.__into9 = into; window.__home9 = home;
   // one chapter in another year: who = the voice you hear there, you = who you are
   function yr(o) {
     o.hub = "ashford"; o.npc = "yearsong"; o.past = function () { return false; }; o.lv = 4; o.kind = "relic"; o.gate = o.gate || "The page is still open."; o.era = 1;
@@ -19735,7 +19737,7 @@ BN("nobody9", "Nobody", 1, 10, 0, "#555", "#777"); var YR9;
     var pd = DLG["prop_" + z], pc = pd.c; pd.c = function () { return pc().map(function (c) { var g = c.fn; if (cfl("p_" + z)) return c; c.fn = function () { if (g) g(); setTimeout(function () { if (AR && AR.id === z) home(); }, 900); }; return c; }); };
   }
   var qObjY = qObj; qObj = function (q) {
-    if (!q || !q.era && q.id !== "y14_here") return qObjY(q); var st = qSt(q), o = { text: "Open the Year Song, on Mara's bench in Ashford: " + q.name + ".", site: "ashford", area: "ashford", npc: "yearsong" };
+    if (!q || !q.era && q.id !== "y14_here") return qObjY(q); var st = qSt(q), o = { text: "Open the Year Song, from the Quest page: " + q.name + ".", site: "ashford", area: "ashford", npc: "yearsong" };
     if (st === 2 && AR && AR.id === q.zone) { var r = qObjY(q); r.site = "ashford"; if (q.play && !cfl("z_" + q.zone)) r.text = q.obj + (PL9 && PL9.txt ? " " + PL9.txt : ""); return r; } if (st === 3) o.text = "Read the end of the page in the Year Song: " + q.name + "."; else if (st === 2) o.text = "Go back into the page: " + q.name + "."; o.text = o.text.replace("..", "."); return o;
   };
 
@@ -19760,7 +19762,7 @@ BN("nobody9", "Nobody", 1, 10, 0, "#555", "#777"); var YR9;
       if (!PL9 || PL9.a !== a) { PL9 = { a: a, q: q, n: 0, t: 0, txt: "" }; if (q.play === "run") { var pr = a.npcs.filter(function (n) { return n.id === "prop"; })[0]; PL9.goal = pr; PL9.len = steps(a, Math.floor(a.p.x / ATS), Math.floor(a.p.y / ATS), Math.floor(pr.px / ATS), Math.floor(pr.py / ATS)); PL9.left = Math.max(40, Math.round(14 + PL9.len / 2.4)); aToast(q.runs || "Run."); } }
       if (a.dlg || !$("adlg").hidden || sheet || (window.__vhAct && window.__vhAct.on())) return; var P = PL9, pp = a.p; window.__pl9 = P;
       if (q.play === "find") { var F = (q.folk || []).filter(function (x, k) { return cfl("folk_" + q.id + k); }).length, N = q.folk.length; P.txt = "(" + F + " of " + N + ")"; if (F >= N) won(q, q.done9 || "That's all of them."); return; }
-      if (q.play === "run") { P.left -= 0.25; var s = Math.ceil(P.left); P.txt = "(" + s + " seconds)"; if (Math.hypot(P.goal.px - pp.x, P.goal.py - pp.y) < 52) { won(q, q.done9 || "You're there."); return; } if (s !== P.said && (s === 30 || s === 15 || s <= 5)) { P.said = s; aToast(s + (s === 1 ? " second" : " seconds")); } if (P.left <= 0) { PL9 = null; aToast(q.late || "Too late. The page turns back."); setTimeout(function () { if (AR === a) startArea(q.zone); }, 1300); } return; }
+      if (q.play === "run") { P.left -= 0.25; var s = Math.ceil(P.left); P.txt = "(" + s + " seconds)"; if (Math.hypot(P.goal.px - pp.x, P.goal.py - pp.y) < 52) { window.__left9 = P.left; won(q, q.done9 || "You're there."); return; } if (s !== P.said && (s === 30 || s === 15 || s <= 5)) { P.said = s; aToast(s + (s === 1 ? " second" : " seconds")); } if (P.left <= 0) { PL9 = null; aToast(q.late || "Too late. The page turns back."); setTimeout(function () { if (AR === a) startArea(q.zone); }, 1300); } return; }
       var st = a.npcs.filter(function (n) { return n.id === "prop"; })[0], near = Math.hypot(st.px - pp.x, st.py - pp.y) < 130, live = a.en.filter(function (e) { return e.wv9 && !e.dead && !e.gone; }).length, waves = q.waves || 4;
       if (!P.on) { P.txt = "(get to your place)"; if (near) { P.on = 1; P.gap = 3; aToast(q.call9 || "Here they come."); } return; }
       P.txt = "(wave " + Math.min(waves, Math.max(1, P.n)) + " of " + waves + ")"; P.t += 0.25; if (P.gap > 0) { P.gap -= 0.25; if (P.gap <= 0) { P.n++; P.t = 0; var m = 2 + P.n + (P.n === waves ? 1 : 0); for (i = 0; i < m; i++) spawnAt(a, st.px, st.py, q.pal[i % 3 === 2 ? 1 : 0]); if (P.n > 1) aToast((q.lines9 || [])[P.n - 2] || "Another lot."); } return; }
@@ -20568,20 +20570,236 @@ ovGateOpen = function () { return ovGateOpenGT() || !!(S && S.camp && S.camp.f &
         "He stands it on the window-sill, to see if it will. It leans. It stays up.",
         "“Huh,” says Kaelren.",
         "Outside, a very long way to the north, one lamp is leaning towards it."] }); return; }
-      var t = top(); if (f.act9 === undefined) f.act9 = f.q1 ? Math.max(0, t - 1) : 0; // a game already under way sees the act it is in
+      var t = Math.min(top(), Math.max(9, f.act9 || 0)); if (f.act9 === undefined) f.act9 = f.q1 ? Math.max(0, t - 1) : 0; // a game already under way sees the act it is in
       if (f.act9 < t) { f.act9 = f.act9 + 1; if (f.act9 < t && f.act9 + 1 < t) f.act9 = t; var n = f.act9 - 1; act(n); try { save(); } catch (e) {} }
     } catch (e) { if (!SCENE9.err) { SCENE9.err = 1; setTimeout(function () { throw e; }, 0); } }
   }, 400);
-  window.__vhAct = { card: function (o, fn) { cine({ sc: 1, big: o[0], name: o[1], l: o[2] }, fn); }, play: function (i) { act(i - 1); }, scene: function (id) { var s = qFinishHook9[id]; cine({ sc: 1, big: s.sub, l: s.lines }); }, on: function () { return !!CI; } };
+  window.__vhAct = { card: function (o, fn) { cine({ sc: 1, big: o[0], name: o[1], l: o[2] }, fn); }, play: function (i, fn) { act(i - 1, fn); }, scene: function (id) { var s = qFinishHook9[id]; cine({ sc: 1, big: s.sub, l: s.lines }); }, on: function () { return !!CI; } };
   // the new chapters take their place in the tracker, between the old ones
   var ORDER = Object.keys(CH9), moB = mainObjective;
   mainBase9 = moB;
   mainObjective = function () {
     var f = cp().f, st;
-    for (var i = 0; i < ORDER.length; i++) { var o = CH9[ORDER[i]]; if (f["qd_" + o.id]) continue; if (o.past(f) && !f["qo_" + o.id]) continue; st = qSt(QMAP[o.id]); if (st >= 1 && st <= 3) return qObj(QMAP[o.id]); }
-    if (S.tkw) for (i = 0; i < WAR9L.length; i++) { var wq = WAR9[WAR9L[i]]; if (wq.act < 8 || f["qd_" + wq.id]) continue; st = qSt(wq); if (st >= 1 && st <= 3) return qObj(wq); }
+    for (var i = 0; i < ORDER.length; i++) { var o = CH9[ORDER[i]]; if (f["qd_" + o.id] || (window.__yr9hush && window.__yr9hush(QMAP[o.id]))) continue; if (o.past(f) && !f["qo_" + o.id]) continue; st = qSt(QMAP[o.id]); if (st >= 1 && st <= 3) return qObj(QMAP[o.id]); }
+    if (S.tkw) for (i = 0; i < WAR9L.length; i++) { var wq = WAR9[WAR9L[i]]; if (wq.act < 8 || f["qd_" + wq.id] || (window.__yr9hush && window.__yr9hush(wq))) continue; st = qSt(wq); if (st >= 1 && st <= 3) return qObj(wq); }
     return moB();
   };
+})();
+// ---- ovPLAY (28 Dec): one page at a time. The Year Song travels with you; open it when you like, or never. You look like whoever you are in there. Pages can be played again against your own best time. Keepsakes and a lot more deeds. ----
+var RUN9 = null, LOOK9 = null;
+(function () {
+  var F = function () { return cp().f; }, isEra = function (q) { return !!q && (q.era || q.id === "y14_here"); };
+  // ---------- who you are in there: name, body, and what the soldier at your side shouts ----------
+  var WHO = {
+    y9: ["Tibbet Spark", { base: "soldier", cloth: 0x7a2a22, cloth2: 0x3a2a26, legs: 0x3a302a, metal: 0x8a7a68, dark: 0x3a3230, leather: 0x5a3e28, skin: 0xb8845c, hair: 0x6a5a4a, weapon: "axe" }],
+    s2: ["Ossory Flint", { base: "man", cloth: 0x2e2a2a, cloth2: 0x1e1a1a, legs: 0x2a2622, skin: 0x8a6a52, hair: 0x5a5450, weapon: "knife" }],
+    s3: ["Dimity Cole", { base: "woman", cloth: 0x5a6a80, cloth2: 0x3a4656, legs: 0x3a3630, hood: 0x5a6a80, skin: 0xd0a07c, hair: 0x7a4a2a, apron: 0xe8e0cc, weapon: "knife" }],
+    s5: ["Teo Penhallow", { base: "man", cloth: 0x8a5a3a, cloth2: 0x5a3a28, legs: 0x4a3c30, skin: 0xb07c54, hair: 0x2a1c14, apron: 0x4a3424, weapon: "axe" }],
+    s6: ["Odo Fairweather", { base: "man", cloth: 0x6a7a4a, cloth2: 0x4a5434, legs: 0x4a4034, skin: 0xd8a884, hair: 0xb07a3a, weapon: "sword", scale: 0.95 }],
+    s7: ["Lord Turnip", { base: "man", cloth: 0x8a94a0, cloth2: 0x5a6470, legs: 0x4a4a4c, skin: 0xd0a07c, hair: 0x8a7a68, hat: "flat", hatc: 0xc87aa0, weapon: "spear" }],
+    s15: ["Davin Mercer", { base: "man", cloth: 0x9a8a5a, cloth2: 0x6a5e3e, legs: 0x5a4c3a, skin: 0xc89470, hair: 0xa08050, weapon: "sword", scale: 0.93 }],
+    s15_goat: ["Lance-Sergeant Bramble", { base: "man", cloth: 0xf0ece0, cloth2: 0xd8d0c0, legs: 0xd8d0c0, skin: 0xf0ece0, hair: 0xf0ece0, weapon: null, goat: 1 }],
+    y10: ["Sparrow", { base: "woman", cloth: 0xc89a3a, cloth2: 0x8a4a5a, legs: 0x4a3a34, hood: 0xc89a3a, skin: 0xb8845c, hair: 0x2a1c14, weapon: "knife" }],
+    y11: ["Tam, who's lost the drum", { base: "man", cloth: 0x5a6878, cloth2: 0x3a4654, legs: 0x3a3a3e, skin: 0xd0a07c, hair: 0x5a3a2a, weapon: "sword", scale: 0.95 }],
+    y12: ["Corrie", { base: "woman", cloth: 0x4a4644, cloth2: 0x2e2a2a, legs: 0x2e2a28, hood: 0x4a4644, skin: 0xa8785a, hair: 0x4a2a1e, weapon: "axe" }],
+    y13_names: ["Pip", { base: "man", cloth: 0x3a3450, cloth2: 0x242036, legs: 0x242030, skin: 0xb08a70, hair: 0x1e1820, weapon: "knife", scale: 0.8 }],
+    y13_door: ["An Oath-Keeper", { base: "soldier", cloth: 0x6a7078, cloth2: 0x4a5058, legs: 0x4a4e54, metal: 0x9a9ea4, dark: 0x4a4e54, leather: 0x4a4038, skin: 0x9a9a98, hair: 0xc8c8c8, weapon: "axe", shieldKind: "round", shield: 0x7a8088 }],
+    y13: ["One of the lost cohort", { base: "soldier", cloth: 0x5a5048, cloth2: 0x3a342e, legs: 0x34302c, metal: 0x7a6a58, dark: 0x3a3632, leather: 0x4a3a2c, skin: 0xb88a68, hair: 0x3a2a20, helm: "cap", weapon: "spear" }],
+    y14_tide: ["Nan Garrow", { base: "woman", cloth: 0x8a6a4a, cloth2: 0x5a4634, legs: 0x4a3c30, hood: 0xd8d0bc, skin: 0xc08c68, hair: 0x8a7a70, apron: 0xf0ead8, weapon: "axe" }],
+    y14: ["Tobin", { base: "man", cloth: 0x4a5a78, cloth2: 0x2e3a50, legs: 0x34384a, skin: 0xd0a07c, hair: 0x7a5a3a, lantern: 0xffe0a8, weapon: "knife", scale: 0.88 }]
+  };
+  function who(id) { return WHO[id] || WHO[id.split("_")[0]] || null; }
+  var SAY = {
+    y9: ["“In my day we'd have hit him <i>twice!</i>” shouts Gerrit.", "“Mind the kettle! <i>Mind the kettle!</i>”", "Mags hasn't smiled. She's hit four of them, though.", "“Is that all of them?” says Dunstan. “I've only just got my sleeves up.”", "Ruel's made up a verse about that. It isn't polite."],
+    s2: ["“Lovely!” shouts Fen. Or Marta.", "“Lovely!” shouts Marta. Or Fen.", "“If anybody asks, we're the night shift.”", "“That one owed me money,” says old Cass.", "You still can't smell a thing. Everybody else is being sick."],
+    s3: ["“Feet <i>together</i>, Cole! You're fighting, not <i>dancing!</i>”", "“Regulation Sixty: don't do that again!”", "“That man's surrendering in the wrong ORDER!”", "“Lovely. Now do it <i>quietly!</i>”", "Alder Fenwick opens his mouth. He thinks better of it."],
+    s5: ["“Can you do it in time to the song?” yells Moll.", "“Not the clock! <i>Not the clock!</i>”", "“That's one each!” says Davy. “No, two. I wasn't counting that one.”", "Behind you, the ox passes an opinion.", "“Teo! Nan's <i>watching!</i>” It isn't helping."],
+    s6: ["“Three to one that he falls over!” He does. “Pay up!”", "“I had a penny on the other one!”", "“Evens, evens, get your evens!”", "“That's going in the book,” shouts Corvin.", "“He'll never do it,” says Bertel. You do it. “Well, I'm out a shilling.”"],
+    s7: ["“For House Turnip!” bellows Mother Gravel.", "“An unremarkable blow,” says Corporal Unremarkable, modestly.", "“What rhymes with <i>ouch?</i>”", "“Thank you, Lord Turnip,” says the officer, gravely, from the middle of it all.", "“You fight like a poet!” It wasn't kindly meant."],
+    s15: ["“<i>Meh,</i>” says the Lance-Sergeant.", "“Not the biscuits! Hit them with something <i>else!</i>”", "Bramble's got somebody's sleeve. There's still somebody in it.", "“Is this in the plan?” “WHAT plan?”", "One of the mules has sat on him. That counts."],
+    y10: ["“I'd like you to know that I'm going to hit you now,” says Ruan. He can't help it.", "“Shh!” says Snip. “You sound like a dropped tray.”", "“That's the fourth one I've had to be <i>honest</i> with!”", "“Behind you! Sorry. Behind <i>me.</i>”"],
+    y11: ["“It's <i>left!</i>” “It's <i>right!</i>”", "Somebody's put it in the song already.", "“That's verse ninety,” pants somebody. “And it's filthy.”", "“Stop hitting him and read the MAP!”", "Kaelren joins in on the chorus. Everybody asks him not to."],
+    y12: ["“Don't die,” says Mag Ferris. “Good. Carry on.”", "“I've got a longer speech.” “No, you haven't, Sarge.”", "“That one's surprised,” says somebody. “They always look so <i>surprised</i>.”", "There's slag in your boots. There's slag in <i>everything</i>."],
+    y13: ["“Has anybody told them that it's over?” “You go and tell them.”", "“Keep it tidy!”", "“How long have we been at this?” “What year is it?”", "Something bangs, a long way off. You all pretend that it didn't."],
+    y14: ["“Keep humming!”", "“Mind the oil!”", "“That's the lamp I just <i>did!</i>”", "Somebody's kettle is on. You can hear it. It's giving you strength."]
+  };
+  // ---------- what they leave you: small things, for the open world ----------
+  var GIFT = [
+    ["y9_gates", "Gerrit's tea rota", "Your army eats 4% less. They don't dare ask for seconds.", { forage: 0.04 }],
+    ["s2_rope", "A lamp-black thumbprint", "You travel 3% faster. It won't wash off.", { speed: 0.03 }],
+    ["s3_door", "Regulation Forty, in ink", "Your soldiers take 3% less harm. “Stand in the narrow bit.”", { tarm: 0.03 }],
+    ["s5_fourth", "A copper button", "Your army holds its nerve a bit better.", { morale: 0.06 }],
+    ["s6_ditch", "Corvin's book", "You sell loot for 4% more. You've learned what a bad price looks like.", { sell: 0.04 }],
+    ["s7_grave", "A darned red scarf", "Your army marches 3% stronger, with a turnip on the flag.", { army: 0.03 }],
+    ["s15_goat", "A small brass stripe", "You're 3% tougher. “<i>Meh.</i>”", { tough: 0.03 }],
+    ["y10_lamp", "Ruan's lamp-key", "You find 5% more crowns. He'd tell you just where he'd left them.", { loot: 0.05 }],
+    ["y11_map", "A page of the marching song", "You travel 3% faster. It's mostly to get away from verse 212.", { speed: 0.03 }],
+    ["y12_face", "Mag's speech, in full", "Your war cry lasts a second longer. It's three words.", { cry: 1 }],
+    ["y13_orders", "An order nobody signed", "You pay 4% less in wages.", { wage: 0.04 }],
+    ["y14_thin", "A stub of pencil", "Your wounds close a little faster.", { regen: 0.04 }]
+  ];
+  var skP9 = skfx; skfx = function (k) { var t = skP9(k); try { var f = S && S.camp && S.camp.f; if (f && f.qd_y9_gates) for (var i = 0; i < GIFT.length; i++) if (GIFT[i][3][k] && f["qd_" + GIFT[i][0]]) t += GIFT[i][3][k]; } catch (e) {} return t; };
+
+  // ---------- opening the book, wherever you are ----------
+  function eraHere() { return AR ? QS.filter(function (q) { return q.era && q.zone === AR.id; })[0] || null : null; }
+  function why() {
+    if (!F().qd_w8_song) return "Not yet."; if (B || CAMP) return "Not in the middle of this."; if (!AR) return "Step inside a town or out onto the land first, then open the book.";
+    if (eraHere()) return "You're already in it."; if (!AR.sp.over && AR.id !== "ashford") return "Go outside first. It wants a bit of sky.";
+    if (AR.job || AR.drive || AR.fall || AR.spar || AR.tour) return "Finish what you're doing first.";
+    if (AR.en.some(function (e) { return e.aggro && !e.dead && !e.gone && Math.hypot(e.x - AR.p.x, e.y - AR.p.y) < 220; })) return "Somebody's trying to kill you. Read later."; return "";
+  }
+  function nextQ() { var L = NPCQ["ashford:yearsong"] || [], i, st, a = null; for (i = 0; i < L.length; i++) { st = qSt(L[i]); if (st === 3 || st === 2) return L[i]; if (st === 1 && !a) a = L[i]; } return a; }
+  function openPage(q) {
+    var w = why(); if (w) { aToast(w); return; } closeSheet(true); $("sheet").hidden = true; $("dim").hidden = true; sheet = null;
+    var st = qSt(q), go = function () { if (AR) dlgOpen("Q_" + q.id + (st === 3 ? "_back" : st === 2 ? "_wait" : "_1")); }, f = F();
+    if (st === 1 && q.act >= 10 && (f.act9 || 0) < q.act && window.__vhAct && !window.__noCine) { f.act9 = q.act; window.__vhAct.play(q.act, go); } else go();
+  }
+  // the tracker only talks about the book while you're in it, or until you've tried it once
+  window.__yr9hush = function (q) { if (!isEra(q)) return false; var h = eraHere(); if (h) return h.id !== q.id; return true; };
+  var moP = mainObjective; mainObjective = function () {
+    var f = F(), h = eraHere(); if (h) return qObj(h);
+    var o = moP(); if (f.qd_w8_song && !f.qd_y9_pet && o && !o.site && /^The Thousand-Year War/.test(o.text)) return { text: "The Year Song's in your pack. Open it from Quest, whenever you fancy.", site: "" }; return o;
+  };
+  var obP = objective; objective = function () { var h = eraHere(); return h ? qObj(h) : obP.apply(this, arguments); };
+  DLG.hand9 = { n: "Mara", t: "“Here,” says Mara. She's holding out the book. “You have it. I can't see to read the thing, and it keeps on <i>talking</i>.”<br><br>It's heavier than it looks. There's a warm patch on the cover, as if somebody had stood a kettle on it.", c: [
+    { t: "“Who's in it?”", go: "hand9b" }, { t: "“Is it going to be sad?”", go: "hand9c" }] };
+  DLG.hand9b = { n: "Mara", t: "“Everybody who comes after,” she says. “I had a look. You'll not finish this war, you know. Nor will I. So I wanted to see who does.” She taps it. “There's a lot of them. They're <i>very</i> rude. And there's one young man who's in all of it, and he can't sing.”", c: [{ t: "“Where do I start?”", go: "hand9d" }] };
+  DLG.hand9c = { n: "Mara", t: "“Parts of it,” says Mara. “There's a goat.”<br><br>She seems to think that covers it.", c: [{ t: "“Where do I start?”", go: "hand9d" }] };
+  DLG.hand9d = { n: "Mara", t: "“One page at a time,” she says. “Then you shut it, and you come back, and you get on with your own war. They've waited this long. They can wait for you to have your tea.”<br><br>She pats your hand. “And if you liked one, do it again. They <i>love</i> that. They'll want it quicker, mind.”", c: [{ t: "Put it in your pack.", fn: function () { F().yb9 = 1; setTimeout(function () { aToast("The Year Song is yours. Open it from the Quest page, anywhere out of doors."); }, 500); } }] };
+
+  // ---------- playing a page again ----------
+  var NORACE = { s15_goat: 1 };
+  function rec(id) { var f = F(); f.yt = f.yt || {}; return (f.yt[id] = f.yt[id] || { n: 0 }); }
+  function mmss(t) { t = Math.max(0, t); var m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + (s < 10 ? "0" : "") + s; }
+  var MED = ["", "Lukewarm", "Hot", "Boiling"], ICON = ["", "○", "◐", "●"];
+  function far(a, x0, y0, x1, y1) { var W = a.W, H = a.H, D = new Int32Array(W * H).fill(-1), q = [[x0, y0]], i = 0; if (x0 < 0 || y0 < 0 || x0 >= W || y0 >= H) return 60; D[y0 * W + x0] = 0;
+    while (i < q.length) { var c = q[i++], n = D[c[1] * W + c[0]]; if (Math.abs(c[0] - x1) + Math.abs(c[1] - y1) < 3) return n; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { var x = c[0] + d[0], y = c[1] + d[1]; if (x < 0 || y < 0 || x >= W || y >= H || D[y * W + x] >= 0 || solidAt(a, (x + 0.5) * ATS, (y + 0.5) * ATS)) return; D[y * W + x] = n + 1; q.push([x, y]); }); } return 60; }
+  // the time to beat for a boiling kettle: how far it is on foot, and a bit for the fighting
+  function par(q, a) {
+    var tl = function (v) { return Math.floor(v / ATS); }, px = tl(a.p.x), py = tl(a.p.y), t = 0;
+    if (q.play === "stand") return 8 + (q.waves || 4) * 12;
+    if (q.play === "find") { a.npcs.filter(function (n) { return /^folk_/.test(n.id); }).forEach(function (n) { var x = tl(n.px), y = tl(n.py); t += far(a, px, py, x, y); px = x; py = y; }); return Math.round(t / 3.2 + 12); }
+    var g = q.play === "run" ? a.npcs.filter(function (n) { return n.id === "prop"; })[0] : a.en.filter(function (e) { return e.type === q.boss; })[0]; if (!g) return 60;
+    return Math.round(far(a, px, py, tl(g.px || g.x), tl(g.py || g.y)) / 3.2 + (q.play === "run" ? 4 : 30));
+  }
+  function again(id, tall) {
+    var q = QMAP[id], w = why(); if (w) { aToast(w); return; } if (!q || !F()["qd_" + id]) return; closeSheet(true); $("sheet").hidden = true; $("dim").hidden = true; sheet = null;
+    var f = F(), z = q.zone; f.rp9 = { id: id, tall: tall ? 1 : 0 }; delete f["z_" + z]; delete f["p_" + z]; (q.folk || []).forEach(function (x, i) { delete f["folk_" + id + i]; }); var bd = cp().bdown; if (bd) Object.keys(bd).forEach(function (k) { if (k.indexOf(z + ":") === 0) delete bd[k]; });
+    BACK9 = performance.now(); window.__into9(z);
+  }
+  var BACK9 = 0;
+  function shut() { var f = F(), r = f.rp9; if (!r) return; var q = QMAP[r.id]; delete f.rp9; if (q) { f["z_" + q.zone] = 1; f["p_" + q.zone] = 1; (q.folk || []).forEach(function (x, i) { f["folk_" + r.id + i] = 1; }); } }
+  var stP = qSt; qSt = function (q) { var r = S && S.camp && S.camp.f && S.camp.f.rp9; if (r && q && r.id === q.id && AR && AR.id === q.zone) return 2; return stP(q); };
+  var clk = document.createElement("div"); clk.id = "yclk9"; clk.hidden = true; clk.style.cssText = "position:fixed;left:50%;top:calc(.5rem + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;pointer-events:none;padding:.15rem .7rem;border:1px solid rgba(200,135,58,.55);border-radius:4px;background:rgba(10,7,4,.72);color:#f4e2b8;font:600 1rem 'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;text-align:center"; document.body.appendChild(clk);
+  var RUDE = ["The kettle's gone cold. They're all very sorry for you.", "Somebody's asked if you stopped for lunch.", "Mags has started without you.", "The ox went past.", "Corvin's just made a lot of money.", "There's a snail on the page. It isn't squashed. It's <i>ahead</i>."];
+  function pick(L) { return L[Math.floor(Math.random() * L.length)]; }
+  function done(R, q) {
+    var r = rec(q.id), t = Math.round(R.t * 10) / 10, k = R.tall ? "tt" : "t", old = r[k], best = old === undefined || t < old, md = t <= R.par ? 3 : t <= R.par * 1.5 ? 2 : 1, h = hkS(), kM = R.tall ? "mt" : "m"; r.n++;
+    if (R.rp) { h.y9rp = (h.y9rp || 0) + 1; if (R.tall) h.y9tall = (h.y9tall || 0) + 1; if (best && old !== undefined) h.y9rec = (h.y9rec || 0) + 1; if (!R.hurt && !q.calm) h.y9clean = (h.y9clean || 0) + 1; }
+    if (best) r[k] = t; if (NORACE[q.id]) return; var first = md > (r[kM] || 0); if (first) r[kM] = md; if (first && md === 3) { S.crowns += R.tall ? 80 : 40; }
+    try { sfx(best ? "rare" : "item"); } catch (e) {}
+    if (!R.rp) { setTimeout(function () { aToast(mmss(t) + ". That's the time to beat, if you ever come back."); }, 2600); return; }
+    var say = md === 3 ? "The kettle's <b>boiling</b>. There's cheering. Somebody's thrown a hat, and it wasn't theirs." : md === 2 ? "The kettle's <b>hot</b>. You could have tea with that. You wouldn't <i>boast</i> about it." : "The kettle's <b>lukewarm</b>. “" + pick(["Were you sightseeing", "Did you go round by the coast", "Was there a queue", "Did you stop to write a poem"]) + "?” somebody asks.";
+    var tx = "<b style=\"font-size:1.5em\">" + mmss(t) + "</b>" + (best && old !== undefined ? " · <b>a new record</b>, by " + (old - t).toFixed(1) + " seconds" : old !== undefined && !best ? " · your best is " + mmss(old) : "") + "<br><br>" + say + "<br><br>Boiling is " + mmss(R.par) + " or under." + (first && md === 3 ? " +" + (R.tall ? 80 : 40) + " crowns." : "");
+    setTimeout(function () { if (!AR || AR.id !== q.zone) return; dlgOpen({ n: q.name + (R.tall ? ", told taller" : ""), t: tx, c: [
+      { t: "Again. <i>Faster.</i>", fn: function () { hop(q.id, R.tall); } }, R.tall ? { t: "Again, the way it really happened.", fn: function () { hop(q.id, 0); } } : { t: "Again, but tell it <i>taller</i>.", fn: function () { hop(q.id, 1); } }, { t: "Shut the book.", fn: function () { setTimeout(function () { shut(); if (AR && AR.id === q.zone) window.__home9(); }, 60); } }] }); }, 900);
+  }
+  function hop(id, tall) { setTimeout(function () { var q = QMAP[id], f = F(), z = q.zone; f.rp9 = { id: id, tall: tall ? 1 : 0 }; delete f["z_" + z]; delete f["p_" + z]; (q.folk || []).forEach(function (x, i) { delete f["folk_" + id + i]; }); var bd = cp().bdown; if (bd) Object.keys(bd).forEach(function (k) { if (k.indexOf(z + ":") === 0) delete bd[k]; }); RUN9 = null; startArea(z); }, 60); }
+
+  // ---------- the clock, the banter, the way home ----------
+  var LAST = 0, INZ = null, HP = null, ERR = 0;
+  LOOK9 = window.__eraLook = function () { var q = eraHere(); if (!q) return null; var w = who(q.id); return w ? Object.assign({ helm: false, shieldKind: null }, w[1]) : null; };
+  setInterval(function () {
+    try {
+      var now = performance.now(), dt = Math.min(0.5, (now - LAST) / 1000); LAST = now; if (!S || !S.camp) return; var f = F(), q = eraHere();
+      if (f.rp9 && now - BACK9 > 5000 && (!AR || AR.id !== (QMAP[f.rp9.id] || {}).zone)) shut();
+      if (!q) {
+        clk.hidden = true; RUN9 = null;
+        if (INZ && AR && (AR.sp.over || AR.id === "ashford")) { var z = INZ; if (qSt(z) === 3 && !AR.dlg && !sheet && !(window.__vhAct && window.__vhAct.on())) { if (!z.w9) z.w9 = now; if (now - z.w9 > 700) { INZ = null; z.w9 = 0; dlgOpen("Q_" + z.id + "_back"); } } else if (qSt(z) !== 3) INZ = null; }
+        if (f.qd_w8_song && !f.yb9 && !f.qd_y9_pet && AR && !AR.dlg && !sheet && !(window.__vhAct && window.__vhAct.on()) && (f.act9 >= 9 || window.__noCine) && !why()) { var m = AR.npcs.filter(function (n) { return /(^|:)mara$/.test(n.id); })[0]; if (m && Math.hypot(m.px - AR.p.x, m.py - AR.p.y) < 70 && !window.__noHand9) dlgOpen("hand9"); }
+        return;
+      }
+      INZ = f.rp9 ? null : q; var a = AR, R = RUN9;
+      if (!f.rp9 && qSt(q) !== 2) { clk.hidden = true; return; }
+      if (!R || R.a !== a) {
+        if (f["z_" + q.zone]) { clk.hidden = true; return; }
+        R = RUN9 = { a: a, id: q.id, t: 0, rp: !!f.rp9, tall: !!(f.rp9 && f.rp9.tall), par: 60, hurt: 0, say: 9 + Math.random() * 6, said: [] }; HP = a.p.hp; try { R.par = par(q, a); } catch (e) {}
+        if (R.tall) a.en.forEach(function (e) { TALL(e); });
+        var w = who(q.id); if (w) setTimeout(function () { if (AR === a) aToast(R.tall ? "They tell it taller every year. There were <b>hundreds</b> of them.".replace(/<[^>]*>/g, "") : "You're " + w[0] + "."); }, 700);
+      }
+      var open = a.dlg || !$("adlg").hidden || sheet || (window.__vhAct && window.__vhAct.on()); if (a.p.hp < HP - 0.01) R.hurt = 1; HP = a.p.hp;
+      if (R.over) { clk.hidden = true; return; } if (!open && !a.fall) R.t += dt;
+      if (R.tall) a.en.forEach(function (e) { if (!e.tall9) TALL(e); });
+      if (R.rp && !NORACE[q.id]) { var b = rec(q.id)[R.tall ? "tt" : "t"]; clk.hidden = !!open; var ab = document.querySelector(".abtns"), ar = ab && ab.offsetParent ? ab.getBoundingClientRect() : null; clk.style.top = ar && ar.width > 300 && ar.top < 60 ? Math.round(ar.bottom + 6) + "px" : ""; clk.innerHTML = mmss(R.t) + '<small style="display:block;font-size:.62rem;font-weight:500;opacity:.8">' + (b !== undefined ? "best " + mmss(b) + " · " : "") + "boiling " + mmss(R.par) + "</small>"; clk.style.color = R.t > R.par ? "#e8a07a" : "#f4e2b8"; if (!R.rude && R.t > R.par * 1.5 + 4) { R.rude = 1; aToast(pick(RUDE).replace(/<[^>]*>/g, "")); } }
+      if (f["z_" + q.zone]) { R.over = 1; clk.hidden = true; done(R, q); return; }
+      if (!open && !q.calm && !NORACE[q.id]) { R.say -= dt; if (R.say <= 0) { var hot = a.en.some(function (e) { return e.aggro && !e.dead && !e.gone && Math.hypot(e.x - a.p.x, e.y - a.p.y) < 170; }); if (hot) { var L = (SAY[q.id.split("_")[0]] || []).filter(function (x) { return R.said.indexOf(x) < 0; }); if (L.length) { var s = pick(L); R.said.push(s); aToast(s.replace(/<[^>]*>/g, "")); } R.say = 15 + Math.random() * 11; } else R.say = 2; } }
+    } catch (e) { if (!ERR) { ERR = 1; setTimeout(function () { throw e; }, 0); } }
+  }, 200);
+  function TALL(e) { e.tall9 = 1; e.hp *= 1.6; e.hpm = (e.hpm || e.hp / 1.6) * 1.6; e.d = Object.assign({}, e.d, { sp: Math.round((e.d.sp || 36) * 1.22) }); }
+  var fiP = qFinish; qFinish = function (q, o, i) { fiP(q, o, i); if (q && q.era) { var g = GIFT.filter(function (x) { return x[0] === q.id; })[0]; setTimeout(function () { aToast(g ? "They've left you something: " + g[1] + ". It's with the Year Song, under Quest." : "The book shuts itself. The next page can wait as long as you like."); }, 4200); } };
+
+  // ---------- the book's own page, under Quest ----------
+  var MARA = ["You came about a job.", "Somebody crossed a name out. You wrote it back in.", "Seven clever people had a vote.", "They built a door with the lock on the outside.", "It was only going to be a short war.", "It got very quiet.", "You went up the stairs.", "Nobody won. We had a goose."];
+  var qsP = questSheet; questSheet = function () {
+    var f = F(), h; if (sheet && sheet.id === "year9" && f.qd_w8_song) return yearSheet(); h = qsP(); if (!cp().on) return h;
+    var n = ACTS.filter(function (a, i) { return i < 8 && a.done(f); }).length; if (!n && !f.qd_w8_song) return h; var sec = '<div class="sec">The Year Song</div>';
+    if (f.qd_w8_song) { var dn = QS.filter(function (q) { return q.era && f["qd_" + q.id]; }).length, al = QS.filter(function (q) { return q.era; }).length; sec += row("Kaelren's squads · " + dn + " of " + al + " pages", "Be somebody else for a bit, then come back to your own war. One page at a time, whenever you like. Finished pages can be played again for a better time.", "Open it", "y9book", "", "", false, "amber"); }
+    else sec += '<p class="dim-t">Mara\'s got a book on the end of her bench. She writes a line in it whenever you come home. So far it says: <i>' + MARA.slice(0, n).join(" ") + "</i></p>";
+    var i = h.indexOf('<div class="sec">'); return i < 0 ? h + sec : h.slice(0, i) + sec + h.slice(i);
+  };
+  function yearSheet() {
+    var f = F(), q = nextQ(), w = why(), st = q ? qSt(q) : 0, h = "<h2>The Year Song</h2><p class=\"sub\">One page at a time. It'll keep.</p>";
+    if (w) h += '<p class="dim-t">' + w + "</p>";
+    if (q) h += row("<b>" + q.name + "</b>" + (who(q.id) ? " · you're " + who(q.id)[0] : ""), st === 3 ? "You've been. Read how it ended." : st === 2 ? "You left in the middle. They're holding the page for you." : "The next page. It isn't going anywhere.", st === 3 ? "Read the end" : st === 2 ? "Go back in" : "Turn the page", "y9open", q.id, "", !!w, "amber"); else h += "<p>That's every page there is, so far. The pencil's yours.</p>";
+    var G = GIFT.filter(function (g) { return f["qd_" + g[0]]; }); if (G.length) { h += '<div class="sec">What they left you (' + G.length + " of " + GIFT.length + ")</div>"; G.forEach(function (g) { h += '<p style="margin:.3rem 0"><b>' + g[1] + ".</b> " + g[2] + "</p>"; }); }
+    var D = (NPCQ["ashford:yearsong"] || []).filter(function (x) { return x.era && f["qd_" + x.id]; }); if (D.length) {
+      var bo = D.filter(function (x) { return rec(x.id).m === 3; }).length; h += '<div class="sec">Play one again · ' + bo + ' boiling</div><p class="dim-t">Beat your own time. <i>Taller</i> is the way they tell it in the tavern: everyone you meet is quicker and a good deal harder to knock down.</p>';
+      D.forEach(function (x) { var r = rec(x.id), nr = NORACE[x.id]; h += row(x.name + (r.m ? " " + ICON[r.m] : ""), nr ? "There's no clock on this one." : (r.t !== undefined ? "Best " + mmss(r.t) + " · " + MED[r.m || 1].toLowerCase() : "No time yet") + (r.tt !== undefined ? " · taller " + mmss(r.tt) + ", " + MED[r.mt || 1].toLowerCase() : ""), "Again", "y9again", x.id, "", !!w); if (!nr && r.t !== undefined) h += row('<span style="opacity:.75">' + x.name + ", taller</span>", "", "Taller", "y9tall", x.id, "", !!w); });
+    }
+    return h;
+  }
+  var acP = act; act = function (a, x, y) { if (a === "y9book") { openSheet("quest", "year9"); return; } if (a === "y9open") { openPage(QMAP[x]); return; } if (a === "y9again") { again(x, 0); return; } if (a === "y9tall") { again(x, 1); return; } return acP(a, x, y); };
+
+  // ---------- deeds: plenty of them, and some that'll take you years ----------
+  var hk = function (k) { return function () { return hkS()[k] || 0; }; }, own = function () { return S.sites.filter(function (s) { return s.owner === "player"; }).length; }, qf = function (id) { return function () { return F()["qd_" + id] ? 1 : 0; }; }, fl = function (k) { return function () { return F()[k] ? 1 : 0; }; };
+  var acts = function () { var f = F(); return ACTS.filter(function (a) { return a.done(f); }).length; }, era = function () { var f = F(); return QS.filter(function (q) { return q.era && f["qd_" + q.id]; }).length; }, EN = QS.filter(function (q) { return q.era; }).length;
+  var side = function () { var f = F(); return QS.filter(function (q) { return q.opt && f["qd_" + q.id]; }).length; }, SN = QS.filter(function (q) { return q.opt; }).length, war = function () { var f = F(); return WAR9L.filter(function (k) { return f["qd_" + k]; }).length; };
+  var met = function () { var f = F(), n = 0; Object.keys(f).forEach(function (k) { if (/^folk_.*\d$/.test(k)) n++; }); return n; }, boil = function (k) { return function () { var y = F().yt || {}, n = 0; Object.keys(y).forEach(function (i) { if (y[i][k] === 3) n++; }); return n; }; }, camps = function () { var n = 0; Object.keys(S.mycamps || {}).forEach(function (k) { n += (S.mycamps[k] || []).length; }); return n; };
+  function D(id, name, d, n, v, xp, cr, tag) { DEEDS.push({ id: "z" + id, name: name, d: d, n: n, v: v, xp: xp || 0, cr: cr || 0, hard: tag === 1, hid: tag === 2 }); }
+  var kills = hk("kills"), bosses = hk("bosses");
+  D("k5", "They've Started Naming Children After You", "Defeat 5,000 enemies.", 5000, kills, 200, 400, 1); D("k15", "Please Stop", "Defeat 15,000 enemies.", 15000, kills, 400, 1000, 1);
+  D("c100", "Hasn't Blinked", "Reach a x100 kill combo.", 100, hk("best"), 300, 400, 1); D("c200", "Is Anybody Still Standing?", "Reach a x200 kill combo.", 200, hk("best"), 500, 800, 1);
+  D("b40", "Large Men Avoid You", "Defeat 40 bosses.", 40, bosses, 200, 300); D("b100", "A Very Long Wall", "Defeat 100 bosses.", 100, bosses, 400, 600, 1); D("b200", "Run Out of Villains", "Defeat 200 bosses.", 200, bosses, 600, 1200, 1);
+  D("cb1", "Not a Scratch", "Beat a boss without being hurt from the moment you walked in.", 1, hk("clean"), 80, 80); D("cb10", "Barely Creased", "Do that to 10 bosses.", 10, hk("clean"), 250, 300, 1); D("cb30", "Are You Even Here?", "Do that to 30 bosses.", 30, hk("clean"), 500, 900, 1);
+  D("lh1", "It'll Buff Out", "Beat a boss with a single heart left, or less.", 1, hk("close"), 60, 60); D("lh10", "Allergic to Bread", "Do that 10 times. Please eat something.", 10, hk("close"), 200, 250, 1);
+  D("ch50", "Nothing's Nailed Down", "Open 50 chests.", 50, hkChests, 100, 150); D("ch150", "Lid Enthusiast", "Open 150 chests.", 150, hkChests, 250, 400, 1);
+  D("l30", "Getting On a Bit", "Reach level 30.", 30, function () { return lvl(); }, 0, 500); D("l40", "Old Enough to Know Better", "Reach level 40.", 40, function () { return lvl(); }, 0, 1000, 1);
+  D("m10", "Where Do You Keep It?", "Hold 10,000 crowns at once.", 10000, function () { return S.crowns; }, 150); D("m50", "The Mattress Won't Shut", "Hold 50,000 crowns at once.", 50000, function () { return S.crowns; }, 300, 0, 1);
+  D("s12", "It's Getting Hard to Remember Them All", "Hold 12 places at once.", 12, own, 250, 300); D("s25", "Half the Map's Your Colour", "Hold 25 places at once.", 25, own, 400, 700, 1); D("s45", "Somebody Fetch a Bigger Map", "Hold 45 places at once.", 45, own, 800, 1500, 1);
+  D("w10", "Knock, Knock", "Take 10 towns or castles by force.", 10, function () { return S.w9cap || 0; }, 200, 250); D("w40", "Nobody Answers the Door Now", "Take 40 by force.", 40, function () { return S.w9cap || 0; }, 500, 900, 1);
+  D("mc10", "Off the Timetable", "Break 10 Dominion columns.", 10, function () { return (S.mc && S.mc.defeats) || 0; }, 200, 250); D("mc40", "The Furnaces Want a Word", "Break 40 Dominion columns.", 40, function () { return (S.mc && S.mc.defeats) || 0; }, 500, 900, 1);
+  D("d500", "Still Here", "Survive 500 days.", 500, function () { return S.day; }, 200, 300); D("d1000", "One of the Thousand", "Survive 1,000 days. That's nearly three years. Only 997 to go.", 1000, function () { return S.day; }, 500, 1000, 1);
+  D("a150", "Who Are All These People?", "Lead 150 followers.", 150, hkArmy, 200, 250); D("a300", "It Takes an Hour to Turn Round", "Lead 300 followers.", 300, hkArmy, 400, 700, 1);
+  D("q50", "Can't Say No", "Finish 50 quests.", 50, hkQuests, 200, 300); D("q100", "Everybody's Friend", "Finish 100 quests.", 100, hkQuests, 300, 500); D("q200", "You Live Here Now", "Finish 200 quests.", 200, hkQuests, 600, 1000, 1);
+  D("sd60", "Went the Long Way Round", "Finish 60 side quests.", 60, side, 250, 400); D("sdA", "Nothing Left on the Board", "Finish every side quest in the game.", SN, side, 1000, 2500, 1);
+  D("lg5", "Spoilt", "Find 5 Legendary items.", 5, hk("leg"), 200, 200, 1); D("rr25", "You've Got Two of Those", "Find 25 Rare items.", 25, hk("rare"), 150, 200);
+  D("ca5", "Knows a Good Spot", "Have 5 camps pitched at once.", 5, camps, 80, 80);
+  D("ac1", "That Went Well", "Finish Act I.", 1, acts, 60, 60); D("ac4", "Halfway Up the Stairs", "Finish four acts.", 4, acts, 150, 150); D("ac7", "Up the Stairs", "Finish seven acts.", 7, acts, 300, 400); D("ac8", "The Second Verse", "Finish Act VIII.", 1, qf("w8_song"), 200, 300);
+  D("w9", "War Correspondent", "Finish every war quest.", WAR9L.length, war, 500, 900, 1);
+  D("fk25", "Good Listener", "Stop and talk to 25 people you didn't have to.", 25, met, 80, 80); D("fk80", "Terrible Gossip", "Stop for 80 of them.", 80, met, 200, 250); D("fk160", "Never Once Got There on Time", "Stop for 160 of them.", 160, met, 400, 600, 1);
+  D("y1", "Somebody Else's Boots", "Finish a page of the Year Song.", 1, era, 60, 60); D("y12", "He Still Can't Sing", "Finish 12 pages.", 12, era, 200, 250); D("yA", "Me: Here", "Finish every page of the Year Song.", EN, era, 800, 2000, 1);
+  D("gA", "Bulging Pockets", "Have something from every squad.", GIFT.length, function () { var f = F(); return GIFT.filter(function (g) { return f["qd_" + g[0]]; }).length; }, 300, 500, 1);
+  D("rp1", "Tell It Again", "Play a page a second time.", 1, hk("y9rp"), 40, 40); D("rp25", "Knows All the Words", "Play pages again 25 times.", 25, hk("y9rp"), 150, 200); D("rp100", "They've Started Hiding the Book", "Play pages again 100 times.", 100, hk("y9rp"), 300, 600, 1);
+  D("bo1", "Put the Kettle On", "Get a page boiling.", 1, boil("m"), 60, 60); D("bo10", "Ten Cups", "Get 10 pages boiling.", 10, boil("m"), 250, 300, 1); D("boA", "Boiled Dry", "Get every page that has a clock boiling.", EN - Object.keys(NORACE).length, boil("m"), 800, 2000, 1);
+  D("ta1", "That's Not How I Heard It", "Finish a page, told taller.", 1, hk("y9tall"), 80, 80); D("ta15", "And There Were Dragons", "Finish 15 pages, told taller.", 15, hk("y9tall"), 300, 400, 1); D("tb5", "The Tavern Version", "Get 5 taller pages boiling.", 5, boil("mt"), 400, 600, 1);
+  D("re5", "Your Own Worst Enemy", "Beat your own record 5 times.", 5, hk("y9rec"), 120, 150); D("re25", "Let It Go", "Beat your own record 25 times.", 25, hk("y9rec"), 300, 500, 1); D("yc", "Untouched by History", "Play a page again without being hurt once.", 1, hk("y9clean"), 100, 120, 1);
+  D("h1", "Eaten the Evidence", "You know what you did to that form.", 1, function () { return F().qd_s15_goat && F().qe_s15_goat === 1 ? 1 : 0; }, 50, 50, 2); D("h2", "I'd Sooner Be Lord Turnip", "Some people know who they are.", 1, fl("s7_lord"), 50, 50, 2); D("h3", "Cook's Honour", "You let a fellow professional go about her business.", 1, fl("s3_cook"), 50, 50, 2);
+  D("h4", "The Penny", "You put it on him.", 1, fl("s6_penny"), 50, 50, 2); D("h5", "The Password Is Trout", "Nobody's ever going to guess it.", 1, fl("s15_trout"), 50, 50, 2); D("h6", "Slow Coach", "You took more than ten minutes over a page you'd already done.", 1, hk("slow9"), 30, 30, 2); D("h7", "Photo Finish", "You made it with less than two seconds to spare.", 1, hk("photo9"), 100, 100, 2);
+  // the counts that weren't being kept: bosses beaten unhurt, or on your last heart
+  var W = null, WE = 0; setInterval(function () { try { var a = AR; if (!a || !a.p || !a.en) { W = null; return; } if (!W || W.a !== a) W = { a: a, hp: a.p.hp, hurt: 0, seen: a.en.filter(function (e) { return e.d && e.d.boss && e.dead; }) }; if (a.p.hp < W.hp - 0.01) W.hurt = 1; W.hp = a.p.hp;
+    a.en.forEach(function (e) { if (!e.d || !e.d.boss || !e.dead || W.seen.indexOf(e) >= 0) return; W.seen.push(e); var h = hkS(); if (!W.hurt && !a.sp.over) h.clean = (h.clean || 0) + 1; if (a.p.hp > 0 && a.p.hp <= 1) h.close = (h.close || 0) + 1; }); } catch (e) { if (!WE) { WE = 1; setTimeout(function () { throw e; }, 0); } } }, 150);
+  var dnP = done; done = function (R, q) { var h = hkS(); if (R.rp && R.t > 600) h.slow9 = 1; if (q.play === "run" && window.__left9 !== undefined && window.__left9 < 2) h.photo9 = 1; dnP(R, q); };
+  window.__y9 = { par: par, rec: rec, again: again, why: why, next: nextQ, open: openPage, who: who, deeds: function () { return DEEDS; }, run: function () { return RUN9; }, gift: GIFT };
 })();
 /*OVA2E*/
 function ovGateOpening() {

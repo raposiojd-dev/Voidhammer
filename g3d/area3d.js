@@ -1422,12 +1422,17 @@ function buildArea(st, api, A) {
   }
 
   // ---------- the hero ----------
-  const me = figure(kit, { ch: heroLook(info.banner, true) });
+  const era9 = window.__eraLook ? window.__eraLook() : null; const me = figure(kit, { ch: era9 || heroLook(info.banner, true) });
+  let goat9 = null; if (era9 && era9.goat) loadPack("deer").then((p) => { if (!p || !p.gltf || ctlGone()) return; const o = skClone(p.gltf.scene), wm = st.track(new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: 0.95 })); o.traverse((m) => { if (m.isMesh) { m.material = wm; m.castShadow = true; m.frustumCulled = false; } }); o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o), sc = 1.15 / Math.max(0.01, bb.max.y - bb.min.y), g2 = new THREE.Group(); o.scale.multiplyScalar(sc); o.scale.x *= 1.25; o.position.y = -bb.min.y * sc; g2.add(o); scene.add(g2); const mixer = new THREE.AnimationMixer(o), acts = {}; p.gltf.animations.forEach((c) => { acts[c.name] = mixer.clipAction(c); }); goat9 = { g: g2, mixer, acts, cur: "" }; }, () => {});
   me.position.set(A.p.x * PX, 0, A.p.y * PX); scene.add(me);
   let crouchK = 0, yaw = 0, pitch = cave ? 0.78 : 0.42, heroYaw = Math.PI, moveAmt = 0, atkPrev = 0, px0 = A.p.x, py0 = A.p.y;
   // start looking down the road you came in on: away from the nearest edge
   { const ex = A.p.x / (W * 16), ey = A.p.y / (H * 16), mx = Math.min(ex, 1 - ex), my = Math.min(ey, 1 - ey);
     if (mx > 0.3 && my > 0.3) yaw = 0; else if (mx < my) yaw = ex < 0.5 ? -Math.PI / 2 : Math.PI / 2; else yaw = ey < 0.5 ? Math.PI : 0;
+    // underground and in walled places: never open with a wall between you and the camera, if some other way round is clear
+    if (!big) { const shut9 = (x, z) => { const tx = Math.floor(x / T), ty = Math.floor(z / T); if (tx < 0 || ty < 0 || tx >= W || ty >= H) return 1; const q = g[ty][tx]; return q === 2 || q === 7 || q === 1 ? 1 : 0; };
+      const sc9 = (y) => { const fx = -Math.sin(y), fz = -Math.cos(y); let n = 0; for (let d = 1; d <= 5; d += 0.5) n -= 3 * shut9(me.position.x - fx * d, me.position.z - fz * d); for (let d = 1; d <= 9; d++) { if (shut9(me.position.x + fx * d, me.position.z + fz * d)) break; n += 1; } return n; };
+      const y0 = yaw; let bs = sc9(y0) + 2.5; for (let i = 1; i < 8; i++) { const y = y0 + i * Math.PI / 4, v = sc9(y); if (v > bs) { bs = v; yaw = y; } } }
     heroYaw = yaw + Math.PI; me.rotation.y = heroYaw; }
   followCam(camera, me.position.x, 0, me.position.z, yaw, pitch, 6 * st.distK, 0.45, 0, true);
   window.__vh3dLook = (y, p9) => { yaw = y; if (p9 !== undefined) pitch = p9; heroYaw = yaw + Math.PI; me.rotation.y = heroYaw; };
@@ -1926,7 +1931,7 @@ function buildArea(st, api, A) {
     // going down and getting up again
     { const f9 = A.fall, ch9 = me.userData.ch; if (f9 && !fallK) { fallK = 1; root.classList.add("v3-fall"); if (ch9) ch9.die(); fallYaw = 0; } if (f9 && f9.up && fallK === 1) { fallK = 2; fallT9 = 1.5; } if (fallK === 2) { fallT9 -= dt; if (fallT9 <= 0) { fallK = 3; if (ch9) ch9.rise(); } } if (!f9 && fallK) { if (fallK < 3 && ch9) ch9.rise(); fallK = 0; root.classList.remove("v3-fall"); }
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
-    animFigure(me, t, moveAmt, atkK, false, dt); if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
+    animFigure(me, t, moveAmt, atkK, false, dt); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
     const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
