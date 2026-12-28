@@ -6354,10 +6354,27 @@ Q = function (o) {
     AR.en.forEach(function (e) { if (e.yield && !e.dead && !e.gone) { var d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = { en: e }; } } });
     return best;
   }
+  // ---- the fight keeps up with you (John, 29 Dec: "at first it's tough and you really need to work to beat them, keep it all at that level") ----
+  // Everything is measured against a new hero with a plain blade. Whatever your gear and skills have added since, the foe has nearly kept pace, and bosses go past it.
+  function punch() { return Math.max(1, atkDmg() / 1.03 / ((1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.08 * sk("tempo")))); }
+  function guardK() { return (1 - armRed()) * (1 - Math.min(0.6, skfx("tough"))) * (1 - Math.min(0.5, pf("ptough"))); } // the share of a blow that gets through
+  function upTo(n) { return Math.max(0, Math.min(1, (lvl() - 1) / n)); }
+  function foeFit(e) { // once, when the fight starts
+    if (e.fit9) return; e.fit9 = 1; if (e.tour || e.spar || e.raid || e.ally || COOP.guest() || !(e.hpm > 0)) return;
+    var b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, Math.pow(punch(), 0.97)) * (1 + 0.9 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, Math.pow(punch(), 0.93)) * (1 + 0.8 * upTo(20)), m = Math.max(1, want / had);
+    e.hp *= m; e.hpm *= m; e.fitK = m;
+  }
+  function foeBite(n, big) { // your guard still helps, but not until nothing hurts: a blow is matched to the armour someone of your level would wear
+    var lim = Math.pow(1 / Math.max(0.2, 0.94 - 0.06 * (lvl() - 1)), 0.9); return n * Math.max(1, Math.min(lim, Math.pow(Math.max(0.08, guardK()), -0.82)));
+  }
+  function bossSoak(e, dmg) { // nothing big goes down in three blows: past a steady rate of harm, the rest lands at under half
+    if (!e.d.boss || e.tour || !AR) return dmg; var T = 10 + 24 * upTo(16) + 0.4 * Math.max(0, lvl() - 17), rate = e.hpm / T, cap = e.hpm * 0.09, dt = Math.max(0, AR.t - (e.skT || 0)); e.skT = AR.t; e.sk9 = Math.max(0, (e.sk9 || 0) - rate * dt);
+    var free = Math.max(0, cap - e.sk9), out = dmg <= free ? dmg : free + (dmg - free) * 0.4; e.sk9 = Math.min(cap, e.sk9 + dmg); return out;
+  }
   function dmgEn(e, dmg, dx, dy, kn) {
     sfx("hit");
     if (e.dead || e.gone || e.yield || e.tour && !(AR && AR.tour && AR.tour.ph === "fight")) return false; if (AR && AR.p && AR.p.buffT > AR.t) dmg *= 1.3; var d = Math.hypot(dx, dy) || 1;
-    if (e.d.boss && sk("giantslayer")) dmg *= 1 + 0.10 * sk("giantslayer"); if (e.d.boss) dmg *= 1 + affSum("boss") + skfx("bossdmg"); if (e.d.boss && sk("bossbane")) dmg *= 1 + 0.20 * sk("bossbane"); if (COOP.guest() && COOP.hit(e, dmg, dx, dy)) return true; dmg = silStab(e, dmg); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 });
+    if (e.d.boss && sk("giantslayer")) dmg *= 1 + 0.10 * sk("giantslayer"); if (e.d.boss) dmg *= 1 + affSum("boss") + skfx("bossdmg"); if (e.d.boss && sk("bossbane")) dmg *= 1 + 0.20 * sk("bossbane"); if (COOP.guest() && COOP.hit(e, dmg, dx, dy)) return true; foeFit(e); dmg = bossSoak(e, silStab(e, dmg)); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 });
     AR.floats.push({ x: e.x, y: e.y - 16, t: 0.7, s: String(Math.round(dmg * 10) / 10) });
     if (e.d.yieldAt && e.hp <= e.d.yieldAt && e.hp > 0 && !cp().f.rusk) { e.yield = true; e.hp = Math.max(1, e.hp); }
     if (!(e.hp > 0)) { e.hp = 0; killEn(e); } return true;
@@ -6420,7 +6437,7 @@ Q = function (o) {
     checkClear();
   }
   function hurtP1(n) {
-    var p = AR.p; if (p.inv > 0) return; n = Math.max(0.25, n * COOP.dm() * (1 - armRed()) * (1 + 0.45 * tier())); if (p.wallT > AR.t) n *= 1 - (p.wallRed || 0.4); n *= 1 - Math.min(0.6, skfx("tough")); n *= 1 - Math.min(0.5, pf("ptough")); if (Math.random() < Math.min(0.5, skfx("dodge"))) { p.inv = 0.5; AR.floats.push({ x: p.x, y: p.y - 16, t: 0.7, s: "dodge", col: "#bfe8ff" }); return; } p.hurtT = AR.t; p.adrT = AR.t + skfx("adren"); p.hp -= n; sfx("hurt"); p.inv = 0.55; p.flash = 0.25; AR.floats.push({ x: p.x + 8, y: p.y - 24, t: 0.9, s: "−" + (Math.round(n * 10) / 10), hurt: 1 });
+    var p = AR.p; if (p.inv > 0) return; if (!COOP.pvf && !AR.fell9) n = foeBite(n); n = Math.max(0.25, n * COOP.dm() * (1 - armRed()) * (1 + 0.45 * tier())); if (p.wallT > AR.t) n *= 1 - (p.wallRed || 0.4); n *= 1 - Math.min(0.6, skfx("tough")); n *= 1 - Math.min(0.5, pf("ptough")); if (Math.random() < Math.min(0.5, skfx("dodge"))) { p.inv = 0.5; AR.floats.push({ x: p.x, y: p.y - 16, t: 0.7, s: "dodge", col: "#bfe8ff" }); return; } p.hurtT = AR.t; p.adrT = AR.t + skfx("adren"); p.hp -= n; sfx("hurt"); p.inv = 0.55; p.flash = 0.25; AR.floats.push({ x: p.x + 8, y: p.y - 24, t: 0.9, s: "−" + (Math.round(n * 10) / 10), hurt: 1 });
     if (p.hp <= 0 && AR.spar) { sparEnd(0); return; } if (AR.tour) { if (p.hp <= 0) tourRound(0); if (AR.tour && p.hp > 0) return; p.hp = Math.max(0.5, p.hp); return; }
     if (p.hp <= 0 && (AR.ward || 0) < sk("deathward")) { AR.ward = (AR.ward || 0) + 1; p.hp = p.max * 0.5; p.inv = 2; aToast("The Death-ward holds. You stand."); return; }
     if (p.hp <= 0) fallStart();
@@ -6449,10 +6466,10 @@ Q = function (o) {
       q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; if (solidAt(a, q.x, q.y)) return false;
       if (q.own) {
         var dead = false;
-        a.en.forEach(function (e, i) { if (dead || e.dead || e.gone || e.yield) return; if (q.pierce && q.hit[i]) return; if (Math.hypot(q.x - e.x, q.y - e.y) < (q.bolt ? 8 : (e.raid ? 14 : 8) + 0.4 * sk("steadyaim"))) { dmgEn(e, q.dmg, q.vx, q.vy, 100); if (!e.spar) { __prac("bow", e.dead ? 4 : 1.8); if (e.dead) __prac("hp", 1); } if (q.pierce) q.hit[i] = 1; else dead = true; } });
+        a.en.forEach(function (e, i) { if (dead || e.dead || e.gone || e.yield) return; if (q.pierce && q.hit[i]) return; if (Math.hypot(q.x - e.x, q.y - e.y) < (q.bolt ? 8 : (e.raid ? 14 : 8) + 0.4 * sk("steadyaim"))) { foeFit(e); dmgEn(e, q.dmg * Math.pow(e.fitK || 1, 0.75), q.vx, q.vy, 100); if (!e.spar) { __prac("bow", e.dead ? 4 : 1.8); if (e.dead) __prac("hp", 1); } if (q.pierce) q.hit[i] = 1; else dead = true; } });
         return !dead && q.life > 0;
       }
-      if (Math.hypot(q.x - p.x, q.y - 6 - (p.y - 6)) < 6) { if (q.pid) COOP.hitIds[q.pid] = 1; hurtP(Math.min(1 + Math.min(2, Math.floor((lvl() - 1) / 6)), Math.max(1, p.max * 0.2))); if (q.ba && window.__baProj) window.__baProj(q.ba); return false; } return q.life > 0; });
+      if (Math.hypot(q.x - p.x, q.y - 6 - (p.y - 6)) < 6) { if (q.pid) COOP.hitIds[q.pid] = 1; hurtP(Math.max(p.max * 0.17 * upTo(12), Math.min(1 + Math.min(2, Math.floor((lvl() - 1) / 6)), Math.max(1, p.max * 0.2)))); if (q.ba && window.__baProj) window.__baProj(q.ba); return false; } return q.life > 0; });
   }
   function aUpdate(dt) {
     var a = AR, p = a.p; if (a.fall) { fallTick(dt); return; }
@@ -6497,10 +6514,10 @@ Q = function (o) {
     // enemies
     COOP.tick(dt);
     if (!COOP.guest()) a.en.forEach(function (e) {
-      if (e.dead || e.gone || e.tour && a.tour && a.tour.ph !== "fight") return; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.raid && (a.drive || e.carry)) return;
+      if (e.dead || e.gone || e.tour && a.tour && a.tour.ph !== "fight") return; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.aggro && !e.fit9) foeFit(e); if (e.raid && (a.drive || e.carry)) return;
       if (Math.abs(e.kx) + Math.abs(e.ky) > 4) { var kx = e.x + e.kx * dt, ky = e.y + e.ky * dt; if (boxFree(a, kx, e.y)) e.x = kx; if (boxFree(a, e.x, ky)) e.y = ky; e.kx *= 0.82; e.ky *= 0.82; return; }
       if (e.yield) return;
-      if (e.stun > 0) { e.stun -= dt; return; }
+      if (e.stun > 0) { if (e.d.boss && !(e.stn9 > a.t)) { if (e.stn9 && a.t - e.stn9 < 5) { e.stun = 0; } else e.stn9 = a.t + Math.min(1.6, e.stun); } if (e.stun > 0) { e.stun -= dt; return; } } // a boss shakes it off, and won't be held again for a few breaths
       var tg = COOP.target(e, p);
       if (a.al && a.al.length) { var tal = null, tbd = Math.hypot(tg.x - e.x, tg.y - e.y); a.al.forEach(function (u) { if (u.dead) return; var du = Math.hypot(u.x - e.x, u.y - e.y); if (du < tbd) { tbd = du; tal = u; } }); if (tal) tg = { x: tal.x, y: tal.y, al: tal }; }
       var dx = tg.x - e.x, dy = tg.y - e.y, d = Math.hypot(dx, dy);
@@ -6516,7 +6533,7 @@ Q = function (o) {
         else if (e.shot <= 0 && d < 120) { e.shot = e.type === "wraithgun" ? 1.3 : 1.6; a.proj.push({ x: e.x, y: e.y - 6, vx: dx / d * 88, vy: dy / d * 88, life: 2, boss: !!(e.d && e.d.boss) }); }
       } else if (d > (e.d.boss ? 19 : 15)) {
         var sx = dx / d * spd * dt, sy = dy / d * spd * dt; if (boxFree(a, e.x + sx, e.y)) e.x += sx; else if (boxFree(a, e.x, e.y + (dy > 0 ? 1 : -1) * spd * dt)) e.y += (dy > 0 ? 1 : -1) * spd * dt; if (boxFree(a, e.x, e.y + sy)) e.y += sy; else if (boxFree(a, e.x + (dx > 0 ? 1 : -1) * spd * dt, e.y)) e.x += (dx > 0 ? 1 : -1) * spd * dt;
-      } else if (e.cd <= 0 && e.tour && e.d.hit9) { e.cd = e.d.cd9; hurtP(AR.p.max * e.d.hit9); } else if (e.cd <= 0) { e.cd = e.d.boss ? 0.65 : 0.85; (tg.al ? function (v) { ovAllyHurt(tg.al, v); } : tg.r ? COOP.hurtRf(tg.r) : hurtP)(Math.min(e.d.dmg + Math.min(3, Math.floor((lvl() - 1) / 5)) + (e.d.boss ? 1 + Math.min(2, Math.floor((lvl() - 1) / 8)) : 0) + (e.d.boss && tier() > 0 ? 1 : 0), Math.max(1, AR.p.max * (e.d.boss ? 0.3 : 0.2)))); }
+      } else if (e.cd <= 0 && e.tour && e.d.hit9) { e.cd = e.d.cd9; hurtP(AR.p.max * e.d.hit9); } else if (e.cd <= 0) { e.cd = e.d.boss ? 0.65 - 0.1 * upTo(20) : 0.85 - 0.15 * upTo(20); (tg.al ? function (v) { ovAllyHurt(tg.al, v); } : tg.r ? COOP.hurtRf(tg.r) : hurtP)(Math.min(e.d.dmg + Math.min(3, Math.floor((lvl() - 1) / 5)) + (e.d.boss ? 1 + Math.min(2, Math.floor((lvl() - 1) / 8)) : 0) + (e.d.boss && tier() > 0 ? 1 : 0), Math.max(1, AR.p.max * (e.d.boss ? 0.3 + 0.07 * upTo(20) : 0.2 + 0.03 * upTo(20))))); }
     });
     if (!COOP.guest()) bossPass(a, dt);
     projTick(a, p, dt);
@@ -7981,7 +7998,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   }
   function ovAllyHit(u, e, dmg) {
     if (e.dead || e.gone || e.yield) return; var dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy) || 1;
-    e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * 40; e.ky = dy / d * 40; e.aggro = true;
+    foeFit(e); dmg *= Math.pow(e.fitK || 1, e.d.boss ? 0.6 : 1); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * 40; e.ky = dy / d * 40; e.aggro = true;
     if (!(e.hp > 0)) { e.hp = 0; try { killEn(e); } catch (x) { e.dead = true; } }
   }
   function ovAllyTick(dt) {
@@ -8253,7 +8270,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var c = p.climb, f = v[0] * c.d[0] + v[1] * c.d[1]; p.face = { x: c.d[0], y: c.d[1] };
     if (c.ph === "up") {
       var g = c.rope ? [6, 1] : [15, 5]; c.grip -= (Math.abs(f) > 0.15 ? g[0] : g[1]) * dt; c.k += f * (c.rope ? 1.25 : 0.95) / c.h * dt; c.y = Math.max(0, c.k) * c.h; p.x = c.wx - c.d[0] * ATS * 0.85; p.y = c.wy - c.d[1] * ATS * 0.85;
-      if (c.grip <= 0) { var fall = c.y; p.climb = null; p.x = c.fx; p.y = c.fy; if (fall > 2.2) hurtP(Math.min(p.max * 0.35, fall * 0.35)); ovNoise(a, p.x, p.y, 150); aToast("Your grip goes."); return; }
+      if (c.grip <= 0) { var fall = c.y; p.climb = null; p.x = c.fx; p.y = c.fy; if (fall > 2.2) { a.fell9 = 1; hurtP(Math.min(p.max * 0.35, fall * 0.35)); a.fell9 = 0; } ovNoise(a, p.x, p.y, 150); aToast("Your grip goes."); return; }
       if (c.k < -0.03) { p.climb = null; p.x = c.fx; p.y = c.fy; return; }
       if (c.k >= 1) { c.ph = "top"; c.y = c.h; c.t = 0; if (!c.out && !OVW.lone) ovLoneBegin(c.s, c.w); } }
     else if (c.ph === "top") { c.t += dt; c.grip = 100; c.y = c.h; p.x = c.wx; p.y = c.wy; if (c.t > 0.5 && f > 0.5) { c.ph = "down"; c.t = 0; } else if (c.t > 0.5 && f < -0.5) { c.ph = "back"; c.t = 0; } }
@@ -10857,7 +10874,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         if (alive < 34) for (var k = 0; k < 2; k++) {
           var mx = e.x + (k ? 14 : -14), my = e.y + 10; if (!boxFree(a, mx, my)) continue;
           var tp = ["bandit", "slinger"][k], d2 = ET[tp], hh = d2.hp * (e.hpm / e.d.hp) * 0.6;
-          a.en.push({ type: tp, d: d2, x: mx, y: my, hx: mx, hy: my, hp: hh, hpm: hh, cd: 0.5, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1, rp: e.rp });
+          a.en.push({ type: tp, d: d2, x: mx, y: my, hx: mx, hy: my, hp: hh, hpm: hh, cd: 0.5, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1, rp: e.rp, fit9: 1 });
         }
         a.floats.push({ x: e.x, y: e.y - 24, t: 1, s: "reinforcements", col: "#e8d08a" });
       }
@@ -23015,7 +23032,7 @@ setInterval(function () {
     // your soldiers standing in a boss's art are caught by it too
     var baMen = function (x, y, r, k) { var L = AR && AR.al; if (L) L.forEach(function (u) { if (!u.dead && Math.hypot(u.x - x, u.y - y) < r * YA) ovAllyHurt(u, 1.6 * k * (u.dmgK || 1)); }); };
     var baCol = function (t) { return K2.TREES.filter(function (q) { return q.id === t; })[0]; }, baSnd = { ember: "k2fire", frost: "k2frost", light: "k2light", storm: "k2storm", stone: "k2stone", veil: "k2veil", shadow: "k2shadow", metal: "k2metal" };
-    var baDmg = function (e, k) { var L = lvl(), n = (e.d.dmg + Math.min(3, Math.floor((L - 1) / 5)) + 1) * 0.8 * k * (e.d.artx ? 1.15 : 1); return Math.min(n, Math.max(1, AR.p.max * 0.34 * Math.min(1.3, k))); };
+    var baDmg = function (e, k) { var L = lvl(), n = (e.d.dmg + Math.min(3, Math.floor((L - 1) / 5)) + 1) * 0.8 * k * (e.d.artx ? 1.15 : 1); n = Math.max(n, AR.p.max * 0.34 * k * upTo(8)); return Math.min(n, Math.max(1, AR.p.max * (0.34 + 0.08 * upTo(20)) * Math.min(1.3, k))); };
     var baHit = function (e, k, o) { var p = AR.p; if (p.inv > 0) return; hurtP(baDmg(e, k)); if (o.burn) { p.baBurn = AR.t + o.burn; p.baBurnD = baDmg(e, 0.16); } if (o.slow) k2a.buff("spd", -0.45, o.slow >= 1 ? o.slow : 1.2); if (o.stun) k2a.buff("spd", -0.92, o.stun); if (o.kb) { var dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1; k2a.C.move(dx / d * o.kb * 2 * YA, dy / d * o.kb * 2 * YA); } };
     var baIn = function (x, y, r) { return Math.hypot(AR.p.x - x, AR.p.y - y) < r * YA; };
     // k2a.later runs in the fight's own clock, so a pause or a talk pauses the blow too
@@ -23033,7 +23050,7 @@ setInterval(function () {
       else if (k === "field") { var fx9 = o.at ? p.x : e.x, fy9 = o.at ? p.y : e.y; fx.target(fx9, fy9, col, 0.9); k2a.later(0.9, function () { if (AR !== a || e.dead) return; fx.zone({ kind: "disc", x: fx9, z: fy9, r: o.r, t: o.t, col: col, silence: !!o.hush }); a.baZ.push({ x: fx9, y: fy9, r: o.r, end: a.t + o.t, e: e, o: o, n: 0 }); }); }
       else if (k === "ward") { e.baWard = a.t + o.t; fx.ring(e.x, e.y, 2.2, col, 0.7); fx.burst(e.x, e.y, T.col2, 14, 1.2); }
       else if (k === "haste") { e.baFast = a.t + o.t; fx.ring(e.x, e.y, 2.2, col, 0.7); }
-      else if (k === "ghosts") { if (a.en.filter(function (q) { return !q.dead && !q.gone; }).length < 34) for (var g = 0; g < o.n; g++) { var gx = e.x + (g ? 18 : -18), gy = e.y + 8; if (!boxFree(a, gx, gy)) continue; var gd = ET.scout, gh = gd.hp * (e.hpm / e.d.hp) * 0.4; a.en.push({ type: "scout", d: Object.assign({}, gd, { name: "A Remembered Guard", band: col }), x: gx, y: gy, hx: gx, hy: gy, hp: gh, hpm: gh, cd: 0.6, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1, rp: e.rp }); fx.echo(gx, gy, 0.8); } }
+      else if (k === "ghosts") { if (a.en.filter(function (q) { return !q.dead && !q.gone; }).length < 34) for (var g = 0; g < o.n; g++) { var gx = e.x + (g ? 18 : -18), gy = e.y + 8; if (!boxFree(a, gx, gy)) continue; var gd = ET.scout, gh = gd.hp * (e.hpm / e.d.hp) * 0.4; a.en.push({ type: "scout", d: Object.assign({}, gd, { name: "A Remembered Guard", band: col }), x: gx, y: gy, hx: gx, hy: gy, hp: gh, hpm: gh, cd: 0.6, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1, rp: e.rp, fit9: 1 }); fx.echo(gx, gy, 0.8); } }
     }
     window.__baProj = function (o) { var p = AR && AR.p; if (!p) return; if (o.burn) { p.baBurn = AR.t + o.burn; p.baBurnD = Math.max(0.25, p.max * 0.04); } if (o.slow) k2a.buff("spd", -0.4, 1.4); if (o.stun) k2a.buff("spd", -0.9, o.stun); };
     if (K2 && k2a) {
@@ -23041,7 +23058,7 @@ setInterval(function () {
         a.baZ = a.baZ || []; var p = a.p;
         a.en.forEach(function (e) { if (!e.d.boss || e.dead || e.gone) return; e.s1 = 99; if (e.yield || !e.aggro) return; // the old ring of shot is gone: its art does the talking
           if (e.baFast > a.t) e.k2slowT = a.t + 0.1, e.k2slowK = 1.5; if (e.baRoot > a.t) e.k2slowT = a.t + 0.1, e.k2slowK = 0.02;
-          if (e.stun > 0) return; if (Math.hypot(p.x - e.x, p.y - e.y) > 17 * YA) return; e.baT = (e.baT === undefined ? 1.8 : e.baT) - dt; if (e.baT > 0) return; e.baT = Math.max(2.3, (e.hp / e.hpm < 0.5 ? 3.3 : 4.3) - 0.35 * tier() - (e.d.artx ? 0.6 : 0)) + Math.random() * 0.8; try { bossCast(e, a); } catch (x) { if (window.console) console.warn("boss art", x); } });
+          if (e.stun > 0) return; if (Math.hypot(p.x - e.x, p.y - e.y) > 17 * YA) return; e.baT = (e.baT === undefined ? 1.8 : e.baT) - dt; if (e.baT > 0) return; e.baT = Math.max(2.3, (e.hp / e.hpm < 0.5 ? 3.3 : 4.3) - 0.35 * tier() - (e.d.artx ? 0.6 : 0) - 0.7 * upTo(20)) + Math.random() * 0.8; try { bossCast(e, a); } catch (x) { if (window.console) console.warn("boss art", x); } });
         a.baZ = a.baZ.filter(function (z) { if (z.end < a.t || z.e.dead) return false; z.n -= dt; var inz = z.on ? z.on() : baIn(z.x, z.y, z.r); if (inz && z.o.pull && p.inv <= 0) { var dx = z.x - p.x, dy = z.y - p.y, d = Math.hypot(dx, dy) || 1; if (d > 10) k2a.C.move(dx / d * 1.1 * YA * dt, dy / d * 1.1 * YA * dt); } if (z.n <= 0) { z.n = 0.6; if (inz) { if (z.o.slow) k2a.buff("spd", -z.o.slow, 0.65); if (z.o.weak) k2a.buff("dmg", -0.3, 0.65); if (z.o.hush) k2a.hush = a.t + 0.7; if (z.o.burn || z.on) hurtP(baDmg(z.e, 0.22)); } } return true; });
         if (p.baBurn > a.t && p.inv <= 0) { p.baAcc = (p.baAcc || 0) + dt; if (p.baAcc > 0.7) { p.baAcc = 0; hurtP(p.baBurnD); k2a.C.fx.ember(p.x, p.y); } }
         return bossP0.apply(this, arguments);
@@ -23069,7 +23086,7 @@ setInterval(function () {
       // one blow through the game's own damage path, and a save
       writList: function (sid) { return writList(sid); }, writGo: function (id) { writGo(id); return !!(AR && AR.id === id); }, writTick: function () { writTick(); },
       leave: function () { leaveArea(); return !AR; }, talk: function (nid) { var n = AR && AR.npcs.filter(function (q) { return q.id === nid; })[0]; if (!n) return false; dlgOpen(n.d()); return AR.dlg; },
-      hit: function (e, n) { return dmgEn(e, n, 0, 1, 1); }, save: function () { save(); }, areaIds: function () { return Object.keys(AREAS); } };
+      hit: function (e, n) { return dmgEn(e, n, 0, 1, 1); }, fit: { punch: punch, guard: guardK, bite: foeBite, atk: function () { return atkDmg(); }, wear: function (it) { giveItem(it, true); equipObj(it); }, ET: ET }, save: function () { save(); }, areaIds: function () { return Object.keys(AREAS); } };
     // ===== PREMIUM PHASE 2 (game/premium-p2) ======================================================================
     // premium/p2.js owns the look; this block hands it the game and wraps a few functions: the map HUD (updateHud),
     // the party marker (partyLead/partyMan), map labels (plate), the camera (update), settlement and result sheets
