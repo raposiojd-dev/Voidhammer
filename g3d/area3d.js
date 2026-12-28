@@ -1267,6 +1267,17 @@ function buildArea(st, api, A) {
     if (frameN % 45 === 0 && d < 80) plotSync(o); if (!o.beasts || !o.pen || d > 45) return;
     for (const b of o.beasts) { b.mixer.update(dt); b.t -= dt; if (!b.go && b.t <= 0) { b.go = [o.pen[0] + Math.random() * (o.pen[1] - o.pen[0]), o.pen[2] + Math.random() * (o.pen[3] - o.pen[2])]; wildPlay(b, "Walk"); } if (b.go) { const p = b.g.position, dx = b.go[0] - p.x, dz = b.go[1] - p.z, L9 = Math.hypot(dx, dz); if (L9 < 0.2) { b.go = null; b.t = 3 + Math.random() * 9; wildPlay(b, b.acts.Eating ? "Eating" : "Idle"); } else { p.x += dx / L9 * 0.7 * dt; p.z += dz / L9 * 0.7 * dt; b.g.rotation.y = angLerp(b.g.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-dt * 4)); } } }
   }
+  // the chair at the top of the Long Stair, and the reactors that listen behind it
+  function ironThrone(x, z) {
+    const g = new THREE.Group(), iron = st.track(new THREE.MeshStandardMaterial({ color: 0x34343a, metalness: 0.7, roughness: 0.45 })), dark = st.track(new THREE.MeshStandardMaterial({ color: 0x1c1b1f, metalness: 0.5, roughness: 0.6 })), hot = st.track(new THREE.MeshBasicMaterial({ color: 0xff7a34 })), unit = st.track(new THREE.BoxGeometry(1, 1, 1)), cyl = st.track(new THREE.CylinderGeometry(1, 1, 1, 18));
+    const box = (m, px, py, pz, w, h, d, ry) => { const q = new THREE.Mesh(unit, m); q.position.set(px, py, pz); q.scale.set(w, h, d); if (ry) q.rotation.z = ry; q.castShadow = q.receiveShadow = true; g.add(q); return q; }, rod = (m, px, py, pz, r, h) => { const q = new THREE.Mesh(cyl, m); q.position.set(px, py, pz); q.scale.set(r, h, r); q.castShadow = true; g.add(q); return q; };
+    for (let i = 0; i < 3; i++) box(dark, 0, 0.12 + i * 0.24, -0.3 - i * 0.25, 5.4 - i * 1.0, 0.24, 3.6 - i * 0.6);
+    box(iron, 0, 1.35, -0.9, 1.9, 0.3, 1.5); box(dark, 0, 1.0, -0.9, 1.6, 0.6, 1.3); box(iron, 0, 2.9, -1.6, 1.9, 3.2, 0.24); for (const s of [-1, 1]) { box(iron, s * 0.95, 1.85, -0.85, 0.24, 0.22, 1.5); box(iron, s * 0.95, 1.55, -0.2, 0.2, 0.6, 0.2); rod(iron, s * 1.02, 3.2, -1.6, 0.1, 4.2); }
+    for (let i = -2; i <= 2; i++) box(iron, i * 0.42, 4.75 - Math.abs(i) * 0.24, -1.6, 0.16, 0.9, 0.16, i * -0.12);
+    for (const s of [-1, 1]) for (const k of [0, 1]) { const px = s * (3.9 + k * 2.5), pz = -2 + k * 0.7; rod(iron, px, 3.2, pz, 0.95, 6.4); rod(dark, px, 0.3, pz, 1.2, 0.6); for (const y of [1.3, 2.7, 4.1, 5.5]) rod(hot, px, y, pz, 0.975, 0.12); }
+    for (const s of [-1, 1]) { const l = new Lamp(0xff7a34, 90, 20, 1.3); l.position.set(s * 4.2, 3.4, 0.6); g.add(l); }
+    g.position.set(x, 0, z); scene.add(g); return g;
+  }
   function npcObj(o) {
     const n = o.n, x = o.x, z = o.z;
     if (n.plot !== undefined) { o.obj = plotObj(o); return; }
@@ -1275,6 +1286,7 @@ function buildArea(st, api, A) {
     else if (n.chest || n.lbx || /chest|stash/.test(String(n.id || ""))) o.obj = chest(x, z);
     else if (n.gate || n.portal) o.obj = portal(x, z);
     else if (n.cell) o.obj = cage(x, z);
+    else if (n.throne) o.obj = ironThrone(x, z);
     else if (n.id === "rvboard" && A._rv) o.obj = rvBoard3D(x, z);
     else if (n.bare) { o.obj = new THREE.Group(); scene.add(o.obj); }
     else if (n.draw) o.obj = signpost(x, z);

@@ -2908,24 +2908,24 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     p0: { t: "The name under the world", sub: "Prologue",
       body: ["Before the Realms there was only the Void: awareness without a self, stillness without end. Then it dreamed, and the dream struck a First Spark, and the Spark was the first thing that was not the Void. It was the first refusal of sameness.", "From the Spark came the Codex that writes what might be, and the Hammer that makes it real. The Void reached for the Hammer and had never learned to shape. It struck, and reality shattered into the Realms. That is the First Sundering, and every war since has been an echo of it.", "That was a very long time ago. Now it is the last season of the Concord. The Realms sit at one table in Meridian under the Aetherguard High Council and argue, mostly about Metalcrown, which is not invited. The foundries in the north have not gone quiet in a month. You are one person in a coat, and nobody has asked you anything yet."],
       ok: "Walk on" },
-    b1: { t: "The Order", sub: "Chapter I",
-      body: ["Metalcrown has stopped asking. The Iron Dominion’s decree is nailed to every gate its armies pass: power is not given, it is forged, and every Realm will be forged to the Dominion’s measure, gently or not.", "The Synthesis Council’s seal is at the bottom. Under it, in a different hand, small and almost shy, one word, scratched out so hard the nib went through the page.", "No lord you ask will say what the scratched-out word was. Some go quiet. One touches the iron nail he keeps in his pocket, for luck."],
+    b1: { t: "The Order", sub: "The Dominion marches",
+      body: ["Metalcrown has stopped asking. The Iron Dominion’s decree is nailed to every gate its armies pass: power is not given, it is forged, and every Realm will be forged to the Dominion’s measure, gently or not.", "The Synthesis Council’s seal is at the bottom. Under it, in a different hand, small and almost shy, one word, scratched out so hard the nib went through the page.", function () { return cp().f.boyname ? "No lord you ask will say what the scratched-out word was. You don't ask twice. You know how it's spelled." : "No lord you ask will say what the scratched-out word was. Some go quiet. One touches the iron nail he keeps in his pocket, for luck."; }],
       ok: "Read on" },
-    b2: { t: "The gates remember", sub: "Chapter II", cond: function () { return mcFellCount() >= 1 || mcAbroad() >= 3; },
+    b2: { t: "The gates remember", sub: "The Dominion marches", cond: function () { return mcFellCount() >= 1 || mcAbroad() >= 3; },
       body: ["A survivor from the fallen realm sits in the road and will not move. She says the Dominion’s armies were not what broke the walls.", "“He walked up alone. Not tall. The Iron Wraiths stopped when he stopped. Every wall that was ever bound with our magic let go, one after another, as if someone had called it by name. He has a spark from every Realm in him, and every one of them answered.”", "Whoever he is, he is spending the whole world to win it."],
       ok: "Go on" },
-    b3: { t: "The captured dispatches", sub: "Chapter III", cond: function () { return S.mc.defeats >= 1; },
+    b3: { t: "The captured dispatches", sub: "The Dominion marches", cond: function () { return S.mc.defeats >= 1; },
       body: ["Among a beaten lord’s baggage is a case of orders in a cipher the Dominion forgot to change. Your clerk breaks it by evening.", "They are not orders to hold land. They are orders to collect: every Full Spark, every Half-Spark, every bloodline that can still do any magic. All of it goes north, to the spark-reactors. All of it goes to the same room, and the room has no name on the plans. One page is different: a requisition in Chief Engineer Solvane’s hand for a thing he calls the Iron Reaper, a gun that fires compressed sparks, and a note that it must be fed or it eats its own crew.", "You can send riders to warn the Realm courts, which is costly. Or you can say nothing and keep the case close, to learn from it."],
       choices: [{ k: "warn", t: "Send riders to every court. (80 crowns)", fx: function () { S.crowns = Math.max(0, S.crowns - 80); news("Riders from a column in the field warn every court: the Dominion is collecting sparks, not land."); } },
                 { k: "keep", t: "Keep the case. Tell no one what is in it.", fx: function () { news("A case of Dominion orders has gone missing from the field."); } }] },
-    b4: { t: "The Twin-Spark Child", sub: "Chapter IV", cond: function () { return mcFellCount() >= 2 || S.mc.defeats >= 2 || mcPower() >= 1.8; },
-      body: ["In a ledger from a siege wagon, one entry is circled in red. A boy, born of all the Realms, carrying two sparks: the child the old prophecy meant. The Radiant Edict ordered him controlled. Metalcrown simply took him.", "Beside the entry, a name someone has scratched out so hard the pen went through the page."],
+    b4: { t: "The Twin-Spark Child", sub: "The Dominion marches", cond: function () { return mcFellCount() >= 2 || S.mc.defeats >= 2 || mcPower() >= 1.8; },
+      body: [function () { return cp().f.coup ? "In a ledger from a siege wagon, one entry is circled in red. Ironwatch, received by Overseer Quill: one boy, thirteen, in good order. Under it, in the same neat hand, what he ate, how long he slept, and how many reactors lit when he cried." : "In a ledger from a siege wagon, one entry is circled in red. A boy, born of all the Realms, carrying two sparks: the child the old prophecy meant. The Radiant Edict ordered him controlled. Metalcrown simply took him."; }, "There is a column for his name. Someone filled it in, then scratched it out so hard the pen went through the page."],
       choices: [{ k: "tell", t: "Tell your heroes what you have learned. Some will not stay. (Allies lose 15%)", fx: function () { S.allies.forEach(function (a) { a.n = Math.max(2, Math.round(a.n * 0.85)); }); } },
                 { k: "hold", t: "Tell no one. A secret only you carry, and carrying it costs you. (40 crowns)", fx: function () { S.crowns = Math.max(0, S.crowns - 40); } }] },
-    b5: { t: "Why the Dominion marches", sub: "Chapter V", cond: function () { return mcPower() >= 2 || mcFellCount() >= 3; },
-      body: ["You finally understand it. The Dominion is not saving anyone. It is a civilisation of engineers that decided suffering is the price of progress, and stopped asking whose.", "At its centre is a boy in an iron chair. Nobody you ask will say what was done to him, only that it has not stopped. He does not want to rule. Nobody has asked him what he wants.", "Every hold that burns is one more place where nobody remembers the name the Dominion scratched out. And the long wars favour the Void."],
+    b5: { t: "Why the Dominion marches", sub: "The Dominion marches", cond: function () { return mcPower() >= 2 || mcFellCount() >= 3; },
+      body: ["The Dominion thinks it is saving people. That is the worst thing in the captured papers. It is a civilisation of engineers that decided suffering is the price of progress, and stopped asking whose.", "At its centre is a boy in an iron chair. Nobody you ask will say what was done to him, only that it has not stopped. He does not want to rule. Nobody has asked him what he wants.", "Every hold that burns has a grey edge near it by the end of the month. Long wars suit the Void."],
       ok: "Go on" },
-    b6: { t: "He is waiting", sub: "Chapter VI", cond: function () { return S.sites.some(function (s) { return s.owner === "player" && (s.id === "ironwatch" || s.id === "steelgate"); }) || dist(S.px, S.py, (site("irontown") || { x: -999 }).x, (site("irontown") || { y: -999 }).y) < 260; },
+    b6: { t: "He is waiting", sub: "The Dominion marches", cond: function () { return S.sites.some(function (s) { return s.owner === "player" && (s.id === "ironwatch" || s.id === "steelgate"); }) || dist(S.px, S.py, (site("irontown") || { x: -999 }).x, (site("irontown") || { y: -999 }).y) < 260; },
       body: ["A single rider reaches your column under a flag of truce. He carries no letter. He recites it.", "“You have come a long way to ask a question you could have asked at home. Come and see what the world is when nothing is divided.”", "He does not speak like a soldier. He sounds like a boy who has been told what to say."],
       ok: "Ride on" },
     sf: { t: "The winter they saw", sub: "Interlude", cond: function () { return !!(S.mc.fell.frost) || ((cp().f.coup || !cp().on) && mcAbroad() >= 4); },
@@ -2942,20 +2942,23 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       ok: "Go on" },
     fin: { t: "The Iron Throne", sub: "Finale", body: ["The Iron Throne City is half empty. Its armies are in the south, under the walls of Meridian, and from the high windows of the hall you can see the Citadel burning. The reactors have stopped to listen.", "On a seat far too big for him sits a boy: slight, grey at the eyes, with a spark under his skin for every Realm you have crossed. “Everyone asks the same thing,” he says. “Who gets to decide what I become? Nobody asked me. They only ever asked what I was for.”", "The reactors are waiting. So is he."],
       choices: [{ k: "break", t: "Break the reactors. Cut the Dominion’s heart out from under him. (Costs a third of your column)", fx: function () { loseFrac(0.33); } },
-                { k: "name", t: "Say the name the Dominion scratched out. (Needs your heroes to hear it, a case kept close, or that you reached for him at Ironwatch.)", fx: function () { if (!(S.story.ch.b4 === "tell" || S.story.ch.b3 === "keep" || cp().f.reach)) { S.story.ch.nameFail = 1; loseFrac(0.2); } } },
+                { k: "horse", t: "Put the wooden horse down where he can reach it.", vis: function () { return !!cp().f.horse; }, fx: function () { } },
+                { k: "name", t: "Say the name they scratched out. (He'll need a reason to believe you.)", fx: function () { if (!(cp().f.boyname || S.story.ch.b4 === "tell" || S.story.ch.b3 === "keep" || cp().f.reach)) { S.story.ch.nameFail = 1; loseFrac(0.2); } } },
                 { k: "throne", t: "Take the Iron Throne yourself. Run the reactors. Make the war yours.", fx: function () {} }] }
   };
   var STORY_FIN = {
+    horse: "You put the horse down on the step between you. It falls over. He looks at it for a long time, and every reactor in the hall drops by a note. Then he picks it up, crosses the floor and puts it back in your hands. “He can't stand up on his own,” he says. “Somebody has to hold him.” For one heartbeat he is thirteen and small for it, and there is nobody else in there at all. Then his face shuts like a furnace door. “Go,” he says, “before I remember why I let you.” You're at the bottom of the stair before you can feel your hands. In the south the Citadel of Meridian falls before dawn. The Thousand-Year War begins.",
+    horse2: "You put the horse down on the step between you. It leans, the way it always did, and it stays up. The bootlace is still on its leg. He looks at it for a long time, and every reactor in the hall drops by a note. Then he picks it up, crosses the floor and puts it back in your hands. “He can stand up on his own now,” he says. “He shouldn't be in here.” For one heartbeat he is thirteen and small for it, and there is nobody else in there at all. Then his face shuts like a furnace door. “Go,” he says, “before I remember why I let you.” You're at the bottom of the stair before you understand that he got one of you out. In the south the Citadel of Meridian falls before dawn. The Thousand-Year War begins.",
     break: "The reactors scream and stop. For the length of a breath there is only a boy in the chair. Then the boy stands, and the sparks are still burning under his skin, because they were never in the machines. He walks past you as if you were furniture. The Dominion has lost its foundries and kept the boy. By morning Meridian has fallen, every Realm that refused the Edict is at war with every Realm that kept it, and all of them are at war with Metalcrown. It cost you a third of those who followed you. The Thousand-Year War begins.",
-    name: "You say the name. Nobody has said it to him in a long time. For one heartbeat he looks at you: thirteen and small for it, frightened, looking at you as if you were the first door he has seen open. He lowers his hand. He lets you live. Then his face shuts like a furnace door. “Go,” he says, “before I remember why I let you.” You go. Behind you the reactors wake. In the south the Citadel of Meridian falls before dawn. The Thousand-Year War begins.",
+    name: "You say the name. Nobody has said it to him in a long time. For one heartbeat he looks at you: thirteen and small for it, frightened, as if you were the first door he has seen open. He lowers his hand. He lets you live. Then his face shuts like a furnace door. “Go,” he says, “before I remember why I let you.” You go. Behind you the reactors wake. In the south the Citadel of Meridian falls before dawn. The Thousand-Year War begins.",
     namefail: "You say the name. He does not turn. Nobody who knew him was there to make the name mean anything. The reactors flare, and you get out with what you can carry. Meridian falls the same night. He never saw you. The Thousand-Year War begins.",
-    throne: "You sit where he sat. The reactors wake and find a new hand. The boy watches from the doorway, curious, then is gone. Now the Dominion has two heads, and Metalcrown’s engineers love nothing more than a spare. The Realms look north and see you on the Iron Throne. Whatever you meant by it, they will call it war. The Thousand-Year War begins."
+    throne: "You sit where he sat. The reactors wake and find a new hand. The boy watches from the doorway, curious, then is gone. The first thing they bring you to sign is a grey writ, silver for some men to sit on a grain road a long way south. You sign it. The g has a long tail and the n leans as if it is tired, and you sit looking at it until the ink is dry. Now the Dominion has two heads, and Metalcrown’s engineers love nothing more than a spare. The Realms look north and see you on the Iron Throne. Whatever you meant by it, they will call it war. The Thousand-Year War begins."
   };
   function storyQueue() {
     if (fallOn()) return;
     var st = S.story; if (!storyOn() || sheet || S.intro || S.ended || (AR && (AR.job || AR.drive || AR.fall))) return;
     if (st.cur) return;
-    var order = ["p0", "b1", "b2", "b3", "b4", "b5", "sf", "ss", "sh", "sv", "b6"];
+    var order = ["p0", "last9", "b1", "b2", "b3", "b4", "b5", "sf", "ss", "sh", "sv", "b6"];
     for (var i = 0; i < order.length; i++) {
       var id = order[i];
       if (st.seen[id]) continue;
@@ -2964,14 +2967,14 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       else if (id === "b1") ok = S.mc.began;
       else if (d.cond) ok = d.cond();
       if (!ok) continue;
-      st.seen[id] = 1; st.cur = id; log(d.t + ": " + d.body[0], "e"); openSheet("story", id); return;
+      st.seen[id] = 1; st.cur = id; log(d.t + ": " + (typeof d.body[0] === "function" ? d.body[0]() : d.body[0]), "e"); openSheet("story", id); return;
     }
   }
   function storySheet(id) {
     var d = STORY[id]; if (!d) return "<h2>…</h2>";
     var h = "<h2>" + d.t + '</h2><p class="sub">' + d.sub + "</p>";
     d.body.forEach(function (p, i) { h += "<p" + (i === d.body.length - 1 && d.choices ? ' class="dim-t"' : "") + ">" + p + "</p>"; });
-    if (d.choices) { h += '<div class="choices">'; d.choices.forEach(function (c, i) { h += '<button data-act="storyc" data-a="' + id + '" data-b="' + c.k + '">' + c.t + "</button>"; }); h += "</div>"; }
+    if (d.choices) { h += '<div class="choices">'; d.choices.forEach(function (c, i) { if (c.vis && !c.vis()) return; h += '<button data-act="storyc" data-a="' + id + '" data-b="' + c.k + '">' + c.t + "</button>"; }); h += "</div>"; }
     else h += '<div class="btns"><button class="solid" data-act="storyok">' + (d.ok || "Continue") + "</button></div>";
     return h;
   }
@@ -2979,7 +2982,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var d = STORY[id], c = d && d.choices && d.choices.filter(function (q) { return q.k === k; })[0]; if (!c) return;
     S.story.ch[id] = k; c.fx();
     if (id === "fin") {
-      var key = k === "name" && S.story.ch.nameFail ? "namefail" : k; S.story.fin = key;
+      var key = k === "name" && S.story.ch.nameFail ? "namefail" : k === "horse" && cp().f.boyhorse ? "horse2" : k; S.story.fin = key;
       log(STORY_FIN[key], "e"); S.mc.endShown = true; S.ended = true; S.story.cur = null; save(); openSheet("ending"); return;
     }
     S.story.cur = null; log("You chose: " + c.t.split(".")[0] + ".", "e"); closeSheet(true); save();
@@ -2987,7 +2990,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function storyEndingBlock() {
     if (!S.story || !S.story.on) return "";
     var kh = "";
-    if (S.story.fin) return "<p>" + STORY_FIN[S.story.fin] + "</p>" + kh;
+    if (S.story.fin) return "<p>" + STORY_FIN[S.story.fin] + "</p>" + ovEpi() + kh;
     if (S.mc && S.mc.lost) return "<p>In the Iron Throne City a boy sits very still while the world is finished around him. Nobody has come for him.</p>" + kh;
     return kh;
   }
@@ -5281,6 +5284,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
         { id: "ardyn", name: "Lawbringer Ardyn", x: 16, y: 12, col: "#d8c060", hair: "#e8e8e8", mk: function () { var f = cp().f; return f.q5 && !f.metArdyn ? 1 : (f.vaultclear && !f.q5done) ? 2 : 0; }, d: function () { var f = cp().f; return f.coup ? "ardyn_after2" : f.edict ? "ardyn_after" : f.vaultclear ? "ardyn_vote" : f.metArdyn ? "ardyn_wait" : f.q5 ? "ardyn_1" : "ardyn_idle"; } },
         { id: "seraphine", name: "Seraphine Skyrend", x: 21, y: 12, col: "#5fb4e0", hair: "#f0f0ff", d: function () { return cp().f.edict ? "sera_after" : "sera_before"; } },
         { id: "aldreth", name: "Archmarshal Aldreth", x: 16, y: 17, col: "#e8c75a", hair: "#c8a050", mk: function () { var f = cp().f; return f.edict && !f.q6 ? 1 : 0; }, d: function () { var f = cp().f; return f.q6done ? "aldreth_after" : f.q6 ? "aldreth_wait" : f.edict ? "aldreth_1" : "aldreth_idle"; } },
+        { id: "stairboy", name: "The boy on the steps", x: 20, y: 24, col: "#6a7a9a", hair: "#4a3626", small: 1, fem: 0, vis: function () { var f = cp().f; return !!(f.q5 && f.metArdyn && !f.vaultclear && !f.boymet); }, mk: function () { return 1; }, d: function () { return "boy_1"; } },
         { id: "ltrader", name: "Meridian Trader", x: 11, y: 16, col: "#8a7a3a", hair: "#5a3a1a", d: function () { return "shop:luminant"; } },
         { id: "lsmith", name: "Citadel Smith", x: 24, y: 16, col: "#5a5a6a", hair: "#2a2a2a", d: function () { return "smith:luminant"; } }] },
     archive: { name: "The Drowned Archive", th: "cave", w: 42, h: 26, seed: 113, spawn: [3, 13], lv: 2, trees: 240, rocks: 30, houses: [], water: [],
@@ -5407,7 +5411,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     ardyn_silent: { n: "Lawbringer Ardyn", t: "Then listen to this. Shadowdeep hands are in the undercroft, where the scroll and the spark ledgers are kept. If they burn the Edict, the hall riots and every Realm marches. Whatever you think of it, a burned vote is worse than a passed one. Stop them.", c: [{ t: "I will clear the undercroft.", toast: "New objective: the Citadel undercroft." }] },
     ardyn_wait: { n: "Lawbringer Ardyn", t: "The undercroft, through the south gate. Shadowdeep knives, and they have until the bells." },
     ardyn_vote: { n: "Lawbringer Ardyn", t: "The undercroft is quiet and the scroll is whole. Come. The hall is full.", c: [{ t: "Watch the vote.", go: "edict_scene" }] },
-    edict_scene: { n: "The Aetherguard High Council", t: function () { var side = cp().f.edictSide; return "The hall is lit like a courtroom. Ardyn reads the three lines aloud. All Aether must be regulated. All sparks must be monitored. The TwinSpark child must be controlled. Seraphine Skyrend is on her feet before he finishes, and she is not alone for long, and none of it matters. At the end of the table the Voyager, the one chair without a Realm, does not raise his hand either way, and nobody asks him to. The elders raise their hands in the same slow motion, one after another, because Lyriel Frostwraith has told them how this ends, and they would rather be afraid together than alone. The Radiant Edict passes. " + (side === "for" ? "You stood with Ardyn at the rail. He did not look at you, which was its own kind of thanks." : side === "against" ? "You stood with Seraphine at the rail. She looked at you once, like someone counting an ally and finding the number small." : "You stood at the back where the light does not reach. It was not a choice, and everyone in the hall knew it."); },
+    edict_scene: { n: "The Aetherguard High Council", t: function () { var side = cp().f.edictSide; return "The hall is lit like a courtroom. Ardyn reads the three lines aloud. All Aether must be regulated. All sparks must be monitored. The TwinSpark child must be controlled. " + (cp().f.boyname ? "Nobody in the hall uses his name. You look along the benches and wonder if any of them know it. " : "") + "Seraphine Skyrend is on her feet before he finishes, and she is not alone for long, and none of it matters. At the end of the table the Voyager, the one chair without a Realm, does not raise his hand either way, and nobody asks him to. The elders raise their hands in the same slow motion, one after another, because Lyriel Frostwraith has told them how this ends, and they would rather be afraid together than alone. The Radiant Edict passes. " + (side === "for" ? "You stood with Ardyn at the rail. He did not look at you, which was its own kind of thanks." : side === "against" ? "You stood with Seraphine at the rail. She looked at you once, like someone counting an ally and finding the number small." : "You stood at the back where the light does not reach. It was not a choice, and everyone in the hall knew it."); },
       c: [{ t: "It is done.", fn: applyEdict, set: { edict: 1, q5done: 1 }, give: { crowns: 150, xp: 150 }, toast: "The Radiant Edict has passed.", go: "edict_after" }] },
     edict_after: { n: "Seraphine Skyrend", t: "Stormreach does not stay where it is put. We leave tonight, and Flameborne is already in the streets. Stonehold will refuse. Spiritveil will warn everyone and be thanked by no one, and Shadowdeep has already started. The Aetherguard held seven chairs. By morning it will hold none. Metalcrown never had a chair, and tonight that is the only thing that looks clever. Remember this hour. Everyone else will remember it wrong.", c: [{ t: "What happens to the boy?", go: "edict_boy" }] },
     edict_boy: { n: "Seraphine Skyrend", t: "He is in the north ward of this Citadel, under Lightforge guard, because the Edict says so. Aldreth Veil keeps the key. Speak to her. If I were you I would not wait for morning.", c: [{ t: "I will find Aldreth.", toast: "Speak to Archmarshal Aldreth." }] },
@@ -5416,19 +5420,19 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     sera_before: { n: "Seraphine Skyrend", t: "I will speak against it, and I will lose. Do not let that stop you from speaking." },
     sera_after: { n: "Seraphine Skyrend", t: "Stormreach rides at dawn. If you are ever tired of being told where to stand, you know the road to Skyrend." },
     aldreth_idle: { n: "Archmarshal Aldreth", t: "Archmarshal Aldreth Veil. The Council is in session. Come to me when it is done." },
-    aldreth_1: { n: "Archmarshal Aldreth", t: "The Edict is law, and the law gave me a child to guard. I have guarded him for an hour. He asked me one question: whether he was going to be allowed to be anyone. I did not have an answer. Something has just broken the seals of the north ward. Grey coats. I can hear reactor-song. Hold the stair.", c: [
+    aldreth_1: { n: "Archmarshal Aldreth", t: "The Edict is law, and the law gave me a child to guard. He has been in my ward for a month, for his own safety, they told me. Tonight he asked me one question: whether he was going to be allowed to be anyone. I did not have an answer. Something has just broken the seals of the north ward. Grey coats. I can hear reactor-song. Hold the stair.", c: [
       { t: "I will go up.", set: { q6: 1 }, toast: "New quest: The Iron Child." }, { t: "Is he dangerous?", go: "aldreth_dang" }] },
     aldreth_dang: { n: "Archmarshal Aldreth", t: "Only if people keep treating him like a prophecy. I wish the Council had met him.", c: [{ t: "I will go up.", set: { q6: 1 }, toast: "New quest: The Iron Child." }] },
     aldreth_wait: { n: "Archmarshal Aldreth", t: "The north ward. Hurry." },
     aldreth_after: { n: "Archmarshal Aldreth", t: "I failed him. If you ever stand where I stood, let the child be a child." },
     cell_locked: { n: "The cell", t: "The stair is full of grey coats. Clear it first." },
-    cell_1: { n: "The cell", t: "The door hangs open, its lock turned inside out by a reactor's hum. On the cot lies a wooden toy horse with one leg broken off. On the wall, scratched with a spoon, the same name over and over in a child's hand, each one scored through until it cannot be read. Under the last one the wall is scraped bare. Wheel ruts lead north towards Ironwatch.", c: [{ t: "Follow the ruts.", set: { cell: 1 }, toast: "The wagon went north to Ironwatch." }] },
-    cell_done: { n: "The cell", t: "The cell is empty. The toy horse is still on the cot." },
+    cell_1: { n: "The cell", t: function () { var f = cp().f; return "The door hangs open, its lock turned inside out by a reactor's hum. " + (f.boyhorse ? "On the cot stands a wooden horse with a bootlace tied round one leg. It is standing up on its own." : f.boymet ? "On the cot lies a wooden horse with one leg off. You know that horse." : "On the cot lies a wooden toy horse with one leg broken off.") + " On the wall, scratched with a spoon, the same name over and over in a child's hand, each one scored through until it cannot be read." + (f.boyname ? " You could read it to them. You're the only one here who could." : "") + " Under the last one the wall is scraped bare. Wheel ruts lead north towards Ironwatch."; }, c: [{ t: "Take the horse, and follow the ruts.", set: { cell: 1, horse: 1 }, toast: "The wagon went north to Ironwatch." }, { t: "Leave it for him, and follow the ruts.", set: { cell: 1 }, toast: "The wagon went north to Ironwatch." }] },
+    cell_done: { n: "The cell", t: function () { return cp().f.horse ? "The cell is empty. So is the place on the cot where the horse was." : "The cell is empty. The toy horse is still on the cot."; } },
     quill_after: { n: "", t: "Overseer Quill goes down and crawls away into the smoke. Behind him the reactor wagon's doors stand open and the hum has stopped. The wagon is empty. Chains lie on its floor, still warm, and small boot-prints lead out across the yard towards the foundries, where every furnace is lighting at once.", c: [
       { t: "Follow the boot-prints.", set: { reach: 1 }, go: "quill_after2" },
       { t: "Cut the chains of the prisoners in the other wagons.", set: { freed: 1 }, give: { xp: 60 }, go: "quill_after2" },
       { t: "Fall back. Live to fight him.", go: "quill_after2" }] },
-    quill_after2: { n: "", t: function () { var f = cp().f; return (f.reach ? "The prints stop at the foundry gate. Something inside lifts the whole yard's hum by a note, and the gate swings shut in your face from the other side." : f.freed ? "The chains fall from forty people, who run. When you turn back, the Iron Wraiths in the yard have stopped moving, every one of them facing north, as if someone had called them." : "You back away. Nobody follows. The Wraiths in the yard have stopped moving, every one of them facing north.") + " Around you Ironwatch lights like a furnace. The Wraiths march north, and the foundries of the Iron Dominion open their gates. The Radiant Edict made a cage, and Metalcrown has broken out of it."; },
+    quill_after2: { n: "", t: function () { var f = cp().f; return (f.reach && f.boyname ? "You call the name he told you on the stairs. At the foundry gate the boot-prints have stopped and turned round. He stood here, facing you, for about as long as it takes to breathe in. Then the whole yard's hum lifts by a note, and the gate swings shut from the other side." : f.reach ? "The prints stop at the foundry gate. Something inside lifts the whole yard's hum by a note, and the gate swings shut in your face from the other side." : f.freed ? "The chains fall from forty people, who run. When you turn back, the Iron Wraiths in the yard have stopped moving, every one of them facing north, as if someone had called them." : "You back away. Nobody follows. The Wraiths in the yard have stopped moving, every one of them facing north.") + " Around you Ironwatch lights like a furnace. The Wraiths march north, and the foundries of the Iron Dominion open their gates. The Radiant Edict made a cage, and Metalcrown has broken out of it."; },
       c: [{ t: "Run.", fn: startDominion, set: { coup: 1, q6done: 1 }, give: { xp: 250 }, toast: "The Dominion marches. Return to Lord Dunmor." }] },
     tam_1: { n: "Odd the Drover", t: "Bandits dragged my wagon into the Thornfall Cave, up in the woods north of the road. Cutter Vane's lot. My whole season's wool is in there. Clear them out and what you find is yours, bar my wool.", c: [{ t: "I'll clear it.", set: { sq1: 1 }, toast: "Side quest: clear Thornfall Cave.", go: "tam_wait" }, { t: "Not now." }] },
     tam_wait: { n: "Odd the Drover", t: "The cave mouth is in the trees north of the road. Mind the slingers, they wait in the side tunnels." },
@@ -6180,6 +6184,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (e.type === "dravik") { cp().f.foundry = 1; }
     if (AR && (e.d.zb && !AR.sp.over || qBossOf(AR.id) === e.type)) { cp().f["z_" + AR.id] = 1; aToast(e.d.name + " is down."); }
     if (e.type === "quill") { setTimeout(function () { if (AR) dlgOpen("quill_after"); }, 700); }
+    if (e.type === "quill2") { cp().f.quill2 = 1; setTimeout(function () { if (AR) dlgOpen("quill2_after"); }, 700); }
     checkClear();
   }
   function hurtP1(n) {
@@ -6365,6 +6370,16 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (f.track && QMAP[f.track]) { var tq = QMAP[f.track], ts = qSt(tq); if (!tq.leg && ts >= 1 && ts <= 3) return qObj(tq); f.track = null; }
     return mainObjective();
   }
+  // (28 Dec) Acts V and VI and the two sagas are part of the main road to the throne, so the tracker and the markers lead you along them
+  var MAINQ9 = ["shard1", "slagmoor", "shard2", "pitmouth", "shard3", "rivet", "furnace", "shard4", "gate", "silence1", "eb_sera", "eb_market", "eb_boy", "eb_hunters", "voyagerpast", "eb_signal", "unmaderoad", "eb_gate", "eb_king", "hollowthrone"], SAGA9 = ["ti", "sv", "co", "ch", "dh", "wy", "gf"];
+  function mainStep(f) {
+    var i, q, st, best = null, n = 0;
+    for (i = 0; i < MAINQ9.length; i++) { q = QMAP[MAINQ9[i]]; if (!q || (st = qSt(q)) === 4) continue; if (st) return qObj(q); }
+    if (!f.qd_hollowthrone) return null;
+    SAGA9.forEach(function (k) { if (f["qd_" + k + "_5"]) { n++; return; } for (var j = 5; j > 0; j--) { var c = QMAP[k + "_" + j], t = c && qSt(c); if (t >= 1 && t <= 3) { if (!best || j * 10 + t > best.w) best = { q: c, w: j * 10 + t }; return; } } });
+    if (n >= 2 || !best) return null;
+    var o = qObj(best.q); o.text = "Win two Realms to your side before the north (" + n + " of 2). " + o.text; return o;
+  }
   function mainObjective() {
     var f = cp().f;
     if (!f.q1) return { text: "Speak to Elder Mara in Ashford.", site: "ashford", area: "ashford", npc: "mara" };
@@ -6383,6 +6398,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (!f.page) return { text: "Descend into the Drowned Archive and take the Twin-Spark page.", site: "luminant", area: "archive", en: "unwritten" };
     if (!f.q4done) return { text: "Bring the page to Archivist Lume.", site: "luminant", area: "luminantc", npc: "lume" };
     if (!f.metArdyn) return { text: "Speak with Lawbringer Ardyn Solbrand.", site: "luminant", area: "luminantc", npc: "ardyn" };
+    if (!f.vaultclear && !f.boymet) return { text: "Someone small is sitting on the undercroft steps. See who it is.", site: "luminant", area: "luminantc", npc: "stairboy" };
     if (!f.vaultclear) return { text: "Clear the saboteurs from the Citadel undercroft.", site: "luminant", area: "undercroft", en: "*" };
     if (!f.q5done) return { text: "Return to Ardyn. The Council votes tonight.", site: "luminant", area: "luminantc", npc: "ardyn" };
     if (!f.q6) return { text: "Speak to Archmarshal Aldreth Veil.", site: "luminant", area: "luminantc", npc: "aldreth" };
@@ -6394,8 +6410,12 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (!f.foundry) return { text: "Break the Steelgate foundry and Marshal Dravik.", site: "steelgate", area: "foundry", en: "dravik" };
     if (!f.q7done) return { text: "Report to Lord Dunmor.", site: "highmarch", area: "highmarch", npc: "brannoch" };
     if (S.story && S.story.fin) return { text: "The Thousand-Year War goes on. Hold what you can, and take back what you can't bear to lose.", site: "" };
-    if (S.mc && !S.mc.broken && ovFinReady()) return { text: "Iron Throne City is half empty tonight. Go to its gates and slip inside.", site: "irontown" };
-    return { text: "The Dominion is loose. Hold the Realms, call heroes and see two Realm sagas through while the year turns (day " + Math.floor(S.day) + " of 365).", site: "" };
+    if (AR && AR.id === "slagyard") return { text: cp().cleared.slagyard ? "Take the north doors to the Long Stair." : "Clear the Slag Yard before anyone sounds the whistle.", site: "irontown", area: cp().cleared.slagyard ? "longstair" : "slagyard", en: cp().cleared.slagyard ? "" : "*" };
+    if (AR && AR.id === "longstair" && !f.quill2) return { text: "Fight your way up the Long Stair.", site: "irontown", area: "longstair", en: "quill2" };
+    if (AR && (AR.id === "longstair" || AR.id === "ironhall")) return { text: "He's in the hall. Go and talk to him.", site: "irontown", area: "ironhall", npc: "throneboy" };
+    if (S.mc && !S.mc.broken && ovFinReady()) return { text: f.quill2 ? "The hall at the top of the Long Stair is open. He's in there." : "Iron Throne City is half empty tonight. Go to its gates and slip inside.", site: "irontown" };
+    var ms9 = mainStep(f); if (ms9) return ms9;
+    return { text: S.day < 365 ? "Iron Throne City is still shut tight. Hold the Realms and gather your heroes while the year turns (day " + Math.floor(S.day) + " of 365)." : "The Dominion is loose. Hold what you can.", site: "" };
   }
   function areaHop(from, to) {
     if (from === to) return null; var q = [[from, null]], seen = {}; seen[from] = 1;
@@ -13843,7 +13863,7 @@ function qFinish(q, opt, idx) { if (cp().f["qd_" + q.id]) { aToast("Already clai
       { t: "Say nothing. Let them find it on their own.", reward: { xp: 350, item: 3 }, set: { two_quiet: 1 }, text: "In the evening, you hear them talking quietly by a fire, and you leave them to it." }] });
 
   // ---------------- ACT VI · THE QUIET BETWEEN (main story, after the Iron Reaper) ----------------
-  ACTS.push({ n: "VI", t: "The Quiet Between", d: "A side road before the end. The Void has noticed the boy, and it is leaning on the edges of the map.", open: function (f) { return !!f.qd_gate; }, done: function (f) { return !!f.qd_hollowthrone; } });
+  ACTS.push({ n: "VI", t: "The Quiet Between", d: "The Void has noticed the boy, and it is leaning on the edges of the map.", open: function (f) { return !!f.qd_gate; }, done: function (f) { return !!f.qd_hollowthrone; } });
   ACTOPEN[6] = function (f) { return !!f.qd_gate; };
   var m = function (id) { return function (f) { return !!f["qd_" + id]; }; };
   ch({ id: "silence1", opt: 0, act: 6, hub: "granitekeep", npc: "voyager", npcDef: { name: "The Voyager", col: "#c8c8d8", hair: "#f0f0f8", idle: "I have walked this road before. Do not ask me when." },
@@ -13857,8 +13877,8 @@ function qFinish(q, opt, idx) { if (cp().f["qd_" + q.id]) { aToast("Already clai
     gate: "A road of grey stone under a grey sky. Everything is exactly where it was left, forever.",
     intro: function () { return "You have asked me twice why I do not use magic, and I told you to stop asking. " + (F().v6_pity ? "You said the Void is afraid, and that is true. " : "You said the Void must be stopped, and you might be right. ") + "There is a road I walked once, to the place where the Codex stops writing. I think it is time you saw it. I will not narrate. I will only walk."; },
     turn: "You saw it. The road ends where the Codex ends. Everyone who has ever lived has a line in it, and I do not. Not a blank, Elyndra tells me, which is kind of her. Nothing. I do not use magic. I will not tell you why, and I would be grateful if you stopped guessing. The Council made me Hammer-Bearer because nobody could think what else to do with me.” He touches the plain iron band of the Hammer-Bearer on his arm. “They gave me this so that people would know where to put me. It is the one thing about me I am sure of.",
-    opts: [{ t: "“You can still choose who you are. Starting now.”", reward: { xp: 600, perm: "pts" }, set: { v6_choose: 1 }, text: "The Voyager breathes out slowly. A single tear tracks down his cheek, as though he has forgotten how. “I would like that,” he says. “I would like that very much.”" },
-      { t: "“Then we finish what you started. Together.”", reward: { xp: 600, crowns: 500, item: 3 }, set: { v6_together: 1 }, text: "“Together,” he says, and the word has weight. “Yes. That may be what I was waiting for.”" }] });
+    opts: [{ t: "“You can still choose who you are. Starting now.”", reward: { xp: 600, perm: "pts" }, set: { v6_choose: 1 }, text: "The Voyager doesn’t answer for the length of the road back. At the gate he stops to scrape the grey off his boots, and takes a long time over it. “I would like that,” he says to the boots. “I would like that very much.”" },
+      { t: "“Then we finish what you started. Together.”", reward: { xp: 600, crowns: 500, item: 3 }, set: { v6_together: 1 }, text: "“Together,” he says, and holds out his hand to shake on it, like a farmer selling a cow. “Yes. That may be what I was waiting for.”" }] });
   ch({ id: "unmaderoad", opt: 0, act: 6, hub: "windspire", npc: "aeris", need: m("voyagerpast"), name: "The Unmade Road", zone: "unmaderoad", zname: "The Unmade Road", th: "pass", lv: 4, seed: 453, pal: ["wraith", "hollowsent"], boss: "unmade", obj: "Hold the Unmade Road until the Realms arrive.",
     gate: "The road ends in a white blur. Beyond it there is no road, only the idea of one.",
     intro: "The Void has taken a road. Not a village. A road. The whole thing is gone, as though no one ever walked it. The Realms must march to the Hollow Throne together. They will not do it unless someone holds this road first. Stormreach will ride. Stonehold will march. Lightforge has promised to come, in writing, twice. I need you to hold the line while they decide.",
@@ -17448,7 +17468,7 @@ document.addEventListener("click", function (e) { var t = e.target && e.target.c
   function ch(q) { q.opt = 0; q.act = 6; Q(q); }
   ch({ id: "eb_sera", hub: "luminantc", npc: "elyndra", need: m("silence1"), name: "The Statue That Disagrees", zone: "ebsera", zname: "The Erased Ward", th: "cave", lv: 4, seed: 461, pal: ["echo", "hollowsent"], boss: "unrecorded", obj: "Find what the city agreed to forget, in the Erased Ward.",
     gate: "A ward of Lanthys Vale where every record has a clean white gap exactly the size of a person.",
-    intro: "I remember a captain called Sera. Nobody else does. The Council struck her from the record, and the city agreed so quickly that I think it was relieved. The Lantern shows me a plaza with no statue and a man who stands where she used to laugh. I need you to walk the ward with me. I cannot bear it alone, and I cannot put it down.",
+    intro: "I remember a captain called Sera. Nobody else does. There is a clean white gap in the Record exactly the size of her, and the city agreed to it so quickly that I think it was relieved. The Lantern shows me a plaza with no statue and a man who stands where she used to laugh. I need you to walk the ward with me. I cannot bear it alone, and I cannot put it down.",
     turn: "It is gone, the thing that wore the gap. Her name is back in my hands. It is a small, ordinary name. I think that is the cruelty of what was done to her. What do we do with it?",
     opts: [{ t: "“Write it where everyone can read it.”", reward: { xp: 450, crowns: 250 }, set: { eb_name: 1 }, text: "Elyndra writes it on the plaza stones in chalk. By evening three people have asked who she was. By morning there are flowers." },
       { t: "“Keep it with you. Some names need one safe place.”", reward: { xp: 450, perm: "pts" }, set: { eb_keep: 1 }, text: "Elyndra closes her hand. “Then I will carry her,” she says. “I always do. It is the only thing I am any good at.”" }] });
@@ -17487,7 +17507,7 @@ document.addEventListener("click", function (e) { var t = e.target && e.target.c
   ch({ id: "eb_king", hub: "highmarch", npc: "hald", need: m("eb_gate"), name: "The Grey Edge at Supper", zone: "ebking", zname: "The Hall of Ash", th: "ember", lv: 5, seed: 467, pal: ["hollowsent", "wraith"], boss: "crownedpresence", obj: "Walk into the grey edge over the ash-market.",
     gate: "The crossroads market below Highmarch. Over the stalls a grey edge hangs open, and through it, a hall of ash.",
     intro: "A grey edge opened in the crossroads market at supper. The stallholders finished packing first. Through it there is a hall of ash, and something standing in it that makes grown soldiers look at the ground. Lyriel says it is a future, not a guest. I would like that confirmed by someone who has walked into it and come back. You, ideally.",
-    turn: "You came back out. That was not guaranteed. Then the grey edge closed. Hald says the market will open in the morning as usual. What did you do in there?",
+    turn: "You came back out. That was not guaranteed. Then the grey edge closed. The market will open in the morning as usual. I have stopped being surprised by that market. What did you do in there?",
     opts: [{ t: "Stand. Whatever it costs. (Costs a tenth of your column)", reward: { xp: 900, crowns: 700, perm: "hp" }, eff: function () { if (typeof loseFrac === "function") loseFrac(0.1); }, set: { eb_stand: 1 }, text: "You stood when every part of you wanted to rest. The hall remembers it. The crowned shape does not strike you down. It turns away, and the fire on its crown dims, once." },
       { t: "Kneel, and ask it why it came.", reward: { xp: 900, item: 3, perm: "pts" }, set: { eb_kneel: 1 }, text: "It listens. Neither of you says anything for a long time. Then it says, very quietly, one word you do not know. You carry it out of the hall like a stone in your pocket." }] });
   QMAP.hollowthrone.need = m("eb_king");
@@ -17615,7 +17635,7 @@ if (typeof storySheet === "function") {
   var storySheetBK = storySheet;
   storySheet = function (id) {
     var d = STORY[id];
-    if (d && d.bk) {
+    if (d && (d.bk || d.body.some(function (x) { return typeof x === "function"; }))) {
       var b = d.body; d.body = b.map(function (x) { return typeof x === "function" ? x() : x; }).filter(function (x) { return !!x; });
       var h = storySheetBK(id); d.body = b; return h;
     }
@@ -18499,7 +18519,7 @@ ALLYS.push(
     body: ["A smell of smoke in the night, and Jorren crouched by a dying fire with a bundle of folded paper. You think he is destroying evidence of a theft. He is.", "The paper is the Order’s reports. One a week, in his own hand, since the day he joined you. Veilrend sent him to watch you. He has written every one, and he has burned every one before it could be sent.", "“I was made into a weapon before I was a person,” he says, without looking up. “They told me what to see. I decided what to say. This is the first time I have ever lied for someone I wanted to protect.”", "He puts the last page into the fire. “They will notice soon,” he says. “I would like to be somewhere else when they do.”"],
     ok: "Tell him he can stay.", fx: function () { S.crowns += 200; cp().qpts = (cp().qpts || 0) + 2; log("Jorren has burned every report the Order asked for.", "e"); } },
   { id: "tw_lantern", name: "The Marshal’s Lantern", cond: function (f) { return f.q6done; }, day: 58, t: "The Lieutenant Kneels", sub: "Twist · The Dominion",
-    body: ["A single rider in Dominion iron comes up the road with his helm in his hand. Your archers draw. He sets the helm down on the road, and kneels beside it.", "He is Marshal Dravik’s lieutenant. He carried the Marshal’s lantern for twelve years. He has the iron voice of a man who has given orders and obeyed them in equal measure.", "“The Marshal is gone from the Council and nobody will say where,” he says. “The Dominion is not what it was. It is efficient. It is not alive. I would like to be someone who can be asked what he thinks.”", "Behind him, in the dust, a hundred men in grey iron have taken off their helms and put them on the road."],
+    body: ["A single rider in Dominion iron comes up the road with his helm in his hand. Your archers draw. He sets the helm down on the road, and kneels beside it.", "He is Marshal Dravik’s lieutenant. He carried the Marshal’s lantern for twelve years. He has the iron voice of a man who has given orders and obeyed them in equal measure.", "“I was in the yard at Ironwatch when the boy got down out of the wagon,” he says. “He said thank you to the man who opened the door. Nobody laughed. Nobody said anything. I have been trying to think of an order I could have given.”", "Behind him, in the dust, a hundred men in grey iron have taken off their helms and put them on the road."],
     ok: "Raise him up.", fx: function () { S.from.ashford = (S.from.ashford || 0) + 100; log("A hundred Dominion men lay down their helms and join you.", "e"); } },
   { id: "tw_pip", name: "Bodkin", cond: function (f) { return S.ally && S.ally.seen && S.ally.seen.al_pip; }, day: 36, t: "Bodkin Knows Something", sub: "Twist · Bodkin",
     body: ["Bodkin is sitting on the wagon tongue with the goat, drawing in the dust with a stick. You look over his shoulder and your stomach turns over.", "It is a map. A perfect map of the Silent Reach, all the way to the Heart of Stillness, with the safest road marked in a child’s careful dots. He has never been there. He has never seen a map.", "“I dream it,” he says, shrugging. “Every night. Somebody is lonely and keeps telling me how to get to them.” He holds it up. “Is that bad?”"],
@@ -18511,6 +18531,85 @@ ALLYS.push(
     body: ["At night, on the edge of the Silent Reach, the stillness begins to hum. It is not a threat. It is a tune. Three notes, over and over.", "Bodkin is humming it too. He does not know he is. He learned it from his mother, who learned it from her mother, who sang it to put him to sleep in the Iron Well village before anybody knew what the Void was.", "The stillness learned it from somewhere. It learned it from someone who sang it once, in a place it touched, a long time ago.", "You realise it is not trying to erase the world. It is trying to remember a song."],
     ok: "Hum it back, very quietly.", fx: function () { cp().qpts = (cp().qpts || 0) + 2; S.crowns += 200; log("The Void has learned a lullaby from the world it is erasing.", "e"); } }
 );
+// ---- ovTHRONE (28 Dec): the boy on the stairs, the last fire, and a finale you walk into. The boy's name is never shown: it is sealed. ----
+(function () {
+  function F() { return cp().f; }
+  function hero(id) { return (S.allies || []).some(function (a) { return a.id === id && !a.away; }); }
+  ACTS.push({ n: "VII", t: "The Iron Throne", d: "One night, one stair, and a boy nobody asked.", open: function (f) { return !!f.qd_hollowthrone; }, done: function () { return !!(S.story && S.story.fin); } });
+  // Act III: he has slipped his guard while the Council gathers
+  Object.assign(DLG, {
+    boy_1: { n: "The boy on the steps", t: "A boy of about thirteen is sitting on the undercroft steps with a wooden horse in his lap. There's a feather stuck behind his ear. He looks you over and stops at the sword.<br><br>“Are you here for the vote? Everyone's here for the vote. I'm not meant to be down here. They change the guard at the bells, and nobody counts the stairs.”", c: [{ t: "“What happened to the horse?”", go: "boy_horse" }, { t: "“What's your name?”", go: "boy_name" }] },
+    boy_horse: { n: "The boy on the steps", t: "“He fell.” He holds it up so you can see where the leg came off. “He's all right. He just can't stand up on his own, so I hold him.”", c: [{ t: "Tie the leg on with a bootlace.", set: { boyhorse: 1 }, go: "boy_tie" }, { t: "“He's lucky he's got you. What's your name?”", go: "boy_name" }] },
+    boy_tie: { n: "The boy on the steps", t: "It takes three goes. The horse stands on the step, leaning a bit, and the boy takes his hands away the way you would from a house of cards.<br><br>“He's doing it,” he whispers. Then he laughs, loud enough to go all the way up the stairwell, and claps both hands over his mouth.", c: [{ t: "“What's your name?”", go: "boy_name" }] },
+    boy_name: { n: "The boy on the steps", t: "He looks up the stairs before he answers. Then he tells you. It's a short name, and he says it fast, like something he might have to put back.<br><br>“Don't tell them I told you. They've stopped using it. They say ‘the child’ now, even when I'm in the room.”", c: [{ t: "“I won't forget it.”", set: { boyname: 1 }, go: "boy_ask" }, { t: "“Come with me. Right now.”", set: { boyname: 1 }, go: "boy_run" }] },
+    boy_run: { n: "The boy on the steps", t: "He thinks about it properly. You can see him counting.<br><br>“There's forty men on the gate,” he says. “They'd hurt you.” He pats your sleeve, as if you were the one who needed looking after. “It's all right. It's only a vote.”", c: [{ t: "Sit down on the step beside him.", go: "boy_ask" }] },
+    boy_ask: { n: "The boy on the steps", t: "“Can I ask you one? When you were small, did somebody tell you what you were for?”", c: [{ t: "“No. I had to work it out.”", set: { boymet: 1, boyans: "work" }, go: "boy_end" }, { t: "“Yes. I didn't listen.”", set: { boymet: 1, boyans: "refuse" }, go: "boy_end" }, { t: "“Yes, and I still don't know if they were right.”", set: { boymet: 1, boyans: "unsure" }, go: "boy_end" }] },
+    boy_end: { n: "The boy on the steps", t: function () { var a = F().boyans; return (a === "work" ? "“How long did it take?” he says. He looks as if he'd like a number." : a === "refuse" ? "“Were they angry?” he says, very interested." : "“You're allowed to not know?” he says.") + "<br><br>The bells start. He grabs the horse and goes up two stairs at a time, and every lamp flame on the wall leans after him as he passes. At the turn he stops and cups his hands round one until it stands up straight. Then he looks down to see if you noticed."; }, c: [{ t: "Wave.", toast: "New objective: the Citadel undercroft." }] },
+    // the finale
+    stair_1: { n: "The Long Stair", t: "The doors shut behind you, and something heavy hits them from the outside. Then it hits them again. The yard has woken up.<br><br>It's a long way to the top, and those doors won't last unless somebody stays with them.", c: function () {
+      var L = [];
+      if (S.kael === "alive") L.push({ t: "Kaelren already has his shoulder to the door.", set: { stair: "kael" }, fn: function () { S.kael = "wounded"; S.kaelBack = Math.floor(S.day) + 12; }, go: "stair_2" });
+      if (hero("jorren")) L.push({ t: "“I'll catch up,” says Jorren, who never says where he's been.", set: { stair: "jorren" }, go: "stair_2" });
+      if (hero("noctis")) L.push({ t: "Noctis puts his hand flat on the iron.", set: { stair: "noctis" }, go: "stair_2" });
+      L.push({ t: "Leave the rearguard. (A tenth of your column stays at the doors.)", set: { stair: "men" }, fn: function () { loseFrac(0.1); }, go: "stair_2" }); return L; } },
+    stair_2: { n: "The Long Stair", t: function () { var k = F().stair; return k === "kael" ? "“Go on,” Kaelren says. “I'm good at this bit.” He grins at you over his shoulder, and he looks about twelve. “Tell him I said hello.” The doors jump on their hinges." : k === "jorren" ? "Jorren sits down cross-legged in front of the doors, lays six knives in a row and changes the order of two of them. “If I'm not here when you come down,” he says, “I'm somewhere else.”" : k === "noctis" ? "On the other side of the iron, the hammering stops. “They know me,” Noctis says. He doesn't take his hand away. “I would like them to know me for this.”" : "A sergeant from Millbrook counts off the men and doesn't look at you while she does it. “Well, go on, then,” she says. “We're not doing it for the view.”"; }, c: [{ t: "Climb." }] },
+    quill2_after: { n: "Overseer Quill", t: "Quill sits down against the wall as if he's tired. The harness keeps trying to stand him up again.<br><br>“I signed for that boy,” he says. “I wrote, <i>one male, in good order</i>. I've been thinking about <i>good order</i>.” He nods at the doors. “They aren't locked. They've never been locked. He just doesn't come out.”", c: [{ t: "Go in.", toast: "The hall is open." }] },
+    end_1: { n: "The boy", t: function () { var f = F(); return "There's a chair at the end of the hall, built for someone a great deal bigger. The boy has climbed down and is standing beside it. He's slight, and grey at the eyes, and under his skin there's a spark for every Realm you have crossed. Behind him the reactors run from the floor to the roof. Through the high windows you can see the Citadel of Meridian burning.<br><br>" + (f.boymet ? "“You're the one from the stairs,” he says." + (f.boyhorse ? " He looks at your boots. “You had a spare lace.”" : "") : "“You walked,” he says. “Everyone else sends a letter.”"); }, c: function () { return [{ t: F().boymet ? "“You asked me a question, last time.”" : "“I wanted to ask you myself.”", go: "end_2" }]; } },
+    end_2: { n: "The boy", t: function () { var a = F().boymet && F().boyans; return "“Everyone asks the same thing,” he says. “Who gets to decide what I become? Nobody asked me. They only ever asked what I was for.”" + (a === "work" ? "<br><br>He rubs his eyes. “You said you worked it out. I keep trying. They keep helping.”" : a === "refuse" ? "<br><br>“You said you didn't listen.” He tips his head at the reactors. “It's really loud in here.”" : a === "unsure" ? "<br><br>“You said you still didn't know.” He nearly smiles. “I tell people that. It makes them cross.”" : ""); }, c: [{ t: "“You're allowed to stop.”", go: "end_3a" }, { t: "“What do you want?”", go: "end_3b" }, { t: "“I can't fix this. I came anyway.”", go: "end_3c" }] },
+    end_3a: { n: "The boy", t: "“Stop,” he says, trying it out. Behind him every reactor in the hall dips at once, and somewhere under the floor a hundred engineers start shouting. He flinches. The hum climbs back up to where it was.", c: [{ t: "The shouting is on the stairs now.", go: "end_4" }] },
+    end_3b: { n: "The boy", t: "He opens his mouth, and nothing comes. He tries again. You can see him looking for it, the way you'd go through your pockets.<br><br>“I used to collect feathers,” he says at last.", c: [{ t: "There's shouting on the stairs.", go: "end_4" }] },
+    end_3c: { n: "The boy", t: "“No,” he agrees. “You can't.” He thinks about that for a bit. “It's still a long way to walk.”", c: [{ t: "There's shouting on the stairs.", go: "end_4" }] },
+    end_4: { n: "The Iron Throne", t: "The doors at the bottom are going. You've got about as long as it takes to do one thing.", c: function () {
+      function e(k) { return function () { if (OVR.on) overBack(); else leaveArea(); if (S.story) S.story.cur = null; storyChoose("fin", k); }; } var f = F(), L = [];
+      if (f.horse) L.push({ t: "Put the wooden horse down where he can reach it.", fn: e("horse") });
+      L.push({ t: f.boyname ? "Say his name." : "Say the name they scratched out. (He'll need a reason to believe you.)", fn: e("name") });
+      L.push({ t: (f.hammer_raised ? "Swing the Shardmaul at the reactors." : "Break the reactors.") + " (Costs a third of your column.)", fn: e("break") }); L.push({ t: "Sit down in the chair yourself.", fn: e("throne") }); return L; } }
+  });
+  ET.quill2 = { hp: 30, sp: 38, dmg: 2, col: "#5a4a58", band: "#ff6a2a", name: "Overseer Quill, Refitted", big: 1, boss: 1 };
+  AREAS.slagyard = { name: "The Slag Yard", th: "ember", w: 34, h: 30, seed: 611, spawn: [16, 27], lv: 4, trees: 0, rocks: 70, houses: [[4, 5, 6, 5], [24, 5, 6, 5], [4, 18, 5, 4], [25, 18, 5, 4]], water: [],
+    paths: [[16, 1, 16, 29], [4, 14, 29, 14]], exits: [{ x: 16, y: 29, w: 2, h: 1, to: "world" }, { x: 16, y: 0, w: 2, h: 1, to: "longstair", tx: 16, ty: 27, lock: function () { return cp().cleared.slagyard ? "" : "The yard is still full of Wraiths. They'd follow you up."; } }],
+    chests: [[4, 14, 3], [29, 14, 3]],
+    enemies: [["wraith", 14, 21], ["wraith", 19, 21], ["scout", 16, 18], ["wraithgun", 7, 13], ["wraithgun", 27, 13], ["wraith", 12, 14], ["wraith", 21, 14], ["scout", 14, 9], ["scout", 19, 9], ["wraithgun", 16, 5]],
+    clear: function () { aToast("The yard is quiet. The stair is through the north doors."); }, npcs: [] };
+  AREAS.longstair = { name: "The Long Stair", th: "mine", w: 34, h: 30, seed: 617, spawn: [16, 27], lv: 4, trees: 230, rocks: 20, houses: [], water: [],
+    paths: [[16, 1, 16, 29], [5, 20, 28, 20], [5, 10, 28, 10], [5, 10, 5, 20], [28, 10, 28, 20]], exits: [{ x: 16, y: 29, w: 2, h: 1, to: "slagyard", tx: 16, ty: 3 }, { x: 16, y: 0, w: 2, h: 1, to: "ironhall", tx: 10, ty: 16, lock: function () { return cp().f.quill2 ? "" : "Overseer Quill is standing in front of the doors."; } }],
+    chests: [[5, 15, 3], [28, 15, 3]],
+    enemies: [["wraith", 16, 21], ["wraithgun", 9, 20], ["wraithgun", 24, 20], ["wraith", 5, 13], ["wraith", 28, 13], ["scout", 12, 10], ["scout", 21, 10], ["quill2", 16, 5]], npcs: [] };
+  AREAS.ironhall = { name: "The Iron Hall", th: "mine", w: 22, h: 20, seed: 619, safe: 1, spawn: [10, 16], lv: 4, trees: 40, rocks: 0, houses: [], water: [], plaza: [3, 3, 16, 14],
+    paths: [[10, 3, 10, 19]], exits: [{ x: 10, y: 19, w: 2, h: 1, to: "longstair", tx: 16, ty: 3 }], chests: [],
+    npcs: [{ id: "thronechair", name: "The Iron Throne", x: 10, y: 4, throne: 1, vis: function () { return true; }, d: function () { return "end_1"; } }, { id: "throneboy", name: "The boy", x: 12, y: 6, small: 1, fem: 0, col: "#4a4e5a", hair: "#3a3436", mk: function () { return 2; }, d: function () { return "end_1"; } }] };
+  var saT = startArea;
+  startArea = function (id) { var r = saT.apply(this, arguments); if (id === "longstair" && !F().stair) setTimeout(function () { if (AR && AR.id === "longstair" && !AR.dlg && !F().stair) dlgOpen("stair_1"); }, 900); return r; };
+  // the last fire, the night before
+  STORY.last9 = { bk: 1, t: "The last fire", sub: "The night before", ok: "Sleep if you can", cond: function () { return cp().on && ovFinReady() && !S.story.fin; }, body: [
+    "Nobody calls it a feast. It's four loaves, a ham that no one will explain, and a barrel the Stonehold lads say was already open when they found it. The army is camped in a fold of the hills, a night’s walk from Iron Throne City, and nobody is talking about that.",
+    function () {
+      var f = F(), L = [], a = (S.ally && S.ally.seen) || {};
+      if (a.al_pip) L.push("Captain the goat has eaten the map. Bodkin swears it was the copy.");
+      if (S.kael === "alive") L.push("Kaelren burns his fingers showing off with a hot coal, then sits on that hand for an hour so nobody will fuss.");
+      if (hero("jorren")) L.push("Jorren is winning at cards and losing on purpose, one hand in four.");
+      if (hero("noctis")) L.push("Noctis sits outside the light until a cook walks out there, hands him a bowl and tells him to bring it back washed. He brings it back washed.");
+      if (f.qd_eb_sera) L.push("Elyndra is writing down who's here. She asks everyone how they spell it, including people she has known all year.");
+      if (f.qd_silence1) L.push("The Voyager loses an arm-wrestle to a farrier’s apprentice, and asks if they can go again.");
+      L.push("Somebody starts the harvest song from Ashford, gets the second verse wrong, and is corrected by forty people at once.");
+      return L.join(" "); },
+    function () { var f = F(); return f.horse ? "When the fire is low you take the wooden horse out of your coat and stand it on a flat stone. " + (f.boyhorse ? "It leans, but it stands." : "It falls over. You hold it up.") : f.boyname ? "When the fire is low you say the boy’s name once, under your breath, to be sure you’ve still got it." : "When the fire is low you go over it again. A cot. A wall scraped bare. Small boot-prints in the slag."; },
+    "In the south the sky is the wrong colour. That’s Meridian. Tomorrow night the gates of Iron Throne City will be thinly held, and somebody has to go in."
+  ] };
+})();
+// what became of them: the choices you made, on the morning after
+function ovEpi() {
+  try {
+    if (!cp().on) return ""; var f = cp().f, L = [], h = "";
+    L.push(f.stair === "kael" ? "Kaelren held the doors until the stair behind him was empty. Four men carried him out on a shutter, and he argued with all of them." : f.stair === "jorren" ? "Jorren wasn't at the bottom of the stair. There were six knives in the door, and no blood. Four days later he sits down at your fire and asks what's for supper." : f.stair === "noctis" ? "Not one Wraith crossed the doorstep while Noctis stood on it. When you come down he is still standing there with his hand on the iron, and you have to tell him it's finished." : f.stair === "men" ? "The sergeant from Millbrook reads the roll of the rearguard herself. She doesn't leave out the ones who can't answer." : "");
+    L.push(f.pageChoice === "share" ? "Every court had read the prophecy by then, so nobody could say they hadn't known. Most of them said it anyway." : f.pageChoice === "hide" ? "The page Lume gave you is still sealed. You were right about the panic. You think about that more than you'd like." : f.pageChoice === "burn" ? "Nobody ever finds out who knew about the prophecy, because you burned it. Lume knows. She sends you a candle every year, and no letter." : "");
+    L.push(f.edictSide === "against" ? "Seraphine Skyrend sends one line from Skyrend: “You said it to his face. I only said it to the room.”" : f.edictSide === "for" ? "Ardyn Solbrand was last seen on the Citadel steps with a sword he hadn't drawn in thirty years, holding the door for the clerks." : f.edictSide === "silent" ? "When they ask you, later, where you were when the Edict passed, you say you were at the back. Nobody asks a second question." : "");
+    L.push(S.story.fin === "break" && f.hammer_raised ? "The Shardmaul has a crack down it as long as your hand. It still rings when you knock it. It rings lower." : "");
+    L.push(f.freed ? "One of the forty you cut loose at Ironwatch has walked all the way to Ashford. She still wears a link of the chain on a string." : "");
+    L.filter(function (x) { return x; }).forEach(function (x) { h += "<p>" + x + "</p>"; });
+    return h + "<p>In Ashford, Elder Mara has a lamp in every window and both barn doors open. The first carts out of Meridian come up the Millbrook road before breakfast." + (f.rusk === "spared" ? " The man driving the lead cart is called Rusk. His daughter has the reins." : "") + " “Ashford needs hands more than it needs names,” she tells them, and finds them all a blanket.</p>";
+  } catch (e) { return ""; }
+}
 // ---- ovGATE: The Open Gate. After Ashford is fed and a column is raised, Mara sends you to the Realm Bridge on the Flameborne coast. It opens for you, and for everyone who follows. ----
 function gateCanOpen() { var f = cp().f; return !!(f.q1done && (f.fmdone || f.q2 || f.q3)); }
 var ovGateOpenGT = ovGateOpen;
@@ -19424,7 +19523,7 @@ setInterval(function () {
       case "vow": vow(x); save(); return;
       case "done": closeSheet(true); return;
       case "begin": S.intro = false; pausedSpeed = 3; closeSheet(true); if (!tutSeen()) openTutorial(false); else campKick(); return;
-      case "ovnight": if (ovIron(site("irontown")) && ovFinReady() && S.story && S.story.on && !S.story.fin) { S.story.cur = "fin"; openSheet("story", "fin"); } return;
+      case "ovnight": if (ovIron(site("irontown")) && ovFinReady() && S.story && S.story.on && !S.story.fin) { if (cp().on) startArea("slagyard"); else { S.story.cur = "fin"; openSheet("story", "fin"); } } return;
       case "keepgoing": S.ended = false; if ((S.story && S.story.fin) || (S.mc && S.mc.broken)) { S.tkw = 1; ovWarSeed(); } pausedSpeed = 3; closeSheet(true); return;
       case "again": NG = null; showTitle(); return;
       case "mainmenu": showTitle(); return;
