@@ -1111,7 +1111,14 @@ function buildArea(st, api, A) {
   }
   function tickFar(t, hx, hz) { for (const f of farMarks) { const d = Math.hypot(f.x - hx, f.z - hz); if (f.void) { f.m.material.opacity = 0.16 + 0.05 * Math.sin(t * 0.8 + f.x); f.m.rotation.y = t * 0.05; f.lb.visible = d > 25; } else { f.m.visible = d > 12; f.m.material.opacity = 0.12 + 0.05 * Math.sin(t * 2); } } }
   // ---------- people: NPCs, chests, gates and cells ----------
-  const markTex = [null, markerTex("!", "#ffd84a"), markerTex("?", "#9fd8ff")];
+  const markTex = [null, markerTex("!", "#ffd84a"), markerTex("?", "#9fd8ff"), cupTex("#ffd84a"), cupTex("#c07bff")]; // 3: a tournament is on; 4: with a purple prize
+  function cupTex(col) {
+    const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+    const gr = x.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, col + "aa"); gr.addColorStop(1, col + "00"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    x.translate(10, 10); x.scale(4.5, 4.5); x.lineCap = x.lineJoin = "round"; const body = new Path2D("M6 3h12v6a6 6 0 0 1-12 0z M10.8 14h2.4v4h-2.400z M7.500 18h9v3h-9z"), ears = new Path2D("M6 5H3c0 4 1.500 5 3.500 5.500 M18 5h3c0 4-1.500 5-3.500 5.500");
+    x.strokeStyle = "#1a1209"; x.lineWidth = 4; x.stroke(ears); x.stroke(body); x.strokeStyle = col; x.lineWidth = 1.7; x.stroke(ears); x.fillStyle = col; x.fill(body);
+    const t = st.track(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
   function markerTex(ch, col) {
     const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
     const gr = x.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, col + "aa"); gr.addColorStop(1, col + "00"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
@@ -1945,7 +1952,7 @@ function buildArea(st, api, A) {
       const d = Math.hypot(o.x - hx, o.z - hz);
       if (frameN % 10 === 0 || o.mk < 0) {
         const mk = vis && n.mk ? (n.mk() || 0) : 0;
-        if (mk !== o.mk) { o.mk = mk; if (o.mark) { scene.remove(o.mark); o.mark = null; } if (mk === 1 || mk === 2) { o.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[mk], transparent: true, depthWrite: false, fog: false })); o.mark.scale.setScalar(1.1); o.mark.renderOrder = 12; scene.add(o.mark); } }
+        if (mk !== o.mk) { o.mk = mk; if (o.mark) { scene.remove(o.mark); o.mark = null; } if (markTex[mk]) { o.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[mk], transparent: true, depthWrite: false, fog: false })); o.mark.scale.setScalar(1.1); o.mark.renderOrder = 12; scene.add(o.mark); } }
         if ((n.chest || n.lbx) && o.obj && o.obj.userData.lid) { let open = false; try { open = n.open9 ? n.open9() : n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
       }
       if (o.plotG) { o.plotG.visible = vis && d < (st.coarse ? 52 : 90); if (vis) tickPlot(o, Math.min(dt, 0.1), d); o.d = 99; if (vis && d < nd) { nd = d; nearN = o; } continue; }
@@ -1954,7 +1961,7 @@ function buildArea(st, api, A) {
         // on screen the marker stays between ~18px and ~12% of the screen height, whatever the camera distance; it fades out
         // once you are close (the Talk pill names who you are talking to) or the camera is right on top of it
         const dc = Math.max(0.5, camera.position.distanceTo(o.mark.position)), Hs = root.clientHeight || 390, k = 2 * dc * Math.tan(camera.fov * Math.PI / 360) / Hs;
-        const px = clamp(1.1 / k, 18, Math.min(52, Hs * 0.12)); o.mark.scale.setScalar(px * k);
+        const px = o.mk > 2 ? clamp(1.5 / k, 30, 60) : clamp(1.1 / k, 18, Math.min(52, Hs * 0.12)); o.mark.scale.setScalar(px * k);
         const fade = Math.min(clamp((d - 2.4) / 2.2, 0, 1), clamp((dc - 2.2) / 2, 0, 1));
         o.mark.material.opacity = fade; o.mark.visible = vis && fade > 0.02;
       }
