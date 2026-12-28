@@ -19713,10 +19713,10 @@ BN("nobody9", "Nobody", 1, 10, 0, "#555", "#777"); var YR9;
 (function () {
   var qd = function (k) { return function (f) { return !!f["qd_" + k]; }; }, fl = function (k) { return cp().f[k]; };
   [["IX", "The First Centuries", "Seven squads, one after another, and the same young man in every one.", "w8_song", "s15_goat"], ["X", "The Breakers", "Four hundred years in. A man who can't lie, and a city with a lid on it.", "s15_goat", "y10_lamp"], ["XI", "Six Hundred Miles", "The long walk home through the snow, arguing.", "y10_lamp", "y11_map"], ["XII", "Iron Hollow", "The biggest battle of the war, and the smallest speech.", "y11_map", "y12_face"], ["XIII", "Two Wars at Once", "The Realms go dark, one after another. Nobody's told the armies.", "y12_face", "y13_orders"], ["XIV", "No Relief. Holding.", "One light left in the arch, and somebody sitting up with it.", "y13_orders", "y14_here"]].forEach(function (a, i) {
-    ACTS.push({ n: a[0], t: a[1], d: a[2], open: qd(a[3]), done: qd(a[4]) }); ACTOPEN[9 + i] = qd(a[3]);
+    ACTS.push({ n: a[0], t: a[1], d: a[2], open: function (f) { return !!(f.qd_w8_song && f["qd_" + a[3]]); }, done: qd(a[4]) }); ACTOPEN[9 + i] = function () { return true; };
   });
-  var BOOK = { name: "The Year Song", col: "#7a4a2a", hair: "#3a2a18", idle: "It's a fat brown book on the end of Mara's bench, with a bit of string to keep it shut. The lad from Hearthward's writing goes on for two pages.<br><br>The rest of it's blank. There's an awful lot of the rest of it." };
-  var NPCB = { id: "yearsong", name: BOOK.name, x: 13, y: 26, chest: 1, col: BOOK.col, hair: BOOK.hair, vis: function () { return !!cp().f.qd_w8_song; }, mk: function () { return 0; }, d: function () { return "idle_yearsong"; } };
+  var BOOK = { name: "The Year Song", col: "#7a4a2a", hair: "#3a2a18", idle: "It's a fat brown book on the end of Mara's bench, with a bit of string to keep it shut. There's not much written in it yet.<br><br>The rest of it's blank. There's an awful lot of the rest of it." };
+  var NPCB = { id: "yearsong", name: BOOK.name, x: 13, y: 26, chest: 1, col: BOOK.col, hair: BOOK.hair, vis: function () { return !!(window.__has9 ? window.__has9() : cp().f.qd_w8_song); }, mk: function () { return 0; }, d: function () { return "idle_yearsong"; } };
   DLG.idle_yearsong = { n: BOOK.name, t: BOOK.idle }; placeOn("ashford", NPCB);
   // the book lies beside Mara, in the village on its own and in the village that stands in the open world
   function seat(L, pre) { if (!L) return; var f = function (id) { return L.filter(function (n) { return n.id === pre + id; })[0]; }, m = f("mara"), b = f("yearsong"); if (!m || !b) return; b.x = m.x + 1; b.y = m.y; if (m.px && b.px) { b.px = m.px + 20; b.py = m.py + 2; } }
@@ -19774,7 +19774,7 @@ BN("nobody9", "Nobody", 1, 10, 0, "#555", "#777"); var YR9;
   yr({ id: "y9_pet", act: 9, need: qd("w8_song"), who: "Old Gerrit Pyle", name: "The Academy Boy", zone: "y9pet", zname: "The Cinder Road", th: "ember", seed: 9901, pal: ["scout", "scout"], boss: "roadprefect",
     obj: "Get the squad's supper back from the Dominion patrol on the Cinder Road.",
     talk: [
-      { n: BOOK.name, t: "You only meant to look. You turn over the lad's two pages, and then a good thick pinch of blank ones, to see how far it goes.<br><br>There's writing on this one.<br><br>It's in brown ink, by somebody who didn't write much. It says <i>the first winter</i>. You put your finger under the first line to keep your place, and the page is warm.", c: [["Read it.", "It smells of hot stone, and boots."], ["Look round for Mara.", "She's poking the fire. She doesn't look up. “Go on,” says Mara. “I'll keep your tea.”"]] },
+      { n: BOOK.name, t: "You only meant to look. You turn over the bit that's been written, and then a good thick pinch of blank ones, to see how far it goes.<br><br>There's writing on this one.<br><br>It's in brown ink, by somebody who didn't write much. It says <i>the first winter</i>. You put your finger under the first line to keep your place, and the page is warm.", c: [["Read it.", "It smells of hot stone, and boots."], ["Look round for Mara.", "She's poking the fire. She doesn't look up. “Go on,” says Mara. “I'll keep your tea.”"]] },
       { t: "“<i>Tavish!</i>” somebody's shouting. “Wake up, you idle lump, you're on fire.”<br><br>You are, a bit. You put it out. You're forty, and you're the baby of the squad. Your knee's going, your name's Tavish Spark, and you've been a soldier for so long that you can sleep standing.<br><br>There are five of you round the fire. You've a hundred and ninety years of service between you, and about sixty teeth. The road's black, and there's red showing in the cracks of it. And there's a boy.", c: [["“Who's that?”", "“That,” says Old Gerrit Pyle, with great bitterness, “is the Academy boy.”"], ["“Why's there a boy?”", "“Orders,” says Gerrit. “We've to mind him. Forty years I've been killing people, and now I'm a <i>nurse</i>.”"]] },
       { t: "He's seventeen. He might pass for twenty. He's got a good coat on. He's sitting bolt upright on a rock with his hands on his knees, the way you'd sit in somebody's parlour.<br><br>“Back in my day,” Gerrit tells him, “a recruit came with a <i>shovel</i>.”<br><br>“I can get a shovel,” says the boy.<br><br>“What's your name?”<br><br>“Kaelren.”<br><br>“Can you carry a kettle, Kaelren?”", c: [["Hand him the kettle.", "He takes it in both arms, as if somebody might want it back in good condition."], ["“He'll drop it, Gerrit.”", "The boy looks at you. “I won't,” he says. He never does, you know. Not once."]] }
     ],
@@ -19811,7 +19811,7 @@ BN("nobody9", "Nobody", 1, 10, 0, "#555", "#777"); var YR9;
     intro: "“Now listen,” Gerrit says to the pair of you. “We make a noise. We get them cross.” He stops. “Can you get them cross?”<br><br>“No,” says Kaelren.<br><br>“We get them <i>interested</i>. And then it's down the bank, and keep on going until it's too hot to swear. And count.”<br><br>He looks round at you all, five old fools and a boy who's forty-three, with your hats on.<br><br>“Back in my day,” says Gerrit Pyle, and then he can't think of anything. “It was today,” he says. “Wasn't it? It was only ever now.”",
     yes: "“After you, Gerrit.”", accept: "“<i>Oi!</i>” you all shout. “Oi! <i>Buckets!</i>”<br><br>One by one, the engines turn round.",
     folk: [{ at: 0.35, name: "Old Gerrit Pyle", col: "#6a3a2a", hair: "#d8d0c8", t: "He's sat down on a ledge. The stone's glowing behind him. There are three of them stopped in the channel already, leaning on one another like drunks.<br><br>“Hundred and ninety,” Gerrit's saying. “Hundred and ninety-one.” He looks up. “I'm only having a minute,” he tells you.", c: [["Sit down next to him for a bit.", "“Remember the bacon,” says Gerrit. You do. You both sit there with your eyes shut, and you can smell it. When you open yours, he's stopped counting. You do the last fifteen for him.", "y9_sat"], ["“Get up, you idle lump. You're on fire.”", "He grins. He's got four teeth. “You go on,” says Gerrit. “I'll catch you up.” He pats your boot as you go by."]] }],
-    prop: { name: "The last of the channel", t: "It's gone quiet. There are twelve of them. You can see all twelve, all the way down, like statues in a garden.<br><br>It isn't so hot now. It's quite pleasant. You think you'll take the weight off that knee.<br><br>There's somebody coming down the bank after you, slipping and sliding, and shouting out your name, not Tib but all of it. He's still got hold of the kettle. You'd like to tell him it's all right. You'd like to tell him that he's got to stop walking in front of people.<br><br>He'll never listen. You can see that from here.", act: "Shut your eyes.", obj: "Go down to the end of the channel.", toast: "Two hundred and six." },
+    prop: { name: "The last of the channel", t: "It's gone quiet. There are twelve of them. You can see all twelve, all the way down, like statues in a garden.<br><br>It isn't so hot now. It's quite pleasant. You think you'll take the weight off that knee.<br><br>There's somebody coming down the bank after you, slipping and sliding, and shouting out your name, not Tav but all of it. He's still got hold of the kettle. You'd like to tell him it's all right. You'd like to tell him that he's got to stop walking in front of people.<br><br>He'll never listen. You can see that from here.", act: "Shut your eyes.", obj: "Go down to the end of the channel.", toast: "Two hundred and six." },
     after: [{ t: "You're sitting on Mara's bench. Your tea's still hot. There's nothing the matter with your knee.<br><br>There's more on the page. It's in different writing, small and square. Whoever it was has pressed very hard.<br><br><i>The Gates held. They were Gerrit Pyle and Mags Cinderwell and Aelwyn Firth and Ruel Brandish and Tavish Spark. I looked for them. I've brought back the kettle.</i>", c: [["Read out the names.", "Mara says them after you. She's stopped knitting."], ["Put your hand on the page.", "It isn't warm any more."]] }],
     turn: "<i>They'll be wanting a line for the song,</i> it says. <i>I'm no good at it. I'm not allowed to sing. I've put down two. Somebody else can choose.</i>",
     opts: [{ t: "“The gates were hot, and the kettle was on.”", reward: {}, set: { y9_v: 1 }, text: "You write it in. You've got a pencil. You can't think where it came from.<br><br>There's a toast that they have in Flameborne, for hundreds of years after that. It's always given to the youngest one at the table. Everybody has to stand up. <i>Back in my day,</i> they say to her, and they all drink, and nobody can tell her why." }, { t: "“They went down laughing, and the gates stayed shut.”", reward: {}, set: { y9_v: 2 }, text: "You write it in. And you see him, just for a second, as you're doing the full stop. He's walking home up a black road by himself. He's got a kettle in his hand and he's got his head down. He looks about twenty. He goes on looking about twenty for a very long time." }],
@@ -20219,7 +20219,7 @@ BN("cokerguard", "Coker's Doorman", 25, 36, 2, "#50403a", "#ff7a3a"); BN("siegem
     folk: [{ at: 0.3, name: "The Fourth marker", thing: 1, t: "It's granite. It's about as high as your chest. There's a number on it, and a little roof, and a place to put a candle.<br><br>Somebody's boy's been left behind. You nearly tread on him. He's sitting in the grass behind the stone with his knees up. He's six or so. He's got a pack of cards.<br><br>“I'm Corvin,” he says. “They're my cousins. I bet they win.”", c: [["“What'll you bet me?”", "He looks through his pockets. “A button,” says the boy. You shake on it. You tell him to go up on that hill, and not to come down until the singing's stopped. He goes. He's a good runner. He keeps looking back.", "s5_corvin"]] }],
     prop: { name: "The road behind you", t: "“<b>All of them!</b>” Kaelren's shouting. “<b>That's all of them past!</b>”<br><br>Nobody cheers. You look round.<br><br>Davy's sitting against a wheel. He looks like someone who's just stopped for his dinner. Moll's next to him. She's got her head on his shoulder. There's Captain Lowe in the road, with his hat on straight.<br><br>You're on your back. You can't think how you got there. It's a very big sky. It's all right. You can still hear it, if you hold your breath. It's just gone round the bend.<br><br>She's not stopped once.", act: "Listen.", obj: "See if they got through.", toast: "Three hundred and four. And one ox." },
     after: [{ t: "It's gone back to the small square writing.<br><br><i>I've put their letters on the marker. I hadn't got a stone for anyone before. I'd only got the kettle. I didn't know that you could just do it, with a chisel, and nobody minds.</i><br><br><i>D.H. M.H. R.L. There were three more. And T.P. He wasn't on the strength. I put him anyway.</i>", c: [["Trace it with your finger.", "<b>T.P.</b> It's an odd thing, to have been somebody."]] }],
-    turn: "<i>Then I went round to the back,</i> it says. <i>There was a lot of room. I did Gerrit, and Mags, and Dunstan, and Ruel and Tavish. I did both the twins. I did Huw Brandle. It got dark.</i><br><br><i>There was a little boy who sat there with me. He'd got an apple. He told me that I'd spelt it wrong. He said that I owed him a button.</i>",
+    turn: "<i>Then I went round to the back,</i> it says. <i>There was a lot of room. I did Gerrit, and Mags, and Aelwyn, and Ruel and Tavish. I did both the twins. I did Huw Brandle. It got dark.</i><br><br><i>There was a little boy who sat there with me. He'd got an apple. He told me that I'd spelt it wrong. He said that I owed him a button.</i>",
     opts: [{ t: "“Did you pay him?”", reward: {}, text: "You say it out loud. There's a gap on the page, and then one line, quite far down.<br><br><i>I gave him one off D.H.'s coat,</i> it says. <i>It was copper. I kept one, too. I think that I'll do that.</i>" }, { t: "“You should've let them sing you home.”", reward: {}, text: "<i>They wanted me to,</i> says the book. <i>They all stood at the gate. They let me sing it. The whole of the last verse, by myself. I was terrible. The ox came right up and leaned on me. He never moved until I'd finished.</i>" }],
     scene: { sub: "Hearthward, that night", lines: ["Nan's asked him to come in. He won't. He's sitting on the step.", "There's a girl of nineteen who comes and sits with him. She's called Marta. She doesn't say anything. She's got hold of his finger.", "Out on the road there's one candle, a long way off, on a stone.", "It's the first name on that road. There'll be a lot of them. There's going to be such a lot."] } });
 
@@ -20558,7 +20558,7 @@ ovGateOpen = function () { return ovGateOpenGT() || !!(S && S.camp && S.camp.f &
     if (!AR || AR.dlg || AR.job || AR.drive || AR.fall || (S.story && S.story.cur)) return false;
     var d = $("adlg"); return !(d && !d.hidden);
   }
-  function top() { var f = F(), t = 0; ACTS.forEach(function (a, i) { if (AO[i] && a.open(f)) t = i + 1; }); return t; }
+  function top() { var f = F(), t = 0; ACTS.forEach(function (a, i) { if (i < 8 && AO[i] && a.open(f)) t = i + 1; }); return t; } // the acts of the book have their own cards, shown when you turn to them
   setInterval(function () {
     try {
       if (window.__noCine || !free()) return; var f = F();
@@ -20570,7 +20570,7 @@ ovGateOpen = function () { return ovGateOpenGT() || !!(S && S.camp && S.camp.f &
         "He stands it on the window-sill, to see if it will. It leans. It stays up.",
         "“Huh,” says Kaelren.",
         "Outside, a very long way to the north, one lamp is leaning towards it."] }); return; }
-      var t = Math.min(top(), Math.max(9, f.act9 || 0)); if (f.act9 === undefined) f.act9 = f.q1 ? Math.max(0, t - 1) : 0; // a game already under way sees the act it is in
+      var t = top(); if (f.act9 === undefined) f.act9 = f.q1 ? Math.max(0, t - 1) : 0; // a game already under way sees the act it is in
       if (f.act9 < t) { f.act9 = f.act9 + 1; if (f.act9 < t && f.act9 + 1 < t) f.act9 = t; var n = f.act9 - 1; act(n); try { save(); } catch (e) {} }
     } catch (e) { if (!SCENE9.err) { SCENE9.err = 1; setTimeout(function () { throw e; }, 0); } }
   }, 400);
@@ -20610,7 +20610,7 @@ var RUN9 = null, LOOK9 = null;
   };
   function who(id) { return WHO[id] || WHO[id.split("_")[0]] || null; }
   var SAY = {
-    y9: ["“In my day we'd have hit him <i>twice!</i>” shouts Gerrit.", "“Mind the kettle! <i>Mind the kettle!</i>”", "Mags hasn't smiled. She's hit four of them, though.", "“Is that all of them?” says Dunstan. “I've only just got my sleeves up.”", "Ruel's made up a verse about that. It isn't polite."],
+    y9: ["“In my day we'd have hit him <i>twice!</i>” shouts Gerrit.", "“Mind the kettle! <i>Mind the kettle!</i>”", "Mags hasn't smiled. She's hit four of them, though.", "“Is that all of them?” says Aelwyn. “I've only just got my sleeves up.”", "Ruel's made up a verse about that. It isn't polite."],
     s2: ["“Lovely!” shouts Fen. Or Marta.", "“Lovely!” shouts Marta. Or Fen.", "“If anybody asks, we're the night shift.”", "“That one owed me money,” says old Cass.", "You still can't smell a thing. Everybody else is being sick."],
     s3: ["“Feet <i>together</i>, Cole! You're fighting, not <i>dancing!</i>”", "“Regulation Sixty: don't do that again!”", "“That man's surrendering in the wrong ORDER!”", "“Lovely. Now do it <i>quietly!</i>”", "Alder Fenwick opens his mouth. He thinks better of it."],
     s5: ["“Can you do it in time to the song?” yells Moll.", "“Not the clock! <i>Not the clock!</i>”", "“That's one each!” says Davy. “No, two. I wasn't counting that one.”", "Behind you, the ox passes an opinion.", "“Teo! Nan's <i>watching!</i>” It isn't helping."],
@@ -20640,10 +20640,21 @@ var RUN9 = null, LOOK9 = null;
   ];
   var skP9 = skfx; skfx = function (k) { var t = skP9(k); try { var f = S && S.camp && S.camp.f; if (f && f.qd_y9_gates) for (var i = 0; i < GIFT.length; i++) if (GIFT[i][3][k] && f["qd_" + GIFT[i][0]]) t += GIFT[i][3][k]; } catch (e) {} return t; };
 
+  // ---------- when each squad opens: a few more pages every time you finish an act of your own war. TEST9: the switch that opens the lot; take it out before the public release ----------
+  var TEST9 = true, OPEN9 = { y9: 1, s2: 1, s3: 2, s5: 2, s6: 3, s7: 3, s15: 4, y10: 4, y11: 5, y12: 6, y13: 7, y14: 8 }, SQN = { y9: "The Embers", s2: "The Lampblacks", s3: "Tamsin's Lot", s5: "The Road Squad", s6: "Corvin's Odds", s7: "The Surnames", s15: "The Goat Squad", y10: "The Breakers", y11: "The Long Retreat", y12: "Iron Hollow", y13: "Two Wars at Once", y14: "The Last Light" };
+  function grp(id) { return id.split("_")[0]; }
+  function mine() { var f = F(), n = 0; if (f.qd_w8_song) return 8; for (; n < 8 && ACTS[n].done(f); n++); return n; }
+  function test9() { return TEST9 && !!F().ytest; }
+  function has9() { return !!(S && S.camp) && (test9() || mine() >= 1); } window.__has9 = has9;
+  QS.forEach(function (q) { if (!q.era) return; var was = q.need, g = OPEN9[grp(q.id)] || 8; q.need = function (f) { return test9() || (mine() >= g && (q.id === "y9_pet" || !was || was(f))); }; });
+
+  // opened early, a page pays what your own act pays: no jumping ten levels because you met a goat
+  QS.forEach(function (q) { if (!q.era) return; (q.opts || []).forEach(function (o) { var r = o.reward; ["xp", "crowns"].forEach(function (k) { var full = r[k], T = k === "xp" ? XP9 : CR9; if (!full) return; Object.defineProperty(r, k, { enumerable: true, configurable: true, get: function () { var m = S && S.camp ? mine() : 8; return m >= 8 ? full : Math.min(full, Math.round(T[Math.max(1, Math.min(8, m + 1))] * 0.6)); } }); }); }); });
+
   // ---------- opening the book, wherever you are ----------
   function eraHere() { return AR ? QS.filter(function (q) { return q.era && q.zone === AR.id; })[0] || null : null; }
   function why() {
-    if (!F().qd_w8_song) return "Not yet."; if (B || CAMP) return "Not in the middle of this."; if (!AR) return "Step inside a town or out onto the land first, then open the book.";
+    if (!has9()) return "Not yet."; if (B || CAMP) return "Not in the middle of this."; if (!AR) return "Step inside a town or out onto the land first, then open the book.";
     if (eraHere()) return "You're already in it."; if (!AR.sp.over && AR.id !== "ashford") return "Go outside first. It wants a bit of sky.";
     if (AR.job || AR.drive || AR.fall || AR.spar || AR.tour) return "Finish what you're doing first.";
     if (AR.en.some(function (e) { return e.aggro && !e.dead && !e.gone && Math.hypot(e.x - AR.p.x, e.y - AR.p.y) < 220; })) return "Somebody's trying to kill you. Read later."; return "";
@@ -20652,15 +20663,19 @@ var RUN9 = null, LOOK9 = null;
   function openPage(q) {
     var w = why(); if (w) { aToast(w); return; } closeSheet(true); $("sheet").hidden = true; $("dim").hidden = true; sheet = null;
     var st = qSt(q), go = function () { if (AR) dlgOpen("Q_" + q.id + (st === 3 ? "_back" : st === 2 ? "_wait" : "_1")); }, f = F();
-    if (st === 1 && q.act >= 10 && (f.act9 || 0) < q.act && window.__vhAct && !window.__noCine) { f.act9 = q.act; window.__vhAct.play(q.act, go); } else go();
+    if (f.actY === undefined) f.actY = f.act9 > 8 ? f.act9 : 0; if (st === 1 && q.act >= 9 && f.actY < q.act && window.__vhAct && !window.__noCine) { f.actY = q.act; window.__vhAct.play(q.act, go); } else go();
   }
   // the tracker only talks about the book while you're in it, or until you've tried it once
   window.__yr9hush = function (q) { if (!isEra(q)) return false; var h = eraHere(); if (h) return h.id !== q.id; return true; };
   var moP = mainObjective; mainObjective = function () {
     var f = F(), h = eraHere(); if (h) return qObj(h);
-    var o = moP(); if (f.qd_w8_song && !f.qd_y9_pet && o && !o.site && /^The Thousand-Year War/.test(o.text)) return { text: "The Year Song's in your pack. Open it from Quest, whenever you fancy.", site: "" }; return o;
+    var o = moP(); if (has9() && !f.qd_y9_pet && o && !o.site && /^The Thousand-Year War/.test(o.text)) return { text: "The Year Song's in your pack. Open it from Quest, whenever you fancy.", site: "" }; return o;
   };
   var obP = objective; objective = function () { var h = eraHere(); return h ? qObj(h) : obP.apply(this, arguments); };
+  DLG.hand9e = { n: "Mara", t: "“You're back,” says Mara. “Good. Come and look at this. I've gone <i>mad</i>.”<br><br>She's got a fat brown book with a bit of string round it. She bought it for the accounts. She's written in it once. She opens it a long way past that, and there's page after page in other people's writing.", c: [
+    { t: "“Who wrote all this?”", go: "hand9f" }, { t: "“Did you leave it near the ale?”", go: "hand9g" }] };
+  DLG.hand9f = { n: "Mara", t: "“Nobody,” says Mara. “Not <i>yet</i>. Look at the years on it. That one's not been born.” She turns over a few. “There's a war in here. It goes on and on. We haven't <i>got</i> a war.”<br><br>Neither of you says anything for a bit. The coal shifts.<br><br>“There's a lad in it with a kettle,” she says. “He's in all of them.”", c: [{ t: "“What do I do with it?”", go: "hand9d" }] };
+  DLG.hand9g = { n: "Mara", t: "“I did <i>not</i>,” says Mara. “And ale doesn't do <i>handwriting</i>. Look at the years on it. There's a war in here that we haven't had yet. There's a sergeant who's extremely rude. There's a <i>goat</i>.”<br><br>She shuts it, and it goes on muttering.", c: [{ t: "“What do I do with it?”", go: "hand9d" }] };
   DLG.hand9 = { n: "Mara", t: "“Here,” says Mara. She's holding out the book. “You have it. I can't see to read the thing, and it keeps on <i>talking</i>.”<br><br>It's heavier than it looks. There's a warm patch on the cover, as if somebody had stood a kettle on it.", c: [
     { t: "“Who's in it?”", go: "hand9b" }, { t: "“Is it going to be sad?”", go: "hand9c" }] };
   DLG.hand9b = { n: "Mara", t: "“Everybody who comes after,” she says. “I had a look. You'll not finish this war, you know. Nor will I. So I wanted to see who does.” She taps it. “There's a lot of them. They're <i>very</i> rude. And there's one young man who's in all of it, and he can't sing.”", c: [{ t: "“Where do I start?”", go: "hand9d" }] };
@@ -20668,6 +20683,8 @@ var RUN9 = null, LOOK9 = null;
   DLG.hand9d = { n: "Mara", t: "“One page at a time,” she says. “Then you shut it, and you come back, and you get on with your own war. They've waited this long. They can wait for you to have your tea.”<br><br>She pats your hand. “And if you liked one, do it again. They <i>love</i> that. They'll want it quicker, mind.”", c: [{ t: "Put it in your pack.", fn: function () { F().yb9 = 1; setTimeout(function () { aToast("The Year Song is yours. Open it from the Quest page, anywhere out of doors."); }, 500); } }] };
 
   // ---------- playing a page again ----------
+  // going round again is for the clock, not for levels: a tenth of the experience
+  var axP = addXp; addXp = function (n) { var f = S && S.camp && S.camp.f; if (n > 0 && f && f.rp9 && AR && AR.id === (QMAP[f.rp9.id] || {}).zone) { arguments[0] = n = Math.max(1, Math.round(n * 0.1)); } return axP.apply(this, arguments); };
   var NORACE = { s15_goat: 1 };
   function rec(id) { var f = F(); f.yt = f.yt || {}; return (f.yt[id] = f.yt[id] || { n: 0 }); }
   function mmss(t) { t = Math.max(0, t); var m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + (s < 10 ? "0" : "") + s; }
@@ -20716,7 +20733,7 @@ var RUN9 = null, LOOK9 = null;
       if (!q) {
         clk.hidden = true; RUN9 = null;
         if (INZ && AR && (AR.sp.over || AR.id === "ashford")) { var z = INZ; if (qSt(z) === 3 && !AR.dlg && !sheet && !(window.__vhAct && window.__vhAct.on())) { if (!z.w9) z.w9 = now; if (now - z.w9 > 700) { INZ = null; z.w9 = 0; dlgOpen("Q_" + z.id + "_back"); } } else if (qSt(z) !== 3) INZ = null; }
-        if (f.qd_w8_song && !f.yb9 && !f.qd_y9_pet && AR && !AR.dlg && !sheet && !(window.__vhAct && window.__vhAct.on()) && (f.act9 >= 9 || window.__noCine) && !why()) { var m = AR.npcs.filter(function (n) { return /(^|:)mara$/.test(n.id); })[0]; if (m && Math.hypot(m.px - AR.p.x, m.py - AR.p.y) < 70 && !window.__noHand9) dlgOpen("hand9"); }
+        if (has9() && !f.yb9 && !f.qd_y9_pet && AR && !AR.dlg && !sheet && !(window.__vhAct && window.__vhAct.on()) && (window.__noCine || !(S.tkw && f.act9 < 8)) && !why()) { var m = AR.npcs.filter(function (n) { return /(^|:)mara$/.test(n.id); })[0]; if (m && Math.hypot(m.px - AR.p.x, m.py - AR.p.y) < 70 && !window.__noHand9) dlgOpen(S.tkw ? "hand9" : "hand9e"); }
         return;
       }
       INZ = f.rp9 ? null : q; var a = AR, R = RUN9;
@@ -20741,16 +20758,18 @@ var RUN9 = null, LOOK9 = null;
   // ---------- the book's own page, under Quest ----------
   var MARA = ["You came about a job.", "Somebody crossed a name out. You wrote it back in.", "Seven clever people had a vote.", "They built a door with the lock on the outside.", "It was only going to be a short war.", "It got very quiet.", "You went up the stairs.", "Nobody won. We had a goose."];
   var qsP = questSheet; questSheet = function () {
-    var f = F(), h; if (sheet && sheet.id === "year9" && f.qd_w8_song) return yearSheet(); h = qsP(); if (!cp().on) return h;
-    var n = ACTS.filter(function (a, i) { return i < 8 && a.done(f); }).length; if (!n && !f.qd_w8_song) return h; var sec = '<div class="sec">The Year Song</div>';
-    if (f.qd_w8_song) { var dn = QS.filter(function (q) { return q.era && f["qd_" + q.id]; }).length, al = QS.filter(function (q) { return q.era; }).length; sec += row("Kaelren's squads · " + dn + " of " + al + " pages", "Be somebody else for a bit, then come back to your own war. One page at a time, whenever you like. Finished pages can be played again for a better time.", "Open it", "y9book", "", "", false, "amber"); }
+    var f = F(), h; if (sheet && sheet.id === "year9" && has9()) return yearSheet(); h = qsP(); if (!cp().on) return h;
+    var n = ACTS.filter(function (a, i) { return i < 8 && a.done(f); }).length; if (!n && !has9() && !TEST9) return h; var sec = '<div class="sec">The Year Song</div>';
+    if (has9()) { var dn = QS.filter(function (q) { return q.era && f["qd_" + q.id]; }).length, al = QS.filter(function (q) { return q.era; }).length; sec += row("Kaelren's squads · " + dn + " of " + al + " pages", "Be somebody else for a bit, then come back to your own war. One page at a time, whenever you like. Finished pages can be played again for a better time.", "Open it", "y9book", "", "", false, "amber"); }
     else sec += '<p class="dim-t">Mara\'s got a book on the end of her bench. She writes a line in it whenever you come home. So far it says: <i>' + MARA.slice(0, n).join(" ") + "</i></p>";
+    if (TEST9) sec += row("For testing: every squad mission", f.ytest ? "They're all open. Pages you finish count as done in this save." : "Opens the whole book now, in any order. Pages you finish count as done in this save.", f.ytest ? "Lock again" : "Open them all", "y9test");
     var i = h.indexOf('<div class="sec">'); return i < 0 ? h + sec : h.slice(0, i) + sec + h.slice(i);
   };
   function yearSheet() {
     var f = F(), q = nextQ(), w = why(), st = q ? qSt(q) : 0, h = "<h2>The Year Song</h2><p class=\"sub\">One page at a time. It'll keep.</p>";
     if (w) h += '<p class="dim-t">' + w + "</p>";
-    if (q) h += row("<b>" + q.name + "</b>" + (who(q.id) ? " · you're " + who(q.id)[0] : ""), st === 3 ? "You've been. Read how it ended." : st === 2 ? "You left in the middle. They're holding the page for you." : "The next page. It isn't going anywhere.", st === 3 ? "Read the end" : st === 2 ? "Go back in" : "Turn the page", "y9open", q.id, "", !!w, "amber"); else h += "<p>That's every page there is, so far. The pencil's yours.</p>";
+    if (q) h += row("<b>" + q.name + "</b>" + (who(q.id) ? " · you're " + who(q.id)[0] : ""), st === 3 ? "You've been. Read how it ended." : st === 2 ? "You left in the middle. They're holding the page for you." : "The next page. It isn't going anywhere.", st === 3 ? "Read the end" : st === 2 ? "Go back in" : "Turn the page", "y9open", q.id, "", !!w, "amber"); else { var nx = Object.keys(OPEN9).filter(function (g) { return OPEN9[g] > mine(); })[0]; h += nx ? '<p class="dim-t">You\'ve read all there is for now. More of it fills in when you finish Act ' + ROMAN[OPEN9[nx]] + " of your own war. Next up: " + SQN[nx] + ".</p>" : "<p>That's every page there is, so far. The pencil's yours.</p>"; }
+    if (test9()) { var gl = ""; h += '<div class="sec">Testing: play any of them</div>'; QS.filter(function (x) { return x.era && !f["qd_" + x.id]; }).sort(function (a, b) { return Object.keys(OPEN9).indexOf(grp(a.id)) - Object.keys(OPEN9).indexOf(grp(b.id)); }).forEach(function (x) { var g = grp(x.id); if (g !== gl) { gl = g; h += '<p class="dim-t" style="margin:.7rem 0 .2rem"><b>' + SQN[g] + "</b> · after Act " + ROMAN[OPEN9[g]] + "</p>"; } h += row(x.name, "You're " + (who(x.id) || [""])[0] + ".", "Play", "y9open", x.id, "", !!w); }); }
     var G = GIFT.filter(function (g) { return f["qd_" + g[0]]; }); if (G.length) { h += '<div class="sec">What they left you (' + G.length + " of " + GIFT.length + ")</div>"; G.forEach(function (g) { h += '<p style="margin:.3rem 0"><b>' + g[1] + ".</b> " + g[2] + "</p>"; }); }
     var D = (NPCQ["ashford:yearsong"] || []).filter(function (x) { return x.era && f["qd_" + x.id]; }); if (D.length) {
       var bo = D.filter(function (x) { return rec(x.id).m === 3; }).length; h += '<div class="sec">Play one again · ' + bo + ' boiling</div><p class="dim-t">Beat your own time. <i>Taller</i> is the way they tell it in the tavern: everyone you meet is quicker and a good deal harder to knock down.</p>';
@@ -20758,11 +20777,11 @@ var RUN9 = null, LOOK9 = null;
     }
     return h;
   }
-  var acP = act; act = function (a, x, y) { if (a === "y9book") { openSheet("quest", "year9"); return; } if (a === "y9open") { openPage(QMAP[x]); return; } if (a === "y9again") { again(x, 0); return; } if (a === "y9tall") { again(x, 1); return; } return acP(a, x, y); };
+  var acP = act; act = function (a, x, y) { if (a === "y9book") { openSheet("quest", "year9"); return; } if (a === "y9test") { F().ytest = F().ytest ? 0 : 1; try { save(); } catch (e) {} openSheet("quest", "year9"); if (!has9()) openSheet("quest"); return; } if (a === "y9open") { openPage(QMAP[x]); return; } if (a === "y9again") { again(x, 0); return; } if (a === "y9tall") { again(x, 1); return; } return acP(a, x, y); };
 
   // ---------- deeds: plenty of them, and some that'll take you years ----------
   var hk = function (k) { return function () { return hkS()[k] || 0; }; }, own = function () { return S.sites.filter(function (s) { return s.owner === "player"; }).length; }, qf = function (id) { return function () { return F()["qd_" + id] ? 1 : 0; }; }, fl = function (k) { return function () { return F()[k] ? 1 : 0; }; };
-  var acts = function () { var f = F(); return ACTS.filter(function (a) { return a.done(f); }).length; }, era = function () { var f = F(); return QS.filter(function (q) { return q.era && f["qd_" + q.id]; }).length; }, EN = QS.filter(function (q) { return q.era; }).length;
+  var acts = function () { var f = F(); return ACTS.filter(function (a, i) { return i < 8 && a.done(f); }).length; }, era = function () { var f = F(); return QS.filter(function (q) { return q.era && f["qd_" + q.id]; }).length; }, EN = QS.filter(function (q) { return q.era; }).length;
   var side = function () { var f = F(); return QS.filter(function (q) { return q.opt && f["qd_" + q.id]; }).length; }, SN = QS.filter(function (q) { return q.opt; }).length, war = function () { var f = F(); return WAR9L.filter(function (k) { return f["qd_" + k]; }).length; };
   var met = function () { var f = F(), n = 0; Object.keys(f).forEach(function (k) { if (/^folk_.*\d$/.test(k)) n++; }); return n; }, boil = function (k) { return function () { var y = F().yt || {}, n = 0; Object.keys(y).forEach(function (i) { if (y[i][k] === 3) n++; }); return n; }; }, camps = function () { var n = 0; Object.keys(S.mycamps || {}).forEach(function (k) { n += (S.mycamps[k] || []).length; }); return n; };
   function D(id, name, d, n, v, xp, cr, tag) { DEEDS.push({ id: "z" + id, name: name, d: d, n: n, v: v, xp: xp || 0, cr: cr || 0, hard: tag === 1, hid: tag === 2 }); }
