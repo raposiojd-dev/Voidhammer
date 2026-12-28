@@ -343,6 +343,7 @@ function buildArea(st, api, A) {
   if (big) for (let y = 0; y < H; y++) { const row = g[y]; for (let x = 0; x < W; x++) if (row[x] === 2) solidH[y * W + x] = 7; }
   // nothing loose may land on a road or a street: is there one within r metres of here?
   const onRoad = (x, z, r) => { if (cave) return false; for (let y = Math.floor((z - r) / T); y <= Math.floor((z + r) / T); y++) for (let q = Math.floor((x - r) / T); q <= Math.floor((x + r) / T); q++) { const t = at(q, y); if (t === 1 || t === 9) return true; } return false; };
+  const nearOpen = (x, y) => { for (let b = -4; b <= 4; b++) for (let q = -4; q <= 4; q++) { const yy = y + b, xx = x + q; if (yy >= 0 && xx >= 0 && yy < H && xx < W && g[yy][xx] !== 2) return true; } return false; };
   const modelProp0 = modelProp;
   function buildChunk(cx, cz, rand) {
     // with models, each chunk also gets a cheap twin (the old cone trees and plain rocks), shown when the chunk is far away
@@ -367,6 +368,12 @@ function buildArea(st, api, A) {
           const h = 1.7 + r1 * 1.1; solidH[y * W + x] = h;
           M.box(mStone, wx, h / 2, wz, T * 1.04, h, T * 1.04, r2 * 0.3, shade(cTree2.getHex(), 0.55 + r1 * 0.3));
           if (r2 < 0.35) B.add("rock", white, wx + (r1 - 0.5) * 0.6, h, wz, 0.9, 0.7, 0.9, r2 * 6, shade(cRock.getHex(), 0.6));
+        } else if (sp.maze && nearOpen(x, y)) {
+          // the walls of an outdoor maze: low broken rock you can see over, so the camera behind you never ends up inside a tree
+          const h = 0.95 + r1 * 0.5; solidH[y * W + x] = h;
+          if (mm) { const bo = biomeOf(); modelProp(B, pickW(bo.rock, null, r2), mm.solid, wx + (r2 - 0.5) * 0.4, -0.2, wz + (r1 - 0.5) * 0.4, 1.05 + r1 * 0.4, r2 * 6.28, shade(cRock.getHex(), 1.2 + r2 * 0.4)); }
+          else B.add("rock", white, wx, h * 0.35, wz, T * 1.1, h * 1.2, T * 1.1, r2 * 6, shade(cRock.getHex(), 0.75 + r2 * 0.35));
+          if (Bs) Bs.add("rock", white, wx, h * 0.35, wz, T * 1.1, h * 1.2, T * 1.1, r2 * 6, shade(cRock.getHex(), 0.75 + r2 * 0.35));
         } else {
           solidH[y * W + x] = 7; // the camera won't sit inside a tree
           const h = 3.6 + r1 * 3.4;
@@ -376,7 +383,7 @@ function buildArea(st, api, A) {
           else { tree(B, white, tx, 0, tz, h, tcol, rand); if (Bs) tree(Bs, white, tx, 0, tz, h, tcol, rand); }
         }
         // forest edge (Medium/High): undergrowth where the trees meet open ground, so woods have a skirt, not a wall
-        if (mm && !cave && r1 < 0.4 && (at(x - 1, y) !== 2 || at(x + 1, y) !== 2 || at(x, y - 1) !== 2 || at(x, y + 1) !== 2)) {
+        if (mm && !cave && !sp.maze && r1 < 0.4 && (at(x - 1, y) !== 2 || at(x + 1, y) !== 2 || at(x, y - 1) !== 2 || at(x, y + 1) !== 2)) {
           const bo = biomeOf(), k = rand(), ex = wx + (rand() - 0.5) * T, ez = wz + (rand() - 0.5) * T;
           if (k < 0.5) modelProp(B, pickW(bo.bush, null, rand()), mm.sway, ex, 0, ez, 0.9 + rand() * 0.7, rand() * 6, shade(bo.tint, 0.85 + rand() * 0.25));
           else if (k < 0.75 && info.realm !== "frost") modelProp(B, "fern", mm.sway, ex, 0, ez, 0.5 + rand() * 0.4, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.3));
