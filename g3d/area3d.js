@@ -1936,7 +1936,7 @@ function buildArea(st, api, A) {
     // NPCs: markers, names, turning to look at you, chests that open
     let nearN = null, nd = 9;
     for (const o of npcs) {
-      const n = o.n, vis = !n.vis || n.vis(); if (o.obj) o.obj.visible = vis; if (n.wk9) { o.x = n.px * PX; o.z = n.py * PX; if (o.fig) { o.fig.position.set(o.x, 0, o.z); o.fig.rotation.set(0, n.fa, 0); if (n.lie) { o.fig.position.set(n.lie[0] * T, 0.72, (n.lie[1] + 0.75) * T); o.fig.rotation.set(-Math.PI / 2, 0, 0); } } }
+      const n = o.n, vis = !n.vis || n.vis(); if (o.obj) o.obj.visible = vis; if (n.down && o.fig) { o.fig.position.set(o.x, 0.16, o.z + 0.8); o.fig.rotation.set(-Math.PI / 2, 0, 0); } if (n.wk9) { o.x = n.px * PX; o.z = n.py * PX; if (o.fig) { o.fig.position.set(o.x, 0, o.z); o.fig.rotation.set(0, n.fa, 0); if (n.lie) { o.fig.position.set(n.lie[0] * T, 0.72, (n.lie[1] + 0.75) * T); o.fig.rotation.set(-Math.PI / 2, 0, 0); } } }
       const d = Math.hypot(o.x - hx, o.z - hz);
       if (frameN % 10 === 0 || o.mk < 0) {
         const mk = vis && n.mk ? (n.mk() || 0) : 0;
@@ -1962,11 +1962,11 @@ function buildArea(st, api, A) {
     // a passer-by speaks: era-checked barks per Realm, one at a time, never from a quest giver or mid-conversation
     if (barkO) { barkT -= dt; if (barkT <= 0 || paused || barkO.d > 6) { barkEl.hidden = true; barkO = null; } else if (proj(barkO.x, barkO.n.small ? 2.1 : 2.6, barkO.z, barkEl)) barkEl.style.transform += " translate(-50%,-100%)"; }
     else if (!paused && barkPool.length && frameN % 12 === 0) {
-      for (const o of npcs) { if (!o.fig || o.n.lie || A.rob || A.tres || o.mk > 0 || o.d > 3.6 || (o.barkCd || 0) > t) continue; o.barkCd = t + 40; barkO = o; barkT = 4.5; barkEl.textContent = "“" + barkPool[Math.floor(Math.random() * barkPool.length)] + "”"; break; }
+      for (const o of npcs) { if (!o.fig || o.n.lie || o.n.down || A.rob || A.tres || o.mk > 0 || o.d > 3.6 || (o.barkCd || 0) > t) continue; o.barkCd = t + 40; barkO = o; barkT = 4.5; barkEl.textContent = "“" + barkPool[Math.floor(Math.random() * barkPool.length)] + "”"; break; }
     }
     // name plates (people only: plots, signs and chests get none): the person the Talk pill points at (or the nearest), plus up to two others close by, dimmer;
     // a plate that would overlap one already placed is hidden, so they never stack
-    byD.length = 0; for (const o of npcs) if (o.fig && o.d < 8 && !o.n.lie) byD.push(o); byD.sort((a, b) => a.d - b.d);
+    byD.length = 0; for (const o of npcs) if (o.fig && o.d < 8 && !o.n.lie && !o.n.down) byD.push(o); byD.sort((a, b) => a.d - b.d);
     { const tn = useAct && !useAct.door ? useAct.n : ""; const ti = tn ? byD.findIndex((o) => o.n.name === tn) : -1; if (ti > 0) byD.unshift(byD.splice(ti, 1)[0]); }
     const placed = [];
     for (let i = 0; i < nameEls.length; i++) {
