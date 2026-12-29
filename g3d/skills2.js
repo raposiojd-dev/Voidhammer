@@ -670,6 +670,8 @@
       if (s !== lastS) { lastS = s; ver++; for (const k in sealed) sealed[k] = false; }
       if (!s.sk2) migrate(s);
       if (s.sk2.chart !== 1) toChart(s); if (s.sk2.br !== 1) toBranches(s.sk2); if (s.sk2.r.cmd_locks) { s.sk2.r.lk_spot = 1; delete s.sk2.r.cmd_locks; ver++; } const pr = realmId(); if (s.sk2.realm !== pr) toRealm(s.sk2, pr); if (s.sk2.pr !== 1) toPractice(s.sk2); if (s.sk2.pv !== 2) toSlow(s.sk2);
+      if (s.sk2.eq.length < 6) { // two sets of three now: whatever you had learned and had no button for goes in the second
+        const q = s.sk2.eq; while (q.length < 6) q.push(null); for (const id in s.sk2.r) { const i = q.indexOf(null); if (i < 0) break; if (NODE[id] && NODE[id].kind === "a" && s.sk2.r[id] > 0 && q.indexOf(id) < 0) q[i] = id; } ver++; }
       return s.sk2;
     }
     function realmId() { let r = null; try { r = env.realm && env.realm(); } catch (e) {} return REALM_ARTS[r] ? r : "ember"; }
@@ -691,7 +693,7 @@
     // one chart now, and the points of both old sheets in one purse: everything spent comes back, once
     function toChart(s) {
       const q = s.sk2; let n = 0; for (const id in q.r) n += q.r[id] || 0; for (const k in (s.perks || {})) n += s.perks[k] || 0;
-      q.r = {}; q.eq = [null, null, null]; q.open = q.open || {}; q.chart = 1; delete s.perks; ver++;
+      q.r = {}; q.eq = [null, null, null, null, null, null]; q.open = q.open || {}; q.chart = 1; delete s.perks; ver++;
       if (n) setTimeout(() => { try { env.toast("Skills and perks are one star chart now. All your points are back to spend."); env.save(); } catch (e) {} }, 1800);
     }
     // ranks sit further up the branch now: any rank an older save couldn't have walked to yet comes back as a point
@@ -772,7 +774,7 @@
     function respec() {
       const s = st(), c = respecCost(); if (spent() < 1 || env.crowns() < c) return false;
       env.spend(c);
-      s.r = {}; s.fs = {}; s.ks = {}; s.eq = [null, null, null]; s.contra = (env.day() || 0) + 5; ver++;
+      s.r = {}; s.fs = {}; s.ks = {}; s.eq = [null, null, null, null, null, null]; s.contra = (env.day() || 0) + 5; ver++;
       try { env.log("You unlearn who you were. Nothing walks back a Mid price: the marks stay. For five days your arts and your life disagree.", "e"); } catch (e) {}
       env.save(); return true;
     }
@@ -861,9 +863,10 @@
       const el = document.createElement("div"); el.className = "k2hud k2-" + mode;
       el.innerHTML = '<div class="k2price"></div><div class="k2tray"></div>';
       parent.appendChild(el);
-      hud = { el, castBtn, mode, onCast, open: trayOpen(), btns: [], last: "" };
+      hud = { el, castBtn, mode, onCast, open: trayOpen(), set: inSet(0) || !inSet(1) ? 0 : 1, btns: [], last: "" };
       const tr = el.querySelector(".k2tray");
       for (let i = 0; i < 3; i++) { const b = document.createElement("button"); b.className = "k2ab"; b.setAttribute("data-k2slot", i); b.innerHTML = '<i class="k2ic"></i><i class="k2cd"></i><b class="k2key"></b><em class="k2cost"></em>'; tr.appendChild(b); hud.btns.push(b); }
+      hud.dots = document.createElement("span"); hud.dots.className = "k2sets"; hud.dots.innerHTML = "<i></i><i></i>"; el.appendChild(hud.dots);
       
       const down = (e) => { const b = e.target.closest("[data-k2slot],[data-k2change]"); if (!b) return; e.stopPropagation(); e.preventDefault(); if (b.hasAttribute("data-k2change")) { openLoadout(); return; } onCast(+b.getAttribute("data-k2slot")); };
       el.addEventListener("pointerdown", down);
@@ -872,7 +875,15 @@
       return hud;
     }
     function unmountHud() { if (!hud) return; window.removeEventListener("resize", layout); try { hud.el.remove(); } catch (e) {} hud = null; }
-    function toggleTray(v) { if (!hud) return; hud.open = v === undefined ? !hud.open : !!v; trayOpen(hud.open); layout(); if (hud.open && !equipped().some(Boolean)) { try { (toastFn || env.toast)("No abilities yet. Learn them in Skills; actives go on these buttons."); } catch (e) {} } }
+    // Cast opens the buttons; Cast again turns to your other three; hold Cast to put them away
+    let pressed = 0; ["pointerdown", "pointerup", "pointercancel"].forEach((n) => window.addEventListener(n, () => { pressed = n === "pointerdown" ? performance.now() : 0; }, true));
+    function toggleTray(v) { if (!hud) return;
+      if (v === undefined && hud.open && inSet(0) && inSet(1)) {
+        hud.set = 1 - hud.set; hud.btns.forEach((b) => { b.classList.remove("k2turn"); void b.offsetWidth; b.classList.add("k2turn"); }); layout(); try { env.sfx("click"); } catch (e) {}
+        const p0 = pressed, h0 = hud; if (p0) setTimeout(() => { if (hud === h0 && pressed === p0) { hud.open = false; layout(); } }, 480); return;
+      }
+      if (!inSet(hud.set) && inSet(1 - hud.set)) hud.set = 1 - hud.set;
+      hud.open = v === undefined ? !hud.open : !!v; trayOpen(hud.open); layout(); if (hud.open && inSet(0) && inSet(1) && !st().tip6) { st().tip6 = 1; (toastFn || env.toast)("Tap Cast again for your other three. Hold it to put them away."); } if (hud.open && !equipped().some(Boolean)) { try { (toastFn || env.toast)("No abilities yet. Learn them in Skills; actives go on these buttons."); } catch (e) {} } }
     function layout() {
       if (!hud || !hud.castBtn) return;
       const cb = hud.castBtn.getBoundingClientRect(), pr = hud.el.parentNode.getBoundingClientRect();
@@ -880,7 +891,8 @@
       // abilities fan out on a second ring, centred on Strike, so the thumb never leaves its corner
       const sk9 = hud.mode === "battle" ? hud.castBtn.parentNode.querySelector("[data-b=atk]") : document.getElementById("aatk"), sb = sk9 && sk9.getBoundingClientRect(), c0 = sb && sb.width ? sb : cb, sz = 54;
       const cx = c0.left + c0.width / 2 - pr.left, cy = c0.top + c0.width / 2 - pr.top, Rr = hud.mode === "battle" ? 164 : 156, eq9 = equipped(), W = pr.width, H = pr.height, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-      hud.btns.forEach((b, i) => { const an = [161, 131, 101][i] * Math.PI / 180; b.style.width = b.style.height = sz + "px"; b.style.left = cl(cx + Math.cos(an) * Rr - sz / 2, 6, W - sz - 6) + "px"; b.style.top = cl(cy - Math.sin(an) * Rr - sz / 2, 6, H - sz - 6) + "px"; b.classList.toggle("on", hud.open && !!eq9[i]); });
+      hud.btns.forEach((b, i) => { const an = [161, 131, 101][i] * Math.PI / 180; b.style.width = b.style.height = sz + "px"; b.style.left = cl(cx + Math.cos(an) * Rr - sz / 2, 6, W - sz - 6) + "px"; b.style.top = cl(cy - Math.sin(an) * Rr - sz / 2, 6, H - sz - 6) + "px"; b.classList.toggle("on", hud.open && !!eq9[at(i)]); });
+      const two = inSet(0) && inSet(1) && cb.width; hud.dots.hidden = !two; if (two) { hud.dots.style.left = cb.left + cb.width / 2 - pr.left + "px"; hud.dots.style.top = cb.top - pr.top - 9 + "px"; [...hud.dots.children].forEach((d, i) => d.classList.toggle("on", i === hud.set)); }
       // the price sits with the other status readouts, top left, under the morale lines (battle) or the objective (on foot)
       const pe = hud.el.querySelector(".k2price"), ref = hud.mode === "battle" ? hud.el.parentNode.querySelector(".b3-groups") : document.getElementById("aobj");
       const rb = ref && ref.getBoundingClientRect(); pe.style.left = "12px"; pe.style.right = "auto"; pe.style.bottom = "auto"; pe.style.alignItems = "flex-start";
@@ -892,7 +904,7 @@
       hud.n = (hud.n || 0) + 1; if (hud.n % 30 === 1) layout(); // the HUD rows above it fill in after mount
       const eq = s.eq;
       hud.btns.forEach((b, i) => {
-        const id = eq[i], n = id && NODE[id];
+        const id = eq[at(i)], n = id && NODE[id];
         const key = (id || "-") + "|" + (n ? R(id) : 0);
         if (b._k !== key) {
           b._k = key; const t = n ? TREE[n.tree] : null;
@@ -910,6 +922,7 @@
           if (n.cost && b._cost !== Math.round(costOf(n))) { b._cost = Math.round(costOf(n)); b.querySelector(".k2cost").textContent = "+" + b._cost; }
         }
       });
+      if (!hud.dots.hidden) [...hud.dots.children].forEach((d, i) => d.classList.toggle("ready", i !== hud.set && eq.slice(i * 3, i * 3 + 3).some((id) => id && cdLeft(id) <= 0 && !(TREE[NODE[id].tree].art && sealed[TREE[NODE[id].tree].art]))));
       // price meters
       const arts = [s.spark, s.half].concat(Object.keys(s.open || {})).filter((a, i, L) => a && L.indexOf(a) === i && TREE[a] && TREE[a].art && (equipped().some((q) => q && NODE[q].tree === a) || meter(TREE[a].art) > 5)).slice(0, 3).map((t) => TREE[t].art);
       let h = "";
@@ -943,7 +956,9 @@
       return c;
     }
     const charges = (n) => (n.id === "fr_echo" && R("fr_ks_three") ? 3 : n.id === "st_step" && R("st_ks_form") ? 3 : n.id === "vw_lantern" && R("vw_ks_thin") ? 2 : 1);
-    function equipped() { const s = st(); return s ? s.eq.map((id) => (id && R(id) ? id : null)) : [null, null, null]; }
+    function equipped() { const s = st(); return s ? s.eq.map((id) => (id && R(id) ? id : null)) : [null, null, null, null, null, null]; }
+    // six abilities on three buttons: the set in your hand, and the one Cast turns to
+    const inSet = (k) => equipped().slice(k * 3, k * 3 + 3).some(Boolean), at = (i) => i + 3 * (hud ? hud.set : 0);
     const pairOn = (name) => { const s = st(); if (!s) return false; const p = PAIRS.find((q) => q.name === name); return !!p && mine(p.a) && mine(p.b) && spentIn(p.a) > 0 && spentIn(p.b) > 0; };
     const hasArt = (t) => { const s = st(); return !!s && (s.spark === t || s.half === t); };
 
@@ -1120,7 +1135,7 @@
       function cdLeft(id) { const n = NODE[id]; if (!n) return 0; const c = core.cds[id] || 0; if (charges(n) > 1) { const ch = core.chg[id]; if (ch && ch.n > 0) return 0; } return Math.max(0, c - core.t); }
       core.cdLeft = cdLeft;
       function cast(slot) {
-        const id = equipped()[slot]; if (!id) { C.msg("Empty slot. Learn an active in Skills, then it sits here.", 1.8); return false; }
+        const id = equipped()[at(slot)]; if (!id) { C.msg("Empty slot. Learn an active in Skills, then it sits here.", 1.8); return false; }
         if (!C.canAct()) return false;
         const n = NODE[id], tree = TREE[n.tree], art = tree.art;
         if (art && sealed[art]) { C.msg(ARTS[art].meter + " has sealed " + tree.name + ". Let it ease below 60.", 1.6); return false; }
@@ -1609,6 +1624,7 @@
     ".k2ab.on{opacity:1;transform:none;pointer-events:auto!important}.k2ab.empty{border-color:#3a2e1c;background:#0e0b07}.k2ab.ready{box-shadow:0 0 0 2px #0a0806,0 4px 12px #000a,0 0 14px var(--k2g)}.k2ab.sealed{filter:grayscale(1) brightness(.5)}.k2ab:active{transform:scale(.9)}",
     ".k2ab .k2ic{display:grid;place-items:center;position:relative;z-index:1}.k2ab .k2cd{position:absolute;inset:0;border-radius:50%;z-index:2}.k2ab .k2key{position:absolute;top:-4px;left:-4px;z-index:3;font:600 .55rem 'IBM Plex Mono',monospace;color:#e8d8b0;background:#0a0806;border:1px solid #5a4424;border-radius:50%;width:1rem;height:1rem;line-height:.95rem;text-align:center}.k2ab .k2cost{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);z-index:3;font:600 .5rem 'IBM Plex Mono',monospace;font-style:normal;color:#ffd8b0;background:#2a0e06;border:1px solid #8a3a1a;border-radius:3px;padding:0 3px;white-space:nowrap}.k2ab .k2cost:empty{display:none}",
     ".k2ledger{position:absolute;width:64px;min-height:44px;padding:.25rem 0;border-radius:4px;border:1px solid #8a7ad0;background:#140c2a;color:#e8dcff;font:600 .55rem 'IBM Plex Mono',monospace;letter-spacing:.08em;text-transform:uppercase;opacity:0;pointer-events:none!important;transition:opacity .18s}.k2ledger.on{opacity:.95;pointer-events:auto!important}",
+    ".k2sets{position:absolute;transform:translateX(-50%);display:flex;gap:5px;padding:3px 6px;border-radius:8px;background:#0a0806cc;pointer-events:none}.k2sets[hidden]{display:none}.k2sets i{width:7px;height:7px;border-radius:50%;background:#4a3e2a;transition:background .15s}.k2sets i.ready{background:#c8873a}.k2sets i.on{background:#ffe9bc;box-shadow:0 0 5px #ffd888}.k2ab.k2turn .k2ic{animation:k2turn .2s ease-out}@keyframes k2turn{from{transform:rotateY(80deg)}to{transform:none}}@media (prefers-reduced-motion:reduce){.k2ab.k2turn .k2ic{animation:none}}",
     ".k2open{filter:brightness(1.25) saturate(1.2)}",
     ".k2flash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:25;mix-blend-mode:screen}",
     "#vh3d .b3-btns [data-b=cast]{grid-column:1;grid-row:1}",
