@@ -6374,24 +6374,30 @@ Q = function (o) {
   // ---- the fight keeps up with you (John, 29 Dec: "at first it's tough and you really need to work to beat them, keep it all at that level") ----
   // Everything is measured against a new hero with a plain blade. Whatever your gear and skills have added since, the foe has nearly kept pace, and bosses go past it.
   function punch() { return Math.max(1, atkDmg() / 1.03 / ((1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.08 * sk("tempo")))); }
+  // what someone of your level usually hits for. Foes are built to that. Hit harder than it and you win faster; that's what good gear is for (John, 29 Dec)
+  function usual() { var T9 = [[1, 1], [5, 1.9], [10, 4], [15, 7], [20, 10.5], [30, 20], [40, 27], [60, 40]], L = lvl(), i = 1; while (i < T9.length - 1 && L > T9[i][0]) i++; var a = T9[i - 1], b = T9[i]; return a[1] + (b[1] - a[1]) * Math.max(0, L - a[0]) / (b[0] - a[0]); }
+  function foePow(x) { var p = punch(), u = usual(); return p <= u ? Math.pow(p, x) : Math.pow(u, x) * Math.pow(p / u, 0.5); }
+  function noOneHit(e, dmg) { // no ordinary foe dies to a single plain blow
+    if (e.d.boss || e.tour || !e.fitK || lvl() < 3) return dmg; var c = e.hpm * 0.4; return dmg <= c ? dmg : c + (dmg - c) * 0.2;
+  }
   function guardK() { return (1 - armRed()) * (1 - Math.min(0.6, skfx("tough"))) * (1 - Math.min(0.5, pf("ptough"))); } // the share of a blow that gets through
   function upTo(n) { return Math.max(0, Math.min(1, (lvl() - 1) / n)); }
   function foeFit(e) { // once, when the fight starts
     if (e.fit9) return; e.fit9 = 1; if (e.tour || e.spar || e.raid || e.ally || COOP.guest() || !(e.hpm > 0)) return;
-    var b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, Math.pow(punch(), 0.94)) * (1 + 0.55 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, Math.pow(punch(), 0.9)) * (1 + 0.45 * upTo(20)), m = Math.max(1, want / had);
+    var b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, foePow(0.94)) * (1 + 0.55 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, foePow(0.9)) * (1 + 0.45 * upTo(20)), m = Math.max(1, want / had);
     e.hp *= m; e.hpm *= m; e.fitK = m;
   }
   function foeBite(n, big) { // your guard still helps, but not until nothing hurts: a blow is matched to the armour someone of your level would wear
-    var lim = Math.pow(1 / Math.max(0.2, 0.94 - 0.06 * (lvl() - 1)), 0.9); return n * Math.max(1, Math.min(lim, Math.pow(Math.max(0.08, guardK()), -0.66)));
+    var lim = Math.pow(1 / Math.max(0.3, 0.94 - 0.055 * (lvl() - 1)), 0.66); return n * Math.max(1, Math.min(lim, Math.pow(Math.max(0.08, guardK()), -0.66)));
   }
   function bossSoak(e, dmg) { // nothing big goes down in three blows: past a steady rate of harm, the rest lands at under half
-    if (!e.d.boss || e.tour || !AR) return dmg; var T = 10 + 16 * upTo(16) + 0.4 * Math.max(0, lvl() - 17), rate = e.hpm / T, cap = e.hpm * 0.09, dt = Math.max(0, AR.t - (e.skT || 0)); e.skT = AR.t; e.sk9 = Math.max(0, (e.sk9 || 0) - rate * dt);
+    if (!e.d.boss || e.tour || !AR) return dmg; var T = 10 + 18 * upTo(16) + 0.4 * Math.max(0, lvl() - 17), rate = e.hpm / T, cap = e.hpm * 0.09, dt = Math.max(0, AR.t - (e.skT || 0)); e.skT = AR.t; e.sk9 = Math.max(0, (e.sk9 || 0) - rate * dt);
     var free = Math.max(0, cap - e.sk9), out = dmg <= free ? dmg : free + (dmg - free) * 0.4; e.sk9 = Math.min(cap, e.sk9 + dmg); return out;
   }
   function dmgEn(e, dmg, dx, dy, kn) {
     sfx("hit");
     if (e.dead || e.gone || e.yield || e.tour && !(AR && AR.tour && AR.tour.ph === "fight")) return false; if (AR && AR.p && AR.p.buffT > AR.t) dmg *= 1.3; var d = Math.hypot(dx, dy) || 1;
-    if (e.d.boss && sk("giantslayer")) dmg *= 1 + 0.10 * sk("giantslayer"); if (e.d.boss) dmg *= 1 + affSum("boss") + skfx("bossdmg"); if (e.d.boss && sk("bossbane")) dmg *= 1 + 0.20 * sk("bossbane"); if (COOP.guest() && COOP.hit(e, dmg, dx, dy)) return true; foeFit(e); dmg = bossSoak(e, silStab(e, dmg)); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 });
+    if (e.d.boss && sk("giantslayer")) dmg *= 1 + 0.10 * sk("giantslayer"); if (e.d.boss) dmg *= 1 + affSum("boss") + skfx("bossdmg"); if (e.d.boss && sk("bossbane")) dmg *= 1 + 0.20 * sk("bossbane"); if (COOP.guest() && COOP.hit(e, dmg, dx, dy)) return true; foeFit(e); var st9 = silStab(e, dmg); dmg = bossSoak(e, st9 > dmg ? st9 : noOneHit(e, dmg)); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 });
     AR.floats.push({ x: e.x, y: e.y - 16, t: 0.7, s: String(Math.round(dmg * 10) / 10) });
     if (e.d.yieldAt && e.hp <= e.d.yieldAt && e.hp > 0 && !cp().f.rusk) { e.yield = true; e.hp = Math.max(1, e.hp); }
     if (!(e.hp > 0)) { e.hp = 0; killEn(e); } return true;
