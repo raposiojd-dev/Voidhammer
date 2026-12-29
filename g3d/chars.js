@@ -29,10 +29,48 @@ export function loadChars() {
   loading = new GLTFLoader().loadAsync(url).then((g) => {
     const clips = {}; g.animations.forEach((c) => { clips[c.name] = c; });
     g.scene.traverse((m) => { if (!m.isSkinnedMesh) return; smooth(m.geometry, m.name === MESH.woman ? 3 : 1); if (m.name !== MESH.woman) shorn[m.name] = shear(m.geometry); });
+    try { forgeSwings(g.scene, clips); } catch (e) { console.warn("swings", e); }
     LIB = { clips, root: g.scene };
     return LIB;
   });
   return loading;
+}
+// The pack has one sword stroke. The other two are built here on the same skeleton: a flat cut from the right, and an overhead
+// chop. Each key says where the upper arm, the forearm and the blade point (x: the fighter's left, y: up, z: ahead).
+const SWINGS = {
+  Swing_Side: [
+    [0.09, -40, 0, [-0.85, -0.1, 0.05], [-0.8, 0.4, -0.35], [-0.35, 0.45, -0.8]],
+    [0.15, -14, 5, [-0.65, -0.15, 0.75], [-0.6, 0.05, 0.8], [-0.95, 0.1, 0.3]],
+    [0.2, 12, 9, [-0.2, -0.2, 0.95], [0, 0, 1], [-0.1, 0, 1]],
+    [0.27, 38, 9, [0.3, -0.3, 0.9], [0.75, 0, 0.65], [0.95, 0, 0.3]],
+    [0.4, 44, 6, [0.42, -0.4, 0.8], [0.92, -0.1, 0.35], [0.85, -0.1, -0.45]]],
+  Swing_Down: [
+    [0.1, -8, -14, [-0.4, 0.85, 0.2], [-0.05, 0.8, -0.55], [0.1, 0.1, -1]],
+    [0.155, -2, 4, [-0.3, 0.6, 0.75], [-0.05, 0.75, 0.65], [0.05, 0.95, 0.2]],
+    [0.2, 6, 18, [-0.2, -0.05, 1], [0.05, -0.1, 1], [0.03, 0.1, 1]],
+    [0.26, 10, 30, [-0.12, -0.6, 0.8], [0.12, -0.55, 0.85], [0.08, -0.7, 0.7]],
+    [0.4, 10, 26, [-0.12, -0.7, 0.7], [0.15, -0.6, 0.8], [0.08, -0.8, 0.55]]]
+};
+function forgeSwings(scene, clips) {
+  const idle = clips.Idle_Sword, o = skClone(scene), mx = new THREE.AnimationMixer(o); mx.clipAction(idle).play(); mx.update(0); o.updateMatrixWorld(true);
+  const bones = []; o.traverse((b) => { if (b.isBone) bones.push([b, b.quaternion.clone()]); });
+  const B = (n) => o.getObjectByName(n), torso = [B("Abdomen"), B("Torso"), B("Chest")], up = B("UpperArmR"), fore = B("LowerArmR"), hand = B("WristR"), moved = torso.concat(up, fore, hand);
+  const V = (a) => new THREE.Vector3(a[0], a[1], a[2]).normalize(), W = (b) => b.getWorldQuaternion(new THREE.Quaternion());
+  const turn = (b, q) => { const p = W(b.parent); b.quaternion.premultiply(p.clone().invert().multiply(q).multiply(p)); b.updateMatrixWorld(true); }; // turn a bone by a rotation given in the body's own space
+  const aim = (b, d) => turn(b, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0).applyQuaternion(W(b)), d));
+  for (const name in SWINGS) {
+    const T = [0], K = new Map(moved.map((b) => [b, b.quaternion.toArray()]));
+    for (const [t, yaw, lean, u, f, bl] of SWINGS[name]) {
+      bones.forEach((z) => z[0].quaternion.copy(z[1])); o.updateMatrixWorld(true);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean / 3 * Math.PI / 180, yaw / 3 * Math.PI / 180, 0, "YXZ")); torso.forEach((b) => turn(b, q));
+      aim(up, V(u)); aim(fore, V(f)); const X = V(bl).negate(), Y = V(f); Y.addScaledVector(X, -Y.dot(X)).normalize(); const Z = new THREE.Vector3().crossVectors(X, Y);
+      hand.quaternion.copy(W(hand.parent).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z))));
+      T.push(t); K.forEach((a, b) => a.push(...b.quaternion.toArray()));
+    }
+    bones.forEach((z) => z[0].quaternion.copy(z[1])); T.push(0.62); K.forEach((a, b) => a.push(...b.quaternion.toArray()));
+    const named = {}; moved.forEach((b) => { named[b.name + ".quaternion"] = b; });
+    clips[name] = new THREE.AnimationClip(name, 0.62, idle.tracks.map((k) => { const n = k.getValueSize(), b = named[k.name]; return b ? new THREE.QuaternionKeyframeTrack(k.name, T, K.get(b)) : new k.constructor(k.name, [0], Array.from(k.values.slice(0, n))); }).concat(moved.filter((b) => !idle.tracks.some((k) => k.name === b.name + ".quaternion")).map((b) => new THREE.QuaternionKeyframeTrack(b.name + ".quaternion", T, K.get(b))))); // some bones the idle never moves
+  }
 }
 // under a helm the hair is pressed flat, so the helm can fit the head instead of sitting on it like a pot (bind pose: x across, -y the face, z up)
 const shorn = {};
@@ -162,11 +200,13 @@ export function makeChar(ck, look) {
   return wrap;
 }
 
-const Q = new THREE.Quaternion(), E = new THREE.Euler();
+const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), AX = new THREE.Vector3(), E = new THREE.Euler();
 class CharAnim {
   constructor(mixer, clips, look, root) {
     this.m = mixer; this.clips = clips; this.acts = {}; this.cur = null; this.state = ""; this.prevAtk = 0; this.dead = false; this.lock = 0; this.acc = 0;
     this.armed = !!look.weapon && look.weapon !== "mug"; this.blocking = 0;
+    this.sw = Math.floor(Math.random() * 3); this.last = 0; // which of the three strokes comes next, and which one this is
+    this.body = root; this.at = root.position.clone(); this.sit = root.quaternion.clone(); this.spine = root.getObjectByName("Torso"); this.jT = 0; this.jq = null;
     this.armL = root.getObjectByName(BONE.armL); this.foreL = root.getObjectByName(BONE.foreL);
   }
   act(name) {
@@ -175,7 +215,7 @@ class CharAnim {
   }
   set(state, fade, opts) {
     if (this.state === state && !(opts && opts.restart)) return;
-    const name = { idle: this.armed ? "Idle_Sword" : "Idle", walk: "Walk", run: "Run", block: "Idle_Sword", hit: "HitRecieve", cheer: "Wave", use: "Interact", die: "Death", atk: this.armed ? "Sword_Slash" : "Punch_Right" }[state];
+    const name = { idle: this.armed ? "Idle_Sword" : "Idle", walk: "Walk", run: "Run", block: "Idle_Sword", hit: "HitRecieve", cheer: "Wave", use: "Interact", die: "Death", atk: this.armed ? this.stroke() : "Punch_Right" }[state];
     const a = this.act(name); if (!a) return;
     a.reset(); a.enabled = true; a.setEffectiveWeight(1);
     if (opts && opts.once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(THREE.LoopRepeat, Infinity);
@@ -184,11 +224,26 @@ class CharAnim {
     a.play();
     this.cur = a; this.state = state;
   }
+  stroke() { const n = ["Sword_Slash", "Swing_Side", "Swing_Down"][this.last]; return this.clips[n] ? n : "Sword_Slash"; }
+  // a blow lands: the body is thrown the way the blow went (x, z in the world; yaw is where they face), shudders and settles. k: 0.3 a tap, 1 a good hit, 1.8 a horse
+  jolt(x, z, yaw, k) {
+    if (this.dead) return; const d = Math.hypot(x, z) || 1, c = Math.cos(yaw), s = Math.sin(yaw); x /= d; z /= d; k = Math.min(1.8, k);
+    if (this.jT > 0.24 && this.jk > k) return; this.jx = x * c - z * s; this.jz = x * s + z * c; this.jk = k; this.jT = 0.42;
+  }
+  unjolt() { if (this.jq) { this.spine.quaternion.copy(this.jq); this.jq = null; } }
+  jolting(dt) {
+    if (this.jT <= 0) return; this.jT -= dt; const b = this.body; if (this.jT <= 0) { b.position.copy(this.at); b.quaternion.copy(this.sit); return; }
+    const t = 0.42 - this.jT, k = this.jk, push = Math.min(1, t / 0.045) * Math.pow(this.jT / 0.42, 1.5), sh = Math.sin(t * 88) * Math.exp(-t * 9) * 0.075 * k;
+    b.position.set(this.at.x + this.jx * 0.13 * push * k - this.jz * sh, this.at.y - 0.035 * push * k, this.at.z + this.jz * 0.13 * push * k + this.jx * sh);
+    const a = AX.set(this.jz, 0, -this.jx); b.quaternion.copy(this.sit).premultiply(Q.setFromAxisAngle(a, 0.15 * push * k));
+    if (this.spine) { this.jq = this.spine.quaternion.clone(); this.spine.parent.getWorldQuaternion(Q2); this.spine.quaternion.premultiply(Q.setFromAxisAngle(a.applyQuaternion(b.parent.getWorldQuaternion(Q3)).applyQuaternion(Q2.invert()).normalize(), (0.42 * push + Math.sin(t * 60) * Math.exp(-t * 9) * 0.1) * k)); }
+  }
   // move: 0 still, ~1 walk, >1.2 run; atk: 1 at the start of a swing falling to 0; block: bool
   update(dt, move, atk, block, skip) {
     if (this.cloak) tickCloak(this.cloak, dt, this.dead ? 0 : move);
+    this.unjolt(); if (this.dead && this.jT > 0) { this.jT = 0; this.body.position.copy(this.at); this.body.quaternion.copy(this.sit); }
     if (this.dead) { if (this.lock > 0) { this.lock -= dt; this.m.update(dt); if (this.lock <= 0 && this.rising) { this.rising = false; this.dead = false; this.set("idle", 0.35); } } return; }
-    if (atk > 0 && (this.prevAtk <= 0 || atk > this.prevAtk + 0.05)) { const c = this.clips[this.armed ? "Sword_Slash" : "Punch_Right"]; this.set("atk", 0.06, { once: true, restart: true, ts: c ? c.duration / 0.6 : 1.6 }); this.lock = 0.55; }
+    if (atk > 0 && (this.prevAtk <= 0 || atk > this.prevAtk + 0.05)) { this.last = this.sw; this.sw = (this.sw + 1) % 3; const c = this.clips[this.armed ? this.stroke() : "Punch_Right"]; this.set("atk", 0.06, { once: true, restart: true, ts: c ? c.duration / 0.6 : 1.6 }); this.lock = 0.55; }
     this.prevAtk = atk;
     if (this.lock > 0) this.lock -= dt;
     else if (block) this.set("block", 0.12);
@@ -203,6 +258,7 @@ class CharAnim {
       this.armL.quaternion.multiply(Q.setFromEuler(E.set(BLOCK[0] * this.blocking, BLOCK[1] * this.blocking, BLOCK[2] * this.blocking)));
       this.foreL.quaternion.multiply(Q.setFromEuler(E.set(BLOCK[3] * this.blocking, BLOCK[4] * this.blocking, BLOCK[5] * this.blocking)));
     }
+    this.jolting(dt);
   }
   die() { if (this.dead) return; this.set("die", 0.1, { once: true, ts: 1 }); this.dead = true; this.rising = false; this.lock = 2.5; }
   // getting up again: the fall, run backwards

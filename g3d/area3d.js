@@ -12,7 +12,7 @@ import { makeWork } from "./work.js";
 import { buildInn } from "./inn.js";
 import { buildArena, buildHall, buildHouse, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
-import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
+import { mountains, bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
 import { BARKS } from "./barks.js";
 import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
@@ -1053,7 +1053,7 @@ function buildArea(st, api, A) {
     }
     if (!best) return null; const a = best.a;
     if (how === "shot" && Math.random() > Math.max(0.3, 0.97 - best.d / 55 - (a.flee > 0 ? 0.15 : 0))) { a.flee = 5; return { miss: 1, k: a.k }; }
-    a.hp -= how === "shot" ? 2 : 1; spark(a.g.position.x, 0.9, a.g.position.z, 0xd04a3a); try { api.sfx("hit"); } catch (e) {}
+    a.hp -= how === "shot" ? 2 : 1; a.jolt9 = 0.35; spark(a.g.position.x, 0.9, a.g.position.z, 0xd04a3a); try { api.sfx("hit"); } catch (e) {}
     if (a.k === "wolf") a.angry = 1;
     if (a.hp <= 0) {
       a.dead = 1; a.deadT = 0; wildPlay(a, "Death"); for (const o of best.h.a) if (o !== a && o.k !== "wolf") o.flee = 6;
@@ -1101,7 +1101,7 @@ function buildArea(st, api, A) {
         else { a.t -= dt; if (a.t <= 0) { a.t = 3 + Math.random() * 6; if (Math.random() < 0.45) { const an = Math.random() * 6.28, back = Math.hypot(h.x - p.x, h.z - p.z) > 6; a.vx = back ? (h.x - p.x) : Math.cos(an); a.vz = back ? (h.z - p.z) : Math.sin(an); const L = Math.hypot(a.vx, a.vz) || 1; a.vx /= L; a.vz /= L; a.walk = 1; } else a.walk = 0; }
           if (a.walk) { sp = 1.1; wildPlay(a, "Walk"); } else if (a.cur === "Walk" || a.cur === "Gallop") wildPlay(a, a.acts.Eating && Math.random() < 0.6 ? "Eating" : "Idle"); }
         if (sp > 0) { const nx = p.x + a.vx * sp * dt, nz = p.z + a.vz * sp * dt; if (openTile(nx, nz)) { p.x = nx; p.z = nz; } else { const ox = a.vx; a.vx = -a.vz; a.vz = ox; a.t = 0; } const want = Math.atan2(a.vx, a.vz); let dr = want - a.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); a.g.rotation.y += dr * Math.min(1, dt * 6); }
-        if (dh < 90) a.mixer.update(dt * (a.cur === "Walk" ? 0.9 : 1));
+        if (dh < 90) a.mixer.update(dt * (a.cur === "Walk" ? 0.9 : 1)); if (a.jolt9 > 0) { a.jolt9 -= dt; a.g.rotation.z = a.jolt9 > 0 ? Math.sin(a.jolt9 * 70) * a.jolt9 * 0.5 : 0; }
       }
     }
   }
@@ -1475,7 +1475,23 @@ function buildArea(st, api, A) {
   }
   const sparks = []; for (let i = 0; i < 16; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.glowTex, color: 0xffd8a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; scene.add(s); sparks.push({ s, t: 0 }); }
   let spi = 0; const spark = (x, y, z, col) => { const k = sparks[spi++ % sparks.length]; k.s.position.set(x, y, z); k.s.material.color.set(col || 0xffd8a0); k.s.visible = true; k.t = 0.28; if (st.gfx !== "low") burst.userData.emit(x, y, z, col); };
-  const burst = bursts((x) => st.track(x), kit.glowTex, 180), arc = bladeArc((x) => st.track(x)); scene.add(burst, arc);
+  const burst = bursts((x) => st.track(x), kit.glowTex, 180), arc = bladeArc((x) => st.track(x)), steel = strikeFx((x) => st.track(x), 200); scene.add(burst, arc, steel);
+  // a blow lands: the one who's hit is thrown the way it went and shudders, and steel throws sparks. Held back a beat so it meets the blade, not the button
+  const blows = [], still9 = () => !!(window.VHP2 && window.VHP2.still && window.VHP2.still()), few9 = (n) => (st.gfx === "low" ? Math.ceil(n * 0.6) : n);
+  function struck(o, e, x, z, drop, dead) {
+    const melee = (A.p.atk || 0) > 0, near = Math.hypot(x - HX9, z - HZ9) < 4, big = drop / Math.max(1, e.hpm || e.hp + drop); if (!dead && !melee && big < 0.012) return;
+    let dx = x - HX9, dz = z - HZ9; if (e.kx || e.ky) { dx = e.kx; dz = e.ky; }
+    blows.push({ t: melee && near ? 0.1 : 0, f: o.f, o, x, z, dx, dz, dead, me: melee && near, fist: !!e.brl, k: clamp(0.6 + big * 2.2, 0.6, 1.35) * (e.d && e.d.boss ? 0.7 : 1) });
+  }
+  function tickBlows(dt) {
+    for (let i = blows.length - 1; i >= 0; i--) { const b = blows[i]; b.t -= dt; if (b.t > 0) continue; blows.splice(i, 1); const ch = b.f.userData.ch, d = Math.hypot(b.dx, b.dz) || 1; if (ch && ch.jolt && !b.dead) ch.jolt(b.dx, b.dz, b.o ? b.o.yaw : heroYaw, b.k);
+      if (!b.fist) steel.userData.sparks(b.x - b.dx / d * 0.35, 1.25, b.z - b.dz / d * 0.35, b.dx, b.dz, 0xffa640, few9(b.dead ? 30 : 20), b.dead ? 1.25 : 1); if (b.me && K2v && K2v.shake && !still9()) K2v.shake(b.dead ? 0.32 : 0.18, 0.2); }
+  }
+  let hurtAt = A.p.hurtT || 0;
+  function meStruck(hx, hz) { // and the same for you
+    const h = A.p.hurtT || 0; if (h === hurtAt) return; hurtAt = h; let n = null, nd = 5; for (const e of A.en) if (!e.dead && !e.gone && e.aggro) { const d = Math.hypot(e.x * PX - hx, e.y * PX - hz); if (d < nd) { nd = d; n = e; } }
+    const dx = n ? hx - n.x * PX : -Math.sin(heroYaw), dz = n ? hz - n.y * PX : -Math.cos(heroYaw); blows.push({ t: 0, f: me, o: null, x: hx, z: hz, dx, dz, k: 0.95, fist: !!(n && n.brl) }); if (K2v && K2v.shake && !still9()) K2v.shake(0.4, 0.28);
+  }
   const gemGeo = st.track(new THREE.OctahedronGeometry(0.22, 0)), heartGeo = st.track(new THREE.SphereGeometry(0.16, 8, 6)), arrowGeo = st.track(new THREE.BoxGeometry(0.04, 0.04, 0.75)), orbGeo = st.track(new THREE.SphereGeometry(0.13, 8, 6));
   const gemMats = {}; const gemMat = (c) => gemMats[c] || (gemMats[c] = st.track(new THREE.MeshStandardMaterial({ color: hex(c, 0xffffff), emissive: hex(c, 0xffffff), emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.2 })));
   const heartMat = st.track(new THREE.MeshStandardMaterial({ color: 0xe84a5a, emissive: 0xa02030, emissiveIntensity: 0.8 })), arrowMat = st.track(new THREE.MeshStandardMaterial({ color: 0xe8d8a8, roughness: 0.8 }));
@@ -1744,19 +1760,19 @@ function buildArea(st, api, A) {
       if (o.hs && o.hs.g) { const up = !e.gone && !e.dead && e.raid; o.hs.g.visible = !e.gone && dP < 90 && (up || (e.dead && o.deadT < 3)); if (up) { o.hs.g.position.set(ex, 0, ez); o.hs.g.rotation.y = o.yaw; o.hs.tick(dt, Math.hypot(ex - o.lx, ez - o.lz) / Math.max(dt, 1e-3)); } else if (e.dead) { o.hs.g.position.x += Math.sin(o.yaw) * dt * 8; o.hs.g.position.z += Math.cos(o.yaw) * dt * 8; o.hs.tick(dt, 9); } }
       if (e.gone) { o.f.visible = false; continue; }
       if (e.dead) {
-        if (o.deadT < 0) { o.deadT = 0; if (o.f.userData.ch) o.f.userData.ch.die(); else o.f.rotation.x = -Math.PI / 2; spark(ex, 1.1, ez, 0xff9a60); }
+        if (o.deadT < 0) { o.deadT = 0; struck(o, e, ex, ez, 1, true); if (o.f.userData.ch) o.f.userData.ch.die(); else o.f.rotation.x = -Math.PI / 2; spark(ex, 1.1, ez, 0xff9a60); }
         o.deadT += dt; if (o.deadT > 6) o.f.visible = false; else if (o.f.userData.ch) o.f.userData.ch.update(dt, 0, 0, false);
         continue;
       }
       const vis = dP < 58; o.f.visible = vis; if (!vis) continue;
       const mx = ex - o.lx, mz = ez - o.lz, sp = Math.hypot(mx, mz) / Math.max(dt, 1e-3);
       o.mv = lerp(o.mv, Math.min(2, sp / 3.2), 0.25); o.lx = ex; o.lz = ez;
-      const want = sp > 0.3 ? Math.atan2(mx, mz) : e.ally ? (e.tgx != null ? Math.atan2(e.tgx * PX - ex, e.tgy * PX - ez) : o.yaw) : (e.aggro ? Math.atan2(pX - ex, pZ - ez) : o.yaw);
+      const shoved = e.aggro && !e.ally && (e.flash > 0 || Math.abs(e.kx || 0) + Math.abs(e.ky || 0) > 6); if (shoved) o.mv *= 0.5; const want = sp > 0.3 && !shoved ? Math.atan2(mx, mz) : e.ally ? (e.tgx != null ? Math.atan2(e.tgx * PX - ex, e.tgy * PX - ez) : o.yaw) : (e.aggro ? Math.atan2(pX - ex, pZ - ez) : o.yaw);
       o.yaw = angLerp(o.yaw, want, 1 - Math.exp(-dt * 10));
       if (e.cd > o.cd + 0.2 && e.aggro && !e.d.ranged) o.atk = 1; o.cd = e.cd;
       if (e.d.ranged && e.shot > o.shot + 0.3) o.atk = 1; o.shot = e.shot;
       o.atk = Math.max(0, o.atk - dt * 2.2);
-      o.f.position.set(ex, 0, ez); o.f.rotation.y = o.yaw;
+      o.f.position.set(ex, 0, ez); o.f.rotation.y = o.yaw; if (o.hp9 !== undefined && e.hp < o.hp9 - 0.005) struck(o, e, ex, ez, o.hp9 - e.hp); o.hp9 = e.hp;
       if (e.gar || (e.lk !== undefined && !e.yield && !e.army)) {
         if (!e.aggro && sp < 0.3 && e.lk !== undefined) o.yaw = angLerp(o.yaw, e.lk, 1 - Math.exp(-dt * 6));
         if (e.aggro) o.ag9 = (o.ag9 || 0) + dt; else o.ag9 = 0; const st9 = e.aggro ? (e.gar || o.ag9 < 1.4 ? 1 : 0) : e.susp > 0.12 ? 2 : 0; if (!o.mk9 && st9) { o.mk9 = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[1], transparent: true, depthWrite: false, depthTest: false, fog: false })); o.mk9.renderOrder = 13; o.f.add(o.mk9); }
@@ -1778,13 +1794,18 @@ function buildArea(st, api, A) {
     }
     if (best) { const nm = api.itemName(best); if (tagEl._t !== nm) { tagEl._t = nm; tagEl.textContent = nm; tagEl.style.color = api.rarCol(best); tagEl.style.borderColor = api.rarCol(best); } if (!proj(best.x * PX, 1.0, best.y * PX, tagEl)) tagEl.hidden = true; else tagEl.style.transform += " translate(-50%,-100%)"; } else tagEl.hidden = true;
   }
+  const hs9 = {}, c9f = new THREE.Color(), fire9 = (c) => { c9f.set(c).getHSL(hs9); return hs9.s > 0.75 && (hs9.h < 0.09 || hs9.h > 0.985); };
   function syncProj() {
     const live = A.proj;
-    for (const [q, m] of projMeshes) if (live.indexOf(q) < 0) { scene.remove(m); projMeshes.delete(q); }
+    for (const [q, m] of projMeshes) if (live.indexOf(q) < 0) {
+      scene.remove(m); projMeshes.delete(q); const x = m.position.x, z = m.position.z; if (Math.hypot(x - HX9, z - HZ9) > 30) continue; // where a shot lands
+      let on = Math.hypot(x - HX9, z - HZ9) < 1.7; if (q.own) on = A.en.some((e) => !e.gone && Math.hypot(e.x * PX - x, e.y * PX - z) < 1.9); if (!on) continue;
+      const arrow = q.own && !q.bolt, c = arrow ? 0xffc070 : m.material.color.getHex(); steel.userData.sparks(x, 1.2, z, q.vx, q.vy, c, few9(arrow ? 7 : 18), arrow ? 0.7 : 1); if (!arrow && fire9(c)) steel.userData.flames(x, 0.5, z, few9(9), 0.8, 0.3);
+    }
     for (const q of live) {
       let m = projMeshes.get(q);
       if (!m) { m = q.own ? (q.bolt ? new THREE.Mesh(orbGeo, boltMat) : new THREE.Mesh(arrowGeo, arrowMat)) : new THREE.Mesh(orbGeo, q.col ? orbCol(q.col) : orbMat); scene.add(m); projMeshes.set(q, m); }
-      m.position.set(q.x * PX, 1.25, (q.y + 6) * PX); m.rotation.y = Math.atan2(q.vx, q.vy);
+      m.position.set(q.x * PX, 1.25, (q.y + 6) * PX); if ((frameN & 3) === 0 && m.geometry === orbGeo && fire9(m.material.color)) steel.userData.flames(m.position.x, 1.05, m.position.z, 1, 0.5, 0.08); m.rotation.y = Math.atan2(q.vx, q.vy);
     }
   }
   function syncFx() {
@@ -1923,7 +1944,7 @@ function buildArea(st, api, A) {
   let K2v = null, work = null, near0 = 0;
   try { if (window.VHTOWNS && VHTOWNS.JOBS) { work = makeWork({ T, PX, st, kit, art, scene, me, A, api, root, hgt: HC ? hgt : null, wagon, stalks: () => kit.g.sheaf || (kit.g.sheaf = st.track(stalks())), stalkMat: (col) => kit.mat(col || 0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }), soft: st.track(radialTex("rgba(255,255,255,.9)", "rgba(255,255,255,0)")),
     prop: (k, h) => { if (!mm || !kit.g["m:" + k]) return null; const g = new THREE.Group(), B9 = new Batch(kit); modelProp(B9, k, mm.sway, 0, 0, 0, h, 0.6, 0xc8d8a0); B9.build(g); return g; } }); st.track({ dispose: () => work.dispose() }); } } catch (e) { console.warn("work", e); }
-  try { if (api.sk2Fx) { K2v = api.sk2Fx({ THREE, scene, camera, root: st.root, glowTex: kit.glowTex, gfx: () => st.gfx, PX }); st.track({ dispose: () => K2v && K2v.dispose() }); } } catch (e) { K2v = null; }
+  try { if (api.sk2Fx) { K2v = api.sk2Fx({ THREE, strike: steel.userData, scene, camera, root: st.root, glowTex: kit.glowTex, gfx: () => st.gfx, PX }); st.track({ dispose: () => K2v && K2v.dispose() }); } } catch (e) { K2v = null; }
   const hillSkip = new Set(), hillOn = new Map();
   st.start((dt, t) => {
     if (HC) { for (const [o, off] of hillOn) o.position.y -= off; hillOn.clear(); }
@@ -1938,7 +1959,7 @@ function buildArea(st, api, A) {
     winMat.emissiveIntensity = 1.6 * (1 + tod.night * 0.5) * (0.9 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1 + 1.3));
     if (L.band) L.band.userData.tick(camera.position.x, camera.position.z); if (L.range) L.range.userData.tick(camera.position.x, camera.position.z);
     fx.userData.tick(dt, me.position.x, me.position.z); if (L.sky) L.sky.userData.tick(dt, camera.position.x, camera.position.z);
-    burst.userData.tick(dt); arc.userData.tick(dt, me.position.x, me.position.y, me.position.z, heroYaw);
+    burst.userData.tick(dt); steel.userData.tick(dt); tickBlows(dt); arc.userData.tick(dt, me.position.x, me.position.y, me.position.z, heroYaw);
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar(0.5 + (0.28 - k.t) * 3); k.s.material.opacity = k.t * 3.5; if (k.t <= 0) k.s.visible = false; }
 
     // input: camera-relative intent becomes the sim's move vector
@@ -1963,11 +1984,11 @@ function buildArea(st, api, A) {
     moveAmt = lerp(moveAmt, A.job || A.drive ? 0 : spd / 3.2, 0.3);
     const cr9 = !!(api.sneaking && api.sneaking()); crouchK = lerp(crouchK, cr9 ? 1 : 0, 1 - Math.exp(-dt * 10)); if (cr9 !== !!rbC._on) { rbC._on = cr9; rbC.classList.toggle("on", cr9); }
     const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; const cl9 = p.climb, cy9 = cl9 ? cl9.y : 0; if (cl9) { heroYaw = Math.atan2(cl9.d[0], cl9.d[1]) + (cl9.ph === "back" ? Math.PI : 0); moveAmt = cl9.ph === "up" ? 0.8 : 0.2; } me.position.set(hx, dk * 0.22 + cy9, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
-    const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(); atkPrev = p.atk || 0;
+    const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(me.userData.ch ? me.userData.ch.sw : undefined); atkPrev = p.atk || 0;
     // going down and getting up again
     { const f9 = A.fall, ch9 = me.userData.ch; if (f9 && !fallK) { fallK = 1; root.classList.add("v3-fall"); if (ch9) ch9.die(); fallYaw = 0; } if (f9 && f9.up && fallK === 1) { fallK = 2; fallT9 = 1.5; } if (fallK === 2) { fallT9 -= dt; if (fallT9 <= 0) { fallK = 3; if (ch9) ch9.rise(); } } if (!f9 && fallK) { if (fallK < 3 && ch9) ch9.rise(); fallK = 0; root.classList.remove("v3-fall"); }
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
-    animFigure(me, t, moveAmt, atkK, false, dt); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
+    meStruck(hx, hz); animFigure(me, t, moveAmt, atkK, false, dt); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
     if (room9 && room9.mine) { const m9 = room9.mine(me, t, dt, sitUp); if (m9 !== null) { heroYaw = m9; me.rotation.y = m9; } }
     const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);

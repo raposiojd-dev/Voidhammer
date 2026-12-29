@@ -1009,6 +1009,7 @@
         if (!o.nocombo && o.tree) { const st2 = (s.burnT > core.t ? 1 : 0) + (s.slowT > core.t ? 1 : 0) + (s.stunT > core.t ? 1 : 0) + (s.markT > core.t ? 1 : 0); if (st2 && s.lastTree && s.lastTree !== o.tree) { m *= 1.2; core.combo++; core.comboT = core.t + 2; } }
         if (o.tree) s.lastTree = o.tree;
         const kx = o.from ? C.x(f) - o.from.x : 0, kz = o.from ? C.z(f) - o.from.z : 0;
+        if (mult > 0 && o.kind !== "burn") { const h9 = o.from || hp(), x9 = C.x(f), z9 = C.z(f); C.fx.impact(x9, z9, x9 - h9.x, z9 - h9.z, o.tree || "cmd"); }
         const killed = C.hit(f, m, { knock: (o.knock || 0) * Y, dx: kx, dz: kz, kind: o.kind });
         if (o.burn) { s.burnT = Math.max(s.burnT || 0, core.t + o.burn * (pairOn("The Rivalry") && s.slowT > core.t ? 1.5 : 1)); s.burnD = Math.max(s.burnT > core.t ? (s.burnD || 0) : 0, o.burnD || 0.25); }
         if (o.stun) { s.stunT = Math.max(s.stunT || 0, core.t + o.stun * (C.boss(f) ? 0.35 : 1)); C.stun(f, o.stun * (C.boss(f) ? 0.35 : 1)); if (R("li_warm") && (o.tree === "light")) C.heal(0.02 * R("li_warm")); }
@@ -1277,19 +1278,28 @@
       const col = (c) => new THREE.Color(c);
       const take = (arr) => { let best = arr[0]; for (const a of arr) { if (!a.m.visible) return a; if (a.t < best.t) best = a; } return best; };
       function sprite(x, y, z, c, sz, T, vx, vy, vz, g) { if (low() && (spi & 1)) { spi++; return; } const p = sps[spi++ % NSP]; p.s.position.set(x, y, z); p.s.material.color.set(c); p.s.visible = true; p.t = p.T = T; p.vx = vx || 0; p.vy = vy || 0; p.vz = vz || 0; p.g = g || 0; p.sz = sz; p.s.scale.setScalar(sz); }
+      // fire looks like fire: anything in Embercraft's own colours throws real flames as well
+      const S9 = o.strike || null, HS = {}, fireC = {}, isFire = (c) => { const k = String(c); if (k in fireC) return fireC[k]; new THREE.Color(c).getHSL(HS); return (fireC[k] = HS.s > 0.75 && HS.l > 0.3 && (HS.h < 0.075 || HS.h > 0.985)); };
+      const few = (n) => (low() ? Math.ceil(n * 0.5) : n);
+      const flames = (x, z, n, size, spread, h) => { if (S9) S9.flames(x, gy(x, z) + (h || 0.1), z, few(n), size, spread); };
       const api = {
-        ring(x, z, r, c, T) { const a = take(rings); a.m.position.set(x, gy(x, z) + 0.15, z); a.m.material.color.set(c); a.m.visible = true; a.t = a.T = T || 0.5; a.r = r; a.kind = "ring"; },
-        burst(x, z, c, n, h) { const y0 = gy(x, z) + 1; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, sp = 2 + Math.random() * 5 * (h || 1); sprite(x, y0 + Math.random() * 0.6, z, c, 0.35 + Math.random() * 0.5, 0.45 + Math.random() * 0.35, Math.cos(a) * sp, 1.5 + Math.random() * 4, Math.sin(a) * sp, 9); } },
-        ember(x, z) { if (Math.random() < 0.5) sprite(x + (Math.random() - 0.5) * 0.6, gy(x, z) + 0.8 + Math.random(), z + (Math.random() - 0.5) * 0.6, 0xff8a3a, 0.35, 0.5, 0, 2.2, 0, 0); },
+        // magic landing on somebody: sparks in the art's own colour, thrown on past them; Embercraft sets them alight, Tempest and Metal strike extra
+        impact(x, z, dx, dz, tree) {
+          if (!S9) return; const T = TREE[tree], c = T ? T.col : tree, y = gy(x, z) + 1.15, hot = isFire(c);
+          S9.sparks(x, y, z, dx, dz, hot ? 0xff9a30 : c, few(tree === "storm" || tree === "metal" ? 20 : 13), 0.95); if (T) S9.sparks(x, y, z, -dx, -dz, T.col2, few(5), 0.6); if (hot) flames(x, z, 9, 0.8, 0.3, 0.35);
+        },
+        ring(x, z, r, c, T) { if (r > 2 && isFire(c)) { const n = few(14); for (let i = 0; i < n; i++) { const a = (i + Math.random() * 0.6) / n * 6.283; if (S9) { const fx = x + Math.cos(a) * r * 0.7, fz = z + Math.sin(a) * r * 0.7; S9.flames(fx, gy(fx, fz) + 0.1, fz, 1, 1.1, 0.25); } } } const a = take(rings); a.m.position.set(x, gy(x, z) + 0.15, z); a.m.material.color.set(c); a.m.visible = true; a.t = a.T = T || 0.5; a.r = r; a.kind = "ring"; },
+        burst(x, z, c, n, h) { if (isFire(c)) flames(x, z, Math.min(14, n * 0.6), 0.95, 0.7, 0.3); const y0 = gy(x, z) + 1; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, sp = 2 + Math.random() * 5 * (h || 1); sprite(x, y0 + Math.random() * 0.6, z, c, 0.35 + Math.random() * 0.5, 0.45 + Math.random() * 0.35, Math.cos(a) * sp, 1.5 + Math.random() * 4, Math.sin(a) * sp, 9); } },
+        ember(x, z) { flames(x, z, 5, 0.6, 0.26, 0.5); if (Math.random() < 0.5) sprite(x + (Math.random() - 0.5) * 0.6, gy(x, z) + 0.8 + Math.random(), z + (Math.random() - 0.5) * 0.6, 0xff8a3a, 0.35, 0.5, 0, 2.2, 0, 0); },
         bolt(x1, z1, x2, z2, c, T, jag) {
           const y1 = gy(x1, z1) + 1.3, y2 = gy(x2, z2) + 1.1, segs = jag ? 3 : 1; let px = x1, py = y1, pz = z1;
           for (let k = 1; k <= segs; k++) { const f = k / segs, nx = x1 + (x2 - x1) * f + (k < segs && jag ? (Math.random() - 0.5) * 1.4 : 0), ny = y1 + (y2 - y1) * f + (k < segs && jag ? Math.random() * 0.8 : 0), nz = z1 + (z2 - z1) * f + (k < segs && jag ? (Math.random() - 0.5) * 1.4 : 0);
             const a = take(beams), L = Math.hypot(nx - px, ny - py, nz - pz) || 0.01; a.m.position.set((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2); a.m.scale.set(jag ? 0.06 : 0.11, jag ? 0.06 : 0.11, L); a.m.lookAt(nx, ny, nz); a.m.material.color.set(c); a.m.visible = true; a.t = a.T = T || 0.2; a.kind = "beam"; px = nx; py = ny; pz = nz; }
-          sprite(x2, y2, z2, c, 1.4, 0.3, 0, 0, 0, 0);
+          sprite(x2, y2, z2, c, 1.4, 0.3, 0, 0, 0, 0); if (S9) S9.sparks(x2, y2, z2, x2 - x1, z2 - z1, c, few(8), 0.8);
         },
-        trail(x1, z1, x2, z2, c) { const n = low() ? 5 : 10; for (let i = 0; i <= n; i++) { const f = i / n; sprite(x1 + (x2 - x1) * f, gy(x1, z1) + 1 + Math.random() * 0.4, z1 + (z2 - z1) * f, c, 0.7, 0.35 + f * 0.3, 0, 0.6, 0, 0); } api.bolt(x1, z1, x2, z2, c, 0.18); },
-        cone(x, z, fx, fz, r, c) { const a = take(cones); a.m.position.set(x, gy(x, z) + 0.2, z); a.m.rotation.set(0, Math.atan2(-fz, fx), 0); a.m.scale.setScalar(r * (o.Y || 1)); a.m.material.color.set(c); a.m.visible = true; a.t = a.T = 0.4; a.kind = "cone"; },
-        slam(x, z, r, c) { api.ring(x, z, r * (o.Y || 1) * 1.2, c, 0.45); const d = take(discs); d.m.position.set(x, gy(x, z) + 0.12, z); d.m.scale.setScalar(r * (o.Y || 1)); d.m.material.color.set(c); d.m.visible = true; d.t = d.T = 0.5; d.kind = "slam"; api.burst(x, z, c, 14, 1.2); },
+        trail(x1, z1, x2, z2, c) { if (isFire(c)) for (let i = 1; i < 6; i++) flames(x1 + (x2 - x1) * i / 5, z1 + (z2 - z1) * i / 5, 2, 0.8, 0.2, 0.2); const n = low() ? 5 : 10; for (let i = 0; i <= n; i++) { const f = i / n; sprite(x1 + (x2 - x1) * f, gy(x1, z1) + 1 + Math.random() * 0.4, z1 + (z2 - z1) * f, c, 0.7, 0.35 + f * 0.3, 0, 0.6, 0, 0); } api.bolt(x1, z1, x2, z2, c, 0.18); },
+        cone(x, z, fx, fz, r, c) { if (isFire(c) && S9) for (let i = 0, n = few(20); i < n; i++) { const f = 0.15 + 0.85 * Math.random(), w = (Math.random() - 0.5) * 1.1 * f, R9 = r * (o.Y || 1), qx = x + (fx * f - fz * w) * R9, qz = z + (fz * f + fx * w) * R9; S9.flames(qx, gy(qx, qz) + 0.2, qz, 1, 0.8 + f * 0.6, 0.15); } const a = take(cones); a.m.position.set(x, gy(x, z) + 0.2, z); a.m.rotation.set(0, Math.atan2(-fz, fx), 0); a.m.scale.setScalar(r * (o.Y || 1)); a.m.material.color.set(c); a.m.visible = true; a.t = a.T = 0.4; a.kind = "cone"; },
+        slam(x, z, r, c) { if (S9) for (let i = 0, n = few(10); i < n; i++) { const a = i / n * 6.283; S9.sparks(x, gy(x, z) + 0.25, z, Math.cos(a), Math.sin(a), isFire(c) ? 0xff9a30 : c, 2, 1.1); } api.ring(x, z, r * (o.Y || 1) * 1.2, c, 0.45); const d = take(discs); d.m.position.set(x, gy(x, z) + 0.12, z); d.m.scale.setScalar(r * (o.Y || 1)); d.m.material.color.set(c); d.m.visible = true; d.t = d.T = 0.5; d.kind = "slam"; api.burst(x, z, c, 14, 1.2); },
         flash(c, a) { flashEl.style.transition = "none"; flashEl.style.background = "radial-gradient(circle at 50% 55%, transparent 25%, " + c + " 120%)"; flashEl.style.opacity = String(Math.min(0.75, a * 1.4)); void flashEl.offsetWidth; flashEl.style.transition = "opacity .45s ease-out"; flashEl.style.opacity = "0"; },
         shake(a, T) { if (a > shakeA * (shakeT / shakeT0 || 0)) { shakeA = a; shakeT = shakeT0 = T; } },
         light(x, z, c, i) { glowS.position.set(x, gy(x, z) + 1.4, z); glowS.material.color.set(c); lightI = Math.min(1, 0.45 + 0.2 * (i || 1)); glowS.scale.setScalar(5 + 2.5 * (i || 1)); glowS.visible = true; lightT = 0.45; },
@@ -1311,7 +1321,7 @@
         for (const a of pillars) if (a.m.visible) { a.t -= dt; if (a.t <= 0) { a.m.visible = false; continue; } const f = a.t / a.T; a.m.material.opacity = Math.min(1, f * 1.8); a.m.scale.x = a.m.scale.z = 1.3 * (0.4 + f); }
         for (const a of shields) if (a.m.visible) { a.t -= dt; if (a.t <= 0) { a.m.visible = false; continue; } a.m.position.set(hx, gy(hx, hz) + 1.1, hz); a.m.rotation.y = hyaw + Math.PI / 2; a.m.scale.setScalar(1.3); a.m.material.opacity = 0.35 + 0.15 * Math.sin(a.t * 18); }
         for (const a of discs) if (a.m.visible) { a.t -= dt; if (a.t <= 0) { a.m.visible = false; a.zd = null; continue; }
-          if (a.kind === "zone") { const zd = a.zd; if (zd && zd.follow) { a.m.position.set(hx, gy(hx, hz) + 0.14, hz); } const pul = 0.5 + 0.12 * Math.sin((a.T - a.t) * 6); a.m.material.opacity = Math.min(1, a.t * 2) * (zd && zd.kind === "line" ? 0.95 : zd && zd.silence ? 0.55 : pul); if (zd && zd.kind === "well") a.m.rotation.y += dt * 4; if (zd && (zd.burn || zd.kind === "line")) for (let q = 0, nq = zd.kind === "line" ? (low() ? 1 : 3) : (low() ? 0 : 1); q < nq; q++) { const px = zd.kind === "line" ? zd.x1 + (zd.x2 - zd.x1) * Math.random() : a.m.position.x + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4, pz = zd.kind === "line" ? zd.z1 + (zd.z2 - zd.z1) * Math.random() : a.m.position.z + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4; sprite(px, gy(px, pz) + 0.3, pz, Math.random() < 0.5 ? 0xff7a2a : 0xffc86a, 0.7 + Math.random() * 0.6, 0.6, 0, 2.4 + Math.random() * 1.5, 0, 0); } if (zd && zd.kind === "well" && Math.random() < 0.5) { const an = Math.random() * 6.283, rr = zd.r * (o.Y || 1); sprite(zd.x + Math.cos(an) * rr, gy(zd.x, zd.z) + 0.3, zd.z + Math.sin(an) * rr, zd.col, 0.5, 0.7, -Math.cos(an) * rr / 0.7, 0.4, -Math.sin(an) * rr / 0.7, 0); } }
+          if (a.kind === "zone") { const zd = a.zd; if (zd && zd.follow) { a.m.position.set(hx, gy(hx, hz) + 0.14, hz); } const pul = 0.5 + 0.12 * Math.sin((a.T - a.t) * 6); a.m.material.opacity = Math.min(1, a.t * 2) * (zd && zd.kind === "line" ? 0.95 : zd && zd.silence ? 0.55 : pul); if (zd && zd.kind === "well") a.m.rotation.y += dt * 4; if (zd && (zd.burn || zd.kind === "line")) for (let q = 0, nq = zd.kind === "line" ? (low() ? 1 : 3) : (low() ? 0 : 1); q < nq; q++) { const px = zd.kind === "line" ? zd.x1 + (zd.x2 - zd.x1) * Math.random() : a.m.position.x + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4, pz = zd.kind === "line" ? zd.z1 + (zd.z2 - zd.z1) * Math.random() : a.m.position.z + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4; if (S9 && Math.random() < 0.6) S9.flames(px, gy(px, pz) + 0.05, pz, 1, 0.75, 0.2); else sprite(px, gy(px, pz) + 0.3, pz, Math.random() < 0.5 ? 0xff7a2a : 0xffc86a, 0.7 + Math.random() * 0.6, 0.6, 0, 2.4 + Math.random() * 1.5, 0, 0); } if (zd && zd.kind === "well" && Math.random() < 0.5) { const an = Math.random() * 6.283, rr = zd.r * (o.Y || 1); sprite(zd.x + Math.cos(an) * rr, gy(zd.x, zd.z) + 0.3, zd.z + Math.sin(an) * rr, zd.col, 0.5, 0.7, -Math.cos(an) * rr / 0.7, 0.4, -Math.sin(an) * rr / 0.7, 0); } }
           else { a.m.material.opacity = 0.8 * a.t / a.T; } }
         if (lightT > 0) { lightT -= dt; glowS.material.opacity = Math.max(0, lightI * lightT / 0.45); if (lightT <= 0) glowS.visible = false; }
         if (shakeT > 0) { shakeT -= dt; const a = shakeA * Math.max(0, shakeT / shakeT0) * 0.35; off.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, (Math.random() - 0.5) * a); camera.position.add(off); }
@@ -1324,7 +1334,7 @@
     function battle(ctx) {
       // ctx from battle3d.js: { THREE, scene, camera, root, kit, hero, units, H, hurt, spark, giveOrder, addUnit, look, info, arrows, order, msg, sfx, gfx, resetStrike, castBtn, isVoid, fac, heroDown, kael }
       const units = ctx.units, hero = ctx.hero;
-      const vfx = makeVfx({ THREE: ctx.THREE, scene: ctx.scene, camera: ctx.camera, root: ctx.root, glowTex: ctx.kit.glowTex, gy: (x, z) => ctx.H(x, z), gfx: ctx.gfx, Y: 1 });
+      const vfx = makeVfx({ THREE: ctx.THREE, strike: ctx.strike, scene: ctx.scene, camera: ctx.camera, root: ctx.root, glowTex: ctx.kit.glowTex, gy: (x, z) => ctx.H(x, z), gfx: ctx.gfx, Y: 1 });
       const summons = [];
       const C = {
         kind: "battle", Y: 1, fx: vfx,
@@ -1403,7 +1413,7 @@
     // ================================================================= town/road fights (the area sim) =================================================================
     // index.html builds the adapter (it owns the sim); here we wrap it in a core and keep the VFX in step with area3d.js.
     let areaCore = null, areaVfx = null, areaC = null;
-    const FXK = ["ring", "burst", "ember", "bolt", "trail", "cone", "slam", "flash", "shake", "light", "pillar", "target", "gather", "shield", "echo", "zone"];
+    const FXK = ["ring", "burst", "ember", "bolt", "trail", "cone", "slam", "flash", "shake", "light", "pillar", "target", "gather", "shield", "echo", "zone", "impact"];
     function area(Cimpl) {
       const fx = {}; FXK.forEach((k) => { fx[k] = (...a) => { if (areaVfx) return areaVfx[k](...a); if (Cimpl.fx2d && Cimpl.fx2d[k]) return Cimpl.fx2d[k](...a); }; });
       areaC = Object.assign({ kind: "area", fx }, Cimpl);
@@ -1414,7 +1424,7 @@
     // and one yard is one world unit, so only positions need converting on the way into the 3D effects.
     function areaFx(o) {
       const PX = o.PX, c = (n) => n * PX;
-      const v = makeVfx({ THREE: o.THREE, scene: o.scene, camera: o.camera, root: o.root, glowTex: o.glowTex, gy: () => 0, gfx: o.gfx, Y: 1 });
+      const v = makeVfx({ THREE: o.THREE, strike: o.strike, scene: o.scene, camera: o.camera, root: o.root, glowTex: o.glowTex, gy: () => 0, gfx: o.gfx, Y: 1 });
       const wrap = {
         ring: (x, z, r, col, T) => v.ring(c(x), c(z), r, col, T),
         burst: (x, z, col, n, h) => v.burst(c(x), c(z), col, n, h),
@@ -1423,6 +1433,7 @@
         trail: (x1, z1, x2, z2, col) => v.trail(c(x1), c(z1), c(x2), c(z2), col),
         cone: (x, z, fx, fz, r, col) => v.cone(c(x), c(z), fx, fz, r, col),
         slam: (x, z, r, col) => v.slam(c(x), c(z), r, col),
+        impact: (x, z, dx, dz, tree) => v.impact(c(x), c(z), dx, dz, tree),
         flash: (col, a) => v.flash(col, a), shake: (a, T) => v.shake(a, T),
         light: (x, z, col, i) => v.light(c(x), c(z), col, i),
         pillar: (x, z, col, T) => v.pillar(c(x), c(z), col, T),
@@ -1433,7 +1444,7 @@
         zone: (zd) => { const z2 = Object.assign({}, zd); if (zd.kind === "line") { z2.x1 = c(zd.x1); z2.z1 = c(zd.z1); z2.x2 = c(zd.x2); z2.z2 = c(zd.z2); } else { z2.x = c(zd.x); z2.z = c(zd.z); } return v.zone(z2); }
       };
       areaVfx = wrap;
-      return { tick: (dt, hx, hz, yaw) => v.tick(dt, hx, hz, yaw), pre: () => v.pre(), dispose: () => { v.dispose(); if (areaVfx === wrap) areaVfx = null; } };
+      return { tick: (dt, hx, hz, yaw) => v.tick(dt, hx, hz, yaw), pre: () => v.pre(), shake: (a, T) => v.shake(a, T), dispose: () => { v.dispose(); if (areaVfx === wrap) areaVfx = null; } };
     }
 
     // ---------- the skill sheet (phone-first) ----------

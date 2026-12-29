@@ -9727,7 +9727,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function arp(t, notes, step, vol, type) { notes.forEach(function (f, i) { sT(t + i * step, f, f, step * 1.6, vol, type || "triangle"); }); }
   var SFXS = {
     swing: function (t) { sN(t, 0.1, 0.35, 900, "bandpass", 2600); },
-    hit: function (t) { sN(t, 0.07, 0.5, 1400, "highpass"); sT(t, 190, 80, 0.09, 0.3, "square"); },
+    hit: function (t) { sN(t, 0.07, 0.5, 1400, "highpass"); sT(t, 190, 80, 0.09, 0.3, "square"); sT(t, 105, 36, 0.17, 0.55, "sine"); },
     hurt: function (t) { sT(t, 240, 70, 0.26, 0.38, "sawtooth"); sN(t, 0.12, 0.3, 500, "lowpass"); },
     kill: function (t) { sT(t, 320, 55, 0.3, 0.3, "triangle"); sN(t, 0.16, 0.35, 700, "bandpass", 200); },
     shoot: function (t) { sN(t, 0.08, 0.3, 3000, "highpass"); sT(t, 520, 180, 0.1, 0.18, "triangle"); },

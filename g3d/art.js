@@ -587,6 +587,32 @@ export function bursts(track, tex, max) {
   };
   return pts;
 }
+// sparks struck off steel, and flames. Streaks fly the way the blow went and fall; flames lick upwards and die. One draw call for both.
+export function strikeFx(track, max) {
+  const N = max || 160, P = new Float32Array(N * 3), V = new Float32Array(N * 3), L = new Float32Array(N), D = new Float32Array(N).fill(1), Z = new Float32Array(N), K = new Uint8Array(N), C = new Float32Array(N * 3);
+  const g = track(new THREE.BufferGeometry()), at = (n) => { const a = new THREE.BufferAttribute(new Float32Array(N * 4 * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; }, ap = at(3), av = at(3), ac = at(4), ak = at(2), uv = at(2), ix = [];
+  for (let i = 0; i < N; i++) { for (let q = 0; q < 4; q++) { uv.array[(i * 4 + q) * 2] = q & 1 ? 1 : -1; uv.array[(i * 4 + q) * 2 + 1] = q > 1 ? 1 : 0; } const b = i * 4; ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
+  g.setAttribute("position", ap); g.setAttribute("vel", av); g.setAttribute("tint", ac); g.setAttribute("kind", ak); g.setAttribute("uv", uv); g.setIndex(ix);
+  const m = track(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: "attribute vec3 vel; attribute vec4 tint; attribute vec2 kind; varying vec2 u; varying vec4 c; varying float f; void main(){ u = uv; c = tint; f = kind.x; vec4 p = modelViewMatrix * vec4(position, 1.0); if (kind.x < 0.5) { vec3 d = (modelViewMatrix * vec4(vel, 0.0)).xyz; vec2 n = normalize(vec2(-d.y, d.x) + 1e-5); p.xyz += d * (uv.y - 1.0) * 0.05; p.xy += n * uv.x * kind.y * (0.25 + 0.75 * uv.y); } else { p.x += uv.x * kind.y * 0.5; p.y += (uv.y - 0.25) * kind.y * 1.5; } gl_Position = projectionMatrix * p; }",
+    fragmentShader: "varying vec2 u; varying vec4 c; varying float f; void main(){ if (f < 0.5) { float e = (1.0 - u.x * u.x) * u.y; gl_FragColor = vec4(mix(c.rgb, vec3(1.0, 0.9, 0.66), e * e * 0.7) * e * c.a * 1.5, 1.0); return; } float w = 0.72 * sqrt(max(0.0, u.y)) * (1.0 - u.y) * 2.2, x = u.x + sin(u.y * 7.0 + c.a * 9.0 + f * 3.0) * 0.16 * u.y, e = smoothstep(w, w * 0.25, abs(x)) * smoothstep(0.0, 0.12, u.y); float h = clamp(e * (1.25 - u.y) , 0.0, 1.0); gl_FragColor = vec4(mix(c.rgb, vec3(1.0, 0.72, 0.26), h * h) * e * min(1.0, c.a * 1.8) * 0.62, 1.0); }" }));
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 9; o.visible = false; let n = 0, live = 0; const c = new THREE.Color();
+  const put = (x, y, z, vx, vy, vz, life, size, kind) => { const i = n++ % N, j = i * 3; P[j] = x; P[j + 1] = y; P[j + 2] = z; V[j] = vx; V[j + 1] = vy; V[j + 2] = vz; L[i] = D[i] = life; Z[i] = size; K[i] = kind; C[j] = c.r; C[j + 1] = c.g; C[j + 2] = c.b; live = 1; o.visible = true; };
+  const R = Math.random;
+  // dx, dz: which way the blow went; k: how hard
+  o.userData.sparks = (x, y, z, dx, dz, col, q, k) => { c.set(col || 0xffa640); const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; for (let i = 0; i < q; i++) { const s = (2.5 + R() * 6) * (k || 1), w = (R() - 0.5) * 1.9; put(x, y, z, (dx + dz * w) * s, (R() * 1.15 - 0.2) * s * 0.8 + 1, (dz - dx * w) * s, 0.2 + R() * 0.34, 0.016 + R() * 0.02, 0); } };
+  o.userData.flames = (x, y, z, q, size, spread, col) => { c.set(col || 0xff5a14); for (let i = 0; i < q; i++) { const a = R() * 6.283, r = (spread || 0.3) * Math.sqrt(R()); put(x + Math.cos(a) * r, y + R() * 0.25, z + Math.sin(a) * r, (R() - 0.5) * 0.5, 0.9 + R() * 1.4, (R() - 0.5) * 0.5, 0.34 + R() * 0.4, (size || 0.6) * (0.6 + R() * 0.7), 1 + i % 3); } };
+  o.userData.tick = (dt) => {
+    if (!live) { o.visible = false; return; } live = 0;
+    for (let i = 0; i < N; i++) {
+      const j = i * 3, dead = L[i] <= 0, k = dead ? 0 : Math.max(0, L[i] - dt) / D[i]; if (dead && !ak.array[i * 8 + 1]) continue; L[i] -= dt; if (k > 0) live = 1;
+      if (!K[i]) { V[j + 1] -= 13 * dt; if (P[j + 1] < 0.04 && V[j + 1] < 0) V[j + 1] *= -0.4; } P[j] += V[j] * dt; P[j + 1] += V[j + 1] * dt; P[j + 2] += V[j + 2] * dt; const sz = K[i] ? Z[i] * (0.45 + 0.75 * Math.sin(Math.min(1, (1 - k) * 1.5 + 0.2) * 1.57)) * (0.35 + 0.65 * k) : Z[i];
+      for (let q = 0; q < 4; q++) { const b = i * 4 + q; ap.array.set([P[j], P[j + 1], P[j + 2]], b * 3); av.array.set([V[j], V[j + 1], V[j + 2]], b * 3); ac.array.set([C[j], C[j + 1], C[j + 2], k], b * 4); ak.array[b * 2] = K[i]; ak.array[b * 2 + 1] = k > 0 ? sz : 0; }
+    }
+    ap.needsUpdate = av.needsUpdate = ac.needsUpdate = ak.needsUpdate = true;
+  };
+  return o;
+}
 export function bladeArc(track) {
   const g = track(new THREE.RingGeometry(0.75, 1.75, 28, 1, 0, Math.PI * 1.05).rotateX(-Math.PI / 2)), p = g.attributes.position, al = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); al[i * 2] = Math.atan2(-z, x) / (Math.PI * 1.05); al[i * 2 + 1] = Math.hypot(x, z) - 0.75; } // along the swing, across the blade
@@ -595,7 +621,7 @@ export function bladeArc(track) {
     vertexShader: "attribute vec2 sw; varying vec2 s; void main(){ s = sw; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: "uniform float k; varying vec2 s; void main(){ float hd = k * 1.5, t = smoothstep(hd - 0.75, hd, s.x) * step(s.x, hd); float e = smoothstep(0.0, 0.85, s.y) * smoothstep(1.0, 0.93, s.y); gl_FragColor = vec4(mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.95, 0.85), e) * t * e * (1.0 - k) * 1.1, 1.0); }" }));
   const o = new THREE.Mesh(g, m); o.visible = false; o.frustumCulled = false; o.rotation.order = "YXZ"; let t = 1, side = 1;
-  o.userData.swing = () => { t = 0; side = -side; o.visible = true; };
-  o.userData.tick = (dt, x, y, z, yaw) => { if (t >= 1) return; t += dt / 0.26; if (t >= 1) { o.visible = false; return; } u.k.value = t; o.position.set(x, y + 1.15, z); o.rotation.set(0.12, yaw + Math.PI, side * 0.38); o.scale.set(side, 1, 1); };
+  let roll = 0.38; o.userData.swing = (n) => { t = 0; side = n === undefined ? -side : n ? 1 : -1; roll = n === 2 ? 1.42 : side * 0.38; o.visible = true; }; // n: which of the three strokes this is
+  o.userData.tick = (dt, x, y, z, yaw) => { if (t >= 1) return; t += dt / 0.26; if (t >= 1) { o.visible = false; return; } u.k.value = t; o.position.set(x, y + 1.15, z); o.rotation.set(0.12, yaw + Math.PI, roll); o.scale.set(side, 1, 1); };
   return o;
 }
