@@ -16616,11 +16616,11 @@ var VO = (function () {
     try { if (c) { var sn = c.createMediaElementSource(VA); VG = c.createGain(); VG.gain.value = 1; sn.connect(VG); VG.connect(c.destination); } } catch (e) { VG = null; }
     return VA;
   }
-  function playEl(name, who) {
+  function playEl(name, who, opt) {
     var a = vEl(), me = { who: who, src: { stop: function () { try { a.pause(); } catch (e) {} } } };
     if (cur) { try { cur.src.stop(); } catch (e) {} }
     cur = me; setDuck(true);
-    var done = function () { if (cur === me) { cur = null; setDuck(false); } };
+    var done = function () { if (cur === me) { cur = null; setDuck(false); if (opt && opt.done) opt.done(); } };
     a.onended = done; a.onerror = done;
     if (VG) VG.gain.value = who === "narrator" ? 1 : 0.95; else a.volume = who === "narrator" ? 1 : 0.95;
     a.src = "vo/" + name + ".mp3";
@@ -16632,7 +16632,7 @@ var VO = (function () {
     if (who !== "narrator" && !opt.force && performance.now() - lastAny < 900) return false;
     var c = ctx(); if (c && c.state === "suspended") { try { c.resume(); } catch (e) {} }
     lastAny = performance.now();
-    playEl(name, who); return true;
+    playEl(name, who, opt); return true;
   }
   function playBuf(name, who, opt) {
     opt = opt || {}; if (!on) return false;
@@ -16662,12 +16662,13 @@ var VO = (function () {
     if (!vUnlocked && c) { vUnlocked = true; try { var a = vEl(); if (!cur) { if (VG) VG.gain.value = 0; else a.volume = 0; a.src = "vo/folk_hello_6.mp3"; var pr = a.play(); var back = function () { if (!cur) { try { a.pause(); } catch (e) {} } if (VG) VG.gain.value = 1; else a.volume = 1; }; if (pr && pr.then) pr.then(back, back); else back(); } } catch (e) {} }
   }
   window.addEventListener("pointerdown", prime, { capture: true });
-  return { play: play, pool: pool, stop: stop, on: function () { return on; }, set: function (v) { on = !!v; try { localStorage.setItem("vhvo", on ? "1" : "0"); } catch (e) {} if (!on) stop(); }, cur: function () { return cur; }, preload: function (names) { names.forEach(function (n) { load(n).catch(function () {}); }); } };
+  function has(who, key, i) { return on && (N[who + "_" + key] || []).indexOf(i) >= 0; }
+  return { has: has, play: play, pool: pool, stop: stop, on: function () { return on; }, set: function (v) { on = !!v; try { localStorage.setItem("vhvo", on ? "1" : "0"); } catch (e) {} if (!on) stop(); }, cur: function () { return cur; }, preload: function (names) { names.forEach(function (n) { load(n).catch(function () {}); }); } };
 })();
 
 (function () {
   window.vhMenuHtml = function () {
-    return '<div class="sec">Voices</div><div class="optrow"><button data-act="vhvo" data-a="1"' + (VO.on() ? ' class="on"' : "") + '>Voices on</button><button data-act="vhvo" data-a="0"' + (!VO.on() ? ' class="on"' : "") + '>Off</button></div><p class="dim-t">Your character and the people you meet speak short lines.</p>';
+    return '<div class="sec">Voices</div><div class="optrow"><button data-act="vhvo" data-a="1"' + (VO.on() ? ' class="on"' : "") + '>Voices on</button><button data-act="vhvo" data-a="0"' + (!VO.on() ? ' class="on"' : "") + '>Off</button></div><p class="dim-t">A narrator reads the story, and your character and the people you meet speak short lines.</p>';
   };
   document.addEventListener("click", function (ev) {
     var b = ev.target && ev.target.closest && ev.target.closest('button[data-act="vhvo"]'); if (!b) return;
@@ -20953,20 +20954,25 @@ ovGateOpen = function () { return ovGateOpenGT() || !!(S && S.camp && S.camp.f &
     document.body.appendChild(el); var hd = el.querySelector(".hd"), ln = el.querySelector(".ln"), vd = el.querySelector("video"), i = -1, tm = 0, busy = 0;
     CI = { el: el, o: o }; try { if (window.__stickReset) window.__stickReset(); } catch (e) {}
     function wait(ms, fn) { clearTimeout(tm); tm = setTimeout(fn, ms); }
-    function end() { if (!CI || CI.out) return; CI.out = 1; clearTimeout(tm); ln.classList.remove("show"); hd.classList.remove("show"); el.classList.remove("pic"); setTimeout(function () { el.classList.remove("on"); }, 350); setTimeout(function () { try { if (vd) vd.pause(); } catch (e) {} el.remove(); CI = null; if (done) done(); }, 1100); }
+    // the narrator: part 0 is the title, then one part a line. The words wait for him to finish; with no voice (or Voices off) they turn on their own time
+    var say = 0; function hush() { say++; try { if (o.nar && VO.cur() && VO.cur().who === "narrator") VO.stop(); } catch (e) {} }
+    function voice(part, ms) {
+      hush(); var me = say; try { if (o.nar && VO.has("narrator", o.nar, part) && VO.play("narrator_" + o.nar + "_" + part, "narrator", { force: true, done: function () { if (me === say && !(CI && CI.out)) wait(part ? 1100 : 700, next); } })) { wait(30000, next); return; } } catch (e) {} wait(ms, next);
+    }
+    function end() { if (!CI || CI.out) return; CI.out = 1; hush(); clearTimeout(tm); ln.classList.remove("show"); hd.classList.remove("show"); el.classList.remove("pic"); setTimeout(function () { el.classList.remove("on"); }, 350); setTimeout(function () { try { if (vd) vd.pause(); } catch (e) {} el.remove(); CI = null; if (done) done(); }, 1100); }
     function next() {
-      if (CI && CI.out) return; i++; busy = 1; clearTimeout(tm);
+      if (CI && CI.out) return; i++; busy = 1; clearTimeout(tm); hush();
       if (i === 0) { hd.classList.remove("show"); if (vd) { try { var p = vd.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} el.classList.add("pic"); } } else ln.classList.remove("show");
       if (i >= o.l.length) { end(); return; }
-      setTimeout(function () { if (!CI || CI.out) return; ln.innerHTML = o.l[i]; ln.classList.add("show"); busy = 0; wait(3200 + o.l[i].length * 52, next); }, i === 0 ? 900 : 650);
+      setTimeout(function () { if (!CI || CI.out) return; ln.innerHTML = o.l[i]; ln.classList.add("show"); busy = 0; voice(i + 1, 3200 + o.l[i].length * 52); }, i === 0 ? 900 : 650);
     }
     el.querySelector(".sk").addEventListener("click", function (e) { e.stopPropagation(); end(); });
     el.addEventListener("click", function () { if (!busy) next(); });
     requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add("on"); }); });
-    busy = 1; setTimeout(function () { hd.classList.add("show"); busy = 0; wait(o.sc ? 2300 : 3400, next); }, 900);
+    busy = 1; setTimeout(function () { hd.classList.add("show"); busy = 0; voice(0, o.sc ? 2300 : 3400); }, 900);
   }
   var RO9 = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV"]; ACTS.sort(function (a, b) { return RO9.indexOf(a.n) - RO9.indexOf(b.n); });
-  function act(i, done) { var a = ACTS[i]; cine({ big: "Act " + a.n, name: a.t, v: AO[i].v, l: AO[i].l }, done); }
+  function act(i, done) { var a = ACTS[i]; cine({ big: "Act " + a.n, name: a.t, v: AO[i].v, l: AO[i].l, nar: "act" + (i + 1) }, done); }
   // the world holds still while it plays
   var menuUp9 = menuUp; menuUp = function () { return !!CI || menuUp9(); };
   function free() {
