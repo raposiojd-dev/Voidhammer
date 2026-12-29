@@ -113,7 +113,7 @@
       '<div class="p2-mi p2-mi-sw"><span class="p2-mi-i"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span><b>Music</b><small>The score on the map and in battle</small></span><button class="fd-switch" role="switch" data-p2="music" aria-checked="' + (mus ? "true" : "false") + '" aria-label="Music"></button></div>' +
       it("key", I.key, "Map key", "What the marks on the map mean") +
       (bk ? it("backup", I.backup, "Backup code", "Keep your save safe off this phone") : "") +
-      (co ? it("coop", I.coop, "Co-op", "Ride with a friend") : "") +
+      (co ? it("coop", I.coop, "Play together", "Ride with a friend") : "") +
       it("settings", I.gear, "Settings", "Sounds, motion, save slots") +
       it("title", I.title, "Main menu", "Back to the title") +
       '<button class="fd-btn fd-btn--ghost p2-menu-x" data-p2="x">Close</button></div>');

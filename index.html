@@ -276,7 +276,7 @@ button, [data-act], [data-sg], [data-w] { touch-action: manipulation; -webkit-to
   <div id="area" hidden>
     <canvas id="acv"></canvas>
     <div id="ahud"><div id="ahearts"></div><div id="aobj"></div>
-      <div class="abtns"><button data-act="agear">Gear</button><button data-act="quest">Quest</button><button data-act="askills">Skills</button><button data-act="abuild">Build</button><button data-act="await">Wait</button><button data-act="aleave">Map</button><button data-act="wkcraft" data-a="">Work</button><button data-act="wkfind">Find</button><button data-act="menu" data-a="party">Army</button></div></div>
+      <div class="abtns"><button data-act="agear">Gear</button><button data-act="quest">Quest</button><button data-act="askills">Skills</button><button data-act="abuild">Build</button><button data-act="await">Wait</button><button data-act="aleave">Map</button><button data-act="wkcraft" data-a="">Work</button><button data-act="wkfind">Find</button><button data-act="menu" data-a="party">Army</button><button data-act="mpopen">Play together</button></div></div>
     <div id="astick" hidden><div id="aknob"></div></div>
     <button id="aatk">Strike</button>
     <button id="abow" hidden>Shoot</button>
@@ -1928,7 +1928,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function nearSite() { var a = AR, b = null, bd = 1e9; if (a && !a.sp.over) { var sid = siteOfArea(a.id); if (sid) return site(sid); } if (a && a.sp.over) a.npcs.forEach(function (n) { if (!n.jobm || !n.town) return; var d = Math.hypot(n.px - a.p.x, n.py - a.p.y); if (d < bd) { bd = d; b = site(n.town); } }); if (!b) S.sites.forEach(function (v) { var d = dist(v.x, v.y, S.px, S.py); if (d < bd) { bd = d; b = v; } }); return b; }
   window.__vhHints = function () {
     if (!S || !AR) return {}; var o = {}, sp = 0, n = myLand().length, w = jtAll(), ob = ""; try { sp = points() || 0; } catch (e) {} try { var e9 = document.createElement("i"); e9.innerHTML = objective().text; ob = e9.textContent; } catch (e) {}
-    o.top = clockTxt().replace(/ night$/, "").replace(/^(Day \d+) /, "$1, ") + "  ·  " + Math.floor(S.crowns) + " crowns"; o.aleave = ["Travel anywhere"]; o.wkfind = [FIND ? "Showing you: " + FIND.nm.toLowerCase() : "Armour, weapons, traders, chests, houses"]; o.quest = [ob || "What to do next", S.alnew || 0]; o.agear = ["Pack " + packN() + " of " + packCap()]; o.askills = [sp ? sp + (sp === 1 ? " point" : " points") + " to spend" : "Level " + lvl(), sp]; o.wkcraft = [w ? w + (w === 1 ? " point" : " points") + " to spend" : n ? n + (n === 1 ? " plot" : " plots") + " owned" : "Trades and land", w]; o.army = [T() + " of " + capNow() + " men"]; return o; };
+    o.top = clockTxt().replace(/ night$/, "").replace(/^(Day \d+) /, "$1, ") + "  ·  " + Math.floor(S.crowns) + " crowns"; o.aleave = ["Travel anywhere"]; o.wkfind = [FIND ? "Showing you: " + FIND.nm.toLowerCase() : "Armour, weapons, traders, chests, houses"]; o.quest = [ob || "What to do next", S.alnew || 0]; o.agear = ["Pack " + packN() + " of " + packCap()]; o.askills = [sp ? sp + (sp === 1 ? " point" : " points") + " to spend" : "Level " + lvl(), sp]; o.wkcraft = [w ? w + (w === 1 ? " point" : " points") + " to spend" : n ? n + (n === 1 ? " plot" : " plots") + " owned" : "Trades and land", w]; o.army = [T() + " of " + capNow() + " men"]; var mp9 = COOP.on ? COOP.others() : []; o.mpopen = [mp9.length ? "With " + mp9.map(function (q) { return q.nm; }).join(", ") : COOP.on ? "Code " + COOP.code : "Join a friend's game, or host one", mp9.length ? 1 : 0]; return o; };
   // small round badges, shared by the signs over each yard and the small map
   window.__vhTI = { col: { smith: "#7a2e1c", seller: "#2f6a3a", baker: "#9a6420", farmer: "#5f7a24", woodcutter: "#3f5a30", miner: "#55555f", weaver: "#6a3a6a", cart: "#2f5a74", horse: "#6a4226", must: "#8a2f2a", dril: "#4a5a34", aren: "#9a6a14", armo: "#3f5670", weap: "#6a2a2a", fenc: "#3a3444" }, pin: {}, draw: function (x, k) { // x: a 128 canvas, centred on 64
       var q = k === "cart" ? "trader" : k; if (k === "smith" || k === "seller" || !CRI[q] && !/^(horse|must|dril|aren|armo|weap|fenc)$/.test(k)) return false; x.save(); x.translate(64, 64); x.scale(3.1, 3.1); x.translate(-12, -12); x.lineWidth = 2; x.stroke(new Path2D(k === "horse" ? "M7 20c-3-4-4-15 5-16 9 1 8 12 5 16h-3c2-5 3-11-2-12-5 1-4 7-2 12z M6.500 10h.1 M7 15h.1 M17.500 10h.1 M17 15h.1" : k === "must" ? "M12 3l7 2.500v5.500c0 5-3 8-7 10-4-2-7-5-7-10V5.500z M12 8v8 M8.500 11.500h7" : k === "fenc" ? "M8 13a4.500 4.500 0 1 1 3.500-3.500L20 18v3h-3v-2h-2v-2h-2l-2.500-2.500 M6.500 8h.1" : k === "aren" ? "M6 4h12v5a6 6 0 0 1-12 0z M6 6H3c0 4 1.500 5 3.500 5.500 M18 6h3c0 4-1.500 5-3.500 5.500 M12 15v4 M8 20h8" : k === "armo" ? "M8 4L4 7l2 5 1.500-1V20h9v-9l1.500 1 2-5-4-3c-1 2-7 2-8 0z" : k === "weap" ? "M19 4L9 14 M19 4l-1 5-7 7 M19 4l-5 1-7 7 M6 12l6 6 M8.500 15.500L4 20" : k === "dril" ? "M5 4l12 13 M19 4L7 17 M14.500 18.500l4-4 M9.500 18.500l-4-4 M17.500 17.500l2.500 2.500 M6.500 17.500L4 20" : CRI[q])); x.restore(); return true; } };
@@ -2255,7 +2255,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   // soldiers learn too (John, 29 Dec): as your men get better kit and training, the men they meet close part of the gap. You keep the bigger share of it
   function foeArmy(al) {
-    var L = Math.max(0, Math.min(1, (lvl() - 1) / 25)), ps = Math.max(0.1, pStrength()), per = ps / Math.max(1, T()), k = Math.max(1, Math.min(Math.pow(Math.max(1, per), 0.24), 1 + 1.1 * L)); return 1 + (k - 1) * ps / (ps + (al || 0));
+    var L = Math.max(0, Math.min(1, (lvl() - 1) / 25)), ps = Math.max(0.1, pStrength()), per = ps / Math.max(1, T()), k = Math.max(1, Math.min(Math.pow(Math.max(1, per), 0.21), 1 + 1.1 * L)); return 1 + (k - 1) * ps / (ps + (al || 0));
   }
   function startBattle(e) {
     sfx("horn");
@@ -6380,7 +6380,7 @@ Q = function (o) {
   function punch() { return Math.max(1, atkDmg() / 1.03 / ((1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.08 * sk("tempo")))); }
   // what someone of your level usually hits for. Foes are built to that. Hit harder than it and you win faster; that's what good gear is for (John, 29 Dec)
   function usual() { var T9 = [[1, 1], [5, 1.9], [10, 4], [15, 7], [20, 10.5], [30, 20], [40, 27], [60, 40]], L = lvl(), i = 1; while (i < T9.length - 1 && L > T9[i][0]) i++; var a = T9[i - 1], b = T9[i]; return a[1] + (b[1] - a[1]) * Math.max(0, L - a[0]) / (b[0] - a[0]); }
-  function foePow(x) { var p = punch(), u = usual(); return p <= u ? Math.pow(p, x) : Math.pow(u, x) * Math.pow(p / u, 0.5); }
+  function foePow(x) { var p = punch(), u = usual(); return p <= u ? Math.pow(p, x) : Math.pow(u, x) * Math.pow(p / u, 0.36); }
   function noOneHit(e, dmg) { // no ordinary foe dies to a single plain blow
     if (e.d.boss || e.tour || !e.fitK || lvl() < 3) return dmg; var c = e.hpm * 0.4; return dmg <= c ? dmg : c + (dmg - c) * 0.2;
   }
@@ -6388,20 +6388,20 @@ Q = function (o) {
   function upTo(n) { return Math.max(0, Math.min(1, (lvl() - 1) / n)); }
   function foeFit(e) { // once, when the fight starts
     if (e.fit9) return; e.fit9 = 1; if (e.tour || e.spar || e.raid || e.ally || COOP.guest() || !(e.hpm > 0)) return;
-    var b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, foePow(0.94)) * (1 + 0.55 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, foePow(0.9)) * (1 + 0.45 * upTo(20)), m = Math.max(1, want / had);
+    var b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, foePow(0.92)) * (1 + 0.55 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, foePow(0.87)) * (1 + 0.45 * upTo(20)), m = Math.max(1, want / had);
     e.hp *= m; e.hpm *= m; e.fitK = m;
   }
   function foeBite(n, big) { // your guard still helps, but not until nothing hurts: a blow is matched to the armour someone of your level would wear
-    var lim = Math.pow(1 / Math.max(0.3, 0.94 - 0.055 * (lvl() - 1)), 0.66); return n * Math.max(1, Math.min(lim, Math.pow(Math.max(0.08, guardK()), -0.66)));
+    var lim = Math.pow(1 / Math.max(0.3, 0.94 - 0.055 * (lvl() - 1)), 0.58); return n * Math.max(1, Math.min(lim, Math.pow(Math.max(0.08, guardK()), -0.54)));
   }
   function bossSoak(e, dmg) { // nothing big goes down in three blows: past a steady rate of harm, the rest lands at under half
     if (!e.d.boss || e.tour || !AR) return dmg; var T = 10 + 18 * upTo(16) + 0.4 * Math.max(0, lvl() - 17), rate = e.hpm / T, cap = e.hpm * 0.09, dt = Math.max(0, AR.t - (e.skT || 0)); e.skT = AR.t; e.sk9 = Math.max(0, (e.sk9 || 0) - rate * dt);
-    var free = Math.max(0, cap - e.sk9), out = dmg <= free ? dmg : free + (dmg - free) * 0.4; e.sk9 = Math.min(cap, e.sk9 + dmg); return out;
+    var free = Math.max(0, cap - e.sk9), out = dmg <= free ? dmg : free + (dmg - free) * 0.46; e.sk9 = Math.min(cap, e.sk9 + dmg); return out;
   }
   function dmgEn(e, dmg, dx, dy, kn) {
     sfx("hit");
     if (e.dead || e.gone || e.yield || e.tour && !(AR && AR.tour && AR.tour.ph === "fight")) return false; if (AR && AR.p && AR.p.buffT > AR.t) dmg *= 1.3; var d = Math.hypot(dx, dy) || 1;
-    if (e.d.boss && sk("giantslayer")) dmg *= 1 + 0.10 * sk("giantslayer"); if (e.d.boss) dmg *= 1 + affSum("boss") + skfx("bossdmg"); if (e.d.boss && sk("bossbane")) dmg *= 1 + 0.20 * sk("bossbane"); if (COOP.guest() && COOP.hit(e, dmg, dx, dy)) return true; foeFit(e); var st9 = silStab(e, dmg); dmg = bossSoak(e, st9 > dmg ? st9 : noOneHit(e, dmg)); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 });
+    if (e.d.boss && sk("giantslayer")) dmg *= 1 + 0.10 * sk("giantslayer"); if (e.d.boss) dmg *= 1 + affSum("boss") + skfx("bossdmg"); if (e.d.boss && sk("bossbane")) dmg *= 1 + 0.20 * sk("bossbane"); if (e.co) return COOP.hitCo(e, dmg); if (COOP.guest() && COOP.hit(e, dmg, dx, dy)) return true; foeFit(e); var st9 = silStab(e, dmg); dmg = bossSoak(e, st9 > dmg ? st9 : noOneHit(e, dmg)); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 });
     AR.floats.push({ x: e.x, y: e.y - 16, t: 0.7, s: String(Math.round(dmg * 10) / 10) });
     if (e.d.yieldAt && e.hp <= e.d.yieldAt && e.hp > 0 && !cp().f.rusk) { e.yield = true; e.hp = Math.max(1, e.hp); }
     if (!(e.hp > 0)) { e.hp = 0; killEn(e); } return true;
@@ -6541,7 +6541,7 @@ Q = function (o) {
     // enemies
     COOP.tick(dt);
     if (!COOP.guest()) a.en.forEach(function (e) {
-      if (e.dead || e.gone || e.tour && a.tour && a.tour.ph !== "fight") return; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.aggro && !e.fit9) foeFit(e); if (e.raid && (a.drive || e.carry)) return;
+      if (e.co || e.dead || e.gone || e.tour && a.tour && a.tour.ph !== "fight") return; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.aggro && !e.fit9) foeFit(e); if (e.raid && (a.drive || e.carry)) return;
       if (Math.abs(e.kx) + Math.abs(e.ky) > 4) { var kx = e.x + e.kx * dt, ky = e.y + e.ky * dt; if (boxFree(a, kx, e.y)) e.x = kx; if (boxFree(a, e.x, ky)) e.y = ky; e.kx *= 0.82; e.ky *= 0.82; return; }
       if (e.yield) return;
       if (e.stun > 0) { if (e.d.boss && !(e.stn9 > a.t)) { if (e.stn9 && a.t - e.stn9 < 5) { e.stun = 0; } else e.stn9 = a.t + Math.min(1.6, e.stun); } if (e.stun > 0) { e.stun -= dt; return; } } // a boss shakes it off, and won't be held again for a few breaths
@@ -6562,7 +6562,7 @@ Q = function (o) {
         var sx = dx / d * spd * dt, sy = dy / d * spd * dt; if (boxFree(a, e.x + sx, e.y)) e.x += sx; else if (boxFree(a, e.x, e.y + (dy > 0 ? 1 : -1) * spd * dt)) e.y += (dy > 0 ? 1 : -1) * spd * dt; if (boxFree(a, e.x, e.y + sy)) e.y += sy; else if (boxFree(a, e.x + (dx > 0 ? 1 : -1) * spd * dt, e.y)) e.x += (dx > 0 ? 1 : -1) * spd * dt;
       } else if (e.cd <= 0 && e.tour && e.d.hit9) { e.cd = e.d.cd9; hurtP(AR.p.max * e.d.hit9); } else if (e.cd <= 0) { e.cd = e.d.boss ? 0.65 - 0.05 * upTo(20) : 0.85 - 0.08 * upTo(20); (tg.al ? function (v) { ovAllyHurt(tg.al, v); } : tg.r ? COOP.hurtRf(tg.r) : hurtP)(Math.min(e.d.dmg + Math.min(3, Math.floor((lvl() - 1) / 5)) + (e.d.boss ? 1 + Math.min(2, Math.floor((lvl() - 1) / 8)) : 0) + (e.d.boss && tier() > 0 ? 1 : 0), Math.max(1, AR.p.max * (e.d.boss ? 0.3 + 0.03 * upTo(20) : 0.2 + 0.01 * upTo(20))))); }
     });
-    if (!COOP.guest()) bossPass(a, dt);
+    if (!COOP.guest()) { var co9 = a.en.filter(function (e) { return e.co; }); if (co9.length) a.en = a.en.filter(function (e) { return !e.co; }); bossPass(a, dt); if (co9.length) a.en = a.en.concat(co9); }
     projTick(a, p, dt);
     if (a.wave) { a.wave.t -= dt; if (a.wave.t <= 0) a.wave = null; }
   }
@@ -7753,6 +7753,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       g.save(); g.translate(p[0], p[1]); if (off) { g.save(); g.rotate(Math.atan2(dy, dx)); g.fillStyle = "#ffcf3a"; g.strokeStyle = "#1a0e02"; g.lineWidth = 3; g.beginPath(); g.moveTo(z + 13, 0); g.lineTo(z + 3, -7); g.lineTo(z + 3, 7); g.closePath(); g.stroke(); g.fill(); g.restore(); }
       g.lineJoin = "round"; g.beginPath(); g.moveTo(0, -z); g.lineTo(z, 0); g.lineTo(0, z); g.lineTo(-z, 0); g.closePath(); g.strokeStyle = "#1a0e02"; g.lineWidth = 7; g.stroke(); g.strokeStyle = "#fff6d8"; g.lineWidth = 3; g.stroke(); g.fillStyle = q[2] ? "#ffc42e" : "#d8a040"; g.fill(); g.fillStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.moveTo(0, -z + 2); g.lineTo(-z + 2, 0); g.lineTo(0, 0); g.closePath(); g.fill(); g.restore();
     });
+    if (COOP.on) COOP.near().forEach(function (o) { var p = P(o.pe.x / ATS, o.pe.y / ATS), dx = p[0] - m, dy = p[1] - m, dd = Math.hypot(dx, dy); if (dd > rim) p = [m + dx / dd * rim, m + dy / dd * rim]; dot(p, 10, "#4fc3ff"); }); // friends, in blue, held on the ring when far off
     // you, always on top
     g.save(); g.translate(m, m); g.rotate(an); g.lineJoin = "round"; g.beginPath(); g.moveTo(17, 0); g.lineTo(-12, -12); g.lineTo(-6, 0); g.lineTo(-12, 12); g.closePath(); g.lineWidth = 7; g.strokeStyle = "rgba(14,8,4,.9)"; g.stroke(); g.fillStyle = "#fffaf0"; g.fill(); g.fillStyle = "#e0b660"; g.beginPath(); g.moveTo(17, 0); g.lineTo(-12, 12); g.lineTo(-6, 0); g.closePath(); g.fill(); g.restore();
   }
@@ -10992,20 +10993,23 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   // ---- v98: up to 4 players (host + 3 guests), shared worlds, battles, chat, and war ----
   var COOP = {
     on: false, host: false, code: "", seq: 0, links: {}, pe: null, peAt: 0, conn: null, pr: null, myid: "", status: "",
-    hits: [], pv: [], hitIds: {}, war: 0, chat: [], cs: {}, clog: [], sm: {}, pvf: 0, name: "", synced: 0, useen: 0, pseenH: 0, MAXP: 4,
+    hits: [], pv: [], ev: [], evS: 0, hitIds: {}, war: 0, chat: [], cs: {}, clog: [], sm: {}, pvf: 0, name: "", synced: 0, useen: 0, pseenH: 0, MAXP: 4,
     now: function () { return Date.now(); },
     // everyone else I can currently see: [{id, nm, pe}]
     others: function () {
       var t = COOP.now(), r = [];
-      if (COOP.host) { Object.keys(COOP.links).forEach(function (id) { var l = COOP.links[id]; if (l.pe && l.pe.vh && t - l.at < 5000) r.push({ id: id, nm: l.pe.nm || "Player", pe: l.pe, link: l }); }); }
+      if (COOP.host) { Object.keys(COOP.links).forEach(function (id) { var l = COOP.links[id]; if (l.pe && l.pe.vh && t - l.at < 5000) COOP.norm(l.pe), r.push({ id: id, nm: l.pe.nm || "Player", pe: l.pe, link: l }); }); }
       else if (COOP.pe && t - COOP.peAt < 5000) {
-        r.push({ id: "h", nm: COOP.pe.nm || "Host", pe: COOP.pe });
-        (COOP.pe.rs || []).forEach(function (q) { r.push({ id: q.id, nm: q.nm || "Player", pe: q }); });
+        COOP.norm(COOP.pe); r.push({ id: "h", nm: COOP.pe.nm || "Host", pe: COOP.pe });
+        (COOP.pe.rs || []).forEach(function (q) { COOP.norm(q); r.push({ id: q.id, nm: q.nm || "Player", pe: q }); });
       }
       return r;
     },
-    near: function () { return !AR ? [] : COOP.others().filter(function (o) { return o.pe.ar && o.pe.ar === AR.id; }); },
+    near: function () { return !AR ? [] : COOP.others().filter(function (o) { return COOP.here(o.pe); }); },
     over: function () { return !!(AR && AR.sp && AR.sp.over); },
+    here: function (q) { return !!(AR && q.ar && q.ar === AR.id && (!COOP.over() || q.cl === curCell())); }, // the open world is one place per Realm
+    // two phones can walk the open world at different scales: turn theirs into mine, once
+    norm: function (q) { if (q.nz) return; q.nz = 1; if (q.ar !== "overland" || !q.ot || q.ot === OT) return; var k = q.ot / OT; q.x *= k; q.y *= k; (q.of || []).forEach(function (f) { f[2] *= k; f[3] *= k; }); q.ot = OT; },
     hostSame: function () { return !!(AR && COOP.pe && COOP.pe.ar === AR.id && COOP.now() - COOP.peAt < 5000); },
     sync: function () { if (!COOP.on || !AR || COOP.over()) return false; return COOP.host ? COOP.near().length > 0 : COOP.hostSame(); },
     count: function () { return COOP.sync() ? 1 + COOP.near().length : 1; },
@@ -11016,12 +11020,12 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       return Math.min(2, Math.max(1, m));
     },
     target: function (e, p) {
-      if (!COOP.on || !COOP.host || !COOP.sync()) return { x: p.x, y: p.y, r: 0 };
+      if (!COOP.on || !COOP.over() && (!COOP.host || !COOP.sync())) return { x: p.x, y: p.y, r: 0 };
       var best = { x: p.x, y: p.y, r: 0 }, bd = Math.hypot(p.x - e.x, p.y - e.y);
-      COOP.near().forEach(function (o) { var d = Math.hypot(o.pe.x - e.x, o.pe.y - e.y); if (d < bd) { bd = d; best = { x: o.pe.x, y: o.pe.y, r: o.id }; } });
+      COOP.near().forEach(function (o) { if (!(o.pe.hp > 0)) return; var d = Math.hypot(o.pe.x - e.x, o.pe.y - e.y); if (d < bd) { bd = d; best = { x: o.pe.x, y: o.pe.y, r: o.id }; } });
       return best;
     },
-    hurtRf: function (id) { return function (n) { COOP.give(id, Math.round(n * 100) / 100, 0); }; },
+    hurtRf: function (id) { return function (n) { if (COOP.over()) return COOP.tell(id, { n: Math.round(n * 100) / 100 }); COOP.give(id, Math.round(n * 100) / 100, 0); }; },
     give: function (id, n, pvp) { var l = COOP.links[id]; if (!l) return; l.hurt.push(pvp ? { s: ++COOP.seq, n: n, p: 1 } : { s: ++COOP.seq, n: n }); if (l.hurt.length > 8) l.hurt.shift(); },
     hit: function (e, dmg) {
       var i = AR.en.indexOf(e); if (i < 0) return false;
@@ -11033,10 +11037,73 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     applyHit: function (h, l) {
       var e = AR && AR.en[h.i]; if (!e || e.dead || e.gone) return;
       var rp = l.pe || { x: e.x, y: e.y }, dx = e.x - rp.x, dy = e.y - rp.y, d = Math.hypot(dx, dy) || 1;
-      sfx("hit"); e.hp -= h.d; e.flash = 0.2; e.kx = dx / d * 130 * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * 130 * (e.d.boss ? 0.12 : 0.5);
+      foeFit(e); h.d = Math.round(bossSoak(e, noOneHit(e, h.d)) * 100) / 100; sfx("hit"); e.hp -= h.d; e.flash = 0.2; e.kx = dx / d * 130 * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * 130 * (e.d.boss ? 0.12 : 0.5);
       AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 }); AR.floats.push({ x: e.x, y: e.y - 16, t: 0.7, s: String(Math.round(h.d * 10) / 10) });
       if (e.d.yieldAt && e.hp <= e.d.yieldAt && e.hp > 0 && !cp().f.rusk) { e.yield = true; e.hp = Math.max(1, e.hp); }
       if (!(e.hp > 0)) { e.hp = 0; killEn(e); }
+    },
+    // ---- the open world together (John, 29 Dec). Each player's game runs the foes round them and lends them to anyone close by.
+    // A borrowed foe (e.co) is drawn here and can be hit here, but it thinks, and dies, in its owner's game ----
+    me: function () { return COOP.host ? "h" : COOP.myid || "p9"; },
+    tell: function (to, m) { m.s = ++COOP.seq; m.to = to; m.fr = COOP.me(); if (COOP.host) { var l = COOP.links[to]; if (l) { l.ev.push(m); if (l.ev.length > 24) l.ev.shift(); } } else { COOP.ev.push(m); if (COOP.ev.length > 24) COOP.ev.shift(); } },
+    heard: function (m) {
+      if (!AR || !COOP.over()) return; if (m.n) { hurtP(Math.min(m.n, AR.p.max)); return; }
+      var e = AR.en.filter(function (q) { return q.ck === m.k && !q.co; })[0]; if (!e || e.dead || e.gone) return; var f = COOP.others().filter(function (o) { return o.id === m.fr; })[0];
+      COOP.applyHit({ i: AR.en.indexOf(e), d: Math.max(0, +m.d || 0) }, { pe: f && f.pe }); e.aggro = true;
+    },
+    lend: function () { // what I show the others: the foes near any friend
+      if (!AR || !COOP.over()) return null; var fr = COOP.near(); if (!fr.length) return null; var L = [];
+      AR.en.forEach(function (e) { if (e.co || e.ally || e.spar || e.tour || e.raid || e.gone || !ET[e.type]) return; if (e.dead && !(e.dT9 > AR.t - 3)) { if (e.dT9 === undefined) e.dT9 = AR.t; else return; } var d = 1e9; fr.forEach(function (o) { d = Math.min(d, Math.hypot(o.pe.x - e.x, o.pe.y - e.y)); }); if (d < 460) L.push([d, e]); });
+      return L.sort(function (a, b) { return a[0] - b[0]; }).slice(0, 18).map(function (q) { var e = q[1]; if (!e.ck) e.ck = ++COOP.seq; return [e.ck, e.type, Math.round(e.x * 2) / 2, Math.round(e.y * 2) / 2, Math.round(e.hp * 10) / 10, Math.round(e.hpm * 10) / 10, (e.dead ? 1 : 0) | (e.aggro ? 2 : 0) | (e.yield ? 4 : 0) | (e.flash > 0 ? 16 : 0), e.ok || "", e.d.name !== ET[e.type].name ? e.d.name : "", e.d.band !== ET[e.type].band ? e.d.band || "" : ""]; });
+    },
+    borrow: function () {
+      if (!AR || !COOP.over()) return; var a = AR, now = a.t, seen = {}, dup = {};
+      COOP.near().forEach(function (o) {
+        var first = o.id < COOP.me(); // both games know the same camps: the one who joined first keeps them
+        (o.pe.of || []).forEach(function (f) {
+          if (f[7]) { if (first) { dup[f[7]] = f[6] & 1 ? 2 : 1; } else if (a.en.some(function (e) { return !e.co && e.ok === f[7] && !e.dup; })) return; }
+          var id = o.id + ":" + f[0], e = a.en.filter(function (q) { return q.co === id; })[0]; seen[id] = 1;
+          if (!e) { if (f[6] & 1 || !ET[f[1]]) return; var d = f[8] || f[9] ? Object.assign({}, ET[f[1]], f[8] ? { name: f[8] } : {}, f[9] ? { band: f[9] } : {}) : ET[f[1]]; e = { type: f[1], d: d, co: id, own9: o.id, k9: f[0], x: f[2], y: f[3], hx: f[2], hy: f[3], hp: f[4], hpm: f[5], cd: 0.5, kx: 0, ky: 0, flash: 0, dead: false, aggro: false, shot: 1, fit9: 1 }; a.en.push(e); }
+          e.at9 = now; if (e.dead) return; e.tx = f[2]; e.ty = f[3]; e.hp = f[4]; e.hpm = f[5]; e.aggro = !!(f[6] & 2); e.yield = !!(f[6] & 4); if (f[6] & 16) e.flash = 0.15;
+          if (f[6] & 1) { e.hp = 0; if (e.mine9) killEn(e); else e.dead = true; }
+        });
+      });
+      a.en.forEach(function (e) { if (e.co) { if (!seen[e.co] && !e.dead && now - e.at9 > 1.5) e.gone = true; return; } if (!e.ok || e.dead) return; var q = dup[e.ok]; if (q) { e.dup = now; if (!e.gone) { e.gone = true; e.dg9 = 1; } if (q === 2) { e.dg9 = 2; var c = cp(); c.ovd = c.ovd || {}; c.ovd[e.ok] = S.day; } } else if (e.dg9 === 1 && now - e.dup > 4) { e.gone = false; e.dg9 = 0; e.dup = 0; } });
+      if (a.en.length > 40) a.en = a.en.filter(function (e) { return !(e.co && e.gone); });
+    },
+    hitCo: function (e, dmg) { e.mine9 = 1; dmg = Math.round(dmg * 100) / 100; COOP.tell(e.own9, { k: e.k9, d: dmg }); e.flash = 0.2; e.hp = Math.max(0.01, e.hp - dmg); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 }); AR.floats.push({ x: e.x, y: e.y - 16, t: 0.7, s: String(Math.round(dmg * 10) / 10) }); COOP.push(); return true; },
+    // ---- go and stand beside a friend ----
+    where: function () { var c = cellOrg(curCell()); if (AR && AR.sp.over) return [Math.round(c[0] + AR.p.x * OT / ATS), Math.round(c[1] + AR.p.y * OT / ATS)]; if (AR && OVR.on && OVR.ret) return [Math.round(c[0] + OVR.ret.x * OT), Math.round(c[1] + OVR.ret.y * OT)]; return [Math.round(S.px), Math.round(S.py)]; },
+    inside: function (id) { // may I walk in there with them? Towns and caves, yes; a part of the story I haven't reached, no
+      if (!id || id === "overland" || /^(arena|hall|house|yard|home|writ|g):/.test(id)) return false; var q = QS.filter(function (z) { return z.zone === id; })[0]; if (q) return qSt(q) >= 2; try { var sp = getSpec(id); return !!sp && !sp.room9 && (!!sp.safe || /^cave\d+(f1)?$/.test(id)); } catch (e) { return false; } },
+    beside: function (id) {
+      var a = AR, o = COOP.near().filter(function (q) { return q.id === id; })[0]; if (!a) return false; var x = o ? o.pe.x : a.p.x, y = o ? o.pe.y : a.p.y, i, j, R = [20, 28, 36, 48, 12];
+      if (o) out: for (i = 0; i < R.length; i++) for (j = 0; j < 12; j++) { var an = j * 0.5236 + 0.5, nx = x + Math.cos(an) * R[i], ny = y + Math.sin(an) * R[i]; if (nx > 12 && ny > 12 && boxFree(a, nx, ny)) { a.p.x = nx; a.p.y = ny; break out; } }
+      a.p.inv = 2.5; if (o) a.look = { x: x, y: y }; return !!o;
+    },
+    goTo: function (id) {
+      var o = COOP.others().filter(function (q) { return q.id === id; })[0], say = function (t) { if (AR) aToast(t); else toast(t); }; if (!o) return COOP.setStatus("They've gone quiet. Try again in a moment.");
+      if (B || F || COOP.gB) return say("Finish the battle first."); if (AR && (AR.fall || AR.job || AR.tour || AR.spar || AR.drive || AR.p.climb)) return say("Finish what you're doing first.");
+      if (AR && AR.en.some(function (e) { return e.aggro && !e.dead && !e.gone && !e.co && Math.hypot(e.x - AR.p.x, e.y - AR.p.y) < 100; })) return say("Not with someone trying to kill you. Get clear first.");
+      var box = document.getElementById("mppanel"); if (box) box.hidden = true; COOP.nudge(""); if (sheet) closeSheet(true); if (AR && AR.dlg) dlgClose(); var pe = o.pe, w = pe.wp || [S.px, S.py], nm = o.nm;
+      if (COOP.here(pe)) { COOP.beside(id); return say("You're beside " + nm + "."); }
+      var c0 = curCell(), h0 = COOP.where(); if (AR) { checkClear(true); leaveArea(); } if (cellAt(w[0], w[1]) !== c0) { var cb = cp().cob; if (!cb) cp().cob = h0; else if (cellAt(cb[0], cb[1]) === cellAt(w[0], w[1])) cp().cob = null; } S.target = null; S.px = w[0]; S.py = w[1]; S.speed = 0; try { ovCellSync(); } catch (e) {} S.px = w[0]; S.py = w[1];
+      if (!pe.ar) { S.px += 5; cam.x = S.px; cam.y = S.py; save(); return say("Your column's beside " + nm + "'s."); }
+      ovLoading(function () {
+        var c = cellOrg(curCell()), at = { x: (w[0] - c[0]) * ATS / OT, y: (w[1] - c[1]) * ATS / OT }; startOverland({ at: at }); if (!AR) return; var inn = pe.ar !== "overland" && COOP.inside(pe.ar);
+        if (inn) { OVR.ret = { x: Math.round(at.x / ATS), y: Math.round(at.y / ATS) }; startArea(pe.ar); } var ok = COOP.beside(id); save();
+        aToast(ok ? "You're beside " + nm + "." : pe.ar === "overland" ? nm + " is close by." : nm + " is inside, somewhere you can't go yet. You're right outside.");
+      });
+    },
+    // a friend can carry you across the Between before you could cross it yourself, so there is always a way back
+    back: function () {
+      var w = cp().cob, say = function (t) { if (AR) aToast(t); else toast(t); }; if (!w) return; if (B || F || COOP.gB) return say("Finish the battle first."); if (AR && (AR.fall || AR.job || AR.tour || AR.spar || AR.drive || AR.p.climb)) return say("Finish what you're doing first.");
+      document.getElementById("mppanel").hidden = true; if (sheet) closeSheet(true); if (AR && AR.dlg) dlgClose(); if (AR) { checkClear(true); leaveArea(); } cp().cob = null; S.target = null; S.px = w[0]; S.py = w[1]; S.speed = 0; try { ovCellSync(); } catch (e) {} S.px = w[0]; S.py = w[1];
+      ovLoading(function () { var c = cellOrg(curCell()); startOverland({ at: { x: (w[0] - c[0]) * ATS / OT, y: (w[1] - c[1]) * ATS / OT } }); save(); aToast("You're back where you were."); });
+    },
+    nearSite: function (q) { var w = q.wp, b = null, bd = 1e9; if (w) S.sites.forEach(function (s) { var d = Math.hypot(s.x - w[0], s.y - w[1]); if (s.name && d < bd) { bd = d; b = s; } }); return b ? (bd < 60 ? "at " : "near ") + b.name : "out walking"; },
+    nudge: function (id, t) { // a button that offers to take you there
+      var b = document.getElementById("mpgo"); if (!b) return; if (!id) { b.hidden = true; return; } b.textContent = t; b.hidden = false; b.onclick = function (e) { e.stopPropagation(); b.hidden = true; COOP.goTo(id); }; clearTimeout(COOP.nT); COOP.nT = setTimeout(function () { b.hidden = true; }, 25000);
     },
     // ---- war between players (both must declare it) ----
     setWar: function (v) {
@@ -11064,7 +11131,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     },
     // ---- what I tell the others ----
     base: function () {
-      var o = { vh: 1, ch: COOP.chat, nm: COOP.name || "Player", war: COOP.war, ar: AR ? AR.id : "" };
+      var o = { vh: 1, ch: COOP.chat, nm: COOP.name || "Player", war: COOP.war, ar: AR ? AR.id : "", cl: curCell(), ot: OT, wp: COOP.where(), pp: (S.opt && S.opt.people) || "", bn: FAC.player.col || "", lv: lvl(), of: COOP.lend() };
       if (AR) {
         var p = AR.p; o.x = Math.round(p.x * 2) / 2; o.y = Math.round(p.y * 2) / 2; o.fx = p.face.x; o.fy = p.face.y; o.hp = Math.round(p.hp * 10) / 10; o.mx = p.max;
         o.at = p.atk > 0 ? 1 : 0; o.an = Math.round(p.anim * 10) / 10; o.lk = pLook();
@@ -11085,8 +11152,8 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     roster: function (skip) {
       var r = [];
       Object.keys(COOP.links).forEach(function (id) {
-        var l = COOP.links[id]; if (id === skip || !l.pe || !l.pe.vh || COOP.now() - l.at > 5000) return; var q = l.pe;
-        r.push({ id: id, nm: q.nm, ar: q.ar, x: q.x, y: q.y, fx: q.fx, fy: q.fy, hp: q.hp, mx: q.mx, at: q.at, lk: q.lk, war: q.war, ch: q.ch });
+        var l = COOP.links[id]; if (id === skip || !l.pe || !l.pe.vh || COOP.now() - l.at > 5000) return; var q = l.pe; COOP.norm(q);
+        r.push({ id: id, nm: q.nm, ar: q.ar, x: q.x, y: q.y, fx: q.fx, fy: q.fy, hp: q.hp, mx: q.mx, at: q.at, lk: q.lk, war: q.war, ch: q.ch, cl: q.cl, ot: q.ot, wp: q.wp, pp: q.pp, bn: q.bn, lv: q.lv, of: q.of });
       });
       return r;
     },
@@ -11100,13 +11167,13 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         ids.forEach(function (id) {
           var l = COOP.links[id]; if (!l.conn || !l.conn.open) return; var o = {}, k;
           for (k in b) o[k] = b[k];
-          o.id = id; o.hu = l.hurt; o.mm = m; o.rs = COOP.roster(id);
+          o.id = id; o.ev = l.ev; o.hu = l.hurt; o.mm = m; o.rs = COOP.roster(id);
           o.sn = (sn && l.pe && l.pe.ar === (AR && AR.id)) ? sn : null;
           if (bs) { var q = {}; for (k in bs) q[k] = bs[k]; q.fi = l.fu ? F.units.indexOf(l.fu) : -1; if (l.pe && l.pe.bk === F.bid) q.tr = null; else q.tr = COOP.trSnap(); o.bt = q; } else o.bt = null;
           try { l.conn.send(o); } catch (e) {}
         });
       } else if (COOP.conn && COOP.conn.open) {
-        b.hi = COOP.hits; b.pv = COOP.pv;
+        b.hi = COOP.hits; b.pv = COOP.pv; b.ev = COOP.ev;
         if (COOP.gB && F && F.gst) { b.bj = F.bid; b.bm = COOP.bmine(); b.bc = COOP.fcmd || null; b.bk = F.gotTr ? F.bid : 0; } else { b.bj = null; b.bm = null; b.bc = null; b.bk = 0; }
         try { COOP.conn.send(b); } catch (e) {}
       }
@@ -11129,6 +11196,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     tick: function (dt) {
       if (!COOP.on) return;
       if (COOP.guest() && AR) AR.en.forEach(function (e) { if (e.tx === undefined || e.dead) return; var k = Math.min(1, dt * 14); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; });
+      if (AR && COOP.over()) AR.en.forEach(function (e) { if (!e.co || e.dead) return; e.flash = Math.max(0, e.flash - dt); if (Math.hypot(e.tx - e.x, e.ty - e.y) > 90) { e.x = e.tx; e.y = e.ty; } else { var k3 = Math.min(1, dt * 12); e.x += (e.tx - e.x) * k3; e.y += (e.ty - e.y) * k3; } });
       var k2 = Math.min(1, dt * 14);
       COOP.near().forEach(function (o) { var s = COOP.sm[o.id]; if (!s || Math.hypot(s.x - o.pe.x, s.y - o.pe.y) > 60) { COOP.sm[o.id] = { x: o.pe.x, y: o.pe.y }; } else { s.x += (o.pe.x - s.x) * k2; s.y += (o.pe.y - s.y) * k2; } });
     },
@@ -11152,15 +11220,17 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         Object.keys(COOP.links).forEach(function (id) {
           var l = COOP.links[id]; if (t - l.at > 15000 && l.at) { try { l.conn.close(); } catch (e) {} delete COOP.links[id]; return; }
           var pe = l.pe; if (!pe) return;
-          if (!l.synced) { l.synced = 1; (pe.hi || []).forEach(function (h) { l.hseen = Math.max(l.hseen, h.s); }); (pe.pv || []).forEach(function (h) { l.pseen = Math.max(l.pseen, h.s); }); }
+          if (!l.synced) { l.synced = 1; (pe.ev || []).forEach(function (h) { l.evS = Math.max(l.evS, h.s); }); (pe.hi || []).forEach(function (h) { l.hseen = Math.max(l.hseen, h.s); }); (pe.pv || []).forEach(function (h) { l.pseen = Math.max(l.pseen, h.s); }); }
           if (AR && COOP.sync() && pe.ar === AR.id) (pe.hi || []).forEach(function (h) { if (h.s > l.hseen) { l.hseen = h.s; COOP.applyHit(h, l); } });
           (pe.pv || []).forEach(function (v) { if (v.s > l.pseen) { l.pseen = v.s; COOP.route(v, id); } });
+          (pe.ev || []).forEach(function (m) { if (!(m.s > l.evS)) return; l.evS = m.s; m.fr = id; if (m.to === "h") COOP.heard(m); else if (COOP.links[m.to]) { var L = COOP.links[m.to].ev; L.push(Object.assign({}, m, { s: ++COOP.seq })); if (L.length > 24) L.shift(); } });
         });
       } else {
         var pe2 = COOP.pe;
         if (pe2 && t - COOP.peAt < 5000) {
-          if (!COOP.synced) { COOP.synced = 1; (pe2.hu || []).forEach(function (h) { COOP.useen = Math.max(COOP.useen, h.s); }); }
+          if (!COOP.synced) { COOP.synced = 1; (pe2.ev || []).forEach(function (h) { COOP.evS = Math.max(COOP.evS, h.s); }); (pe2.hu || []).forEach(function (h) { COOP.useen = Math.max(COOP.useen, h.s); }); }
           (pe2.hu || []).forEach(function (h) { if (h.s > COOP.useen) { COOP.useen = h.s; if (!AR) return; if (h.p) COOP.pvHurt(h.n); else hurtP(h.n); } });
+          (pe2.ev || []).forEach(function (m) { if (m.s > COOP.evS) { COOP.evS = m.s; COOP.heard(m); } });
           if (COOP.guest()) COOP.adopt(pe2.sn);
         } else COOP.synced = 0;
       }
@@ -11172,7 +11242,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         ch.forEach(function (m) { if (m.s > cs) { cs = m.s; COOP.addLog(o.nm, String(m.t || "").slice(0, 140), false); } }); COOP.cs[o.id] = cs;
       });
       Object.keys(COOP.cs).forEach(function (k) { if (!ids[k]) delete COOP.cs[k]; });
-      COOP.hostDouble(); COOP.battle(); COOP.push(); COOP.ui();
+      COOP.borrow(); COOP.hostDouble(); COOP.battle(); COOP.push(); COOP.ui();
     },
     // ---- chat ----
     say: function (t) {
@@ -11201,7 +11271,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       })();
     },
     begin: function (host, code) {
-      COOP.code = code; COOP.host = host; COOP.on = true; COOP.seq = COOP.now() % 100000; COOP.synced = 0; COOP.useen = 0; COOP.links = {}; COOP.cs = {}; COOP.pe = null; COOP.chat = []; COOP.war = 0;
+      COOP.code = code; COOP.host = host; COOP.on = true; COOP.seq = COOP.now() % 100000; COOP.synced = 0; COOP.useen = 0; COOP.links = {}; COOP.cs = {}; COOP.pe = null; COOP.chat = []; COOP.war = 0; COOP.ev = []; COOP.evS = 0; COOP.hits = []; COOP.pv = []; COOP.met = 0;
       COOP.setStatus(host ? "Waiting for friends. Share the code or link." : "Joined. Waiting for the host…");
       if (!COOP.timer) COOP.timer = setInterval(COOP.pump, 100);
       COOP.ui();
@@ -11224,9 +11294,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
             c.on("open", function () {
               var free = null, n; for (n = 1; n < COOP.MAXP; n++) if (!COOP.links["p" + n]) { free = "p" + n; break; }
               if (!free) { try { c.send({ full: 1 }); } catch (e) {} setTimeout(function () { try { c.close(); } catch (e) {} }, 600); return; }
-              var l = { id: free, conn: c, pe: null, at: 0, hurt: [], hseen: 0, pseen: 0, synced: 0, fu: null, cn: -1 };
+              var l = { id: free, conn: c, pe: null, at: 0, hurt: [], ev: [], evS: 0, hseen: 0, pseen: 0, synced: 0, fu: null, cn: -1 };
               COOP.links[free] = l;
-              c.on("data", function (d) { if (d && typeof d === "object" && d.vh) { l.pe = d; l.at = COOP.now(); if (!l.joined) { l.joined = 1; COOP.addLog("System", (d.nm || "A player") + " joined.", false); } } });
+              c.on("data", function (d) { if (d && typeof d === "object" && d.vh) { l.pe = d; l.at = COOP.now(); if (!l.joined) { l.joined = 1; COOP.addLog("System", (d.nm || "A player") + " joined.", false); COOP.nudge(free, "Go to " + (d.nm || "your friend")); } } });
               c.on("close", function () { if (COOP.links[free] === l) { delete COOP.links[free]; COOP.addLog("System", ((l.pe && l.pe.nm) || "A player") + " left.", false); } });
               c.on("error", function () {});
             });
@@ -11239,7 +11309,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
           c.on("open", function () { clearTimeout(t); if (done) return; done = true; COOP.conn = c; COOP.begin(false, code); });
           c.on("data", function (d) {
             if (d && d.full) { COOP.stop(); COOP.setStatus("That game is full (4 players)."); return; }
-            if (d && typeof d === "object" && d.vh) { COOP.pe = d; COOP.peAt = COOP.now(); if (d.id) COOP.myid = d.id; }
+            if (d && typeof d === "object" && d.vh) { COOP.pe = d; COOP.peAt = COOP.now(); if (d.id) COOP.myid = d.id; if (!COOP.met) { COOP.met = 1; COOP.addLog("System", "You're in " + (d.nm || "the host") + "'s game.", false); COOP.nudge("h", "Go to " + (d.nm || "the host")); } }
           });
           c.on("close", function () { COOP.pe = null; if (COOP.on) COOP.setStatus("The host closed the game."); });
           c.on("error", function () { fail("Could not reach the host."); });
@@ -11253,6 +11323,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     },
     stop: function () {
       try { Object.keys(COOP.links).forEach(function (k) { try { COOP.links[k].conn.close(); } catch (e) {} }); if (COOP.conn) COOP.conn.close(); if (COOP.pr) COOP.pr.destroy(); } catch (e) {}
+      if (AR && COOP.over()) AR.en.forEach(function (e) { if (e.co) e.gone = true; else if (e.dg9 === 1) { e.gone = false; e.dg9 = 0; } }); COOP.nudge("");
       COOP.links = {}; COOP.conn = null; COOP.pr = null; COOP.on = false; COOP.pe = null; COOP.chat = []; COOP.cs = {}; COOP.war = 0; COOP.synced = 0;
       if (COOP.gB) COOP.bLeave("You left the game.");
       if (COOP.timer) { clearInterval(COOP.timer); COOP.timer = 0; } COOP.setStatus(""); COOP.ui();
@@ -11271,16 +11342,19 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         line = os.length ? "Players: " + total + "/4" : (COOP.host ? "Waiting for friends…" : "Waiting for the host…");
       }
       document.getElementById("mpstat").textContent = line;
+      var bk9 = document.getElementById("mpback"), cb9 = S && S.camp && S.camp.cob; if (bk9) { if (cb9 && cellAt(cb9[0], cb9[1]) === curCell()) cb9 = S.camp.cob = null; bk9.hidden = !cb9; if (cb9) bk9.textContent = "Go back to " + COOP.nearSite({ wp: cb9 }).replace(/^(at|near) /, ""); }
       document.getElementById("mpidle").hidden = COOP.on; document.getElementById("mpon").hidden = !COOP.on;
       var cb = document.getElementById("mpchatbox"); if (cb) cb.hidden = !COOP.on;
       if (COOP.on) {
         document.getElementById("mpcode").textContent = COOP.code;
-        var pl = document.getElementById("mpplayers"); pl.textContent = "";
-        os.forEach(function (o) { var d = document.createElement("div"); var here = AR && o.pe.ar === AR.id; d.textContent = o.nm + (here ? " (here)" : " (elsewhere)") + (o.pe.war ? " [war]" : ""); d.style.color = COOP.atWar(o) ? "#ff6a5a" : "#9be0ff"; pl.appendChild(d); });
+        var pl = document.getElementById("mpplayers"), key9 = JSON.stringify(os.map(function (o) { return [o.id, o.nm, o.pe.ar, o.pe.cl, o.pe.war, o.pe.lv, COOP.here(o.pe) && Math.hypot(o.pe.x - AR.p.x, o.pe.y - AR.p.y) < 480, COOP.nearSite(o.pe)]; })) + COOP.war + (AR ? AR.id : ""); if (pl.k9 === key9) os = []; else { pl.k9 = key9; pl.textContent = ""; }
+        os.forEach(function (o) {
+          var d = document.createElement("div"), sp = document.createElement("span"), g = document.createElement("button"), here = COOP.here(o.pe), wh = ""; try { wh = here && (!COOP.over() || Math.hypot(o.pe.x - AR.p.x, o.pe.y - AR.p.y) < 480) ? "beside you" : !o.pe.ar || o.pe.ar === "overland" ? COOP.nearSite(o.pe) : (getSpec(o.pe.ar) || {}).name || "inside somewhere"; } catch (e) { wh = "elsewhere"; }
+          d.className = "mprow"; sp.textContent = o.nm + (o.pe.lv ? ", level " + o.pe.lv : "") + (o.pe.war ? " [war]" : ""); var sm = document.createElement("small"); sm.textContent = wh; sp.appendChild(sm); sp.style.color = COOP.atWar(o) ? "#ff6a5a" : "#f6e3ae"; g.textContent = "Go to them"; g.setAttribute("data-go", o.id); d.appendChild(sp); d.appendChild(g); pl.appendChild(d); });
         var wb = document.getElementById("mpwar"); wb.textContent = COOP.war ? "Make peace" : "Declare war"; wb.style.background = COOP.war ? "#4a1414" : "#3a2a14";
       }
       var jb2 = document.getElementById("mpjoinb"); if (jb2) jb2.hidden = !COOP.canJoin();
-      var t = document.getElementById("mptab"); t.style.background = COOP.on && os.length ? "#1d4a2ae8" : "#1a1610e8";
+      var t = document.getElementById("mptab"); t.style.background = COOP.on ? "#1d4a2ae8" : "#1a1610e8";
     },
     init: function () {
       if (document.getElementById("mptab")) return;
@@ -11296,8 +11370,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         '<div id="mpon" hidden>Code <b id="mpcode" style="font-size:16px;letter-spacing:.15em"></b><div id="mpplayers" style="margin:6px 0;font-size:11px"></div><div style="display:flex;gap:6px;margin-top:8px"><button id="mpcopy" style="flex:1;padding:8px;background:#3a2a14;color:#f6e3ae;border:1px solid #d8a030;font:600 11px monospace">Copy invite link</button><button id="mpleave" style="padding:8px;background:#3a1414;color:#f6e3ae;border:1px solid #b24a3a;font:600 11px monospace">Leave</button></div>' +
         '<button id="mpwar" style="width:100%;margin-top:8px;padding:8px;background:#3a2a14;color:#ffd0c0;border:1px solid #b24a3a;font:600 11px monospace">Declare war</button></div>' +
         '<div id="mpchatbox" hidden style="margin-top:8px"><div id="mplog" style="height:84px;overflow:auto;background:#0c0a08;border:1px solid #5a3a1a;padding:4px;font-size:11px"></div><div style="display:flex;gap:6px;margin-top:6px"><input id="mpmsg" maxlength="140" placeholder="Say something…" style="flex:1;min-width:0;padding:8px;background:#0c0a08;color:#f6e3ae;border:1px solid #8a5a2a;font:13px monospace"><button id="mpsend" style="padding:8px 12px;background:#3a2a14;color:#f6e3ae;border:1px solid #d8a030;font:600 12px monospace">Send</button></div></div>' +
-        '<div style="margin-top:8px;opacity:.7;font-size:10px">Up to 4 players. Walk the world together or split up, join map battles the host starts, and chat. Each extra player in the host area adds foe health. War: you can only hurt a player if you both declared it, and falling costs no crowns.</div>';
-      document.body.appendChild(box); document.body.appendChild(tab);
+        '<div style="margin-top:8px;opacity:.7;font-size:10px">Up to 4 players, each with their own hero and story. Walk the world together, share the fights, and chat. You can only hurt each other if you both declare war, and falling to a friend costs no crowns.</div>';
+      document.body.appendChild(box); document.body.appendChild(tab); var xb = document.createElement("button"); xb.id = "mpx"; xb.textContent = "Close"; xb.setAttribute("aria-label", "Close"); box.insertBefore(xb, box.firstChild); xb.addEventListener("click", function () { box.hidden = true; }); var bk = document.createElement("button"); bk.id = "mpback"; bk.hidden = true; bk.style.cssText = "width:100%;margin:8px 0;padding:9px;background:#3a2a14;color:#f6e3ae;border:1px solid #d8a030"; box.insertBefore(bk, box.querySelector("#mpidle")); bk.addEventListener("click", function () { COOP.back(); });
+      box.querySelector("#mpplayers").addEventListener("click", function (e) { var q = e.target.closest && e.target.closest("[data-go]"); if (q) COOP.goTo(q.getAttribute("data-go")); });
+      var gb = document.createElement("button"); gb.id = "mpgo"; gb.hidden = true; document.body.appendChild(gb);
+      var st9 = document.createElement("style"); st9.textContent = "#mppanel{right:auto!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(27rem,92vw)!important;max-height:88vh!important;box-sizing:border-box;padding:1rem 1.1rem!important;background:#14100cf7!important;border:1px solid #8a6a30!important;border-radius:8px;font:.92rem/1.4 Inter,system-ui,sans-serif!important;box-shadow:0 18px 60px #000c}#mppanel>b{display:block;font:600 1.15rem Cinzel,Georgia,serif;color:#f0c874;padding-right:4.5rem}#mppanel button,#mppanel input{font-family:Inter,system-ui,sans-serif!important;font-size:.92rem!important;min-height:44px;border-radius:5px}#mpx{position:absolute;right:.6rem;top:.5rem;background:none;border:0;color:#d8b868;padding:0 .6rem}#mppanel .mprow{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.35rem 0;border-top:1px solid #c8965433;font-size:.95rem}#mppanel .mprow small{display:block;color:#b9a988;font-size:.8rem}#mppanel .mprow button{background:#c8873a;color:#1a1006;border:0;font-weight:700;padding:0 1rem}#mppanel [hidden]{display:none!important}#mpgo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(6.4rem + env(safe-area-inset-bottom,0px));z-index:99996;min-height:48px;padding:0 1.5rem;border-radius:999px;border:2px solid #e3c27a;background:#2a1c0cf2;color:#fff2cf;font:700 1rem Inter,system-ui,sans-serif}#mpgo[hidden]{display:none}#mpover{font-family:Inter,system-ui,sans-serif!important;font-size:.8rem!important}"; document.head.appendChild(st9);
       var ov = document.createElement("div"); ov.id = "mpover"; ov.setAttribute("style", "position:fixed;left:8px;top:calc(8rem + env(safe-area-inset-top,0px));z-index:99996;max-width:70vw;font:11px/1.3 monospace;pointer-events:none"); document.body.appendChild(ov);
       setInterval(function () { if (COOP.clog.length) COOP.drawLog(); }, 2000);
       var mi = box.querySelector("#mpmsg"), send = function () { var v = mi.value; mi.value = ""; COOP.say(v); };
@@ -16412,7 +16489,7 @@ var VO = (function () {
   }, true);
 })();
 
-function menuSheet() { var h = menuSheetVO0(); return h.replace('<p class="dim-t" style="margin-top:1rem">', vhMenuHtml() + '<p class="dim-t" style="margin-top:1rem">'); }
+function menuSheet() { var h = menuSheetVO0(); return h.replace('<p class="dim-t" style="margin-top:1rem">', '<div class="btns"><button data-act="mpopen">Play together</button></div>' + vhMenuHtml() + '<p class="dim-t" style="margin-top:1rem">'); }
 
 function openSheet(kind, id) {
   openSheetVO0(kind, id);
@@ -21878,6 +21955,7 @@ setInterval(function () {
       case "abuild": ovBuildBtn(); return;
       case "aleave": if (window.__mapNow) window.__mapNow(); leaveArea(); return;
       case "await": ovWaitStart(); return;
+      case "mpopen": COOP.init(); if (sheet) closeSheet(true); setTimeout(function () { document.getElementById("mppanel").hidden = false; COOP.ui(); }, 60); return;
       case "agear": if (AR && !AR.dlg) { invSel = ""; openSheet("inv"); } return;
       case "atroops": if (alertEl) alertEl.style.display = "none"; if (!AR || !AR.dlg) { partyTab = "troops"; openSheet("party"); } return;
       case "askills": if (alertEl) alertEl.style.display = "none"; if (!AR || !AR.dlg) openSheet("skills"); return;
@@ -22596,8 +22674,8 @@ setInterval(function () {
     function heroStats() {
       var PN = Math.max(1, Math.min(40, T())), hb = Math.max(0.05, (B.p0 - (B.allyS || 0)) / PN);
       var hpm = 3.2 * 2.2 * (1 + 0.15 * sk("ironhide")) * gearBattle().hp * Math.max(1, (maxHp() - sk("ironhide")) / 5);
-      var gk = Math.max(0.85, Math.min(1.6, Math.pow(punch() / usual(), 0.5))), tough = hpm / 7.04; // your blade counts on the field, and a tougher hero is hit harder, but not by as much
-      return { w: hb * 2.5 * (lvl() < 3 ? 1 : gk), hp: hb * 2.5 * hpm, hb: hb, bite: Math.pow(Math.max(1, tough), 0.55), lordK: 1 + 0.8 * upTo(20), lv: lvl() };
+      var gk = Math.max(0.85, Math.min(1.75, Math.pow(punch() / usual(), 0.6))), tough = hpm / 7.04; // your blade counts on the field, and a tougher hero is hit harder, but not by as much
+      return { w: hb * 2.5 * (lvl() < 3 ? 1 : gk), hp: hb * 2.5 * hpm, hb: hb, bite: Math.pow(Math.max(1, tough), 0.48), lordK: 1 + 0.8 * upTo(20), lv: lvl() };
     }
     var api = {
       dev: false,
@@ -22818,6 +22896,7 @@ setInterval(function () {
       tod: function () { try { var oh = window.__ovHour && window.__ovHour(); return oh !== null && oh !== undefined ? oh : clockH(); } catch (e) { return 12; } },
       parties: function () { try { return window.__ovParties ? window.__ovParties() : []; } catch (e) { return []; } },
       partyUse: function (k) { try { if (window.__ovPartyUse) window.__ovPartyUse(k); } catch (e) {} },
+      mates: function () { if (!COOP.on || !AR) return []; return COOP.near().map(function (o) { var q = COOP.sm[o.id] || o.pe; return { id: o.id, nm: o.nm, x: q.x, y: q.y, fx: o.pe.fx, fy: o.pe.fy, hp: o.pe.hp, mx: o.pe.mx, at: o.pe.at, pp: o.pe.pp, bn: o.pe.bn, war: COOP.atWar(o) }; }); },
       targets: function () { try { return window.__ovTargets ? window.__ovTargets() : []; } catch (e) { return []; } },
       climbInfo: function () { try { return window.__ovClimbInfo ? window.__ovClimbInfo() : null; } catch (e) { return null; } },
       visK: function () { return AR && AR.p ? visK(AR) : 1; }, vis: function () { try { return AR && AR.p ? (AR.th9 || silS().on || /hall|house/.test(AR.sp.room9 || "") && (AR.tres || AR.alm > AR.t) ? visTxt(AR) : null) : null; } catch (e) { return null; } }, takeInfo: function () { try { return window.__ovTakeInfo ? window.__ovTakeInfo() : null; } catch (e) { return null; } }, take: function () { try { if (window.__ovTake) window.__ovTake(); } catch (e) {} }, fort: function () { try { return window.__ovFort ? window.__ovFort() : null; } catch (e) { return null; } },

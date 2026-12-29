@@ -419,6 +419,7 @@ function makeStage(loadText, opts) {
 const ICON = {
   agear: "M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6z", quest: "M7 4h11v13a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2v-2h11 M7 4a2 2 0 0 0-2 2v2h2 M10 9h5M10 12h5",
   askills: "M12 3l2.1 6.4L21 12l-6.9 2.6L12 21l-2.1-6.4L3 12l6.9-2.6z", abuild: "M13 3l8 8-3 3-8-8z M10 9l-6.5 10.5 1.5 1.5L15 14",
+  mpopen: "M8.500 4a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7z M2.500 20c0-4 2.700-6.500 6-6.500s6 2.500 6 6.500 M16 5.200a3 3 0 0 1 0 5.800 M17.500 13.800c2.500.6 4 2.900 4 6.200",
   await: "M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9", aleave: "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14",
   wkcraft: "M4 20l9-9 M11 5l3-2 7 7-2 3-3-1-4-4z M4 4l4 4 M3 7l4-4 M8 8l3 3 M14 14l6 6", army: "M5 21V4 M5 4c4-2 7 2 14 0v9c-7 2-10-2-14 0", gear: "M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z M9 14.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z", x: "M6 6l12 12 M18 6L6 18", back: "M15 5l-7 7 7 7",
   menu: "M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6", sneak: "M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z",
@@ -459,8 +460,8 @@ function makeMenu(root, listen, getStage) {
     const sb = document.getElementById("savebtn"), tiles = it.main.concat(it.scene); let hints = {}; try { hints = area && window.__vhHints ? window.__vhHints() : {}; } catch (e) {}
     if (sb && area) tiles.push({ id: "save", label: "Save", icon: "save", run: () => sb.click() });
     if (page !== "set") { // the six places you go most, then the small things
-      const big = area ? ["aleave", "quest", "agear", "askills", "wkcraft", "army", "wkfind"] : [], B9 = big.map((k) => tiles.find((o) => o.id === k)).filter(Boolean), rest = tiles.filter((o) => B9.indexOf(o) < 0);
-      const wide = (o) => { const q = hints[o.id] || []; return '<button type="button" class="v3p-b' + (q[1] ? " hot" : "") + (o.warn ? " warn" : "") + (o.id === "wkfind" ? " all" : "") + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + (q[0] ? "<small>" + esc(q[0]) + "</small>" : "") + "</span></button>"; };
+      const big = area ? ["aleave", "quest", "agear", "askills", "wkcraft", "army", "wkfind", "mpopen"] : [], B9 = big.map((k) => tiles.find((o) => o.id === k)).filter(Boolean), rest = tiles.filter((o) => B9.indexOf(o) < 0);
+      const wide = (o) => { const q = hints[o.id] || []; return '<button type="button" class="v3p-b' + (q[1] ? " hot" : "") + (o.warn ? " warn" : "") + "" + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + (q[0] ? "<small>" + esc(q[0]) + "</small>" : "") + "</span></button>"; };
       const tiny = (o) => '<button type="button" class="v3p-q' + (o.on && o.on() ? " on" : "") + (o.warn ? " warn" : "") + '" data-mi="' + act(o) + '">' + svgI(o.icon) + "<span>" + esc(o.label) + "</span></button>";
       let h = hd(where || "Menu", hints.top || ""); h += '<div class="v3p-main">' + (area ? B9 : rest).map(wide).join("") + "</div>";
       h += '<div class="v3p-row">' + (area ? rest.map(tiny).join("") : "") + '<button type="button" class="v3p-q" data-mp="set">' + svgI("gear") + "<span>Settings</span></button></div>";
@@ -619,6 +620,8 @@ function canonPal() { try { const o = window.__vh && window.__vh.S() && window._
 function heroLook(banner, armed) { // your Realm's soldier, as on the character select (outfit.js): armour, helm, cloak and weapon
   const c = canonLook(), h = heroLook0(banner, armed); if (!c) return h; const id = window.__vh.S().opt.people, k = KIT_LOOK[id]; if (k) return Object.assign(h, k, { kit: id, helm: false, shieldKind: armed && k.shield ? "round" : null });
   return Object.assign(h, { cloth: c.cloth, cloth2: c.cloth2, legs: c.legs, boots: c.boots, metal: c.metal, dark: c.dark, leather: c.leather, trim: c.trim, skin: c.skin, hair: c.hair, lantern: c.lantern, helm: false }); }
+// a friend in co-op, in the colours of the people they chose on their own phone
+function mateLook(people, banner) { const h = heroLook0(banner || 0x4a6a9a, true), k = KIT_LOOK[people]; return k ? Object.assign(h, k, { kit: people, helm: false, shieldKind: k.shield ? "round" : null }) : h; }
 function heroLook0(banner, armed) { return { base: "soldier", cloth: banner, cloth2: shade(banner, 0.55).getHex(), metal: 0x9a9ea4, dark: 0x4a4440, leather: 0x5a3e28, legs: 0x3a2e24, skin: 0xc89a78, hair: 0x2e2018, helm: false, weapon: "sword", shieldKind: armed ? "round" : null, shield: banner }; }
 // Kaelren in the prequel era (John, J-9): Flameborne charcoal coat, madder-red undershirt, copper buttons, dark hair, warm tawny-brown skin
 function kaelLook(armed) { return { base: "man", cloth: 0x2e2a28, cloth2: 0x9e2a2b, trim: 0xb87333, metal: 0x7a7c80, skin: 0xa0663e, hair: 0x1e1612, legs: 0x3a322c, boots: 0x2a201a, leather: 0x4a3626, weapon: "sword", shieldKind: armed ? "round" : null, shield: 0x8a5a34 }; }
@@ -1526,4 +1529,4 @@ function buildBattle(st, api, info, done) {
 
 // shared pieces for the other scene modules (area3d.js, siege3d.js)
 export const K3 = { SUN, THREE, REALMS, townTone, VOIDC, WALL_STYLE, ROOF_TEX, GROUND_TEX, GRASS_TINT, GRASS_N, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
-  makeStage, makeKit, whenChars, charLook, heroLook, canonPal, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc };
+  makeStage, makeKit, whenChars, charLook, heroLook, mateLook, canonPal, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc };

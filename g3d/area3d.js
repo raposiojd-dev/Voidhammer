@@ -17,7 +17,7 @@ import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE,
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 const { THREE, REALMS, townTone, VOIDC, GROUND_TEX, GRASS_TINT, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
-  SUN, makeStage, makeKit, whenChars, heroLook, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc } = K3;
+  SUN, makeStage, makeKit, whenChars, heroLook, mateLook, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc } = K3;
 
 export const T = 1.35, PX = T / 16;
 const CH = 24; // tiles per culling chunk
@@ -1602,7 +1602,7 @@ function buildArea(st, api, A) {
   st.gfxButton();
   const host = api.host();
   st.menuSrc = () => {
-    const out = [], hb = host && host.querySelectorAll("#ahud .abtns button"), ic = { agear: "agear", quest: "quest", askills: "askills", abuild: "abuild", await: "await", aleave: "aleave", wkcraft: "wkcraft", wkfind: "wkfind", army: "army" };
+    const out = [], hb = host && host.querySelectorAll("#ahud .abtns button"), ic = { agear: "agear", quest: "quest", askills: "askills", abuild: "abuild", await: "await", aleave: "aleave", wkcraft: "wkcraft", wkfind: "wkfind", army: "army", mpopen: "mpopen" };
     (hb ? [...hb] : []).forEach((b) => {
       if (b.hidden || b.style.display === "none") return; let a = b.getAttribute("data-act") || (b.id === "sneakbtn" ? "sneak" : ""); if (b.getAttribute("data-a") === "party") a = "army";
       const sneak = b.id === "sneakbtn";
@@ -1702,6 +1702,21 @@ function buildArea(st, api, A) {
   function solidAtW(x, z) { const tx = Math.floor(x / T), tz = Math.floor(z / T); if (tx < 0 || tz < 0 || tx >= W || tz >= H) return 0; return solidH[tz * W + tx]; }
 
   const coneG = st.track(new THREE.CircleGeometry(1, 18, Math.PI / 2 - 0.95, 1.9).rotateX(Math.PI / 2));
+  const mates = new Map(); // friends in co-op
+  function syncMates(dt, t, pX, pZ) {
+    const L = api.mates ? api.mates() : []; if (!L.length && !mates.size) return; const seen = new Set();
+    for (const q of L) {
+      if (!(q.x >= 0)) continue; seen.add(q.id); let o = mates.get(q.id); const x = q.x * PX, z = q.y * PX;
+      if (o && o.pp !== q.pp + q.nm) { scene.remove(o.f); scene.remove(o.lab); mates.delete(q.id); o = null; }
+      if (!o) { const f = figure(kit, { ch: mateLook(q.pp, hex(q.bn, 0x4a6a9a)) }); f.position.set(x, 0, z); scene.add(f); const lab = labelSprite(st, q.nm); lab.scale.set(2.4, 0.6, 1); scene.add(lab); o = { f, lab, lx: x, lz: z, yaw: 0, mv: 0, atk: 0, pp: q.pp + q.nm }; mates.set(q.id, o); }
+      const d = Math.hypot(x - pX, z - pZ), mx = x - o.lx, mz = z - o.lz, sp = Math.hypot(mx, mz) / Math.max(dt, 1e-3); o.lx = x; o.lz = z; o.f.visible = d < 90; o.lab.visible = d < 90;
+      o.mv = lerp(o.mv, Math.min(2, sp / 3.2), 0.2); const want = sp > 0.3 ? Math.atan2(mx, mz) : Math.atan2(q.fx || 0, q.fy || 1); o.yaw = angLerp(o.yaw, want, 1 - Math.exp(-dt * 10));
+      if (q.at && o.atk < 0.2) o.atk = 1; o.atk = Math.max(0, o.atk - dt * 2.4); o.f.position.set(x, 0, z); o.f.rotation.y = o.yaw; const k = clamp(d / 9, 1, 3.2); o.lab.scale.set(2.4 * k, 0.6 * k, 1); o.lab.position.set(x, 2.35 + 0.25 * k, z);
+      const dn = q.hp <= 0; if (dn && !o.dn && o.f.userData.ch) o.f.userData.ch.die(); if (!dn && o.dn) { scene.remove(o.f); scene.remove(o.lab); mates.delete(q.id); continue; } o.dn = dn;
+      if (dn) { if (o.f.userData.ch) o.f.userData.ch.update(dt, 0, 0, false); } else if (o.f.visible) animFigure(o.f, t, o.mv, o.atk, false, dt, d > 30 ? 2 : 0);
+    }
+    for (const [id, o] of mates) if (!seen.has(id)) { scene.remove(o.f); scene.remove(o.lab); mates.delete(id); }
+  }
   function syncFoes(dt, t, pX, pZ) {
     const all = A.al && A.al.length ? A.en.concat(A.al) : A.en; // your own soldiers, when your army fights on the open world
     for (const e of all) {
@@ -2009,7 +2024,7 @@ function buildArea(st, api, A) {
       else if (performance.now() - toastT > (toastEl.classList.contains("tap9") ? 7000 : 3000)) toastEl.classList.add("v3-tfade");
     }
     // foes (create lazily near the player), items, missiles, effects
-    syncFoes(dt, t, hx, hz); syncParties(dt, t, hx, hz); if (camps3.length) tickCamps(t); if (farMarks.length) tickFar(t, hx, hz); if (escort) tickEscort(dt, t, hx, hz); if (wildOn) { wildT -= dt; syncWild(Math.min(dt, 0.1), hx, hz, wildT <= 0); if (wildT <= 0) wildT = 1.5; } if (frameN % 10 === 0) { syncSigns(hx, hz); syncQuestBeams(hx, hz); if (camps3.length) syncCamps(hx, hz); if (big) lazyNpcs(hx, hz); for (const l of townNames) { const d = Math.hypot(l.position.x - hx, l.position.z - hz); l.material.opacity = clamp((110 - d) / 40, 0, 1) * clamp((d - 8) / 10, 0, 1); l.visible = l.material.opacity > 0.02; } }
+    syncFoes(dt, t, hx, hz); syncMates(dt, t, hx, hz); syncParties(dt, t, hx, hz); if (camps3.length) tickCamps(t); if (farMarks.length) tickFar(t, hx, hz); if (escort) tickEscort(dt, t, hx, hz); if (wildOn) { wildT -= dt; syncWild(Math.min(dt, 0.1), hx, hz, wildT <= 0); if (wildT <= 0) wildT = 1.5; } if (frameN % 10 === 0) { syncSigns(hx, hz); syncQuestBeams(hx, hz); if (camps3.length) syncCamps(hx, hz); if (big) lazyNpcs(hx, hz); for (const l of townNames) { const d = Math.hypot(l.position.x - hx, l.position.z - hz); l.material.opacity = clamp((110 - d) / 40, 0, 1) * clamp((d - 8) / 10, 0, 1); l.visible = l.material.opacity > 0.02; } }
     syncItems(t); syncProj(); syncFx();
     // exits: soft pulse; locked ones dim
     if (frameN % 15 === 0) for (const o of exits) { let lk = ""; try { lk = o.e.lock ? o.e.lock() : ""; } catch (e) {} o.locked = !!lk; if (o.veil) o.veil.material.color.set(lk ? 0xff6a5a : 0xfff0c0); if (o.sign) o.sign.material.opacity = lk ? 0.45 : 1; }
