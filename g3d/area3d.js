@@ -1481,16 +1481,16 @@ function buildArea(st, api, A) {
   function struck(o, e, x, z, drop, dead) {
     const melee = (A.p.atk || 0) > 0, near = Math.hypot(x - HX9, z - HZ9) < 4, big = drop / Math.max(1, e.hpm || e.hp + drop); if (!dead && !melee && big < 0.012) return;
     let dx = x - HX9, dz = z - HZ9; if (e.kx || e.ky) { dx = e.kx; dz = e.ky; }
-    blows.push({ t: melee && near ? 0.1 : 0, f: o.f, o, x, z, dx, dz, dead, me: melee && near, fist: !!e.brl, k: clamp(0.6 + big * 2.2, 0.6, 1.35) * (e.d && e.d.boss ? 0.7 : 1) });
+    blows.push({ t: melee && near ? 0.07 : 0, f: o.f, o, x, z, dx, dz, dead, me: melee && near, fist: !!e.brl, k: clamp(0.85 + big * 2.2, 0.85, 1.6) * (e.d && e.d.boss ? 0.6 : 1) });
   }
   function tickBlows(dt) {
-    for (let i = blows.length - 1; i >= 0; i--) { const b = blows[i]; b.t -= dt; if (b.t > 0) continue; blows.splice(i, 1); const ch = b.f.userData.ch, d = Math.hypot(b.dx, b.dz) || 1; if (ch && ch.jolt && !b.dead) ch.jolt(b.dx, b.dz, b.o ? b.o.yaw : heroYaw, b.k);
-      if (!b.fist) steel.userData.sparks(b.x - b.dx / d * 0.35, 1.25, b.z - b.dz / d * 0.35, b.dx, b.dz, 0xffa640, few9(b.dead ? 30 : 20), b.dead ? 1.25 : 1); if (b.me && K2v && K2v.shake && !still9()) K2v.shake(b.dead ? 0.32 : 0.18, 0.2); }
+    for (let i = blows.length - 1; i >= 0; i--) { const b = blows[i]; b.t -= dt; if (b.t > 0) continue; blows.splice(i, 1); const ch = b.f.userData.ch, d = Math.hypot(b.dx, b.dz) || 1; if (ch && ch.jolt && !b.dead) ch.jolt(b.dx, b.dz, b.o ? b.o.yaw : heroYaw, b.k); if (b.me && me.userData.ch && me.userData.ch.stick) me.userData.ch.stick(b.dead ? 0.1 : 0.06); if (st.gfx !== "low" || b.f === me) kick.userData.emit(b.x, hgt(b.x, b.z), b.z, 5, 1.5);
+      if (!b.fist) steel.userData.sparks(b.x - b.dx / d * 0.35, 1.25, b.z - b.dz / d * 0.35, b.dx, b.dz, 0xffa640, few9(b.dead ? 30 : 20), b.dead ? 1.25 : 1); if (b.me && K2v && K2v.shake && !still9()) K2v.shake(b.dead ? 0.55 : 0.32, 0.24); }
   }
   let hurtAt = A.p.hurtT || 0;
   function meStruck(hx, hz) { // and the same for you
     const h = A.p.hurtT || 0; if (h === hurtAt) return; hurtAt = h; let n = null, nd = 5; for (const e of A.en) if (!e.dead && !e.gone && e.aggro) { const d = Math.hypot(e.x * PX - hx, e.y * PX - hz); if (d < nd) { nd = d; n = e; } }
-    const dx = n ? hx - n.x * PX : -Math.sin(heroYaw), dz = n ? hz - n.y * PX : -Math.cos(heroYaw); blows.push({ t: 0, f: me, o: null, x: hx, z: hz, dx, dz, k: 0.95, fist: !!(n && n.brl) }); if (K2v && K2v.shake && !still9()) K2v.shake(0.4, 0.28);
+    const dx = n ? hx - n.x * PX : -Math.sin(heroYaw), dz = n ? hz - n.y * PX : -Math.cos(heroYaw); blows.push({ t: 0, f: me, o: null, x: hx, z: hz, dx, dz, k: 1.35, fist: !!(n && n.brl) }); if (K2v && K2v.shake && !still9()) K2v.shake(0.95, 0.38); if (n) { const o9 = foes.get(n), c9 = o9 && o9.f.userData.ch; if (c9 && c9.stick) c9.stick(0.06); }
   }
   const gemGeo = st.track(new THREE.OctahedronGeometry(0.22, 0)), heartGeo = st.track(new THREE.SphereGeometry(0.16, 8, 6)), arrowGeo = st.track(new THREE.BoxGeometry(0.04, 0.04, 0.75)), orbGeo = st.track(new THREE.SphereGeometry(0.13, 8, 6));
   const gemMats = {}; const gemMat = (c) => gemMats[c] || (gemMats[c] = st.track(new THREE.MeshStandardMaterial({ color: hex(c, 0xffffff), emissive: hex(c, 0xffffff), emissiveIntensity: 0.9, roughness: 0.3, metalness: 0.2 })));
@@ -1760,7 +1760,7 @@ function buildArea(st, api, A) {
       if (o.hs && o.hs.g) { const up = !e.gone && !e.dead && e.raid; o.hs.g.visible = !e.gone && dP < 90 && (up || (e.dead && o.deadT < 3)); if (up) { o.hs.g.position.set(ex, 0, ez); o.hs.g.rotation.y = o.yaw; o.hs.tick(dt, Math.hypot(ex - o.lx, ez - o.lz) / Math.max(dt, 1e-3)); } else if (e.dead) { o.hs.g.position.x += Math.sin(o.yaw) * dt * 8; o.hs.g.position.z += Math.cos(o.yaw) * dt * 8; o.hs.tick(dt, 9); } }
       if (e.gone) { o.f.visible = false; continue; }
       if (e.dead) {
-        if (o.deadT < 0) { o.deadT = 0; struck(o, e, ex, ez, 1, true); if (o.f.userData.ch) o.f.userData.ch.die(); else o.f.rotation.x = -Math.PI / 2; spark(ex, 1.1, ez, 0xff9a60); }
+        if (o.deadT < 0) { o.deadT = 0; struck(o, e, ex, ez, 1, true); if (o.f.userData.ch && o.f.userData.ch.fling) { const kx9 = e.kx || 0, ky9 = e.ky || 0, far9 = Math.abs(kx9) + Math.abs(ky9) > 1; o.f.userData.ch.fling(far9 ? kx9 : ex - pX, far9 ? ky9 : ez - pZ, o.yaw, e.d && e.d.boss ? 0.6 : 1); } if (o.f.userData.ch) o.f.userData.ch.die(); else o.f.rotation.x = -Math.PI / 2; spark(ex, 1.1, ez, 0xff9a60); }
         o.deadT += dt; if (o.deadT > 6) o.f.visible = false; else if (o.f.userData.ch) o.f.userData.ch.update(dt, 0, 0, false);
         continue;
       }

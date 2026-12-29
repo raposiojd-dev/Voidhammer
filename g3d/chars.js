@@ -206,7 +206,7 @@ class CharAnim {
     this.m = mixer; this.clips = clips; this.acts = {}; this.cur = null; this.state = ""; this.prevAtk = 0; this.dead = false; this.lock = 0; this.acc = 0;
     this.armed = !!look.weapon && look.weapon !== "mug"; this.blocking = 0;
     this.sw = Math.floor(Math.random() * 3); this.last = 0; // which of the three strokes comes next, and which one this is
-    this.body = root; this.at = root.position.clone(); this.sit = root.quaternion.clone(); this.spine = root.getObjectByName("Torso"); this.jT = 0; this.jq = null;
+    this.body = root; this.at = root.position.clone(); this.sit = root.quaternion.clone(); this.spine = root.getObjectByName("Torso"); this.jT = 0; this.jq = null; this.hold = 0; this.fl = null;
     this.armL = root.getObjectByName(BONE.armL); this.foreL = root.getObjectByName(BONE.foreL);
   }
   act(name) {
@@ -228,21 +228,28 @@ class CharAnim {
   // a blow lands: the body is thrown the way the blow went (x, z in the world; yaw is where they face), shudders and settles. k: 0.3 a tap, 1 a good hit, 1.8 a horse
   jolt(x, z, yaw, k) {
     if (this.dead) return; const d = Math.hypot(x, z) || 1, c = Math.cos(yaw), s = Math.sin(yaw); x /= d; z /= d; k = Math.min(1.8, k);
-    if (this.jT > 0.24 && this.jk > k) return; this.jx = x * c - z * s; this.jz = x * s + z * c; this.jk = k; this.jT = 0.42;
+    if (this.jT > 0.3 && this.jk > k) return; this.jx = x * c - z * s; this.jz = x * s + z * c; this.jk = k; this.jT = JOLT; this.hold = Math.max(this.hold, k > 0.7 ? 0.07 : 0.03);
+    if (k > 0.7 && this.lock <= 0.2) { const h = this.clips.HitRecieve; this.set("hit", 0.04, { once: true, restart: true, ts: h ? h.duration / 0.45 : 1 }); this.lock = 0.36; }
   }
+  // the last blow knocks them off their feet: they go down backwards from it, and slide
+  fling(x, z, yaw, k) { const d = Math.hypot(x, z) || 1, c = Math.cos(yaw), s = Math.sin(yaw); x /= d; z /= d; this.fl = { x: x * c - z * s, z: x * s + z * c, k: Math.min(1.8, k), t: 0 }; }
+  // two bodies meet: both stop dead for a moment, which is what makes a blow feel heavy
+  stick(t) { this.hold = Math.max(this.hold, t); }
   unjolt() { if (this.jq) { this.spine.quaternion.copy(this.jq); this.jq = null; } }
   jolting(dt) {
     if (this.jT <= 0) return; this.jT -= dt; const b = this.body; if (this.jT <= 0) { b.position.copy(this.at); b.quaternion.copy(this.sit); return; }
-    const t = 0.42 - this.jT, k = this.jk, push = Math.min(1, t / 0.045) * Math.pow(this.jT / 0.42, 1.5), sh = Math.sin(t * 88) * Math.exp(-t * 9) * 0.075 * k;
-    b.position.set(this.at.x + this.jx * 0.13 * push * k - this.jz * sh, this.at.y - 0.035 * push * k, this.at.z + this.jz * 0.13 * push * k + this.jx * sh);
-    const a = AX.set(this.jz, 0, -this.jx); b.quaternion.copy(this.sit).premultiply(Q.setFromAxisAngle(a, 0.15 * push * k));
-    if (this.spine) { this.jq = this.spine.quaternion.clone(); this.spine.parent.getWorldQuaternion(Q2); this.spine.quaternion.premultiply(Q.setFromAxisAngle(a.applyQuaternion(b.parent.getWorldQuaternion(Q3)).applyQuaternion(Q2.invert()).normalize(), (0.42 * push + Math.sin(t * 60) * Math.exp(-t * 9) * 0.1) * k)); }
+    const t = JOLT - this.jT, k = this.jk, push = Math.min(1, t / 0.04) * Math.pow(this.jT / JOLT, 1.4), sh = Math.sin(t * 80) * Math.exp(-t * 7) * 0.11 * k;
+    b.position.set(this.at.x + this.jx * 0.3 * push * k - this.jz * sh, this.at.y - 0.07 * push * k, this.at.z + this.jz * 0.3 * push * k + this.jx * sh);
+    const a = AX.set(this.jz, 0, -this.jx); b.quaternion.copy(this.sit).premultiply(Q.setFromAxisAngle(a, 0.24 * push * k));
+    if (this.spine) { this.jq = this.spine.quaternion.clone(); this.spine.parent.getWorldQuaternion(Q2); this.spine.quaternion.premultiply(Q.setFromAxisAngle(a.applyQuaternion(b.parent.getWorldQuaternion(Q3)).applyQuaternion(Q2.invert()).normalize(), (0.4 * push + Math.sin(t * 56) * Math.exp(-t * 7) * 0.15) * k)); }
   }
   // move: 0 still, ~1 walk, >1.2 run; atk: 1 at the start of a swing falling to 0; block: bool
   update(dt, move, atk, block, skip) {
     if (this.cloak) tickCloak(this.cloak, dt, this.dead ? 0 : move);
-    this.unjolt(); if (this.dead && this.jT > 0) { this.jT = 0; this.body.position.copy(this.at); this.body.quaternion.copy(this.sit); }
-    if (this.dead) { if (this.lock > 0) { this.lock -= dt; this.m.update(dt); if (this.lock <= 0 && this.rising) { this.rising = false; this.dead = false; this.set("idle", 0.35); } } return; }
+    this.unjolt(); if (this.hold > 0) { this.hold -= dt; if (!this.dead) { this.jolting(dt); dt *= 0.06; } } const moved = this.hold > 0;
+    if (this.fl && this.dead) { const f = this.fl; f.t += dt; const g = 1 - Math.pow(1 - Math.min(1, f.t / 0.45), 2.2); this.jT = 0; this.body.quaternion.copy(this.sit); this.body.position.set(this.at.x + f.x * 0.95 * f.k * g, this.at.y + Math.sin(Math.min(1, f.t / 0.32) * Math.PI) * 0.16 * f.k, this.at.z + f.z * 0.95 * f.k * g); }
+    if (this.dead && this.jT > 0) { this.jT = 0; this.body.position.copy(this.at); this.body.quaternion.copy(this.sit); }
+    if (this.dead) { if (this.lock > 0) { this.lock -= dt; this.m.update(dt); if (this.lock <= 0 && this.rising) { this.rising = false; this.dead = false; if (this.fl) { this.fl = null; this.body.position.copy(this.at); } this.set("idle", 0.35); } } return; }
     if (atk > 0 && (this.prevAtk <= 0 || atk > this.prevAtk + 0.05)) { this.last = this.sw; this.sw = (this.sw + 1) % 3; const c = this.clips[this.armed ? this.stroke() : "Punch_Right"]; this.set("atk", 0.06, { once: true, restart: true, ts: c ? c.duration / 0.6 : 1.6 }); this.lock = 0.55; }
     this.prevAtk = atk;
     if (this.lock > 0) this.lock -= dt;
@@ -258,11 +265,12 @@ class CharAnim {
       this.armL.quaternion.multiply(Q.setFromEuler(E.set(BLOCK[0] * this.blocking, BLOCK[1] * this.blocking, BLOCK[2] * this.blocking)));
       this.foreL.quaternion.multiply(Q.setFromEuler(E.set(BLOCK[3] * this.blocking, BLOCK[4] * this.blocking, BLOCK[5] * this.blocking)));
     }
-    this.jolting(dt);
+    if (!moved) this.jolting(dt);
   }
   die() { if (this.dead) return; this.set("die", 0.1, { once: true, ts: 1 }); this.dead = true; this.rising = false; this.lock = 2.5; }
   // getting up again: the fall, run backwards
   rise(hold) { if (!this.dead) return; const a = this.act("Death"); if (!a) { this.dead = false; return; } const d = a.getClip().duration; a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = -d / 1.9; a.time = d; a.setEffectiveWeight(1); a.play(); this.cur = a; this.state = "die"; this.rising = true; this.lock = 1.9; }
   cheer() { this.set("cheer", 0.2); }
 }
+const JOLT = 0.55;
 export const BLOCK = [-0.6, 0, -1.25, 0, 0, -1.3];

@@ -445,7 +445,7 @@ function buildBattle(st, api, info, done) {
     return m;
   }
   // looks only: whoever is hit is thrown the way the blow went and shudders
-  function jolt(v, from, kind, k) { const ch = v.f && v.f.userData.ch; if (!ch || !ch.jolt || kind === "burn" || st.substeps > 1) return; const dx = from ? v.x - from.x : -Math.sin(v.yaw), dz = from ? v.z - from.z : -Math.cos(v.yaw); ch.jolt(dx, dz, v.yaw, k || (kind === "cav" ? 1.7 : kind === "arrow" ? 0.5 : from && from.hero ? 1.05 : 0.6) * (v.lord ? 0.6 : 1)); }
+  function jolt(v, from, kind, k) { const ch = v.f && v.f.userData.ch; if (!ch || !ch.jolt || kind === "burn" || st.substeps > 1) return; const dx = from ? v.x - from.x : -Math.sin(v.yaw), dz = from ? v.z - from.z : -Math.cos(v.yaw); ch.jolt(dx, dz, v.yaw, k || (kind === "cav" ? 1.7 : kind === "arrow" ? 0.7 : from && from.hero ? 1.35 : 0.9) * (v.lord ? 0.6 : 1)); }
   function clash(v, from, n, k, col) { if (st.substeps > 1) return; const dx = v.x - from.x, dz = v.z - from.z, d = Math.hypot(dx, dz) || 1; steel.userData.sparks(v.x - dx / d * 0.35, (v.y || 0) + 1.25, v.z - dz / d * 0.35, dx, dz, col || 0xffa640, st.gfx === "low" ? Math.ceil(n * 0.6) : n, k || 1); }
   function hurt(v, dmg, from, kind) {
     if (!alive(v)) return; if (v.lord && LA.ward > t0) { dmg *= 0.3; if (K2 && Math.random() < 0.3) K2.vfx.ring(v.x, v.z, 1.4, LD.col2, 0.25); }
@@ -455,9 +455,9 @@ function buildBattle(st, api, info, done) {
       const blocked = blocking && from && frontal(v, from, 1.3);
       if (blocked) { dmg *= kind === "cav" ? 0.5 : 0.2; spark(v.x, v.y + 1.3, v.z, 0xfff0c0); const bx = v.x + Math.sin(v.yaw) * 0.55, bz = v.z + Math.cos(v.yaw) * 0.55; spark(bx, v.y + 1.45, bz, 0xdff0ff, true); flashAt(bx, v.y + 1.4, bz, "block"); if (from) clash(from, v, 14, 0.9, 0xffc070); jolt(v, from, kind, kind === "cav" ? 1 : 0.35); if (P2 && st.substeps === 1) P2.cue("clang"); shake(kind === "cav" ? 0.16 : 0.06); if (kind === "cav") hitStop(0.045); }
       if (K2) { dmg = K2.heroHurt(dmg, from, !from || frontal(v, from, 1.4)); if (dmg <= 0) return; }
-      api.sfx && Math.random() < 0.5 && api.sfx("hurt");
-      if (!blocked) jolt(v, from, kind, kind === "cav" ? 1.7 : kind === "arrow" ? 0.5 : 0.9);
-      if (!blocked && P2 && st.substeps === 1) { P2.hurtPulse(st.root); shake(kind === "cav" ? 0.3 : 0.12); if (kind === "cav") hitStop(0.05); }
+      if (!blocked && api.sfx) api.sfx("hurt"); if (window.__thump && st.substeps === 1) window.__thump(blocked ? 1 : 3); if (from && from.f && from.f.userData.ch && from.f.userData.ch.stick) from.f.userData.ch.stick(0.06);
+      if (!blocked) jolt(v, from, kind, kind === "cav" ? 1.8 : kind === "arrow" ? 0.8 : 1.35);
+      if (!blocked && P2 && st.substeps === 1) { P2.hurtPulse(st.root); shake(kind === "cav" ? 0.6 : 0.42); hitStop(kind === "cav" ? 0.07 : 0.04); kick.userData.emit(v.x, v.y || 0, v.z, 6, 1.6); }
     } else if (from && !v.kael && !v.lord && FORM[form[v.side][v.cls]]) dmg *= blow(v, from, kind);
     if (K2 && !v.hero) { if (from && from.side === "p" && !from.hero) dmg *= K2.allyMul(); if (v.side === "p") dmg *= 1 - K2.allyRed(); }
     else if (kind === "arrow" && v.onWall) dmg *= 0.55; // the battlements cover the men on the walk
@@ -465,7 +465,7 @@ function buildBattle(st, api, info, done) {
     v.hp -= dmg; if (!v.hero && v.hp > 0) jolt(v, from, kind);
     if (v.hp <= 0) {
       if (v.hero) { v.hp = 0; heroDown = true; v.dead = true; v.deadT = 0; v.ring.visible = false; st.msg("You are struck down. Your sergeants drag you behind the line. The men fight on.", 4); speedK = 2; return; }
-      v.dead = true; v.deadT = 0;
+      v.dead = true; v.deadT = 0; { const c9 = v.f && v.f.userData.ch; if (c9 && c9.fling && from && !v.hs) c9.fling(v.x - from.x, v.z - from.z, v.yaw, kind === "cav" ? 1.8 : from.hero ? 1.2 : 0.7); }
       if (v.lord) { st.msg(LD.name + " is down. Their line wavers.", 3.5); LA.fell = 1; if (K2) K2.vfx.slam(v.x, v.z, 5, LD.col); for (const u of units) if (u.side === "e" && fighting(u) && !u.climb && Math.hypot(u.x - v.x, u.z - v.z) < 12 && Math.random() < 0.3) u.rout = true; }
       if (v.kael) { kdead = true; st.msg("Kaelren is down. Four men carry him back on a shield.", 3.5); }
       if (from && from.hero && api.sfx) api.sfx("kill");
@@ -486,7 +486,8 @@ function buildBattle(st, api, info, done) {
       }
       if (n && api.sfx) api.sfx("hit");
       // a heavy strike (two or more men, or a kill) lands with a short freeze and a jolt
-      if (n === 1 && !kills) shake(0.07);
+      if (n) { const c9 = hero.f.userData.ch; if (c9 && c9.stick) c9.stick(kills ? 0.09 : 0.06); if (window.__thump) window.__thump(kills ? 3 : 2); }
+      if (n === 1 && !kills) { shake(0.18); hitStop(0.03); }
       if (n >= 2 || kills) { hitStop(kills >= 2 || n >= 3 ? 0.06 : 0.045); shake(0.12 + 0.05 * Math.min(3, n)); flashAt(hero.x + Math.sin(hero.yaw) * 1.4, hero.y + 1.25, hero.z + Math.cos(hero.yaw) * 1.4, "heavy"); }
     });
   }
@@ -546,7 +547,7 @@ function buildBattle(st, api, info, done) {
   let stopT = 0, slowT = 0;
   const calm = () => !!(P2 && P2.still());
   function hitStop(s) { if (st.substeps === 1) stopT = Math.max(stopT, s); }
-  function shake(a) { if (calm() || st.substeps > 1) return; shk.a = Math.max(shk.t > 0 ? shk.a : 0, a); shk.t = 0.26; }
+  function shake(a) { if (calm() || st.substeps > 1) return; shk.a = Math.max(shk.t > 0 ? shk.a : 0, a); shk.t = shk.T = 0.2 + Math.min(0.22, a * 0.5); }
   function flashAt(x, y, z, kind) {
     if (!P2 || st.substeps > 1) return; p2v.set(x, y, z).project(camera); if (p2v.z > 1 || Math.abs(p2v.x) > 1.1 || Math.abs(p2v.y) > 1.1) return;
     const w = st.root.clientWidth, h = st.root.clientHeight; P2.flash(st.root, (p2v.x + 1) / 2 * w, (1 - p2v.y) / 2 * h, kind);
@@ -740,7 +741,7 @@ function buildBattle(st, api, info, done) {
             if (fd > u.reach) { tx = foe.x; tz = foe.z; want = true; sp = ord === "charge" ? 4.2 : 3.4; }
             else {
               u.yaw = angLerp(u.yaw, Math.atan2(foe.x - u.x, foe.z - u.z), 0.2);
-              if (u.cd <= 0) { u.cd = 0.85 + Math.random() * 0.5; u.atk = 1; const ff = foe, uu = u; later(0.18, () => { if (fighting(uu) && alive(ff) && Math.hypot(ff.x - uu.x, ff.z - uu.z) < uu.reach + 0.6) { hurt(ff, uu.w * (0.8 + Math.random() * 0.4) * (uu.cls === "arch" ? 0.6 : 1) * (uu.spear && ff.cls === "cav" ? 1.8 : 1), uu); if (Math.random() < 0.35) spark((ff.x + uu.x) / 2, (ff.y || 0) + 1.2, (ff.z + uu.z) / 2); if (Math.hypot(ff.x - camera.position.x, ff.z - camera.position.z) < 22) clash(ff, uu, 5, 0.8); } }); }
+              if (u.cd <= 0) { u.cd = 0.85 + Math.random() * 0.5; u.atk = 1; const ff = foe, uu = u; later(0.18, () => { if (fighting(uu) && alive(ff) && Math.hypot(ff.x - uu.x, ff.z - uu.z) < uu.reach + 0.6) { hurt(ff, uu.w * (0.8 + Math.random() * 0.4) * (uu.cls === "arch" ? 0.6 : 1) * (uu.spear && ff.cls === "cav" ? 1.8 : 1), uu); if (Math.random() < 0.35) spark((ff.x + uu.x) / 2, (ff.y || 0) + 1.2, (ff.z + uu.z) / 2); { const cd9 = Math.hypot(ff.x - camera.position.x, ff.z - camera.position.z); if (cd9 < 22) clash(ff, uu, 6, 0.8); if (cd9 < 16 && !ff.hero && api.sfx && st.substeps === 1) api.sfx("thud"); } } }); }
             }
           } else if (u.kael) { tx = hero.x - 2 * Math.cos(hero.yaw); tz = hero.z + 2 * Math.sin(hero.yaw); want = Math.hypot(tx - u.x, tz - u.z) > 1.5; sp = 4.4; }
           else if (ord === "charge" && foe) { tx = foe.x; tz = foe.z; want = true; sp = 4.2; }
@@ -828,12 +829,13 @@ function buildBattle(st, api, info, done) {
     if (st.frames % 15 === 0) { const c = (s, g) => units.filter((u) => u.side === s && u.cls === g && fighting(u) && !u.lord).length, md = (s, g) => { const v = sideM[s] - shock[s][g] * 0.7; return v > 0.62 ? "" : v > 0.38 ? " · <i>shaken</i>" : " · <i class=\"x\">breaking</i>"; }, ln = (g, n) => (c("p", g) ? "<b>" + n + "</b> " + c("p", g) + " " + FORM[shapeOf("p", g)].n.toLowerCase() + " · " + ORD[shown[g]].toLowerCase().replace("!", "") + (g === "arch" && !fire.p ? " · not shooting" : "") + md("p", g) + "<br>" : "");
       grpEl.innerHTML = ln("inf", "Foot") + ln("arch", "Bows") + ln("cav", "Horse") + "<b>Theirs</b> " + ["inf", "arch", "cav"].filter((g) => c("e", g)).map((g) => c("e", g) + " " + { inf: "foot", arch: "bows", cav: "horse" }[g]).join(", ") + (sideM.e - shock.e.inf * 0.7 > 0.62 ? "" : sideM.e - shock.e.inf * 0.7 > 0.38 ? " · <i>shaken</i>" : " · <i class=\"x\">breaking</i>"); }
     kickTick(dt); if (ring) ring.userData.tick(hero.x, hero.z);
+    if (shk.r || shk.n) { camera.rotateZ(-shk.r); camera.rotateX(-shk.n); shk.r = shk.n = 0; }
     if (shk.x || shk.y) { camera.position.x -= shk.x; camera.position.y -= shk.y; shk.x = shk.y = 0; }
     // camera: over the shoulder, or a slow look over the field once you are down
     if (!heroDown) followCam(camera, hero.x, hero.y, hero.z, yaw, pitch, 8 * st.distK, 0.7, dt);
     else { let cx = 0, cz = 0, n = 0; for (const u of units) if (fighting(u)) { cx += u.x; cz += u.z; n++; } if (n) { cx /= n; cz /= n; } yaw += dt * 0.15; followCam(camera, cx, H(cx, cz), cz, yaw, 0.6, 24, 0, dt); }
     L.sun.position.set(hero.x + SUNB[0], SUNB[1], hero.z + SUNB[2]); L.sun.target.position.set(hero.x, 0, hero.z);
-    if (shk.t > 0) { shk.t -= dt; const k = shk.a * Math.max(0, shk.t / 0.26); shk.s = (shk.s * 16807) % 2147483647; shk.x = (shk.s / 2147483647 - 0.5) * k; shk.s = (shk.s * 16807) % 2147483647; shk.y = (shk.s / 2147483647 - 0.5) * k * 0.6; camera.position.x += shk.x; camera.position.y += shk.y; }
+    if (shk.t > 0) { shk.t -= dt; const q = shk.T - shk.t, k = shk.a * Math.exp(-3.2 * q / shk.T) * Math.max(0, shk.t / shk.T); shk.x = k * 0.5 * Math.sin(q * 104); shk.y = -k * 0.9 * Math.cos(q * 82); camera.position.x += shk.x; camera.position.y += shk.y; shk.r = k * 0.11 * Math.sin(q * 73 + 0.9); shk.n = k * 0.07 * Math.cos(q * 82); camera.rotateX(shk.n); camera.rotateZ(shk.r); }
     if (K2 && !paused) K2.tick(dt); if (!paused) lordTick(dt * speedK, dt);
   });
   function frameOK() { return true; }

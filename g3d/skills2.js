@@ -1274,7 +1274,7 @@
       const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: add, fog: false })); glowS.visible = false; glowS.renderOrder = 7; scene.add(glowS); let lightT = 0, lightI = 0;
       const flashEl = document.createElement("div"); flashEl.className = "k2flash"; root.appendChild(flashEl);
       const zones = []; // persistent decals bound to core zones
-      let shakeA = 0, shakeT = 0, shakeT0 = 1; const off = new THREE.Vector3();
+      let roll = 0, nod = 0, shakeA = 0, shakeT = 0, shakeT0 = 1; const off = new THREE.Vector3();
       const col = (c) => new THREE.Color(c);
       const take = (arr) => { let best = arr[0]; for (const a of arr) { if (!a.m.visible) return a; if (a.t < best.t) best = a; } return best; };
       function sprite(x, y, z, c, sz, T, vx, vy, vz, g) { if (low() && (spi & 1)) { spi++; return; } const p = sps[spi++ % NSP]; p.s.position.set(x, y, z); p.s.material.color.set(c); p.s.visible = true; p.t = p.T = T; p.vx = vx || 0; p.vy = vy || 0; p.vz = vz || 0; p.g = g || 0; p.sz = sz; p.s.scale.setScalar(sz); }
@@ -1311,7 +1311,7 @@
         zone(zd) { const a = take(discs); a.zd = zd; a.m.material.color.set(zd.col); a.m.visible = true; a.t = a.T = zd.t; a.kind = "zone"; if (zd.kind === "line") { const cx = (zd.x1 + zd.x2) / 2, cz = (zd.z1 + zd.z2) / 2; a.m.position.set(cx, gy(cx, cz) + 0.14, cz); a.m.scale.set(Math.hypot(zd.x2 - zd.x1, zd.z2 - zd.z1) / 2, 1, zd.w * (o.Y || 1)); a.m.rotation.y = -Math.atan2(zd.z2 - zd.z1, zd.x2 - zd.x1); } else { a.m.rotation.y = 0; a.m.scale.setScalar(zd.r * (o.Y || 1)); a.m.position.set(zd.x, gy(zd.x, zd.z) + 0.14, zd.z); } api.ring(zd.kind === "line" ? (zd.x1 + zd.x2) / 2 : zd.x, zd.kind === "line" ? (zd.z1 + zd.z2) / 2 : zd.z, (zd.r || 5) * (o.Y || 1), zd.col, 0.5); }
       };
       let heroPos = { x: 0, z: 0 };
-      api.pre = () => { if (off.lengthSq()) { camera.position.sub(off); off.set(0, 0, 0); } };
+      api.pre = () => { if (roll || nod) { camera.rotateZ(-roll); camera.rotateX(-nod); roll = nod = 0; } if (off.lengthSq()) { camera.position.sub(off); off.set(0, 0, 0); } };
       api.tick = (dt, hx, hz, hyaw) => {
         heroPos = { x: hx, z: hz };
         for (const p of sps) if (p.s.visible) { p.t -= dt; if (p.t <= 0) { p.s.visible = false; continue; } p.vy -= p.g * dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; p.vx *= 0.94; p.vz *= 0.94; const f = p.t / p.T; p.s.material.opacity = Math.min(1, f * 1.6); p.s.scale.setScalar(p.sz * (0.6 + 0.6 * f)); }
@@ -1324,7 +1324,7 @@
           if (a.kind === "zone") { const zd = a.zd; if (zd && zd.follow) { a.m.position.set(hx, gy(hx, hz) + 0.14, hz); } const pul = 0.5 + 0.12 * Math.sin((a.T - a.t) * 6); a.m.material.opacity = Math.min(1, a.t * 2) * (zd && zd.kind === "line" ? 0.95 : zd && zd.silence ? 0.55 : pul); if (zd && zd.kind === "well") a.m.rotation.y += dt * 4; if (zd && (zd.burn || zd.kind === "line")) for (let q = 0, nq = zd.kind === "line" ? (low() ? 1 : 3) : (low() ? 0 : 1); q < nq; q++) { const px = zd.kind === "line" ? zd.x1 + (zd.x2 - zd.x1) * Math.random() : a.m.position.x + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4, pz = zd.kind === "line" ? zd.z1 + (zd.z2 - zd.z1) * Math.random() : a.m.position.z + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4; if (S9 && Math.random() < 0.6) S9.flames(px, gy(px, pz) + 0.05, pz, 1, 0.75, 0.2); else sprite(px, gy(px, pz) + 0.3, pz, Math.random() < 0.5 ? 0xff7a2a : 0xffc86a, 0.7 + Math.random() * 0.6, 0.6, 0, 2.4 + Math.random() * 1.5, 0, 0); } if (zd && zd.kind === "well" && Math.random() < 0.5) { const an = Math.random() * 6.283, rr = zd.r * (o.Y || 1); sprite(zd.x + Math.cos(an) * rr, gy(zd.x, zd.z) + 0.3, zd.z + Math.sin(an) * rr, zd.col, 0.5, 0.7, -Math.cos(an) * rr / 0.7, 0.4, -Math.sin(an) * rr / 0.7, 0); } }
           else { a.m.material.opacity = 0.8 * a.t / a.T; } }
         if (lightT > 0) { lightT -= dt; glowS.material.opacity = Math.max(0, lightI * lightT / 0.45); if (lightT <= 0) glowS.visible = false; }
-        if (shakeT > 0) { shakeT -= dt; const a = shakeA * Math.max(0, shakeT / shakeT0) * 0.35; off.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, (Math.random() - 0.5) * a); camera.position.add(off); }
+        if (shakeT > 0) { shakeT -= dt; const q = shakeT0 - shakeT, a = shakeA * 0.42 * Math.exp(-3.2 * q / shakeT0) * Math.max(0, shakeT / shakeT0); off.set(a * 0.55 * Math.sin(q * 104), -a * Math.cos(q * 82), a * 0.3 * Math.sin(q * 67)); camera.position.add(off); roll = a * 0.13 * Math.sin(q * 73 + 0.9); nod = a * 0.09 * Math.cos(q * 82); camera.rotateX(nod); camera.rotateZ(roll); } // the ground jumps: down first, then a rattle that dies away
       };
       api.dispose = () => { geos.forEach((g) => g.dispose()); try { flashEl.remove(); } catch (e) {} };
       return api;
