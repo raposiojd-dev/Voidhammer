@@ -26,7 +26,7 @@ const LODR = 28; // metres: chunks further than this draw their cheap twin inste
 const WALL_STYLE = { ember: "frame", stone: "stone", storm: "frame", light: "ashlar", frost: "planks", spirit: "ashlar", shadow: "stone", metal: "brick" };
 const ROOF_TEX = { ember: "tile", stone: "stone", storm: "slate", light: "tile", frost: "slate", spirit: "slate", shadow: "slate", metal: "slate" };
 // house kinds (from the 2D town painter) that open a section of the settlement sheet
-const KIND = { tavern: ["tavern", "Tavern"], smithy: ["smith", "Smithy"], barracks: ["barracks", "Barracks"], market: ["market", "Market"], granary: ["market", "Granary"], mill: ["market", "Mill"], yard: ["build", "Builders' Yard"], farm: ["fields", "The Fields"] };
+const KIND = { tavern: ["tavern", "Inn"], smithy: ["smith", "Smithy"], barracks: ["barracks", "Barracks"], market: ["market", "Market"], granary: ["market", "Granary"], mill: ["market", "Mill"], yard: ["build", "Builders' Yard"], farm: ["fields", "The Fields"] };
 const FEMALE = /\b(Mara|Marta|Nessa|Odela|Ilythe|Sella|Tamsin|Wen|Anwen|Orrel|Elyndra|Wren|Lady|Sister|Mother|Widow|Dame|Aunt|Gran|Nan|Maid|Mistress|Hild|Brannagh|Ysane|Lume)\b/i;
 
 let styled = false;
@@ -468,6 +468,15 @@ function buildArea(st, api, A) {
   const roofTex = cave ? "stone" : isV && (P.roofType === "gable" || P.roofType === "steep") && info.realm !== "frost" ? "thatch" : (ROOF_TEX[info.realm] || "slate");
   const mRoof = art.mat(roofTex, { roughness: roofTex === "slate" ? 0.7 : 0.95 });
   const beamC = info.realm === "ember" || info.realm === "metal" ? 0x2a2018 : 0x3e2c1e, winMat = kit.glow(0xffb45a), coldWin = kit.glow(0xc8dcff);
+  // an inn wears a mug over its door, big enough to see from down the street
+  const mugs = []; let mugT = null;
+  function mugTex() {
+    if (mugT) return mugT; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), gr = x.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, "#ffb84aaa"); gr.addColorStop(1, "#ffb84a00"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    x.translate(10, 8); x.scale(4.5, 4.5); x.lineCap = x.lineJoin = "round"; const cup = new Path2D("M5 9h10v12H5z"), ear = new Path2D("M15 11.5h2.5a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2H15"), foam = new Path2D("M4 9a2.6 2.6 0 0 1 2.200-4 3.400 3.400 0 0 1 6-.6A2.700 2.700 0 0 1 16 9z"), bars = new Path2D("M8.300 12v6 M11.700 12v6");
+    x.strokeStyle = "#1a1209"; x.lineWidth = 4; for (const q of [ear, cup, foam]) x.stroke(q); x.strokeStyle = "#ffc04a"; x.lineWidth = 1.7; x.stroke(ear); x.fillStyle = "#ffb03a"; x.fill(cup); x.strokeStyle = "#8a5210"; x.lineWidth = 1.2; x.stroke(bars); x.fillStyle = "#fff6e0"; x.fill(foam);
+    mugT = st.track(new THREE.CanvasTexture(c)); mugT.colorSpace = THREE.SRGBColorSpace; return mugT;
+  }
+  function tickMugs(t, hx, hz) { for (const q of mugs) { const d = Math.hypot(q.x - hx, q.z - hz), k = clamp(d / 12, 1, 3.2); q.m.visible = d < 90; if (!q.m.visible) continue; q.m.scale.setScalar(1.25 * k); const up = clamp((d - 8) / 14, 0, 1); q.m.position.set(q.x, 3.7 + (Math.max(q.y, 3.7) + 1.4 - 3.7) * up + Math.sin(t * 2) * 0.08, q.z); q.m.material.opacity = clamp((90 - d) / 15, 0, 1); } }
   const covered = new Uint8Array(W * H), doors = [], signs = [], torches = [], propT = new Uint8Array(W * H);
   const STY = {};
   function styleOf(sid, type, th9, realm9) {
@@ -494,6 +503,7 @@ function buildArea(st, api, A) {
       const dx = (hx + hw / 2) * T, dz = (hy + hd) * T + 1.0;
       doors.push({ key: kd[0], label: kd[1], x: dx, z: dz, r: 2.2, sid: dsid });
       const sg = labelSprite(st, kd[1], "go in"); sg.scale.set(3.2, 0.8, 1); sg.position.set(dx, ht + 0.9, dz - 1.2); scene.add(sg); signs.push(sg);
+      if (kd[0] === "tavern") { const mg = new THREE.Sprite(new THREE.SpriteMaterial({ map: mugTex(), transparent: true, depthWrite: false, depthTest: false, fog: false })); mg.renderOrder = 12; scene.add(mg); mugs.push({ m: mg, x: dx, z: dz - 0.6, y: ht }); }
       if (torches.length < 5) torches.push(torch(kit, scene, dx + 1.2, 2.1, (hy + hd) * T + 0.25, P.torch, torches.length < 3 && st.gfx !== "low"));
     }
   });
@@ -2035,6 +2045,7 @@ function buildArea(st, api, A) {
     if (frameN % 15 === 0) for (const o of exits) { let lk = ""; try { lk = o.e.lock ? o.e.lock() : ""; } catch (e) {} o.locked = !!lk; if (o.veil) o.veil.material.color.set(lk ? 0xff6a5a : 0xfff0c0); if (o.sign) o.sign.material.opacity = lk ? 0.45 : 1; }
     for (const o of exits) { if (o.veil) o.veil.material.opacity = (o.locked ? 0.06 : 0.1) + 0.06 * Math.sin(t * 3 + o.x); if (o.flag) o.flag.rotation.y = Math.sin(t * 1.7 + o.x) * 0.25; if (o.sign) { const d = Math.hypot(o.x - hx, o.z - hz); o.sign.visible = d < (over ? 70 : 40) && !(o.live && o.e.live && !o.e.live()); if (o.live && o.e.live && frameN % 15 === 0) { const on = !!o.e.live(); for (const q of o.live) q.visible = on; } } }
     // house plates: only the nearest building's plate shows, so plates never stack up or crowd the screen edge
+    tickMugs(t, hx, hz);
     { let si = -1, sd = 1e9; for (let i = 0; i < signs.length; i++) { const d = Math.hypot(signs[i].position.x - hx, signs[i].position.z - hz); if (d < sd) { sd = d; si = i; } }
       for (let i = 0; i < signs.length; i++) { const s = signs[i]; s.material.opacity = i === si ? clamp(1.6 - sd / 12, 0, 1) : 0; s.visible = s.material.opacity > 0.02; } }
 
