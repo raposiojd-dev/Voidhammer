@@ -561,12 +561,13 @@
     var S = B.S(), o = (S && S.opt) || B.OPT() || {}, r = C.realm(o.people || "ember"), road = C.road(o.road || C.roadFromUpb(o.upb)), O = C.OPENING;
     var nm = String((S && S.pname) || o.pname || "").trim();
     var L = [];
-    L.push({ kind: "title", k: "The Concord Reckoning", big: "The Last Season", sub: "Nine Realms. One fractured world." });
-    O.world.forEach(function (t) { L.push({ kind: "narr", text: esc(t) }); });
-    L.push({ kind: "realm", realm: r.id, k: r.name + " · " + r.people, text: esc(r.open) });
-    L.push({ kind: "narr", k: road.name, text: esc(road.blurb) });
-    L.push({ kind: "narr", k: O.place, text: esc(O.archivist + " " + r.arrive) + (nm ? " " + esc("Her book now holds one more name:") + ' <span class="fd-name">' + esc(nm) + "</span>." : "") });
-    L.push({ kind: "place", big: O.place, sub: O.where, last: true });
+    var RS = { ember: "r_ember", light: "r_light", shadow: "r_shadow", storm: "r_storm", frost: "r_frost", stone: "r_stone", spirit: "r_spirit", metal: "r_metal", march: "i:hold" }, WS = [r.id === "light" ? "b2" : "r_light", r.id === "metal" ? "b6" : "r_metal", "i:rift"], TS = { soldier: "i:battle", trader: "i:town", smith: "i:castle", reader: "ss", field: "b3", outlaw: "i:camp", retainer: "b1", greyedge: "i:shard" };
+    L.push({ sh: "p0", nar: ["title"], kind: "title", k: "The Concord Reckoning", big: "The Last Season", sub: "Nine Realms. One fractured world." });
+    O.world.forEach(function (t, i) { L.push({ sh: WS[i], nar: ["w" + i], kind: "narr", text: esc(t) }); });
+    L.push({ sh: RS[r.id], nar: ["realm_" + r.id], kind: "realm", realm: r.id, k: r.name + " · " + r.people, text: esc(r.open) });
+    L.push({ sh: TS[road.id] || "r_road", nar: ["road_" + road.id], kind: "narr", k: road.name, text: esc(road.blurb) });
+    L.push({ sh: "i:village", nar: ["arch", "arrive_" + r.id], kind: "narr", k: O.place, text: esc(O.archivist + " " + r.arrive) + (nm ? " " + esc("Her book now holds one more name:") + ' <span class="fd-name">' + esc(nm) + "</span>." : "") });
+    L.push({ nar: ["place"], kind: "place", big: O.place, sub: O.where, last: true });
     return L;
   }
   function onIntro() {
@@ -576,7 +577,8 @@
     document.body.appendChild(root);
     var S = B.S(), o = (S && S.opt) || {}; realmVars(C.realm(o.people || "ember"), root);
     var fx = makeFx(root.querySelector(".fd-fx"), { n: 60, voidK: 0.12 }); fx.start();
-    IN = { root: root, fx: fx, list: cards(), i: -1, timer: 0, done: false, card: null };
+    var shd = el("div", "fd-shd"); root.insertBefore(shd, root.firstChild);
+    IN = { sh: window.__shots9 ? window.__shots9(root, shd) : null, say: 0, root: root, fx: fx, list: cards(), i: -1, timer: 0, done: false, card: null };
     $("#fd-prog", root).innerHTML = IN.list.map(function () { return "<i></i>"; }).join("");
     root.addEventListener("click", function (e) { if (e.target.closest("#fd-skip")) { e.stopPropagation(); cue("back"); endIntro(); return; } advance(); });
     IN.key = function (e) { if (!IN) return; if (e.key === "Escape") { endIntro(); } else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); advance(); } };
@@ -586,7 +588,7 @@
   }
   function next() {
     if (!IN) return;
-    clearTimeout(IN.timer);
+    clearTimeout(IN.timer); hush();
     IN.i++;
     if (IN.i >= IN.list.length) { endIntro(); return; }
     var c = IN.list[IN.i], host = $("#fd-card-host", IN.root), prev = IN.card;
@@ -605,19 +607,30 @@
     IN.reveal = still() ? 0 : base + (c.k ? 400 : 0) + n * 55 + 700;
     if (still()) d.classList.add("done");
     var read = c.kind === "title" ? 2600 : c.kind === "place" ? 2400 : Math.max(2400, n * 240);
-    IN.timer = setTimeout(next, IN.reveal + read);
+    var long = Math.max((IN.reveal + read) / 1000, 0), nx = IN.list[IN.i + 1];
+    if (IN.sh) { if (c.sh) IN.sh.show(c.sh, Math.min(long, 26), nx && nx.sh); else IN.sh.end(); }
+    if (!speak(c.nar, 0, IN.say)) IN.timer = setTimeout(next, IN.reveal + read);
     IN.shownAt = performance.now();
+  }
+  // the narrator reads the card, and the card waits for him. No recording, or Voices off: it turns on its own time
+  function hush() { if (!IN) return; IN.say++; IN.talk = 0; try { var V = window.__VO9; if (V && V.cur() && V.cur().who === "narrator") V.stop(); } catch (e) {} }
+  function speak(parts, k, me) {
+    try {
+      var V = window.__VO9, id = parts && parts[k]; if (!V || !id || !V.has("narrator", "in_" + id, 0)) return false;
+      var ok = V.play("narrator_in_" + id + "_0", "narrator", { force: true, done: function () { if (!IN || IN.ending || me !== IN.say) return; clearTimeout(IN.timer); if (!speak(parts, k + 1, me)) { IN.talk = 0; IN.timer = setTimeout(next, 1100); } } });
+      if (ok) { IN.talk = 1; clearTimeout(IN.timer); IN.timer = setTimeout(next, 45000); } return ok;
+    } catch (e) { return false; }
   }
   function advance() {
     if (!IN || !IN.card) return;
     if (!IN.card.classList.contains("done") && performance.now() - IN.shownAt < IN.reveal) {
-      IN.card.classList.add("done"); clearTimeout(IN.timer);
+      IN.card.classList.add("done"); if (IN.talk) return; clearTimeout(IN.timer);
       var c = IN.list[IN.i]; IN.timer = setTimeout(next, c.last ? 1800 : 4200); return;
     }
     next();
   }
   function endIntro() {
-    if (!IN || IN.ending) return; IN.ending = true;
+    if (!IN || IN.ending) return; hush(); IN.ending = true;
     clearTimeout(IN.timer); document.removeEventListener("keydown", IN.key, true);
     var root = IN.root, fx = IN.fx;
     cue("forge");

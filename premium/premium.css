@@ -390,6 +390,7 @@ html.fd-rm .fd-gart *, html.fd-rm .fd-gfire { animation: none !important; }
 /* =================================================================== INTRO CINEMATIC */
 #fd-intro { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #140e0b 0%, #050304 70%); cursor: pointer; }
 #fd-intro .fd-fx { z-index: 0; }
+#fd-intro .sht9 { z-index: 0; } #fd-intro .sht9.on { opacity: .62; } #fd-intro .fd-shd { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 60% at 50% 50%, rgba(5,3,4,.62) 0%, rgba(5,3,4,.35) 60%, rgba(5,3,4,.75) 100%); }
 #fd-intro .fd-bars::before, #fd-intro .fd-bars::after { content: ""; position: absolute; left: 0; right: 0; height: 9vh; background: #000; z-index: 4; transition: height 1.2s var(--fd-ease-io); }
 #fd-intro .fd-bars::before { top: 0; } #fd-intro .fd-bars::after { bottom: 0; }
 @media (orientation: landscape) and (max-height: 560px) { #fd-intro .fd-bars::before, #fd-intro .fd-bars::after { height: 6vh; } }
