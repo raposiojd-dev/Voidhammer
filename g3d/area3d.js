@@ -54,6 +54,7 @@ function styleOnce() {
 #vh3d .v3-fl.h{color:#ff7a6a}
 #vh3d .v3-hb{position:absolute;left:0;top:0;width:46px;height:6px;margin-left:-23px;background:#120c08cc;border:1px solid #000;pointer-events:none;will-change:transform}
 #vh3d .v3-hb i{display:block;height:100%;background:#d4562c}
+#vh3d .v3-hb span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);padding-bottom:3px;white-space:nowrap;font:600 .74rem 'Cinzel',Georgia,serif;color:#f4e3b8;text-shadow:0 1px 2px #000,0 0 4px #000}
 #vh3d .v3-hb.boss{width:90px;margin-left:-45px;height:8px}
 #vh3d .v3-hb.y i{background:#e0d070}
 #vh3d .v3-tag{position:absolute;left:0;top:0;pointer-events:none;padding:.2rem .45rem;background:#0c0906d8;border:1px solid #6a5535;border-radius:3px;font:600 .72rem 'IBM Plex Mono',monospace;white-space:nowrap;transform-origin:50% 100%;will-change:transform}
@@ -1585,7 +1586,7 @@ function buildArea(st, api, A) {
   // ---------- DOM overlays: damage numbers, health bars, item names, the Use button, the hurt flash ----------
   const root = st.root, flEls = [], hbEls = [];
   for (let i = 0; i < 14; i++) { const d = document.createElement("div"); d.className = "v3-fl"; d.hidden = true; root.appendChild(d); flEls.push(d); }
-  for (let i = 0; i < 10; i++) { const d = document.createElement("div"); d.className = "v3-hb"; d.hidden = true; d.innerHTML = "<i></i>"; root.appendChild(d); hbEls.push(d); }
+  for (let i = 0; i < 10; i++) { const d = document.createElement("div"); d.className = "v3-hb"; d.hidden = true; d.innerHTML = "<i></i><span></span>"; root.appendChild(d); hbEls.push(d); }
   const tagEl = document.createElement("div"); tagEl.className = "v3-tag"; tagEl.hidden = true; root.appendChild(tagEl);
   const nameEls = []; for (let i = 0; i < 3; i++) { const d = document.createElement("div"); d.className = "v3-tag v3-nm"; d.hidden = true; root.appendChild(d); nameEls.push(d); }
   const byD = [];
@@ -1786,12 +1787,13 @@ function buildArea(st, api, A) {
     }
     for (; i < flEls.length; i++) if (!flEls[i].hidden) { flEls[i].hidden = true; flEls[i]._f = null; }
     // health bars over hurt foes and every boss
-    let k = 0;
+    let k = 0; const fn9 = api.foeName ? api.foeName() : null; // and the name of the one in front of you
     for (const e of A.en) {
-      if (k >= hbEls.length) break; if (e.dead || e.gone || !(e.hp < e.hpm || e.d.boss)) continue;
+      if (k >= hbEls.length) break; if (e.dead || e.gone || !(e.hp < e.hpm || e.d.boss || fn9 && fn9.e === e)) continue;
       const ex = e.x * PX, ez = e.y * PX; if (Math.hypot(ex - me.position.x, ez - me.position.z) > 26) continue;
       const el = hbEls[k++]; el.className = "v3-hb" + (e.d.boss ? " boss" : "") + (e.yield ? " y" : "");
       if (proj(ex, e.d.big ? 2.55 : 2.2, ez, el)) el.firstChild.style.width = Math.round(100 * clamp(e.hp / e.hpm, 0, 1)) + "%";
+      const nm = fn9 && fn9.e === e ? fn9.n : ""; if (el._nm !== nm) { el._nm = nm; el.lastChild.textContent = nm; }
     }
     for (; k < hbEls.length; k++) hbEls[k].hidden = true;
     if (A.wave) { waveRing.visible = true; const s = (1 - A.wave.t / 0.5) * 66 * PX + 0.5; waveRing.scale.setScalar(s); waveRing.position.set(A.wave.x * PX, 0.2, (A.wave.y + 6) * PX); waveRing.material.opacity = A.wave.t * 1.4; } else waveRing.visible = false;

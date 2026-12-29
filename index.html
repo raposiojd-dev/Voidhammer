@@ -2257,10 +2257,12 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function foeArmy(al) {
     var L = Math.max(0, Math.min(1, (lvl() - 1) / 25)), ps = Math.max(0.1, pStrength()), per = ps / Math.max(1, T()), k = Math.max(1, Math.min(Math.pow(Math.max(1, per), 0.21), 1 + 1.1 * L)); return 1 + (k - 1) * ps / (ps + (al || 0));
   }
+  // armies the same way: bandits are a rabble, a lord's men start as levies and get better as you do, the void and the Dominion's iron don't start soft
+  function hostK(e) { var u = upTo(25); return e.tut ? 1 : e.kind === "void" || e.riftId ? 1 : e.fac === "metal" ? 0.96 + 0.08 * u : e.kind === "lord" || e.siegeId ? 0.9 + 0.12 * u : 0.84; }
   function startBattle(e) {
     sfx("horn");
     S.target = null;
-    var al = alliesNear(); B = { allies: al, allyS: alliesStrength(al), eid: e.id, stage: "ask", log: [], round: 0, p0: (Math.max(0.1, pStrength()) + alliesStrength(al)) * (1 + ((e.kind === "void" || e.riftId) ? 0.06 * sk("voidward") : 0) + (fallOn() && S.fall.torch ? 0.15 : 0)), e0: e.n * e.q * (e.tut ? 1 : foeArmy(alliesStrength(al))) * (e.siegeId ? 1 - 0.06 * sk("sapper") - Math.min(0.3, skfx("siege")) : 1), kaelDone: false, out: [], won: null, t0: T(), en0: e.n, kind: e.kind, siegeId: e.siegeId || null, riftId: e.riftId || null, fac: e.fac || null, title: e.title || (e.kind === "lord" ? e.name + " of " + FAC[e.fac].name : null) };
+    var al = alliesNear(); B = { allies: al, allyS: alliesStrength(al), eid: e.id, stage: "ask", log: [], round: 0, p0: (Math.max(0.1, pStrength()) + alliesStrength(al)) * (1 + ((e.kind === "void" || e.riftId) ? 0.06 * sk("voidward") : 0) + (fallOn() && S.fall.torch ? 0.15 : 0)), e0: e.n * e.q * (e.tut ? 1 : foeArmy(alliesStrength(al))) * hostK(e) * (e.siegeId ? 1 - 0.06 * sk("sapper") - Math.min(0.3, skfx("siege")) : 1), kaelDone: false, out: [], won: null, t0: T(), en0: e.n, kind: e.kind, siegeId: e.siegeId || null, riftId: e.riftId || null, fac: e.fac || null, title: e.title || (e.kind === "lord" ? e.name + " of " + FAC[e.fac].name : null) };
     B.pCur = B.p0; B.eCur = B.e0;
     openSheet("battle");
   }
@@ -4239,7 +4241,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return row("Declare war on " + FAC[f].name, "Lets you siege their towns and castles, and attack their lords.", "War", "askwar", f, "", false, "amber");
   }
   function siegeBodyOld(s) {
-    var f = FAC[s.owner], reb = s.owner === "rebel", eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0)), my = Math.round(pStrength());
+    var f = FAC[s.owner], reb = s.owner === "rebel", eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0) * hostK({ siegeId: s.id, fac: s.owner })), my = Math.round(pStrength());
     var h = '<div class="warn"><b>' + (reb ? (s.vh ? "The Void holds " : "The rebels hold ") : f.name + " hold ") + s.name + '.</b> ' + (reb ? (s.vh ? "It came out of a grey edge and it stayed. Any lord may take it back, and it grows harder with every hold the Void keeps." : "The people rose when the grain ran out. Any lord may take it back.") : "You are at war. The gates are shut to you.") + "</div>";
     h += "<p>The garrison is about " + Math.round(s.gar / 2) * 2 + " men behind " + (s.type === "castle" ? "high walls" : "walls") + ", worth about " + eff + " in a fight. Your column is worth about " + my + ".</p>";
     h += '<p class="dim-t">' + (my > eff * 1.15 ? "You are strong enough to try the walls." : my > eff * 0.7 ? "It would be close. Starve them first." : "Do not assault. You would be cut down.") + "</p>";
@@ -5249,7 +5251,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       paths: [[0, 10, 39, 10], [30, 0, 30, 10]], water: [[12, 15, 7, 5], [6, 0, 2, 7]], houses: [], trees: 120, rocks: 14,
       exits: [{ x: 30, y: 0, w: 2, h: 1, to: "sqc1", tx: 3, ty: 13 }, { x: 0, y: 10, w: 1, h: 2, to: "ashford", tx: 29, ty: 13 }, { x: 39, y: 10, w: 1, h: 2, to: "emberfall", tx: 2, ty: 13, lock: function () { return !cfl("q1done") ? "The road east is not safe for you yet. Finish what you started in Ashford." : ""; } }],
       chests: [[13, 8], [30, 14]], lv: 1,
-      enemies: [["bandit", 20, 9], ["bandit", 23, 12], ["bandit", 26, 8], ["slinger", 29, 12], ["bandit", 31, 9], ["rusk", 35, 10]],
+      enemies: [["bandit", 14, 9], ["bandit", 15, 12], ["bandit", 21, 8], ["slinger", 24, 12], ["bandit", 23, 10], ["rusk", 35, 10], ["bandit", 29, 9], ["bandit", 30, 12], ["slinger", 32, 9]],
       clear: function () { if (!cfl("q1clear")) { cp().f.q1clear = 1; aToast("The road is clear. Return to Elder Mara."); } },
       npcs: [{ id: "tam", name: "Odd the Drover", x: 4, y: 8, col: "#8a6a3a", hair: "#5a3a1a", mk: function () { var f = cp().f; return !f.sq1 ? 1 : (f.sq1clear && !f.sq1done) ? 2 : 0; }, d: function () { var f = cp().f; return f.sq1done ? "tam_done" : f.sq1clear ? "tam_back" : f.sq1 ? "tam_wait" : "tam_1"; } }] },
     emberfall: { name: "Hearthmount", th: "ember", w: 36, h: 28, seed: 31, safe: 1, spawn: [2, 13], chests: [[31, 18]],
@@ -5357,7 +5359,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     mara_pay: { n: "Elder Mara", t: "Eighty crowns, a hot meal, and the thanks of a village that has little else. I will not lie to you about it.", c: [
       { t: "Done.", go: "mara_acc", set: { q1: 1 }, toast: "New quest: The Millbrook Road." }, { t: "Not for that.", go: "mara_no" }] },
     mara_no: { n: "Elder Mara", t: "Then you are free to walk on. The road will still be there, and so will they. Come back when you have changed your mind." },
-    mara_acc: { n: "Elder Mara", t: "Take the east road, past the edge of the village. Five or six of them, led by a man called Rusk. Be careful. Frightened men are the ones who kill." },
+    mara_acc: { n: "Elder Mara", t: "Take the east road, past the edge of the village. Eight or so of them, led by a man called Rusk. He'll let his lads do the work first, so don't go looking for him until you've seen to them. Be careful. Frightened men are the ones who kill." },
     mara_wait: { n: "Elder Mara", t: "The road, child. East of the village. Come back when it is quiet." },
     mara_back: { n: "Elder Mara", t: function () { var r = cp().f.rusk; return r === "spared" ? "You let Rusk walk. I heard. Some here will call that foolish. I call it a choice, made with your eyes open." : r === "killed" ? "It is done, then. I will not ask how. The carts are moving. Ashford will remember this, and it will remember how you did it too." : "The carts are moving. Thank you."; }, c: [
       { t: "Take the reward.", go: "mara_done2", give: { crowns: 80, xp: 40 }, set: { q1done: 1 }, toast: "+80 crowns. Hearthmount is open." }] },
@@ -5575,7 +5577,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var ACTOPEN = { 1: function () { return true; }, 2: function (f) { return !!f.q3done; }, 3: function (f) { return !!f.q4done; }, 4: function (f) { return !!f.q5done; }, 5: function (f) { return !!f.q6done; } };
   function qSt(q) {
     var f = cp().f; if (q.leg) return q.leg(f);
-    if (f["qd_" + q.id]) return 4; if (!ACTOPEN[q.act](f) || (q.need && !q.need(f))) return 0;
+    if (f["qd_" + q.id]) return 4; if (q.act === 1 && !f["qo_" + q.id] && !f.q1clear && lvl() < 2) return 0; if (!ACTOPEN[q.act](f) || (q.need && !q.need(f))) return 0;
     if (!f["qo_" + q.id]) return 1;
     return (f["z_" + q.zone] || qOldKill(q)) && (q.kind === "boss" || f["p_" + q.zone]) ? 3 : 2;
   }
@@ -6380,38 +6382,79 @@ Q = function (o) {
   function punch() { return Math.max(1, atkDmg() / 1.03 / ((1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.08 * sk("tempo")))); }
   // what someone of your level usually hits for. Foes are built to that. Hit harder than it and you win faster; that's what good gear is for (John, 29 Dec)
   function usual() { var T9 = [[1, 1], [5, 1.9], [10, 4], [15, 7], [20, 10.5], [30, 20], [40, 27], [60, 40]], L = lvl(), i = 1; while (i < T9.length - 1 && L > T9[i][0]) i++; var a = T9[i - 1], b = T9[i]; return a[1] + (b[1] - a[1]) * Math.max(0, L - a[0]) / (b[0] - a[0]); }
-  function foePow(x) { var p = punch(), u = usual(); return p <= u ? Math.pow(p, x) : Math.pow(u, x) * Math.pow(p / u, 0.36); }
+  function foePow(x, y) { var p = punch(), u = usual(); return p <= u ? Math.pow(p, x) : Math.pow(u, x) * Math.pow(p / u, y || 0.36); }
   function noOneHit(e, dmg) { // no ordinary foe dies to a single plain blow
-    if (e.d.boss || e.tour || !e.fitK || lvl() < 3) return dmg; var c = e.hpm * 0.4; return dmg <= c ? dmg : c + (dmg - c) * 0.2;
+    if (e.d.boss || e.tour || !e.fitK || lvl() < 3) return dmg; var c = e.hpm * (foeKind(e).cap || 0.4); return dmg <= c ? dmg : c + (dmg - c) * 0.2;
   }
   function guardK() { return (1 - armRed()) * (1 - Math.min(0.6, skfx("tough"))) * (1 - Math.min(0.5, pf("ptough"))); } // the share of a blow that gets through
   function upTo(n) { return Math.max(0, Math.min(1, (lvl() - 1) / n)); }
+  // ---- who you're fighting (John, 29 Dec: animals are easy, bandits a little harder, levies harder than bandits and soldiers harder again
+  // as they rise, magic users and bosses the hardest, "in different ways") ----
+  // h health, x how closely it keeps up with your gear, up what it gains as you level, cap the most one plain blow can take off it, b how hard it hits, cd how long between its blows
+  var KN = {
+    beast: { h: 0.75, x: 0.6, up: 0.12, cap: 0.55, b: 0.6, cd: 0.9 },     // quick, and soft
+    bandit: { h: 0.82, x: 0.78, up: 0.2, cap: 0.46, b: 0.8, cd: 1.12 },   // no armour to speak of
+    s1: { h: 0.78, x: 0.82, up: 0.32, cap: 0.41, b: 0.88, cd: 1.08 },     // a levy: a coat and a spear he was handed
+    s2: { h: 0.92, x: 0.85, up: 0.42, cap: 0.36, b: 0.96, cd: 1, blk: 5 },  // a soldier gets his shield to one plain blow in five
+    s3: { h: 1.04, x: 0.87, up: 0.48, cap: 0.31, b: 1.04, cd: 0.96, blk: 4 },
+    s4: { h: 1.18, x: 0.89, up: 0.54, cap: 0.27, b: 1.12, cd: 0.92, blk: 3 },
+    magic: { h: 1.35, x: 0.88, up: 0.48, cap: 0.32, b: 1.05, cd: 1, mag: 1, flick: 3 }, // armour only half helps, and it won't stay where you hit it
+    bbeast: { h: 0.8, b: 0.82 }, bbandit: { h: 0.86, b: 0.87 }, bsoldier: { h: 0.92, b: 0.93 }, bmagic: { h: 0.98, b: 0.9, mag: 1 },
+    lairwarden: { h: 1.1, b: 1 }, lair: { h: 1.6, b: 1.28, mag: 1, soak: 1.5, cast: 0.72, now: 1 } // the keeper of a lair, who sits on the purple: the hardest fight in the Realm
+  };
+  var RK9 = ["", "levy", "soldier", "veteran", "champion"], RA9 = ["", "levy archer", "archer", "veteran archer", "master archer"];
+  function foeKind(e) {
+    if (e.kn9) return KN[e.kn9]; var t = e.type, n = e.d.name || "", k, L = lvl(), b = !!e.d.boss;
+    if (e.d.lb) k = "lair"; else if (e.d.lm) k = "lairwarden"; else if (/^(hound|alpha|wolfking|sb_ash_wolves|sb_emb_wolf|houndmother|ironhound|passhound|rookmother|drake|sb_hig_hunt|sc_gra_goat|sc_mc_deserter)$/.test(t)) k = b ? "bbeast" : "beast";
+    else if (b) k = e.d.art || e.k2art && !/^lord_/.test(t) || !/^lord_/.test(t) && /wraith|shade|shadow|echo|hollow|void|still|silence|unmad|unmak|unwrit|unfil|unre|uncon|unbound|unquench|unfinish|mirror|reflect|whisper|ghost|engine|golem|colossus|titan|wyrm|storm|gale|frost|frozen|winter|snow-|dawn|flame|cinder|ember|memory|remember|shard|glass|\bseer|vision|foreseen|foretold|presence|signal|lantern|lamp|agree|certain|voice|nobody|nothing|unsaid|sentence|barrow|blot|well|shrine|name|quiet|herald|anvil|smith|dead|boundary|scarecrow|spark|core|ingot|rubble|reactor|left|petrified|stone|heart|reaper|unit |auditor|deep/i.test(n) ? "bmagic" : /rusk|grath|vane|ironjaw|brask|tollmaster|collector|slagking|thief|garrow|cutter|pit|riot|wrecker|barker|broker|smuggl/i.test(t + " " + n) ? "bbandit" : "bsoldier";
+    else if (/^(inkling|inkspit|wellshade|slagimp|cinderling|hollowsent|glasswraith|echo|stormling|sealshade|frostshade|golem)$/.test(t)) k = "magic";
+    else if (e.gar || e.tw || e.army && /^iron/.test(t) || /^iron|^(scout|edictguard|wraith|wraithgun|knife|assassin)$/.test(t) || /guard|soldier|archer|captain|commander/i.test(n)) {
+      var rk = L < 8 ? 1 : L < 16 ? 2 : L < 25 ? 3 : 4, q = Math.random(); if (q < 0.35) rk--; else if (q > 0.9 && L > 3) rk++; if (/^(wraith|wraithgun|knife|assassin)$/.test(t)) rk = Math.max(L < 5 ? 1 : 2, rk); if (e.d.cap || e.d.com) rk++; rk = Math.max(1, Math.min(4, rk)); k = "s" + rk;
+      if (!e.d.cap && !e.d.com && / (soldier|guard|archer)$/.test(n) && !/^(Town|Edict) /.test(n)) e.d = Object.assign({}, e.d, { name: n.replace(/(soldier|guard|archer)$/, e.d.ranged ? RA9[rk] : RK9[rk]) });
+    } else k = "bandit";
+    e.kn9 = k; return KN[k];
+  }
+  function kindHp(e, K) { // a levy is a levy whichever coat he was drawn in: soldiers and magic start from their own weight, not the type's. New heroes meet the old, lighter foe and the difference grows in
+    var h = K.h, d = e.d; if (K.now) return 1.1 + (h - 1.1) * upTo(14); if (/^s\d$/.test(e.kn9)) h *= Math.max(1, (d.ranged ? 3 : 4.5) / d.hp); else if (K.flick) h *= Math.max(1, (d.ranged ? 2.8 : 4) / d.hp); var lo = Math.min(1, h); return lo + (h - lo) * upTo(8);
+  }
+  function kindBite(e) { var K = foeKind(e), lo = K.now ? K.b : Math.min(1, K.b); return (lo + (K.b - lo) * upTo(8)) * (K.mag ? Math.min(1.25, Math.pow(Math.max(0.1, guardK()), -0.12)) : 1); }
+  // a plain blow (not a skill, not an arrow) against someone who knows what he's doing
+  function parry9(e, dmg) {
+    var K = foeKind(e); if (!STRK9 || e.tour || e.spar || e.d.boss || lvl() < 3) return dmg; e.st9n = (e.st9n || 0) + 1;
+    if (K.blk && !e.d.ranged && e.st9n % K.blk === 0 && !(e.stun > 0)) { AR.floats.push({ x: e.x, y: e.y - 24, t: 0.8, s: "blocked", col: "#c8d0dc" }); return dmg * 0.3; }
+    if (K.flick && e.st9n % K.flick === 0 && !(e.stun > 0)) e.flk9 = 1;
+    return dmg;
+  }
+  function flicker(e) { // it isn't there any more: a step to one side, and a breath before it comes again
+    e.flk9 = 0; if (e.dead || e.gone) return; var p = AR.p, a0 = Math.atan2(e.y - p.y, e.x - p.x), sg = Math.random() < 0.5 ? 1 : -1, i, x, y; for (i = 0; i < 4; i++) { var an = a0 + sg * (1.3 + 0.4 * i); x = p.x + Math.cos(an) * 34; y = p.y + Math.sin(an) * 34; if (boxFree(AR, x, y)) { AR.fx.push({ x: e.x, y: e.y - 8, t: 0.4 }); e.x = x; e.y = y; e.kx = e.ky = 0; e.cd = Math.max(e.cd, 0.45); return; } }
+  }
+  var STRK9 = false;
   function foeFit(e) { // once, when the fight starts
     if (e.fit9) return; e.fit9 = 1; if (e.tour || e.spar || e.raid || e.ally || COOP.guest() || !(e.hpm > 0)) return;
-    var b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, foePow(0.92)) * (1 + 0.55 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, foePow(0.87)) * (1 + 0.45 * upTo(20)), m = Math.max(1, want / had);
+    var K = foeKind(e), b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, foePow(0.92, 0.85)) * (1 + 0.55 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, foePow(K.x)) * (1 + K.up * upTo(20)), m = Math.max(1, want / had) * kindHp(e, K);
     e.hp *= m; e.hpm *= m; e.fitK = m;
   }
   function foeBite(n, big) { // your guard still helps, but not until nothing hurts: a blow is matched to the armour someone of your level would wear
     var lim = Math.pow(1 / Math.max(0.3, 0.94 - 0.055 * (lvl() - 1)), 0.58); return n * Math.max(1, Math.min(lim, Math.pow(Math.max(0.08, guardK()), -0.54)));
   }
   function bossSoak(e, dmg) { // nothing big goes down in three blows: past a steady rate of harm, the rest lands at under half
-    if (!e.d.boss || e.tour || !AR) return dmg; var T = 10 + 18 * upTo(16) + 0.4 * Math.max(0, lvl() - 17), rate = e.hpm / T, cap = e.hpm * 0.09, dt = Math.max(0, AR.t - (e.skT || 0)); e.skT = AR.t; e.sk9 = Math.max(0, (e.sk9 || 0) - rate * dt);
+    if (!e.d.boss || e.tour || !AR) return dmg; var T = (10 + 18 * upTo(16) + 0.4 * Math.max(0, lvl() - 17)) * (foeKind(e).soak || 1), rate = e.hpm / T, cap = e.hpm * 0.09, dt = Math.max(0, AR.t - (e.skT || 0)); e.skT = AR.t; e.sk9 = Math.max(0, (e.sk9 || 0) - rate * dt);
     var free = Math.max(0, cap - e.sk9), out = dmg <= free ? dmg : free + (dmg - free) * 0.46; e.sk9 = Math.min(cap, e.sk9 + dmg); return out;
   }
   function dmgEn(e, dmg, dx, dy, kn) {
     sfx("hit");
-    if (e.dead || e.gone || e.yield || e.tour && !(AR && AR.tour && AR.tour.ph === "fight")) return false; if (AR && AR.p && AR.p.buffT > AR.t) dmg *= 1.3; var d = Math.hypot(dx, dy) || 1;
-    if (e.d.boss && sk("giantslayer")) dmg *= 1 + 0.10 * sk("giantslayer"); if (e.d.boss) dmg *= 1 + affSum("boss") + skfx("bossdmg"); if (e.d.boss && sk("bossbane")) dmg *= 1 + 0.20 * sk("bossbane"); if (e.co) return COOP.hitCo(e, dmg); if (COOP.guest() && COOP.hit(e, dmg, dx, dy)) return true; foeFit(e); var st9 = silStab(e, dmg); dmg = bossSoak(e, st9 > dmg ? st9 : noOneHit(e, dmg)); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 });
+    if (e.hold9) { AR.floats.push({ x: e.x, y: e.y - 20, t: 0.8, s: "not yet", col: "#c8d0dc" }); return false; } if (e.dead || e.gone || e.yield || e.tour && !(AR && AR.tour && AR.tour.ph === "fight")) return false; if (AR && AR.p && AR.p.buffT > AR.t) dmg *= 1.3; var d = Math.hypot(dx, dy) || 1;
+    if (e.d.boss && sk("giantslayer")) dmg *= 1 + 0.10 * sk("giantslayer"); if (e.d.boss) dmg *= 1 + affSum("boss") + skfx("bossdmg"); if (e.d.boss && sk("bossbane")) dmg *= 1 + 0.20 * sk("bossbane"); if (e.co) return COOP.hitCo(e, dmg); if (COOP.guest() && COOP.hit(e, dmg, dx, dy)) return true; foeFit(e); var st9 = silStab(e, dmg); if (!(st9 > dmg)) dmg = parry9(e, dmg); dmg = bossSoak(e, st9 > dmg ? st9 : noOneHit(e, dmg)); e.hp -= dmg; e.flash = 0.2; e.kx = dx / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); e.ky = dy / d * (kn || 130) * (e.d.boss ? 0.12 : 0.5); AR.fx.push({ x: e.x, y: e.y - 8, t: 0.2 });
     AR.floats.push({ x: e.x, y: e.y - 16, t: 0.7, s: String(Math.round(dmg * 10) / 10) });
     if (e.d.yieldAt && e.hp <= e.d.yieldAt && e.hp > 0 && !cp().f.rusk) { e.yield = true; e.hp = Math.max(1, e.hp); }
-    if (!(e.hp > 0)) { e.hp = 0; killEn(e); } return true;
+    if (!(e.hp > 0)) { e.hp = 0; killEn(e); } else if (e.flk9) flicker(e); return true;
   }
   function aAttack() {
-    var p = AR.p; if (p.cd > 0) return; sfx("swing"); p.atk = 0.2; p.cd = 0.36 * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.08 * sk("tempo")); var dmg = atkDmg(), hits = []; COOP.pvSwing();
-    AR.en.forEach(function (e) {
+    var p = AR.p; if (p.cd > 0) return; sfx("swing"); p.atk = 0.2; p.cd = 0.36 * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.08 * sk("tempo")); var dmg = atkDmg(), hits = []; COOP.pvSwing(); STRK9 = true;
+    try { AR.en.forEach(function (e) {
       if (e.dead || e.gone) return; var dx = e.x - p.x, dy = e.y - 5 - (p.y - 5), d = Math.hypot(dx, dy);
       if (d < 24 && (d < 9 || (dx * p.face.x + dy * p.face.y) / (d || 1) > 0.25)) { if (e.yield) { campRusk("killed"); return; } dmgEn(e, dmg, dx, dy, 130); hits.push(e); }
-    });
+    }); } finally { STRK9 = false; }
     if (hits.length && sk("cleave")) AR.en.forEach(function (o) { if (o.dead || o.gone || o.yield || hits.indexOf(o) >= 0) return; for (var hi = 0; hi < hits.length; hi++) { if (Math.hypot(o.x - hits[hi].x, o.y - hits[hi].y) < 30) { dmgEn(o, dmg * 0.3 * sk("cleave"), o.x - hits[hi].x, o.y - hits[hi].y, 60); break; } } });
   }
   function aShoot() {
@@ -6439,7 +6482,7 @@ Q = function (o) {
     if (e.dead) return; e.dead = true; sfx("kill"); if (e.d.boss && e.ix !== undefined && AR && AR.id) { var bdc = cp(); bdc.bdown = bdc.bdown || {}; bdc.bdown[AR.id + ":" + e.ix] = 1; } if (AR.sp.over) ovKill(e); if (e.ns) { AR.floats.push({ x: e.x, y: e.y - 20, t: 1, s: e.type === "assassin" ? "+30" : "+8", col: "#b69cff" }); S.crowns += e.type === "assassin" ? 30 : 8; } cp().kills = (cp().kills || 0) + 1; addXp((e.d.boss ? 30 : 8) * (1 + tier()));
     var c = Math.round(Math.floor(3 + Math.random() * 7) * (e.d.boss ? 5 : 1) * (1 + affSum("gold") + skfx("loot")) * (1 + 0.6 * tier())); S.crowns += c; if (affSum("life") > 0) AR.p.hp = Math.min(AR.p.max, AR.p.hp + affSum("life")); AR.floats.push({ x: e.x, y: e.y - 14, t: 1, s: "+" + c });
     if (Math.random() < 0.35 || e.d.boss) { var gr = e.d.boss ? 3 + Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 2); S.grain = (S.grain || 0) + gr; AR.floats.push({ x: e.x + 8, y: e.y - 8, t: 1, s: "+" + gr + " grain", col: "#e8d08a" }); }
-    if (Math.random() < 0.3 || e.d.boss) AR.items.push({ x: e.x, y: e.y, t: "heart" });
+    if (Math.random() < 0.3 || e.d.boss || AR.id === "millroad" && !cp().f.q1clear && cp().kills % 2 === 0) AR.items.push({ x: e.x, y: e.y, t: "heart" });
     if (Math.random() < 0.35) AR.items.push({ x: e.x + 5, y: e.y + 2, t: "arrow" });
     if (e.type === "scout" && Math.random() < 0.3) { S.loot.shards = (S.loot.shards || 0) + 1; S.salvage = lootCount(); AR.floats.push({ x: e.x, y: e.y - 24, t: 1, s: "+glass" }); }
     if (e.d.boss || Math.random() < 0.38) { var bt9 = takeBundle(lootBundle(/ink|unwritten|void|barrow/.test(e.type) ? "void" : /wraith|iron|scout|quill|dravik|sable/.test(e.type) ? "metal" : "", e.d.boss ? 5 : 1 + (Math.random() < 0.35 ? 1 : 0), tier() + (e.d.boss ? 3 : 0))); if (e.d.boss) aToast("From " + e.d.name + ": " + bt9 + ".", "#e8d08a"); else AR.floats.push({ x: e.x - 8, y: e.y - 18, t: 1.3, s: "+" + bt9, col: "#d8c290" }); }
@@ -6496,7 +6539,7 @@ Q = function (o) {
         a.en.forEach(function (e, i) { if (dead || e.dead || e.gone || e.yield) return; if (q.pierce && q.hit[i]) return; if (Math.hypot(q.x - e.x, q.y - e.y) < (q.bolt ? 8 : (e.raid ? 14 : 8) + 0.4 * sk("steadyaim"))) { foeFit(e); dmgEn(e, q.dmg * Math.pow(e.fitK || 1, 0.75), q.vx, q.vy, 100); if (!e.spar) { __prac("bow", e.dead ? 4 : 1.8); if (e.dead) __prac("hp", 1); } if (q.pierce) q.hit[i] = 1; else dead = true; } });
         return !dead && q.life > 0;
       }
-      if (Math.hypot(q.x - p.x, q.y - 6 - (p.y - 6)) < 6) { if (q.pid) COOP.hitIds[q.pid] = 1; hurtP(Math.max(p.max * 0.17 * upTo(12), Math.min(1 + Math.min(2, Math.floor((lvl() - 1) / 6)), Math.max(1, p.max * 0.2)))); if (q.ba && window.__baProj) window.__baProj(q.ba); return false; } return q.life > 0; });
+      if (Math.hypot(q.x - p.x, q.y - 6 - (p.y - 6)) < 6) { if (q.pid) COOP.hitIds[q.pid] = 1; hurtP(Math.max(p.max * 0.17 * upTo(12), Math.min(1 + Math.min(2, Math.floor((lvl() - 1) / 6)), Math.max(1, p.max * 0.2))) * (q.kb || 1)); if (q.ba && window.__baProj) window.__baProj(q.ba); return false; } return q.life > 0; });
   }
   function aUpdate(dt) {
     var a = AR, p = a.p; if (a.fall) { fallTick(dt); return; }
@@ -6539,9 +6582,9 @@ Q = function (o) {
     // items
     a.items = a.items.filter(function (it) { if (it.t === "item" && Math.hypot(it.x - p.x, it.y - p.y) < 11) { if (giveItem(it.item)) { a.fx.push({ x: it.x, y: it.y - 6, t: 0.5 }); return false; } return true; } if (it.t !== "item" && Math.hypot(it.x - p.x, it.y - p.y) < 9) { if (it.t === "arrow") { cp().arrows = (cp().arrows || 0) + 3; a.floats.push({ x: p.x, y: p.y - 14, t: 1, s: "+3 arrows" }); return false; } if (p.hp < p.max) { p.hp = Math.min(p.max, p.hp + 1); a.floats.push({ x: p.x, y: p.y - 14, t: 1, s: "♥" }); return false; } } return true; });
     // enemies
-    COOP.tick(dt);
+    COOP.tick(dt); roadTick(a);
     if (!COOP.guest()) a.en.forEach(function (e) {
-      if (e.co || e.dead || e.gone || e.tour && a.tour && a.tour.ph !== "fight") return; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.aggro && !e.fit9) foeFit(e); if (e.raid && (a.drive || e.carry)) return;
+      if (e.co || e.dead || e.gone || e.hold9 || e.tour && a.tour && a.tour.ph !== "fight") return; e.flash = Math.max(0, e.flash - dt); e.cd -= dt; if (e.aggro && !e.fit9) foeFit(e); if (e.raid && (a.drive || e.carry)) return;
       if (Math.abs(e.kx) + Math.abs(e.ky) > 4) { var kx = e.x + e.kx * dt, ky = e.y + e.ky * dt; if (boxFree(a, kx, e.y)) e.x = kx; if (boxFree(a, e.x, ky)) e.y = ky; e.kx *= 0.82; e.ky *= 0.82; return; }
       if (e.yield) return;
       if (e.stun > 0) { if (e.d.boss && !(e.stn9 > a.t)) { if (e.stn9 && a.t - e.stn9 < 5) { e.stun = 0; } else e.stn9 = a.t + Math.min(1.6, e.stun); } if (e.stun > 0) { e.stun -= dt; return; } } // a boss shakes it off, and won't be held again for a few breaths
@@ -6557,10 +6600,10 @@ Q = function (o) {
         var want = d < 54 ? -1 : d > 86 ? 1 : 0, mx = dx / (d || 1) * want * spd * dt, my = dy / (d || 1) * want * spd * dt;
         if (boxFree(a, e.x + mx, e.y)) e.x += mx; if (boxFree(a, e.x, e.y + my)) e.y += my;
         e.shot -= dt; if (e.shot <= 0 && d < 120 && tg.al) { e.shot = 1.6; if (Math.random() < 0.65) ovAllyHurt(tg.al, e.d.dmg); }
-        else if (e.shot <= 0 && d < 120) { e.shot = e.type === "wraithgun" ? 1.3 : 1.6; a.proj.push({ x: e.x, y: e.y - 6, vx: dx / d * 88, vy: dy / d * 88, life: 2, boss: !!(e.d && e.d.boss) }); }
+        else if (e.shot <= 0 && d < 120) { e.shot = e.type === "wraithgun" ? 1.3 : 1.6; a.proj.push({ x: e.x, y: e.y - 6, vx: dx / d * 88, vy: dy / d * 88, life: 2, boss: !!(e.d && e.d.boss), kb: kindBite(e) }); }
       } else if (d > (e.d.boss ? 19 : 15)) {
         var sx = dx / d * spd * dt, sy = dy / d * spd * dt; if (boxFree(a, e.x + sx, e.y)) e.x += sx; else if (boxFree(a, e.x, e.y + (dy > 0 ? 1 : -1) * spd * dt)) e.y += (dy > 0 ? 1 : -1) * spd * dt; if (boxFree(a, e.x, e.y + sy)) e.y += sy; else if (boxFree(a, e.x + (dx > 0 ? 1 : -1) * spd * dt, e.y)) e.x += (dx > 0 ? 1 : -1) * spd * dt;
-      } else if (e.cd <= 0 && e.tour && e.d.hit9) { e.cd = e.d.cd9; hurtP(AR.p.max * e.d.hit9); } else if (e.cd <= 0) { e.cd = e.d.boss ? 0.65 - 0.05 * upTo(20) : 0.85 - 0.08 * upTo(20); (tg.al ? function (v) { ovAllyHurt(tg.al, v); } : tg.r ? COOP.hurtRf(tg.r) : hurtP)(Math.min(e.d.dmg + Math.min(3, Math.floor((lvl() - 1) / 5)) + (e.d.boss ? 1 + Math.min(2, Math.floor((lvl() - 1) / 8)) : 0) + (e.d.boss && tier() > 0 ? 1 : 0), Math.max(1, AR.p.max * (e.d.boss ? 0.3 + 0.03 * upTo(20) : 0.2 + 0.01 * upTo(20))))); }
+      } else if (e.cd <= 0 && e.tour && e.d.hit9) { e.cd = e.d.cd9; hurtP(AR.p.max * e.d.hit9); } else if (e.cd <= 0) { e.cd = e.d.boss ? 0.65 - 0.05 * upTo(20) : (0.85 - 0.08 * upTo(20)) * (foeKind(e).cd || 1); (tg.al ? function (v) { ovAllyHurt(tg.al, v); } : tg.r ? COOP.hurtRf(tg.r) : hurtP)(Math.min(e.d.dmg + Math.min(3, Math.floor((lvl() - 1) / 5)) + (e.d.boss ? 1 + Math.min(2, Math.floor((lvl() - 1) / 8)) : 0) + (e.d.boss && tier() > 0 ? 1 : 0), Math.max(1, AR.p.max * (e.d.boss ? 0.3 + 0.03 * upTo(20) : 0.2 + 0.01 * upTo(20)))) * (tg.al ? 1 : kindBite(e))); }
     });
     if (!COOP.guest()) { var co9 = a.en.filter(function (e) { return e.co; }); if (co9.length) a.en = a.en.filter(function (e) { return !e.co; }); bossPass(a, dt); if (co9.length) a.en = a.en.concat(co9); }
     projTick(a, p, dt);
@@ -6656,10 +6699,26 @@ Q = function (o) {
     if (n >= 2 || !best) return null;
     var o = qObj(best.q); o.text = "Win two Realms to your side before the north (" + n + " of 2). " + o.text; return o;
   }
+  // the first fight teaches the game (John, 29 Dec): his men first, a level under your belt, a point to spend, and only then Rusk
+  function roadMen() { return AR.en.filter(function (e) { return e.type !== "rusk" && (e.ix !== undefined || e.rd9) && !e.ns && !e.co && !e.dead && !e.gone && !e.ally; }).length; }
+  function roadTxt() {
+    if (!AR || AR.id !== "millroad" || cp().f.q1clear) return ""; var n = roadMen(), r = AR.en.filter(function (e) { return e.type === "rusk"; })[0];
+    return n ? "Fight your way through Rusk's men. " + n + " left." : r && r.hold9 ? "Level 2. Spend your point in Menu, Skills, then go and face Rusk." : r && r.yield ? "Rusk has had enough. Talk to him." : r && !r.dead ? "Beat Rusk." : "";
+  }
+  function roadTick(a) {
+    if (a.id !== "millroad" || cp().f.q1clear || COOP.guest()) return; var r = a.en.filter(function (e) { return e.type === "rusk"; })[0]; if (!r || r.dead || r.gone || r.yield || r.go9) return;
+    var n = roadMen(), p = a.p; if (n) { r.hold9 = 1; r.aggro = false; if (!a.rk9 && Math.hypot(p.x - r.x, p.y - r.y) < 90) { a.rk9 = 1; aToast("“You've not finished with my lads,” says Rusk. He doesn't get up."); } return; }
+    if (lvl() < 2) { // some of them ran past you, or you've been unlucky: two more, and never the boss before the level
+      for (var i = 0; i < 2; i++) { var d = ET.bandit, tm = 1.8 * 1.2 * lvScale(), x = 33 * ATS, y = (9 + i * 3) * ATS; if (!boxFree(a, x, y)) { x = r.x - 30; y = r.y; } a.en.push({ type: "bandit", d: d, x: x, y: y, hx: x, hy: y, hp: d.hp * tm, hpm: d.hp * tm, cd: 0.8, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1, rd9: 1 }); }
+      r.hold9 = 1; aToast("Two more of them come out of the trees."); return;
+    }
+    if (r.hold9 && !a.rk8) { a.rk8 = a.t; aToast(points() > 0 ? "That's the last of his men, and you're level " + lvl() + ". You've a point to spend: Menu, then Skills. Rusk will wait." : "That's the last of his men. Rusk looks up."); }
+    if (a.rk8 && (points() < 1 && a.t - a.rk8 > 3 || Math.hypot(p.x - r.x, p.y - r.y) < 70)) { r.hold9 = 0; r.go9 = 1; r.aggro = true; aToast("Rusk picks up his axe and comes to meet you."); }
+  }
   function mainObjective() {
     var f = cp().f;
     if (!f.q1) return { text: "Speak to Elder Mara in Ashford.", site: "ashford", area: "ashford", npc: "mara" };
-    if (!f.q1clear) return { text: "Clear the bandits on the Millbrook Road.", site: "millbrook", area: "millroad", en: "*" };
+    if (!f.q1clear) return { text: roadTxt() || "Clear the bandits on the Millbrook Road.", site: "millbrook", area: "millroad", en: "*" };
     if (!f.q1done) return { text: "Return to Elder Mara in Ashford.", site: "ashford", area: "ashford", npc: "mara" };
     if (!f.q2) { var fo = fmObj(f); if (fo) return fo; }
     if (!f.q2) return { text: "Find Steward Corbet in Hearthmount.", site: "emberfall", area: "emberfall", npc: "hale" };
@@ -8399,7 +8458,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (id && id.indexOf("sgspot:") === 0) {
       var s = site(id.slice(7)); if (!s) return null;
       if (!hostileSite(s)) return { n: "Siege ground", t: "Trampled grass and old fire rings. " + s.name + " isn't shut against you.", c: [{ t: "Leave it." }] };
-      var e = ovEngOf(s.id), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0)), my = Math.round(pStrength());
+      var e = ovEngOf(s.id), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0) * hostK({ siegeId: s.id, fac: s.owner })), my = Math.round(pStrength());
       return { n: "Siege ground · " + s.name, t: "Good ground in sight of the gate, out of bowshot. The garrison is about " + Math.round(s.gar / 2) * 2 + " men behind the wall, worth about " + eff + " with the wall. Your column is worth about " + my + ".<br><span style=\"opacity:.75\">Built here: " + e.lad + " ladders, " + e.ram + " rams, " + e.twr + " towers, " + e.cat + " catapults.</span>",
         c: [
           { t: "Pitch camp and build siege engines", fn: function () { setTimeout(function () { try { ovCampOpen(s.id); } catch (x) {} }, 60); } },
@@ -9006,6 +9065,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   ET.assassin = { hp: 5, sp: 58, dmg: 2, col: "#16141f", band: "#b69cff", name: "Shadowdeep assassin" };
   HEROB.assassin = 0.1;
   function nightSpawn(a, kind) {
+    if (a.id === "millroad" && !cp().f.q1clear) return false; // the first fight is Rusk and his lads, day or night
     var p = a.p, i, ang, r, x, y, lv = Math.min(4, 2 + tier()), pool = ETIER[Math.min(3, tier() + 1)], ty = kind === "asn" ? "assassin" : pool[Math.floor(Math.random() * pool.length)];
     for (i = 0; i < 14; i++) {
       ang = Math.random() * 6.283; r = kind === "asn" ? 60 + Math.random() * 30 : 110 + Math.random() * 40; x = p.x + Math.cos(ang) * r; y = p.y + Math.sin(ang) * r;
@@ -11623,7 +11683,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function ovIron(st) { return !!(st && st.id === "irontown" && st.owner === "metal"); }
   function ovDefAdv(st) { return (1.35 + 0.1 * (ovSgN(st) - 1)) * ovCapMul(st); }
   function siegeBody(s) {
-    var f = FAC[s.owner], reb = s.owner === "rebel", n = ovSgN(s), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0)), my = Math.round(pStrength()), e = ovEngOf(s.id), k;
+    var f = FAC[s.owner], reb = s.owner === "rebel", n = ovSgN(s), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0) * hostK({ siegeId: s.id, fac: s.owner })), my = Math.round(pStrength()), e = ovEngOf(s.id), k;
     var h = '<div class="warn"><b>' + (reb ? (s.vh ? "The Void holds " : "The rebels hold ") : f.name + " hold ") + s.name + '.</b> ' + (reb ? (s.vh ? "It came out of a grey edge and it stayed. Any lord may take it back, and it grows harder with every hold the Void keeps." : "The people rose when the grain ran out. Any lord may take it back.") : "You are at war. The gates are shut to you.") + "</div>";
     h += "<p>The garrison is about " + Math.round(s.gar / 2) * 2 + " men behind " + n + " layers of wall (" + (n === 3 ? "outer wall, inner wall and keep" : "outer wall and inner ward") + "), worth about " + eff + " in a fight with the defenders' advantage. Your column is worth about " + my + ".</p>" + (ovIron(s) ? '<p class="dim-t"><b>Nobody has ever taken Iron Throne City.</b> The foundries bake their own ration-loaves, so it cannot be starved, and a new shift climbs to the walls at every whistle. ' + ovCapK(s) + " other holdings send men and iron, adding " + Math.round(ovCapK(s) * 50) + "% to its defence. Losing here is the likeliest thing that can happen to you.</p>" + ovNightRow(s) : "");
     h += '<p class="dim-t">' + (my > eff * 1.15 ? "You are strong enough to try the walls." : my > eff * 0.7 ? "It would be close. Build engines and starve them first." : "Do not assault. You would be cut down.") + " Ready: " + e.lad + " ladders, " + e.ram + " rams, " + e.twr + " towers, " + e.cat + " catapults. Without any, your men carry two rough ladders per wall.</p>";
@@ -12256,7 +12316,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     ovCampStatus();
   }
   function ovCampStatus() {
-    if (!CAMP) return; var s = site(CAMP.id), c = CAMP.cur, q = CAMP.q.length, eat = eatDay(), fd = eat > 0 ? Math.floor(foodAll() / eat) : 99, my = Math.round(pStrength()), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0)), P9 = ovCampP();
+    if (!CAMP) return; var s = site(CAMP.id), c = CAMP.cur, q = CAMP.q.length, eat = eatDay(), fd = eat > 0 ? Math.floor(foodAll() / eat) : 99, my = Math.round(pStrength()), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0) * hostK({ siegeId: s.id, fac: s.owner })), P9 = ovCampP();
     var msg = c ? "Building: " + SGE[c.k].n.toLowerCase() + ", day " + (SGE[c.k].d - c.dleft + 1) + " of " + SGE[c.k].d + (q ? ". " + q + " more to come" : "") : q ? "Next: " + SGE[CAMP.q[0]].n.toLowerCase() : CAMP.wait ? "Waiting. The garrison is eating its stores." : "Build engines, starve them out, or attack.";
     $("sgc_ms").innerHTML = "<b>" + msg + "</b>" + (c ? '<div class="sgpb"><i id="sgc_pb" style="width:' + Math.round(P9 * 100) + '%"></i></div>' : "");
     $("sgc_st").innerHTML = '<div class="nm"><span><em>' + T() + "</em>your men</span><span><em>" + Math.max(0, Math.round(s.gar)) + "</em>garrison</span><span><em" + (fd < 4 ? ' class="bad"' : "") + ">" + (fd > 98 ? "99+" : fd) + "</em>days of food</span><span><em" + (S.crowns < wageDay() * 3 ? ' class="bad"' : "") + ">" + Math.floor(S.crowns) + "</em>crowns</span></div>" +
@@ -22894,6 +22954,7 @@ setInterval(function () {
       on: function (v) { a3on = !!v; var el = $("area"); if (el) el.classList.toggle("v3on", a3on); mv3.x = mv3.y = 0; },
       fail: function (e) { api.fail(e); }, sfx: function (n) { api.sfx(n); },
       tod: function () { try { var oh = window.__ovHour && window.__ovHour(); return oh !== null && oh !== undefined ? oh : clockH(); } catch (e) { return 12; } },
+      foeName: function () { try { var p = AR.p, b = null, bd = 130; AR.en.forEach(function (e) { if (!e.aggro || e.dead || e.gone || e.yield || e.tour) return; var d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; b = e; } }); if (!b) return null; foeKind(b); return { e: b, n: b.d.name }; } catch (x) { return null; } },
       parties: function () { try { return window.__ovParties ? window.__ovParties() : []; } catch (e) { return []; } },
       partyUse: function (k) { try { if (window.__ovPartyUse) window.__ovPartyUse(k); } catch (e) {} },
       mates: function () { if (!COOP.on || !AR) return []; return COOP.near().map(function (o) { var q = COOP.sm[o.id] || o.pe; return { id: o.id, nm: o.nm, x: q.x, y: q.y, fx: o.pe.fx, fy: o.pe.fy, hp: o.pe.hp, mx: o.pe.mx, at: o.pe.at, pp: o.pe.pp, bn: o.pe.bn, war: COOP.atWar(o) }; }); },
@@ -22904,7 +22965,7 @@ setInterval(function () {
       gatherInfo: function () { try { return window.__ovGatherInfo ? window.__ovGatherInfo() : null; } catch (e) { return null; } },
       gather: function () { try { if (window.__ovGather) window.__ovGather(); } catch (e) {} },
       hunt: function (o) { try { if (window.__ovHunt) window.__ovHunt(o); } catch (e) {} },
-      bite: function (n) { try { if (AR && !AR.dlg && !sheet && AR.p.hp > 0) hurtP(n); } catch (e) {} },
+      bite: function (n) { try { if (AR && !AR.dlg && !sheet && AR.p.hp > 0) hurtP(n * KN.beast.b); } catch (e) {} },
       sheetOpen: function () { return !!sheet; },
       inDlg: function () { return !!(AR && AR.dlg); },
       closeDlg: function () { try { dlgClose(); } catch (e) {} },
@@ -23248,7 +23309,7 @@ setInterval(function () {
         a.baZ = a.baZ || []; var p = a.p;
         a.en.forEach(function (e) { if (!e.d.boss || e.dead || e.gone) return; e.s1 = 99; if (e.yield || !e.aggro) return; // the old ring of shot is gone: its art does the talking
           if (e.baFast > a.t) e.k2slowT = a.t + 0.1, e.k2slowK = 1.5; if (e.baRoot > a.t) e.k2slowT = a.t + 0.1, e.k2slowK = 0.02;
-          if (e.stun > 0) return; if (Math.hypot(p.x - e.x, p.y - e.y) > 17 * YA) return; e.baT = (e.baT === undefined ? 1.8 : e.baT) - dt; if (e.baT > 0) return; e.baT = Math.max(2.3, (e.hp / e.hpm < 0.5 ? 3.3 : 4.3) - 0.35 * tier() - (e.d.artx ? 0.6 : 0) - 0.35 * upTo(20)) + Math.random() * 0.8; try { bossCast(e, a); } catch (x) { if (window.console) console.warn("boss art", x); } });
+          if (e.stun > 0) return; if (Math.hypot(p.x - e.x, p.y - e.y) > 17 * YA) return; e.baT = (e.baT === undefined ? 1.8 : e.baT) - dt; if (e.baT > 0) return; e.baT = Math.max(2.3, (e.hp / e.hpm < 0.5 ? 3.3 : 4.3) - 0.35 * tier() - (e.d.artx ? 0.6 : 0) - 0.35 * upTo(20)) * (foeKind(e).cast || 1) + Math.random() * 0.8; try { bossCast(e, a); } catch (x) { if (window.console) console.warn("boss art", x); } });
         a.baZ = a.baZ.filter(function (z) { if (z.end < a.t || z.e.dead) return false; z.n -= dt; var inz = z.on ? z.on() : baIn(z.x, z.y, z.r); if (inz && z.o.pull && p.inv <= 0) { var dx = z.x - p.x, dy = z.y - p.y, d = Math.hypot(dx, dy) || 1; if (d > 10) k2a.C.move(dx / d * 1.1 * YA * dt, dy / d * 1.1 * YA * dt); } if (z.n <= 0) { z.n = 0.6; if (inz) { if (z.o.slow) k2a.buff("spd", -z.o.slow, 0.65); if (z.o.weak) k2a.buff("dmg", -0.3, 0.65); if (z.o.hush) k2a.hush = a.t + 0.7; if (z.o.burn || z.on) hurtP(baDmg(z.e, 0.22)); } } return true; });
         if (p.baBurn > a.t && p.inv <= 0) { p.baAcc = (p.baAcc || 0) + dt; if (p.baAcc > 0.7) { p.baAcc = 0; hurtP(p.baBurnD); k2a.C.fx.ember(p.x, p.y); } }
         return bossP0.apply(this, arguments);
