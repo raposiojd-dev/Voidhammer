@@ -7,7 +7,7 @@ import * as THREE from "./three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
-import { dress, tickCloak, skull, band, HELMED } from "./outfit.js";
+import { gearHelm, dress, tickCloak, skull, band, HELMED } from "./outfit.js";
 
 // palette cells: 0 skin, 1 hair, 2 eyes, 3 eye-white, 4 cloth, 5 cloth2, 6 legs, 7 legs2, 8 boots, 9 metal, 10 dark metal,
 // 11 leather, 12 trim (buttons, buckles), 13 spare, 14 soles, 15 hood and cloak
@@ -131,12 +131,13 @@ export function makeChar(ck, look) {
   const o = skClone(src);
   const mat = ck.matFor(base, look);
   const drop = [];
-  o.traverse((m) => { if (m.isSkinnedMesh) { if (m.name !== MESH[base]) drop.push(m); else { if (shorn[m.name] && (look.kit ? HELMED[look.kit] : look.helm)) m.geometry = shorn[m.name]; m.material = mat; m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; } } });
+  o.traverse((m) => { if (m.isSkinnedMesh) { if (m.name !== MESH[base]) drop.push(m); else { if (shorn[m.name] && (look.kit ? (look.gear ? gearHelm(look.gear, look.kit) : HELMED[look.kit]) : look.helm)) m.geometry = shorn[m.name]; m.material = mat; m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; } } });
   drop.forEach((m) => m.parent.remove(m));
   const wrap = new THREE.Group(); wrap.rotation.order = "YXZ";
   o.scale.multiplyScalar((look.scale || 1) * (base === "woman" ? 0.98 : 1.03)); wrap.add(o);
   o.updateMatrixWorld(true);
   const hand = o.getObjectByName(BONE.hand), handL = o.getObjectByName(BONE.handL), head = o.getObjectByName(BONE.head);
+  const rest = []; if (look.gear) o.traverse((b) => { if (b.isBone) rest.push([b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]); }); const full = {}; if (look.gear) src.traverse((m) => { if (m.isSkinnedMesh) full[m.name] = m.geometry; });
   let kit = null; if (look.kit) { try { kit = dress(ck, o, look.kit, look); } catch (e) { console.warn("outfit", e); } }
   if (!kit && look.weapon && look.weapon !== "mug" && hand) attach(hand, new THREE.Mesh(ck.geo(look.weapon), ck.vcMat(0xffffff, look.weapon !== "spear")), PROP.sword[0], look.weapon === "bow" ? [0, 0, 0] : PROP.sword[1]);
   if (!kit && look.shieldKind && handL) attach(handL, new THREE.Mesh(ck.geo("shield"), ck.vcMat(look.shield || 0x6a4a2a, false)), PROP.shield[0], PROP.shield[1]);
@@ -147,6 +148,15 @@ export function makeChar(ck, look) {
   const mixer = new THREE.AnimationMixer(o);
   const ch = new CharAnim(mixer, LIB.clips, look, o);
   wrap.userData.ch = ch; if (kit && kit.cloak) ch.cloak = kit.cloak;
+  // changing what you wear: stand still a moment, take the old things off, put the new things on, carry on walking
+  if (look.gear) ch.redress = (next) => {
+    const P = wrap.parent, p = wrap.position.clone(), q = wrap.quaternion.clone(), s = wrap.scale.clone(), now = rest.map((z) => [z[0].position.clone(), z[0].quaternion.clone(), z[0].scale.clone()]);
+    if (P) P.remove(wrap); wrap.position.set(0, 0, 0); wrap.quaternion.identity(); wrap.scale.set(1, 1, 1); rest.forEach((z) => { z[0].position.copy(z[1]); z[0].quaternion.copy(z[2]); z[0].scale.copy(z[3]); }); wrap.updateMatrixWorld(true);
+    if (kit) { kit.on.forEach((m) => m.parent && m.parent.remove(m)); kit.geos.forEach((g) => g.dispose()); }
+    o.traverse((m) => { if (m.isSkinnedMesh) { m.material = ck.matFor(base, next); m.geometry = shorn[m.name] && gearHelm(next.gear, next.kit) ? shorn[m.name] : full[m.name] || m.geometry; } });
+    try { kit = dress(ck, o, next.kit, next); } catch (e) { console.warn("outfit", e); } ch.cloak = kit && kit.cloak || null;
+    rest.forEach((z, i) => { z[0].position.copy(now[i][0]); z[0].quaternion.copy(now[i][1]); z[0].scale.copy(now[i][2]); }); wrap.position.copy(p); wrap.quaternion.copy(q); wrap.scale.copy(s); if (P) P.add(wrap); wrap.updateMatrixWorld(true);
+  };
   ch.set("idle", 0);
   mixer.update(Math.random() * 1.5);
   return wrap;

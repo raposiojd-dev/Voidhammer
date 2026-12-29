@@ -8,7 +8,7 @@ import { Lamp, lampPool } from "./lamps.js";
 import { makeVitals } from "./vitals.js";
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
-import { KIT_LOOK } from "./outfit.js";
+import { KIT_LOOK, gearHelm, gearStyle, gearSkin } from "./outfit.js";
 import { mountains, makeArt, Merge, paintedSky, grassField, gfxGet, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
 import { makePost } from "./post.js";
 import { loadPacks, packReady, kitModels, modelTree, setBiome } from "./models.js";
@@ -618,10 +618,16 @@ function canonLook() { try { const o = window.__vh && window.__vh.S() && window.
 // premium P2: the chosen people's full palette (accent, second, third, glow as hex numbers) for troops and standards
 function canonPal() { try { const o = window.__vh && window.__vh.S() && window.__vh.S().opt, C = window.VH_CANON; if (!o || !o.people || !C) return null; const r = C.realm(o.people); if (!r || r.id !== o.people) return null; const h = (x) => parseInt(String(x).replace("#", ""), 16); return { id: r.id, a: h(r.pal.a), b: h(r.pal.b), c: h(r.pal.c), glow: h(r.pal.glow), look: r.look }; } catch (e) { return null; } }
 function heroLook(banner, armed) { // your Realm's soldier, as on the character select (outfit.js): armour, helm, cloak and weapon
-  const c = canonLook(), h = heroLook0(banner, armed); if (!c) return h; const id = window.__vh.S().opt.people, k = KIT_LOOK[id]; if (k) return Object.assign(h, k, { kit: id, helm: false, shieldKind: armed && k.shield ? "round" : null });
+  const c = canonLook(), h = heroLook0(banner, armed); if (!c) return h; const id = window.__vh.S().opt.people, k = KIT_LOOK[id]; if (k) return wearing(Object.assign(h, k, { kit: id, helm: false, shieldKind: armed && k.shield ? "round" : null }), window.__gearLook && window.__gearLook());
   return Object.assign(h, { cloth: c.cloth, cloth2: c.cloth2, legs: c.legs, boots: c.boots, metal: c.metal, dark: c.dark, leather: c.leather, trim: c.trim, skin: c.skin, hair: c.hair, lantern: c.lantern, helm: false }); }
+// the body under the gear takes its colour from it: cloth, hide, or steel
+function wearing(h, g) {
+  if (!g) return h; const st = gearStyle(g.a), hard = /half|plate|brig|scale|mail/.test(st), m = hard ? gearSkin(g.a).m : st === "leather" ? 0x54391f : st === "cloth" ? 0x9a8866 : h.cloth2;
+  if (!gearHelm(g, h.kit) && (h.kit === "stone" || h.kit === "metal")) h.skin = h.kit === "stone" ? 0xb98a68 : 0xa87a5c, h.hair = h.kit === "stone" ? 0x4a3222 : 0x201a18; // no helm: there is a face under it
+  return Object.assign(h, { gear: g, weapon: "sword", metal: m, dark: shade(m, 0.7).getHex(), leather: hard ? shade(m, 0.55).getHex() : shade(m, 0.8).getHex() });
+}
 // a friend in co-op, in the colours of the people they chose on their own phone
-function mateLook(people, banner) { const h = heroLook0(banner || 0x4a6a9a, true), k = KIT_LOOK[people]; return k ? Object.assign(h, k, { kit: people, helm: false, shieldKind: k.shield ? "round" : null }) : h; }
+function mateLook(people, banner, gear) { const h = heroLook0(banner || 0x4a6a9a, true), k = KIT_LOOK[people]; return k ? wearing(Object.assign(h, k, { kit: people, helm: false, shieldKind: k.shield ? "round" : null }), gear && typeof gear === "object" ? gear : null) : h; }
 function heroLook0(banner, armed) { return { base: "soldier", cloth: banner, cloth2: shade(banner, 0.55).getHex(), metal: 0x9a9ea4, dark: 0x4a4440, leather: 0x5a3e28, legs: 0x3a2e24, skin: 0xc89a78, hair: 0x2e2018, helm: false, weapon: "sword", shieldKind: armed ? "round" : null, shield: banner }; }
 // Kaelren in the prequel era (John, J-9): Flameborne charcoal coat, madder-red undershirt, copper buttons, dark hair, warm tawny-brown skin
 function kaelLook(armed) { return { base: "man", cloth: 0x2e2a28, cloth2: 0x9e2a2b, trim: 0xb87333, metal: 0x7a7c80, skin: 0xa0663e, hair: 0x1e1612, legs: 0x3a322c, boots: 0x2a201a, leather: 0x4a3626, weapon: "sword", shieldKind: armed ? "round" : null, shield: 0x8a5a34 }; }

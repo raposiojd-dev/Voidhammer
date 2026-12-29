@@ -5120,6 +5120,10 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (it.slot === "r" && !cp().f.arrowgift) { cp().f.arrowgift = 1; cp().arrows += 10; }
     if (AR) { AR.p.max = maxHp(); AR.p.hp = Math.min(AR.p.hp, AR.p.max); }
   }
+  // what's on your back is what's in your pack: the 3D hero is dressed from this (g3d/outfit.js)
+  var GBASE = { blades: ["Shortsword", 1], steel: ["Longsword", 2], mail: ["Mail Shirt", 2], plate: ["Plate Harness", 4], kit: ["Travel Cloak", 1], bows: ["Hunting Bow", 1], longbows: ["Longbow", 3] };
+  function gearLook() { try { var o = {}; ["w", "a", "r", "k"].forEach(function (sl) { var it = eIt(sl), b = !it && GBASE[eKey(sl)]; o[sl] = it ? { bn: it.bn || (GBASE[it.base] || ["Shortsword"])[0], t: it.t || 1, rar: it.rar || 0 } : b ? { bn: b[0], t: b[1], rar: 0 } : null; }); return o; } catch (e) { return null; } }
+  window.__gearLook = gearLook; window.__gearKey = function () { return JSON.stringify(gearLook()); };
   function eqName(sl) { var it = eIt(sl), k = eKey(sl); return it ? rname(it) : (k ? LOOT[k].name + (sl && upLv(sl) ? " +" + upLv(sl) : "") : "none"); }
   function eqq() { var c = cp(); if (!c.eq) c.eq = { w: "", a: "", r: "", k: "" }; if (c.arrows === undefined) c.arrows = 0; return c.eq; }
   function upLv(sl) { var c = cp(); if (!c.up) c.up = { w: 0, a: 0, r: 0 }; return c.up[sl] || 0; }
@@ -11191,7 +11195,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     },
     // ---- what I tell the others ----
     base: function () {
-      var o = { vh: 1, ch: COOP.chat, nm: COOP.name || "Player", war: COOP.war, ar: AR ? AR.id : "", cl: curCell(), ot: OT, wp: COOP.where(), pp: (S.opt && S.opt.people) || "", bn: FAC.player.col || "", lv: lvl(), of: COOP.lend() };
+      var o = { vh: 1, ch: COOP.chat, nm: COOP.name || "Player", war: COOP.war, ar: AR ? AR.id : "", cl: curCell(), ot: OT, wp: COOP.where(), pp: (S.opt && S.opt.people) || "", bn: FAC.player.col || "", ge: gearLook(), lv: lvl(), of: COOP.lend() };
       if (AR) {
         var p = AR.p; o.x = Math.round(p.x * 2) / 2; o.y = Math.round(p.y * 2) / 2; o.fx = p.face.x; o.fy = p.face.y; o.hp = Math.round(p.hp * 10) / 10; o.mx = p.max;
         o.at = p.atk > 0 ? 1 : 0; o.an = Math.round(p.anim * 10) / 10; o.lk = pLook();
@@ -11213,7 +11217,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       var r = [];
       Object.keys(COOP.links).forEach(function (id) {
         var l = COOP.links[id]; if (id === skip || !l.pe || !l.pe.vh || COOP.now() - l.at > 5000) return; var q = l.pe; COOP.norm(q);
-        r.push({ id: id, nm: q.nm, ar: q.ar, x: q.x, y: q.y, fx: q.fx, fy: q.fy, hp: q.hp, mx: q.mx, at: q.at, lk: q.lk, war: q.war, ch: q.ch, cl: q.cl, ot: q.ot, wp: q.wp, pp: q.pp, bn: q.bn, lv: q.lv, of: q.of });
+        r.push({ id: id, nm: q.nm, ar: q.ar, x: q.x, y: q.y, fx: q.fx, fy: q.fy, hp: q.hp, mx: q.mx, at: q.at, lk: q.lk, war: q.war, ch: q.ch, cl: q.cl, ot: q.ot, wp: q.wp, pp: q.pp, bn: q.bn, ge: q.ge, lv: q.lv, of: q.of });
       });
       return r;
     },
@@ -22957,7 +22961,7 @@ setInterval(function () {
       foeName: function () { try { var p = AR.p, b = null, bd = 130; AR.en.forEach(function (e) { if (!e.aggro || e.dead || e.gone || e.yield || e.tour) return; var d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; b = e; } }); if (!b) return null; foeKind(b); return { e: b, n: b.d.name }; } catch (x) { return null; } },
       parties: function () { try { return window.__ovParties ? window.__ovParties() : []; } catch (e) { return []; } },
       partyUse: function (k) { try { if (window.__ovPartyUse) window.__ovPartyUse(k); } catch (e) {} },
-      mates: function () { if (!COOP.on || !AR) return []; return COOP.near().map(function (o) { var q = COOP.sm[o.id] || o.pe; return { id: o.id, nm: o.nm, x: q.x, y: q.y, fx: o.pe.fx, fy: o.pe.fy, hp: o.pe.hp, mx: o.pe.mx, at: o.pe.at, pp: o.pe.pp, bn: o.pe.bn, war: COOP.atWar(o) }; }); },
+      mates: function () { if (!COOP.on || !AR) return []; return COOP.near().map(function (o) { var q = COOP.sm[o.id] || o.pe; return { id: o.id, nm: o.nm, x: q.x, y: q.y, fx: o.pe.fx, fy: o.pe.fy, hp: o.pe.hp, mx: o.pe.mx, at: o.pe.at, pp: o.pe.pp, bn: o.pe.bn, ge: o.pe.ge, gk: o.pe.ge ? JSON.stringify(o.pe.ge) : "", war: COOP.atWar(o) }; }); },
       targets: function () { try { return window.__ovTargets ? window.__ovTargets() : []; } catch (e) { return []; } },
       climbInfo: function () { try { return window.__ovClimbInfo ? window.__ovClimbInfo() : null; } catch (e) { return null; } },
       visK: function () { return AR && AR.p ? visK(AR) : 1; }, vis: function () { try { return AR && AR.p ? (AR.th9 || silS().on || /hall|house/.test(AR.sp.room9 || "") && (AR.tres || AR.alm > AR.t) ? visTxt(AR) : null) : null; } catch (e) { return null; } }, takeInfo: function () { try { return window.__ovTakeInfo ? window.__ovTakeInfo() : null; } catch (e) { return null; } }, take: function () { try { if (window.__ovTake) window.__ovTake(); } catch (e) {} }, fort: function () { try { return window.__ovFort ? window.__ovFort() : null; } catch (e) { return null; } },

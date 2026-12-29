@@ -1430,7 +1430,8 @@ function buildArea(st, api, A) {
   }
 
   // ---------- the hero ----------
-  const era9 = window.__eraLook ? window.__eraLook() : null; const me = figure(kit, { ch: era9 || heroLook(info.banner, true) });
+  const era9 = window.__eraLook ? window.__eraLook() : null; const me = figure(kit, { ch: era9 || heroLook(info.banner, true) }); let gk9 = window.__gearKey ? window.__gearKey() : "", gn9 = 0;
+  function wearTick() { if (era9 || ++gn9 % 12 || !window.__gearKey) return; const k = window.__gearKey(); if (k === gk9) return; gk9 = k; const ch = me.userData.ch; if (ch && ch.redress && !ch.dead) ch.redress(heroLook(info.banner, true)); }
   let goat9 = null; if (era9 && era9.goat) loadPack("deer").then((p) => { if (!p || !p.gltf || ctlGone()) return; const o = skClone(p.gltf.scene), wm = st.track(new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: 0.95 })); o.traverse((m) => { if (m.isMesh) { m.material = wm; m.castShadow = true; m.frustumCulled = false; } }); o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o), sc = 1.15 / Math.max(0.01, bb.max.y - bb.min.y), g2 = new THREE.Group(); o.scale.multiplyScalar(sc); o.scale.x *= 1.25; o.position.y = -bb.min.y * sc; g2.add(o); scene.add(g2); const mixer = new THREE.AnimationMixer(o), acts = {}; p.gltf.animations.forEach((c) => { acts[c.name] = mixer.clipAction(c); }); goat9 = { g: g2, mixer, acts, cur: "" }; }, () => {});
   me.position.set(A.p.x * PX, 0, A.p.y * PX); scene.add(me);
   let crouchK = 0, yaw = 0, pitch = cave ? 0.78 : 0.42, heroYaw = Math.PI, moveAmt = 0, atkPrev = 0, px0 = A.p.x, py0 = A.p.y;
@@ -1708,8 +1709,8 @@ function buildArea(st, api, A) {
     const L = api.mates ? api.mates() : []; if (!L.length && !mates.size) return; const seen = new Set();
     for (const q of L) {
       if (!(q.x >= 0)) continue; seen.add(q.id); let o = mates.get(q.id); const x = q.x * PX, z = q.y * PX;
-      if (o && o.pp !== q.pp + q.nm) { scene.remove(o.f); scene.remove(o.lab); mates.delete(q.id); o = null; }
-      if (!o) { const f = figure(kit, { ch: mateLook(q.pp, hex(q.bn, 0x4a6a9a)) }); f.position.set(x, 0, z); scene.add(f); const lab = labelSprite(st, q.nm); lab.scale.set(2.4, 0.6, 1); scene.add(lab); o = { f, lab, lx: x, lz: z, yaw: 0, mv: 0, atk: 0, pp: q.pp + q.nm }; mates.set(q.id, o); }
+      if (o && o.pp !== q.pp + q.nm + q.gk) { scene.remove(o.f); scene.remove(o.lab); mates.delete(q.id); o = null; }
+      if (!o) { const f = figure(kit, { ch: mateLook(q.pp, hex(q.bn, 0x4a6a9a), q.ge) }); f.position.set(x, 0, z); scene.add(f); const lab = labelSprite(st, q.nm); lab.scale.set(2.4, 0.6, 1); scene.add(lab); o = { f, lab, lx: x, lz: z, yaw: 0, mv: 0, atk: 0, pp: q.pp + q.nm + q.gk }; mates.set(q.id, o); }
       const d = Math.hypot(x - pX, z - pZ), mx = x - o.lx, mz = z - o.lz, sp = Math.hypot(mx, mz) / Math.max(dt, 1e-3); o.lx = x; o.lz = z; o.f.visible = d < 90; o.lab.visible = d < 90;
       o.mv = lerp(o.mv, Math.min(2, sp / 3.2), 0.2); const want = sp > 0.3 ? Math.atan2(mx, mz) : Math.atan2(q.fx || 0, q.fy || 1); o.yaw = angLerp(o.yaw, want, 1 - Math.exp(-dt * 10));
       if (q.at && o.atk < 0.2) o.atk = 1; o.atk = Math.max(0, o.atk - dt * 2.4); o.f.position.set(x, 0, z); o.f.rotation.y = o.yaw; const k = clamp(d / 9, 1, 3.2); o.lab.scale.set(2.4 * k, 0.6 * k, 1); o.lab.position.set(x, 2.35 + 0.25 * k, z);
@@ -2026,7 +2027,7 @@ function buildArea(st, api, A) {
       else if (performance.now() - toastT > (toastEl.classList.contains("tap9") ? 7000 : 3000)) toastEl.classList.add("v3-tfade");
     }
     // foes (create lazily near the player), items, missiles, effects
-    syncFoes(dt, t, hx, hz); syncMates(dt, t, hx, hz); syncParties(dt, t, hx, hz); if (camps3.length) tickCamps(t); if (farMarks.length) tickFar(t, hx, hz); if (escort) tickEscort(dt, t, hx, hz); if (wildOn) { wildT -= dt; syncWild(Math.min(dt, 0.1), hx, hz, wildT <= 0); if (wildT <= 0) wildT = 1.5; } if (frameN % 10 === 0) { syncSigns(hx, hz); syncQuestBeams(hx, hz); if (camps3.length) syncCamps(hx, hz); if (big) lazyNpcs(hx, hz); for (const l of townNames) { const d = Math.hypot(l.position.x - hx, l.position.z - hz); l.material.opacity = clamp((110 - d) / 40, 0, 1) * clamp((d - 8) / 10, 0, 1); l.visible = l.material.opacity > 0.02; } }
+    wearTick(); syncFoes(dt, t, hx, hz); syncMates(dt, t, hx, hz); syncParties(dt, t, hx, hz); if (camps3.length) tickCamps(t); if (farMarks.length) tickFar(t, hx, hz); if (escort) tickEscort(dt, t, hx, hz); if (wildOn) { wildT -= dt; syncWild(Math.min(dt, 0.1), hx, hz, wildT <= 0); if (wildT <= 0) wildT = 1.5; } if (frameN % 10 === 0) { syncSigns(hx, hz); syncQuestBeams(hx, hz); if (camps3.length) syncCamps(hx, hz); if (big) lazyNpcs(hx, hz); for (const l of townNames) { const d = Math.hypot(l.position.x - hx, l.position.z - hz); l.material.opacity = clamp((110 - d) / 40, 0, 1) * clamp((d - 8) / 10, 0, 1); l.visible = l.material.opacity > 0.02; } }
     syncItems(t); syncProj(); syncFx();
     // exits: soft pulse; locked ones dim
     if (frameN % 15 === 0) for (const o of exits) { let lk = ""; try { lk = o.e.lock ? o.e.lock() : ""; } catch (e) {} o.locked = !!lk; if (o.veil) o.veil.material.color.set(lk ? 0xff6a5a : 0xfff0c0); if (o.sign) o.sign.material.opacity = lk ? 0.45 : 1; }
