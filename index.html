@@ -16631,8 +16631,10 @@ var VO = (function () {
     a.src = "vo/" + name + ".mp3";
     try { var pr = a.play(); if (pr && pr.catch) pr.catch(function () { done(); playBuf(name, who, { force: true }); }); } catch (e) { done(); playBuf(name, who, { force: true }); }
   }
+  // while a story card is up only the narrator speaks: your character's own chatter would talk over the words
+  function carded() { return !!(document.getElementById("cine9") || document.getElementById("fd-intro")); }
   function play(name, who, opt) {
-    opt = opt || {}; if (!on) return false;
+    opt = opt || {}; if (!on) return false; if (who !== "narrator" && carded()) return false;
     if (cur && cur.who === "narrator" && who !== "narrator" && !opt.force) return false;
     if (who !== "narrator" && !opt.force && performance.now() - lastAny < 900) return false;
     var c = ctx(); if (c && c.state === "suspended") { try { c.resume(); } catch (e) {} }
@@ -20982,7 +20984,7 @@ ovGateOpen = function () { return ovGateOpenGT() || !!(S && S.camp && S.camp.f &
     el.innerHTML = (o.sh ? '<div class="shade"></div>' : o.v ? '<video muted loop playsinline preload="auto"><source src="vid/' + o.v + '.mp4" type="video/mp4"><source src="vid/' + o.v + '.webm" type="video/webm"></video><div class="shade"></div>' : "") + '<div class="hd"><b>' + o.big + "</b>" + (o.name ? "<i></i><span>" + o.name + "</span>" : "") + '</div><div class="ln" aria-live="polite"></div><div class="tp">Tap to go on</div><button class="sk" type="button">Skip</button>';
     document.body.appendChild(el); var hd = el.querySelector(".hd"), ln = el.querySelector(".ln"), vd = el.querySelector("video"), i = -1, tm = 0, busy = 0;
     var SH = o.sh ? shots(el, el.querySelector(".shade")) : null; if (SH) SH.show(o.sh[0], 3.6, o.sh[1]);
-    CI = { el: el, o: o }; try { if (window.__stickReset) window.__stickReset(); } catch (e) {}
+    CI = { el: el, o: o }; try { if (VO.cur() && VO.cur().who !== "narrator") VO.stop(); } catch (e) {} try { if (window.__stickReset) window.__stickReset(); } catch (e) {}
     function wait(ms, fn) { clearTimeout(tm); tm = setTimeout(fn, ms); }
     // the narrator: part 0 is the title, then one part a line. The words wait for him to finish; with no voice (or Voices off) they turn on their own time
     var say = 0; function hush() { say++; try { if (o.nar && VO.cur() && VO.cur().who === "narrator") VO.stop(); } catch (e) {} }
