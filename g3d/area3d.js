@@ -9,6 +9,7 @@ import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
 import { makeWork } from "./work.js";
+import { buildInn } from "./inn.js";
 import { buildArena, buildHall, buildHouse, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
 import { mountains, bursts, bladeArc, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
@@ -496,7 +497,7 @@ function buildArea(st, api, A) {
       if (torches.length < 5) torches.push(torch(kit, scene, dx + 1.2, 2.1, (hy + hd) * T + 0.25, P.torch, torches.length < 3 && st.gfx !== "low"));
     }
   });
-  const RCOL = (realmLook(info.realm) || {}).cloth || P.accent, room9 = sp.room9 === "arena" ? buildArena({ scene, st, kit, art, P, A, T, W, H, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "house" ? buildHouse({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "hall" ? buildHall({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : null;
+  const RCOL = (realmLook(info.realm) || {}).cloth || P.accent, room9 = sp.room9 === "arena" ? buildArena({ scene, st, kit, art, P, A, T, W, H, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "house" ? buildHouse({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "inn" ? buildInn({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : sp.room9 === "hall" ? buildHall({ scene, st, kit, art, P, A, T, W, H, L, solidH, realmCol: hex(RCOL, 0x8a2a1a) }) : null;
   for (const q of looks) for (let y = 0; y < q.L.h; y++) for (let x = 0; x < q.L.w; x++) if (q.L.solid[y * q.L.w + x]) { const i = (y + q.oy) * W + x + q.ox; covered[i] = 1; solidH[i] = 4.5; }
   // town walls: long runs of dressed stone with battlements, a tower at each end and an arch over every gate
   const ringT = new Set();
@@ -1453,7 +1454,7 @@ function buildArea(st, api, A) {
     const t = e.type || "", d = e.d || {}, key = t + "|" + d.col + "|" + d.band + "|" + (e.gar ? d.com ? 3 : d.cap ? 2 : 1 : 0); if (lookCache[key]) return lookCache[key];
     const cloth = hex(d.col, 0x6a4a2a), band = hex(d.band, 0xd94a3a), big = d.big ? 1.16 : 1, ranged = !!d.ranged;
     let o;
-    if (d.kit && KIT_LOOK[d.kit]) o = { cloth, cloth2: 0x2a2018, ch: Object.assign({}, KIT_LOOK[d.kit], { kit: d.kit, weapon: "sword", scale: big, shieldKind: KIT_LOOK[d.kit].shield ? "round" : null }) }; // a Realm's champion wears its Realm
+    if (e.brl) o = { cloth, cloth2: 0x3a2e24, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], helm: "bare", weapon: null }; else if (d.kit && KIT_LOOK[d.kit]) o = { cloth, cloth2: 0x2a2018, ch: Object.assign({}, KIT_LOOK[d.kit], { kit: d.kit, weapon: "sword", scale: big, shieldKind: KIT_LOOK[d.kit].shield ? "round" : null }) }; // a Realm's champion wears its Realm
     else if (e.gar) o = { cloth: band, cloth2: 0x241c16, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], armour: true, metal: d.com ? 0xb89a5a : d.cap ? 0x8a8e96 : 0x5a5e66, tabard: band, helm: d.cap ? "spike" : "cap", weapon: ranged ? "spear" : "sword", shield: ranged || d.com ? null : band, cloak: d.cap ? band : null };
     else if (/ink|unwritten|void|hollow|herald/i.test(t)) o = { cloth, cloth2: 0x141018, skin: 0x3a2a4a, helm: "hood", hoodc: 0x16121e, eyes: VOIDC, weapon: ranged ? null : "sword", cloak: 0x241a34 };
     else if (/scout|wraith|quill|dravik|sable|ironjaw|iron|warden|reaper/i.test(t)) o = { cloth, cloth2: 0x2a2420, armour: true, metal: 0x3a3a40, tabard: band, helm: "spike", weapon: ranged ? "spear" : "sword", shield: ranged ? null : band };
@@ -1957,6 +1958,7 @@ function buildArea(st, api, A) {
     { const f9 = A.fall, ch9 = me.userData.ch; if (f9 && !fallK) { fallK = 1; root.classList.add("v3-fall"); if (ch9) ch9.die(); fallYaw = 0; } if (f9 && f9.up && fallK === 1) { fallK = 2; fallT9 = 1.5; } if (fallK === 2) { fallT9 -= dt; if (fallT9 <= 0) { fallK = 3; if (ch9) ch9.rise(); } } if (!f9 && fallK) { if (fallK < 3 && ch9) ch9.rise(); fallK = 0; root.classList.remove("v3-fall"); }
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
     animFigure(me, t, moveAmt, atkK, false, dt); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
+    if (room9 && room9.mine) { const m9 = room9.mine(me, t, dt, sitUp); if (m9 !== null) { heroYaw = m9; me.rotation.y = m9; } }
     const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
@@ -1984,7 +1986,7 @@ function buildArea(st, api, A) {
         o.mark.material.opacity = fade; o.mark.visible = vis && fade > 0.02;
       }
       o.d = vis && n.name ? d : 99; if (!vis && o.fig) continue;
-      if (o.fig && vis) { const life = roams(o) && d < 60 ? npcLife(o, Math.min(dt, 0.1), t, d, paused) : null; if (d < 5 && !n.wk9) o.fig.rotation.y = angLerp(o.fig.rotation.y, Math.atan2(hx - o.x, hz - o.z), 1 - Math.exp(-dt * 4)); if (d < 40 || frameN % 4 === 0) animFigure(o.fig, t, n.wk9 ? n.mv9 || 0 : life ? life.mv : 0, life ? life.atk : 0, false, d < 40 ? dt : dt * 4, d > 25 ? 2 : 0); }
+      if (o.fig && vis) { const life = roams(o) && d < 60 ? npcLife(o, Math.min(dt, 0.1), t, d, paused) : null; if (d < 5 && !n.wk9 && !(room9 && room9.pose)) o.fig.rotation.y = angLerp(o.fig.rotation.y, Math.atan2(hx - o.x, hz - o.z), 1 - Math.exp(-dt * 4)); if (d < 40 || frameN % 4 === 0) animFigure(o.fig, t, n.wk9 ? n.mv9 || 0 : life ? life.mv : 0, life ? life.atk : 0, false, d < 40 ? dt : dt * 4, d > 25 ? 2 : 0); if (room9 && room9.pose) room9.pose(o, n, t, dt, sitUp); }
       if (o.obj && o.obj.userData.veil) o.obj.userData.veil.material.opacity = 0.35 + 0.15 * Math.sin(t * 3);
       if (vis && d < nd) { nd = d; nearN = o; }
     }
@@ -2001,7 +2003,7 @@ function buildArea(st, api, A) {
     const placed = [];
     for (let i = 0; i < nameEls.length; i++) {
       const el = nameEls[i], o = byD[i];
-      if (!o || paused || (i > 0 && o.d > 4.5)) { el.hidden = true; continue; }
+      if (!o || paused || A.sit9 || A.dnc9 || (i > 0 && o.d > (room9 && room9.pose ? 2.6 : 4.5))) { el.hidden = true; continue; }
       if (el._o !== o) { el._o = o; el.textContent = o.n.name; el._w = 0; }
       v3.set(o.x, o.n.small ? 1.75 : 2.25, o.z).project(camera);
       if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { el.hidden = true; continue; }
@@ -2063,6 +2065,7 @@ function buildArea(st, api, A) {
     if (A.fall) { const f9 = A.fall; if (!f9.up) { const k9 = Math.min(1, f9.t / 2.6), e9 = k9 * k9 * (3 - 2 * k9); fallYaw = e9 * 0.5; dist = lerp(dist, 7.4, e9); pt = lerp(pitch, 0.85, e9); cy = -1.1 * e9; side = lerp(side, 0, e9); } else { const k9 = Math.min(1, Math.max(0, (f9.t - 4) / 1.7)); dist = lerp(4.2, dist, k9); pt = lerp(0.2, pitch, k9); cy = lerp(-0.9, 0, k9); fallYaw = 0; } }
     if (A.look) { heroYaw = Math.atan2((A.look.x - A.p.x), (A.look.y - A.p.y)); yaw = heroYaw + Math.PI; A.look = null; }
     { const w9 = work && work.cam(); if (w9) { if (!w9.soft || Math.abs(inp.turn || 0) < 0.5) yaw = angLerp(yaw, w9.yaw, 1 - Math.exp(-dt * (w9.soft ? 1.6 : 4))); dist = w9.dist * st.distK; pt = w9.pt; if (w9.soft) cy = 0.9; else side = 0; } }
+    { const c9 = room9 && room9.cam && room9.cam(); if (c9) { dist = c9.dist * st.distK; pt = lerp(pt, c9.pt, 0.75); side = 0.15; if (Math.abs(inp.turn || 0) < 0.5) yaw += dt * 0.05; } }
     if (talkTo) { dlgCamT = Math.min(1, dlgCamT + dt * 2); const ty = Math.atan2(talkTo.x - hx, talkTo.z - hz); yaw = angLerp(yaw, ty + Math.PI + 0.45, dt * 2); cx = lerp(hx, talkTo.x, 0.7); cz = lerp(hz, talkTo.z, 0.7); dist = lerp(dist, 3.4, dlgCamT); pt = lerp(pitch, 0.1, dlgCamT); side = 0.15; cy = -1.0 * dlgCamT; }
     // pull in when a building or cave wall sits between the hero and the camera
     { const bx = Math.sin(yaw) * Math.cos(pt), bz = Math.cos(yaw) * Math.cos(pt); let free = dist;
