@@ -1074,13 +1074,13 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   // how: "job" (they commission it), "mine" (your ground), "lord" (you rule here), "gift" (Mara's farm)
   function ecoHow(v, id, k) { return isGift(v, id) ? "gift" : rules(v) ? "lord" : (k !== undefined && k >= 0 ? (v.land || {})[k] : freeLand(v, id) >= 0 && !jtRaise(id)) ? "mine" : "job"; }
   function ecoWhy(v, id, L, how) {
-    var b = bTable(v)[id]; how = how || (L > 1 ? "mine" : ecoHow(v, id)); if (!ecoBuildable(v)) return warWhy(v); if (how === "mine" && L < 2 && jtRaise(id)) return jtRaise(id); if (v.build) return "Another job is under way."; if (b.town && v.type !== "town") return "Only a town can have one."; if (v.type === "village" && !rules(v) && v.I < (L > 1 ? 2 : b.jobs)) return "Needs " + (L > 1 ? 2 : b.jobs) + " idle men. They have " + Math.floor(v.I) + ".";
-    if (how === "gift") return S.crowns >= ecoCost(v, id, L) ? "" : "Not enough crowns."; if (how === "job") { if (!hasTool("builder")) return "You need a builder's kit. Any smith sells one for " + TRADES.builder.tool[1] + " crowns."; if (Object.keys(v.has || {}).length >= worksMax(v)) return v.name + " can't pay for another building yet. It needs to prosper first."; }
+    var b = bTable(v)[id]; how = how || (L > 1 ? "mine" : ecoHow(v, id)); if (!ecoBuildable(v)) return warWhy(v); if (how === "mine" && L < 2 && jtRaise(id)) return jtRaise(id); if (v.build) return "Another job is under way."; if (b.town && v.type !== "town") return "Only a town can have one."; if (how !== "gift" && v.type === "village" && !rules(v) && v.I < (L > 1 ? 2 : b.jobs)) return "Needs " + (L > 1 ? 2 : b.jobs) + " idle men. They have " + Math.floor(v.I) + ".";
+    if (how === "gift") return ""; if (how === "job") { if (!hasTool("builder")) return "You need a builder's kit. Any smith sells one for " + TRADES.builder.tool[1] + " crowns."; if (Object.keys(v.has || {}).length >= worksMax(v)) return v.name + " can't pay for another building yet. It needs to prosper first."; }
     return ecoShort(v, id, L, how === "job"); }
   function ecoRaise(v, id, k, as) { // as "job": take it as paid work, even where you own ground of your own
     if (!v || !bTable(v)[id] || (v.has && v.has[id]) || !ecoBuildable(v)) return false; deeds(v); if (k !== undefined && plotsOf(v)[k] !== undefined) return false;
     var how = as || ecoHow(v, id, k); if (ecoWhy(v, id, 1, how)) return false; var b = bTable(v)[id], fee = how === "job" ? commission(v, id) : 0; if (how === "mine" && k === undefined) k = freeLand(v, id); if (k !== undefined && k >= 0 && how !== "gift" && wooded(v, k)) return false;
-    if (how === "gift") S.crowns -= ecoCost(v, id, 1); else ecoPay(v, id, 1, how === "job"); if (v.type === "village") { v.build9 = Math.min(b.jobs, Math.floor(v.I)); v.I = Math.max(0, v.I - b.jobs); bump(v, 10); }
+    if (how === "gift") S.crowns -= Math.min(S.crowns, ecoCost(v, id, 1)); else ecoPay(v, id, 1, how === "job"); if (v.type === "village") { v.build9 = Math.min(b.jobs, Math.floor(v.I)); v.I = Math.max(0, v.I - b.jobs); bump(v, 10); }
     v.build = { id: id, left: jt("builder", "a1") ? Math.max(1, Math.ceil(b.days * 0.75)) : b.days, mine: how === "job" ? 0 : 1, fee: fee }; if (k !== undefined && k >= 0) { v.plots = v.plots || {}; v.plots[k] = id; }
     log("Began " + artOf(b.name.replace(/^Your /, "")) + " at " + v.name + (fee ? ". They'll pay " + fee + " crowns when it's done." : "."), "e"); return true; }
   function ecoDone(v) { // called the day a building is finished, whoever holds the place
@@ -3781,6 +3781,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function villageBody(v) {
     var away = S.from[v.id] || 0, h = "";
     h += "<p>Working " + v.W + " · Idle " + v.I + " · Dependents " + v.D + (away ? " · With you " + away : "") + "</p>";
+    if (v.id === "ashford" && canBuild(v)) { var q9 = fqStage(); if (q9 === 1 || q9 === 3) h += '<div class="fqr9">' + (q9 === 1 ? row("Elder Mara's farm", v.build ? "The crew has another job to finish first." : "The village has paid for it. The crew needs five days.", "Build the farm", "fqgo", v.id, "", !!v.build) : row("Your farm is finished", "Elder Mara needs its grain in the storehouse.", "Feed Ashford", "fqgo", v.id, "", false)) + "</div>"; else if (q9 === 2 || q9 === 4) h += '<div class="fqr9"><p>' + (q9 === 2 ? "<b>Elder Mara's farm</b> is going up: " + Math.ceil(v.build.left) + " days to go. Walk in and work beside the crew to speed it up." : "<b>Ashford is being fed.</b> Go and tell Elder Mara.") + "</p></div>"; }
     h += landSec(v);
     var days = vDays(v);
     var gf = gflow(v);
@@ -4070,7 +4071,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     else if (sheet.kind === "newgame") h = newGameSheet();
     else if (sheet.kind === "intro") h = introSheet();
     else if (sheet.kind === "ending") h = endingSheet();
-    else if (sheet.kind === "battle" && B) h = battleSheet();
+    else if (sheet.kind === "battle" && B) h = battleSheet() + warTip();
     body.innerHTML = h; body.scrollTop = st;
     $("sx").hidden = /^(battle|intro|ending|menu|newgame|story|night)$/.test(sheet.kind);
     if (just) setTimeout(function () {
@@ -5589,7 +5590,11 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (st === 1) return { text: "Speak to " + q.npcName + " in " + HUBNAME[q.hub] + " about " + q.name + ".", site: hs, area: q.hub, npc: q.npc };
     if (st === 3) return { text: "Return to " + q.npcName + " in " + HUBNAME[q.hub] + ". " + q.name + " is done.", site: hs, area: q.hub, npc: q.npc };
     if (f["z_" + q.zone] && q.prop && !f["p_" + q.zone]) return { text: q.prop.obj, site: hs, area: q.zone, npc: "prop" };
-    return { text: q.obj, site: hs, area: q.zone, en: q.boss };
+    return { text: q.obj + whereTo(q), site: hs, area: q.zone, en: q.boss };
+  }
+  function whereTo(q) { // if the line doesn't name the place, say where it is
+    if (q.era || !q.obj || !q.zname || !HUBNAME[q.hub]) return ""; var o = q.obj.toLowerCase(); if ((q.zname.toLowerCase().match(/[a-z']{4,}/g) || []).some(function (w) { return o.indexOf(w) >= 0; })) return "";
+    return " It's at " + q.zname.replace(/^The /, "the ") + ", by " + HUBNAME[q.hub] + ".";
   }
   function qDlgFor(key, skipWait) {
     var ready = null, avail = null, wait = null;
@@ -6267,7 +6272,7 @@ Q = function (o) {
     AR = buildArea(id, sx, sy);
     ovHpLoad();
     var el = $("area"); el.hidden = false; aLast = 0; akeys = {}; astick.on = false;
-    aToast(getSpec(id).name); AR.hint = !cp().f.hinted; if (AR.hint) { cp().f.hinted = 1; setTimeout(function () { aToast("Drag on the left to move. A strikes or talks. Gear, shoot and cast are on the buttons."); }, 1800); }
+    aToast(getSpec(id).name); AR.hint = !cp().f.hinted; if (AR.hint) cp().f.hinted = 1;
     if (!aRun) { aRun = true; requestAnimationFrame(areaFrame); }
   }
   function leaveArea() {
@@ -6287,12 +6292,22 @@ Q = function (o) {
     sfx("blip"); if (id && typeof id === "object") { DLG.said9 = id; id = "said9"; }
     var d = getDlg(id); if (!d) { dlgClose(); return; }
     if (window.__stickReset) window.__stickReset();
-    AR.dlg = id; var ch = typeof d.c === "function" ? d.c() : (d.c || [{ t: "Continue." }]);
+    AR.dlg = id; var ch = typeof d.c === "function" ? d.c() : (d.c || [{ t: "Continue." }]), tp9 = stepTip(id, ch);
     AR.dch = ch; var el = $("adlg"); el.hidden = false;
     var txt = typeof d.t === "function" ? d.t() : d.t;
     var h = dlgHead(folkTitle(id, d.n)) + '<p class="tx">' + txt + '</p><div class="yrow">' + (d.c && ch.length ? '<div class="yface"><img class="face you" src="' + playerFace() + '" alt=""><span>' + pnameHtml() + '</span></div>' : "") + '<div class="ch">';
-    ch.forEach(function (c, i) { var bad = (c.cost && S.crowns < c.cost) || (c.req && !c.req()); h += '<button data-act="adc" data-a="' + i + '"' + (bad ? ' class="dis"' : "") + (c.col ? ' style="color:' + c.col + ';border-color:' + c.col + '"' : "") + ">" + c.t + "</button>"; });
+    ch.forEach(function (c, i) { var bad = (c.cost && S.crowns < c.cost) || (c.req && !c.req()); h += '<button data-act="adc" data-a="' + i + '"' + (bad ? ' class="dis"' : i === tp9 ? ' class="tip9"' : "") + (c.col ? ' style="color:' + c.col + ';border-color:' + c.col + '"' : "") + ">" + c.t + "</button>"; });
     el.innerHTML = h + "</div></div>";
+  }
+  // while Mara's farm or Earning Your Keep is running, the answer that moves it on is lit up (John, 29 Dec)
+  function stepTip(id, ch) {
+    try {
+      var f = cp().f, v = ashV(), s = fqStage(), rx = null, d = String(id); if (!f.q1done || !v) return -1;
+      if (!f.fqdone) { if (d === "fq_1" || d === "fq_why") rx = /build the farm/; else if (d === "fq_wait") rx = s === 4 ? /^Ashford is fed/ : null; else if (d === "fq_ready") rx = /^Feed /; else if (d === "fq_fed" || d === "fq_acc") rx = /./; else if (/^plot:ashford:/.test(d)) rx = s === 1 ? (v.build ? /^Wait for/ : /Farm<\/b>/) : s === 2 ? /^Work beside/ : s === 3 ? /^Feed / : /tell her/; }
+      else if (d === "fq_end") rx = /earn a living/;
+      else if (fwOn() && f.fw) { var n = f.fw; if (/^fw:/.test(d)) rx = n === 2 || n === 4 ? /^Open Work/ : /^(Got it|I'll tell)/; else if (/^plot:ashford:/.test(d)) rx = n === 5 ? (fwPlot() >= 0 ? /^Clear the land/ : /^Buy this ground/) : n === 6 ? (ch.some(function (q) { return /^Clear the land/.test(q.t); }) ? /^Clear the land/ : /^Not yet/) : n === 7 ? (v.build ? /^W(ork beside|ait for)/ : /^Plant something|Kitchen gardens/) : n === 8 || n === 9 ? (v.build ? /^Work beside/ : /^Good/) : null; else if (n === 1 || n === 3) { var xp9 = wk().xp.farmer || 0; rx = ch.some(function (q) { return /^(Hand it in|All crowns)/.test(q.t); }) ? /^(Hand it in|All crowns)/ : (n === 1 ? xp9 >= 3 : xp9 > (f.fwx || 0)) ? /^Not now/ : /^I.ll do it/; } else if (d === "fw_end") rx = /./; }
+      if (rx) for (var i = 0; i < ch.length; i++) if (rx.test(ch[i].t) && !(ch[i].req && !ch[i].req()) && !(ch[i].cost && S.crowns < ch[i].cost)) return i;
+    } catch (e) {} return -1;
   }
   function dlgClose() { if (!AR) return; AR.dlg = null; AR.dch = []; $("adlg").hidden = true; if (AR.dlgAfter) { var f = AR.dlgAfter; AR.dlgAfter = null; f(); } }
   // ---- tap outside a menu or a talk to close it (John, 25 Dec) ----
@@ -6306,7 +6321,7 @@ Q = function (o) {
     var el = $("adlg"); el.classList.remove("ask9"); void el.offsetWidth; el.classList.add("ask9"); aToast("Pick an answer to go on.");
   }
   (function () {
-    var s = document.createElement("style"); s.textContent = "#adlg.ask9{animation:ask9 .34s}@keyframes ask9{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}@media (prefers-reduced-motion:reduce){#adlg.ask9{animation:none}}" +
+    var s = document.createElement("style"); s.textContent = "html body #adlg .ch button.tip9{border-color:#f0b860!important;box-shadow:0 0 0 2px #f0b860,0 0 18px rgba(240,184,96,.45)!important;animation:tip9 1.5s ease-in-out infinite}@keyframes tip9{50%{box-shadow:0 0 0 2px #f0b860,0 0 0 7px rgba(240,184,96,.28)}}@media (prefers-reduced-motion:reduce){html body #adlg .ch button.tip9{animation:none}}#adlg .do9{display:block;margin-top:.55rem;padding:.4rem .7rem;border-left:3px solid #f0b860;background:rgba(240,184,96,.12);color:#fbe3b4}.fqr9{border:1px solid #f0b860;border-radius:10px;padding:0 .7rem;margin:.5rem 0}#adlg.ask9{animation:ask9 .34s}@keyframes ask9{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}@media (prefers-reduced-motion:reduce){#adlg.ask9{animation:none}}" +
       "html body #sheet.cr{background:rgba(19,18,17,.97);border:0;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6);height:94%;max-height:94%}#sheet.cr #sbody{max-width:64rem;padding:12px 14px 14px;height:100%;box-sizing:border-box;font-family:Inter,-apple-system,system-ui,sans-serif;color:#f4efe4}#sheet.cr::before,#sheet.cr::after{display:none!important}html body #sheet.cr #sx{position:absolute!important;top:12px!important;right:14px!important;left:auto!important;margin:0!important;min-height:44px;padding:0 16px!important;font:500 .85rem Inter,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important;background:rgba(255,255,255,.1)!important;border:0!important;border-radius:12px!important;color:#f4efe4!important;box-shadow:none!important;z-index:4}" +
       "#sheet.cr button{font-family:inherit;letter-spacing:0;text-transform:none;text-shadow:none;box-shadow:none;margin:0}.crl h3{min-height:40px;display:flex;align-items:center;flex:none}#sheet.cr h3{margin:0;font:600 1.15rem/1.2 Inter,system-ui,sans-serif;color:#fff;letter-spacing:0;text-transform:none}#sheet.cr p{margin:0;font:400 .85rem/1.4 Inter,system-ui,sans-serif;color:#c9c2b4}#sheet.cr svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}" +
       ".crw{display:flex;gap:14px;height:100%}.crn{flex:none;width:9.6rem;overflow-y:auto;display:flex;flex-direction:column;gap:2px;scrollbar-width:none}#sheet.cr .crn button{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 10px;border:0;border-radius:12px;background:none;color:#d9d2c4;text-align:left;font-size:.88rem;font-weight:500;line-height:1.15}#sheet.cr .crn svg{width:21px;height:21px;color:#c9a468}.crn small{display:block;margin-top:2px;font-size:.7rem;font-weight:400;color:#a59e90}#sheet.cr .crn button.on{background:rgba(255,255,255,.11);color:#fff}.crn i{margin-left:auto;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#f0b860;color:#1b1206;font:600 .72rem/20px Inter,sans-serif;text-align:center}" +
@@ -6329,6 +6344,8 @@ Q = function (o) {
     }, true);
     ["click", "touchstart", "touchend", "mousedown"].forEach(function (n) { document.addEventListener(n, function (e) { if (Date.now() - eat < 450 && !(e.target.closest && e.target.closest("#adlg,#sheet"))) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false }); });
   })();
+  // the tap that opened a talk must not also pick an answer in it: an answer only counts if the finger came down on it
+  document.addEventListener("pointerdown", function (e) { window.__tapIn9 = !!(e.target.closest && e.target.closest("#adlg")); if (window.__tapIn9 === false) setTimeout(function () { window.__tapIn9 = undefined; }, 700); }, true);
   function dlgChoose(i) {
     var c = AR && AR.dlg && AR.dch[i]; if (!c) return;
     if (c.give && c.set && Object.keys(c.set).every(function (k) { return cp().f[k] === c.set[k]; })) { aToast("Already claimed."); if (c.go) dlgOpen(c.go); else dlgClose(); return; }
@@ -7011,12 +7028,13 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (bid) {
       var b = tab[bid], st = bState(v, bid);
       if (st.s === "done" && !owned(v, bid)) { var dp = deedPrice(v, bid), tj = bid === "smithy" ? "smith" : bid === "weaver" ? "weaver" : bid === "bakery" ? "baker" : bid === "quarry" ? "miner" : bid === "timberyard" ? "woodcutter" : isField(bid) ? "farmer" : ""; return { n: b.name.replace(/^Your /, ""), t: b.desc.replace(/^Yours\. /, "") + ".<br>" + v.name + " owns it" + (PUBLIC[bid] ? " and won't sell. It's kept for everyone's defence." : ", and what it earns goes to them. You'd make about " + worthDay(v, bid).toFixed(1) + " crowns a day from it."), c: (PUBLIC[bid] ? [] : [{ t: "Buy the deed (" + dp + " crowns)", req: function () { return S.crowns >= dp; }, fn: function () { buyDeed(v, bid); }, go: id }]).concat(tj ? [{ t: "Ask for a shift.", fn: function () { openWork(v.id); } }] : []).concat([{ t: "Leave it." }]) }; }
-      if (st.s === "done") { if (bid === "farm" && !(v._up === "farm")) { var fn9 = farmNode(v, id), L9 = lvOf(v, "farm"); if (L9 < 3) fn9.c.unshift({ t: "Plough another strip (" + ecoCost(v, "farm", L9 + 1) + " crowns" + (ecoNeedTxt("farm", L9 + 1) ? ", " + ecoNeedTxt("farm", L9 + 1) : "") + ")", req: function () { return !ecoWhy(v, "farm", L9 + 1); }, fn: function () { ecoGrow(v, "farm"); aToast("The crew starts on the new strip."); }, go: id }); return fn9; }
+      if (st.s === "done") { if (bid === "farm" && sid === "ashford" && (fqStage() === 3 || fqStage() === 4)) return DLG[fqStage() === 3 ? "fq_ready" : "fq_fed"]; if (bid === "farm" && !(v._up === "farm")) { var fn9 = farmNode(v, id), L9 = lvOf(v, "farm"); if (L9 < 3) fn9.c.unshift({ t: "Plough another strip (" + ecoCost(v, "farm", L9 + 1) + " crowns" + (ecoNeedTxt("farm", L9 + 1) ? ", " + ecoNeedTxt("farm", L9 + 1) : "") + ")", req: function () { return !ecoWhy(v, "farm", L9 + 1); }, fn: function () { ecoGrow(v, "farm"); aToast("The crew starts on the new strip."); }, go: id }); return fn9; }
         if (!canGrow(bid)) return { n: b.name, t: b.desc + "." + (HINC[bid] && !lordOf(v) ? " It pays you about " + worthDay(v, bid).toFixed(1) + " crowns a day in rent." : ""), c: [{ t: "Good." }] }; var L8 = lvOf(v, bid), w8 = L8 < 3 ? ecoWhy(v, bid, L8 + 1) : "", md = { land: "shared with " + ((landHold(v) || v).name) + " and its villages first, then sent to you", sell: "sold for crowns", army: "sent to your column", village: "kept to feed " + v.name, off: "stored here" }[modeOf(v)];
         return { n: b.name + " · level " + L8, t: b.desc + ".<br>" + ecoMakes(v, bid) + ", " + md + "." + (v._up === bid ? "<br>The crew is making it bigger." : ""), c: (L8 < 3 && v._up !== bid ? [{ t: "Make it bigger (" + ecoCost(v, bid, L8 + 1) + " crowns" + (ecoNeedTxt(bid, L8 + 1) ? ", " + ecoNeedTxt(bid, L8 + 1) : "") + ")", req: function () { return !w8; }, fn: function () { ecoGrow(v, bid); aToast("The crew starts on it."); }, go: id }] : []).concat([{ t: "Change where it all goes", fn: function () { v.mode = modeNext(v); v.autosell = v.mode !== "off"; }, go: id }, { t: "Good." }]) }; }
       var steps = st.p < 0.2 ? "The crew is marking the ground and setting stakes." : st.p < 0.5 ? "The frame is going up." : st.p < 0.8 ? "The walls are rising." : "They are on the roof now.";
-      return { n: b.name.replace(/^Your /, ""), t: steps + " " + Math.ceil(st.left) + (Math.ceil(st.left) === 1 ? " day" : " days") + " of work left." + (v.build && v.build.fee ? " They'll pay you " + v.build.fee + " crowns when it's done." : ""), c: [{ t: "Work beside the crew (2 days)", fn: function () { crewWork(v); }, go: id }, { t: "Wait for the crew (3 days)", fn: function () { passDays(3); aToast("Three days pass."); }, go: id }, { t: "Leave them to it." }] };
+      return { n: b.name.replace(/^Your /, ""), t: steps + " " + Math.ceil(st.left) + (Math.ceil(st.left) === 1 ? " day" : " days") + " of work left." + (sid === "ashford" && bid === "farm" && fqStage() === 2 ? do9("Work beside the crew until the farm's finished. Then you'll choose who it feeds.") : "") + (v.build && v.build.fee ? " They'll pay you " + v.build.fee + " crowns when it's done." : ""), c: [{ t: "Work beside the crew (2 days)", fn: function () { crewWork(v); }, go: id }, { t: "Wait for the crew (3 days)", fn: function () { passDays(3); aToast("Three days pass."); }, go: id }, { t: "Leave them to it." }] };
     }
+    if (v.build && k >= 12 && isGift(v, "farm") && fqStage() === 1) return { n: nm, t: "This is where the farm goes, but the crew's still on the " + tab[v.build.id].name.replace(/^Your /, "").toLowerCase() + ". They can only raise one thing at a time." + do9("Wait for the crew, then build the farm here."), c: [{ t: "Wait for the crew (3 days)", fn: function () { passDays(3); aToast("Three days pass."); }, go: id }, { t: "Not yet." }] };
     if (v.build && !wooded(v, k)) { var my8 = rules(v) || !!(v.land || {})[k], lp8 = landPrice(v), lw8 = jtLand(v, k); return { n: nm, t: "The crew is busy with the " + tab[v.build.id].name.replace(/^Your /, "").toLowerCase() + ". One build at a time." + (my8 ? " This ground is yours, and it will wait." : " You can still buy the ground now." + (lw8 ? "<br><b>" + lw8 + "</b>" : "")), c: (my8 ? [] : [{ t: "Buy this ground (" + lp8 + " crowns)", req: function () { return !lw8 && S.crowns >= lp8; }, fn: function () { buyLand(v, k); }, go: id }]).concat([{ t: "Leave it." }]) }; }
     var fld = k >= 12, vil = v.type === "village", lot = window.__vhK3 === false, pick = function (test) {
       return Object.keys(tab).filter(function (b2) { return !(v.has && v.has[b2]) && test(b2); }).map(function (b2) {
@@ -7026,6 +7044,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (wd && !anyG) return { n: nm, t: "Trees all over it. They have to come down before anything goes up. That's a day's work, and you keep the timber." + (my ? (rules(v) ? "" : "<br>It's yours. Tenants pay " + landRent(v).toFixed(1) + " crowns a day for it until you build.") : "<br>It belongs to " + v.name + "." + (lw ? "<br><b>" + lw + "</b>" : "")), c: (my ? [{ t: "Clear the land (1 day)", fn: function () { clearLand(v, k); }, go: id }] : [{ t: "Buy this ground (" + lp + " crowns)", req: function () { return !lw && S.crowns >= lp; }, fn: function () { buyLand(v, k); }, go: id }]).concat([{ t: "Not yet." }]) };
     if (!kd && !lot && !anyG) return { n: nm, t: (fld ? "Good soil, turned and staked." : "Staked ground, facing the street.") + (rules(v) ? " You rule here, so whatever you raise is yours." : my ? " It's yours. Tenants pay " + landRent(v).toFixed(1) + " crowns a day for it until you build." : " It belongs to " + v.name + ". Build for them and they pay you for the work. Buy the ground first, and whatever you raise on it is yours.") + (vil && !rules(v) ? "<br>Idle men in " + v.name + ": " + Math.floor(v.I) + "." : "") + (!my && lw ? "<br><b>" + lw + "</b>" : ""),
       c: (my ? [] : kitChoice(id)).concat(fld ? [{ t: my ? "Plant something here." : "Take a job here.", go: id + ":f" }] : [{ t: my ? "Raise a hall or a defence." : "Take a job: halls and defences.", go: id + ":h" }, { t: my ? "Raise a workshop." : "Take a job: workshops.", go: id + ":w" }]).concat(my ? [] : [{ t: "Buy this ground (" + lp + " crowns)", req: function () { return !lw && S.crowns >= lp; }, fn: function () { buyLand(v, k); }, go: id }]).concat([{ t: "Not yet." }]) };
+    if (anyG && fqStage() === 1) { var gc = pick(function (q) { return q === "farm"; }); gc[0].go = id; return { n: "Ashford's new farm", t: "This field is marked for the farm. The village chest covers it, and four of their men will do the work with you." + do9("Tap Farm to start building."), c: gc.concat([{ t: "Not yet." }]) }; }
     var ch = pick(lot ? function () { return true; } : fld ? isField : kd === "w" ? function (q) { return ECO[q] && !ECO[q].field; } : function (q) { return !canGrow(q); }); ch.push({ t: "Not yet.", go: anyG || lot ? undefined : "plot:" + sid + ":" + k });
     return { n: nm, t: (my || anyG ? (fld ? "What will you grow?" : "What will it be?") : "What " + v.name + " would pay to have here:") + (vil && !rules(v) ? "<br>Idle men now: " + Math.floor(v.I) + "." : ""), c: ch };
   }
@@ -7733,7 +7752,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   document.body.appendChild(wkBtn);
   // third person is the default (John, 13 Nov): the first time the world map comes up idle this session, you're put
   // on the road in the open world. The map stays one tap away (Map · quick travel) and "Walk the land" brings you back.
-  var ovAutoDone = false, ovIdleT = 0;
+  var ovAutoDone = false, ovIdleT = 0; window.__mapNow = function () { ovAutoDone = true; }; // they asked for the map, so leave them on it
   setInterval(function () { var ti = document.getElementById("title"), lo = document.getElementById("loading"), idle = !(AR || B || typeof S === "undefined" || !S || sheet || (ti && !ti.hidden) || (lo && !lo.hidden) || [].some.call(document.querySelectorAll(".fd-screen"), function (e) { return !e.hidden && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden"; })); wkBtn.style.display = idle ? "block" : "none";
     if (AR && AR.sp && AR.sp.over) ovAutoDone = true;
     if (!ovAutoDone && idle && window.__vhK3 !== false) { ovIdleT += 250; if (ovIdleT >= 900) { ovAutoDone = true; try { window.__walk(); } catch (e) {} } } else ovIdleT = 0;
@@ -9023,13 +9042,89 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (v.build && v.build.id === "farm") return 2; return 1;
   }
   function fqSeed() { var v = ashV(); if (!v) return; S.crowns = Math.max(S.crowns, 130); v.stock = Math.min(v.stock, 5); v.I = Math.max(v.I, 14); if (v.has && v.has.farm) deeds(v).farm = 1; log("Elder Mara: the village chest covers your farm. Ashford's storehouse is nearly empty.", "e"); }
+  function do9(t) { return '<span class="do9"><b>Do this:</b> ' + t + "</span>"; }
+  function fqFeed() { var v = ashV(); if (!v) return; v.mode = rules(v) ? "land" : "village"; v.autosell = true; cp().f.fqrdy = 1; try { sfx("item"); save(); } catch (e) {} }
+  DLG.fq_ready = { n: "Your farm is finished", t: function () { return "The barn's up and the first grain is coming in. You decide where it goes. Ashford's storehouse is nearly empty, and that's why Elder Mara asked you to build it." + do9("Tap Feed Ashford."); }, c: [{ t: "Feed Ashford.", fn: fqFeed, go: "fq_fed" }, { t: "Not yet." }] };
+  DLG.fq_fed = { n: "Your farm", t: function () { return "The farm's grain goes to Ashford's storehouse now. Once Elder Mara has paid you, you can come back and change where it goes any day." + do9("Go and tell Elder Mara. Follow the marker."); }, c: [{ t: "I'll go and tell her." }] };
+  function fqTick(a) { // say so when the farm is done, wherever you are on foot
+    var f = cp().f; if (!f.fq1 || f.fqdone || f.fqrdy || fqStage() !== 3 || a.dlg || a.job || a.fall || a.drive || a.tour || sheet || B) return; if (a.en.some(function (e) { return e.aggro && !e.dead && !e.gone; })) return;
+    f.fqrdy = 1; try { sfx("item"); } catch (e) {} dlgOpen("fq_ready");
+  }
   function fqFinish() { var v = ashV(); S.grain += 15; if (v) { v.stock = Math.min(capOf(v), v.stock + 10); v.credit += 1; bump(v, 15); } }
   // ================= Earning Your Keep (John, 25 Dec): work, get paid, learn, buy ground, clear it, plant it, live off it =================
   // It starts while the crew is raising Mara's farm, one step at a time, and each step says how that part of the game works.
-  function fwOn() { var f = cp().f; return !!(cp().on && f.fq1 && !f.q2 && !f.fwdone && !f.fm1 && !f.fmdone && ashV() && canBuild(ashV()) && fqStage() >= 2); }
+  function fwOn() { var f = cp().f; return !!(cp().on && f.fq1 && !f.q2 && !f.fwdone && !f.fm1 && !f.fmdone && ashV() && canBuild(ashV()) && f.fqdone); } // one thing at a time: the farm first, then this
   function fwPlot() { var v = ashV(), k, b = -1; for (k in v.land || {}) if (+k >= 12) b = +k; return b; }
   function fwSay(n) { cp().f.fw = n; try { sfx("item"); save(); } catch (e) {} dlgOpen("fw:" + n); }
+  // ================= Learning as you go (John, 29 Dec): a tip when you need it, shorter once you've done it, gone once you know it =================
+  var CO = { el: null, id: "", hi: null, t: 0, d: 0, x: null, y: null, yaw: null, dlg: 0, kills: 0, inv: 0, arr: 0, sh: "", still: 0, tx: "", off: {} };
+  var COL = [
+    { id: "move", need: 1, full: function () { return "Put your thumb on the left of the screen and drag to walk."; }, on: function () { return true; } },
+    { id: "fell", need: 2, secs: 11, full: function () { return "Beaten? It happens. Draw them off one at a time, dodge, and eat when you're hurt."; }, brief: "One at a time. Dodge, then strike.", on: function () { return !!CO.fell; } },
+    { id: "eat", need: 2, hi: "#abread", full: function () { return "You're hurt. Tap Eat to get your health back."; }, brief: "Hurt? Eat.", on: function (c) { return c.p.hp < c.p.max * 0.55 && coSee("#abread"); } },
+    { id: "dodge", need: 3, hi: ".v3-dodge", full: function () { return "Tap Dodge as they swing. Nothing can hit you while you roll."; }, brief: "Dodge the swing.", on: function (c) { return c.foe < 50 && coN("strike") > 0; } },
+    { id: "strike", need: 4, hi: "#aatk", full: function () { return "Someone wants a fight. Get close and tap the sword to strike."; }, brief: "Get close and strike.", on: function (c) { return c.foe < 110; } },
+    { id: "bow", need: 2, hi: "#abow", full: function () { return "You've got a bow. Tap it to shoot before they reach you."; }, brief: "Shoot from here.", on: function (c) { return c.foe >= 60 && c.foe < 220 && coSee("#abow"); } },
+    { id: "talk", need: 4, hi: ".v3-use", full: function (c) { return c.lab === "Talk" ? "Tap Talk to speak to " + c.who + "." : "Tap " + c.lab + " to use what's in front of you."; }, brief: function (c) { return "Tap " + c.lab + "."; }, on: function (c) { return !!c.lab && c.foe > 200 && c.who !== CO.last; } },
+    { id: "look", need: 1, full: function () { return "Drag on the right of the screen to look around."; }, on: function () { return coN("move") > 0; } },
+    { id: "follow", need: 3, full: function (c) { return "Follow the gold arrows on the ground. They lead to " + c.lab9 + "."; }, brief: function (c) { return "Gold arrows: " + c.lab9 + "."; }, on: function (c) { return c.calm && c.td > 60 && /^(full|marker)$/.test(guideLv()); } },
+    { id: "skill", need: 2, hi: ".v3-menu", full: function () { return "You have a skill point. Open the menu and tap Skills to spend it."; }, brief: "Skill point: Menu, Skills.", on: function (c) { return c.calm && c.f.q1 && points() > 0; } },
+    { id: "gear", need: 2, hi: ".v3-menu", full: function () { return "You're carrying gear you've found. Open the menu and tap Gear to put it on."; }, brief: "New gear: Menu, Gear.", on: function (c) { return c.calm && c.f.q1 && (cp().items || []).length > 0; } },
+    { id: "purse", need: 1, secs: 9, hi: "#apurse", full: function () { return "Top left: your crowns, your grain, and how full your pack is. Under that is what to do next."; }, on: function (c) { return c.calm && coN("talk") > 0 && c.f.q1; } },
+    { id: "find", need: 1, secs: 9, hi: ".v3-menu", full: function () { return "Need a smith, a trader or an inn? Open the menu and tap Find."; }, on: function (c) { return c.calm && c.f.q1done; } },
+    { id: "map", need: 1, secs: 9, hi: ".v3-menu", full: function () { return "For long trips, open the menu and tap Map."; }, on: function (c) { return c.calm && c.f.fqdone; } }
+  ];
+  // the first few army fights say what each choice does, then stop
+  var openShB9 = openSheet; openSheet = function (k) { if (k === "battle") try { var t9 = cp().tips9; if (t9) t9.war = (t9.war || 0) + 1; } catch (e) {} return openShB9.apply(this, arguments); };
+  function warTip() { try { var n = cp().tips9 && cp().tips9.war; return n && n < 4 ? '<p class="wt9"><b>Fight in person</b>: lead your men on the field yourself. <b>Auto-resolve</b>: they fight it out without you.' + (n < 3 ? " <b>Flee</b>: get away while you can." : "") + "</p>" : ""; } catch (e) { return ""; } }
+  function coN(id) { var k = cp().tips9; return (k && k[id]) || 0; }
+  function coSee(q) { var e = document.querySelector(q); if (!e || e.hidden) return false; var b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== "hidden"; }
+  function coBusy(id) { var e = document.getElementById(id); if (!e || e.hidden) return false; var st = getComputedStyle(e), b = e.getBoundingClientRect(); return st.display !== "none" && +st.opacity > 0.2 && b.height > 0 && b.top < 70 && b.right > 270; } // a message is up in the same place, and it goes first
+  function coDid(id, all) { var k = cp().tips9, L = COL.concat(COM).filter(function (q) { return q.id === id; })[0]; if (!k || !L || (k[id] || 0) >= L.need) return; k[id] = all ? L.need : (k[id] || 0) + 1; }
+  function coShow(id, tx, lv, hi) {
+    var el = CO.el; if (!el) { el = CO.el = document.createElement("div"); el.id = "coach9"; el.setAttribute("role", "status"); el.innerHTML = '<span></span><button aria-label="Got it, hide this tip">Got it</button>'; el.querySelector("button").addEventListener("pointerdown", function (e) { e.stopPropagation(); e.preventDefault(); if (CO.id === "still") CO.still = -60; else coDid(CO.id, 1); coHide(); }); }
+    if (CO.id !== id || CO.tx !== tx) { CO.t = CO.id === id ? CO.t : 0; CO.id = id; CO.tx = tx; el.querySelector("span").textContent = tx; }
+    var home = AR ? $("area") : document.body; if (el.parentNode !== home) home.appendChild(el); el.className = "on" + (lv ? " brief" : ""); var h = hi && !lv ? document.querySelector(hi) : null; if (CO.hi && CO.hi !== h) CO.hi.classList.remove("cotip9"); if (h) h.classList.add("cotip9"); CO.hi = h;
+  }
+  function coHide() { if (CO.el) CO.el.className = ""; if (CO.hi) { CO.hi.classList.remove("cotip9"); CO.hi = null; } CO.id = ""; CO.tx = ""; }
+  var COM = [
+    { id: "mtap", need: 3, full: function (c) { return c.tut ? "Tap the bandits by Ashford. Your men will march on them." : "Tap a town, or anywhere on the map, and your men will march there."; }, brief: function (c) { return c.tut ? "Tap the bandits." : "Tap where you want to go."; }, on: function () { return !S.target; } },
+    { id: "mplay", need: 3, hi: '[data-act="speed"][data-a="1"]', full: function () { return "Time is stopped. Tap play, at the top right, to set off."; }, brief: "Tap play to set off.", on: function () { return !!S.target && !S.speed; } },
+    { id: "mmen", need: 1, secs: 10, full: function () { return "Along the top: your crowns, your grain and your men. Men eat every day and want their pay."; }, on: function () { return true; } }
+  ];
+  function coMap() {
+    var ti = document.getElementById("title"); if (sheet || B || S.intro || S.ended || ti && !ti.hidden || coBusy("toast") || document.getElementById("cine9") || [].some.call(document.querySelectorAll(".fd-screen"), function (e) { return !e.hidden && getComputedStyle(e).display !== "none"; })) return coHide();
+    if (S.target && !CO.mt) coDid("mtap"); CO.mt = !!S.target; if (S.speed && !CO.ms && S.target) coDid("mplay"); CO.ms = !!S.speed;
+    var c = { tut: S.enemies.some(function (e) { return e.tut; }) }, i, q, n;
+    for (i = 0; i < COM.length; i++) { q = COM[i]; n = coN(q.id); if (n >= q.need || !q.on(c)) continue; coShow(q.id, n && q.brief ? (typeof q.brief === "function" ? q.brief(c) : q.brief) : q.full(c), n ? 1 : 0, q.hi); CO.el.classList.add("map9"); CO.t += 0.25; if (q.secs && CO.t > q.secs) coDid(q.id); return; }
+    coHide();
+  }
+  function coTick() {
+    var a = AR, c0 = S && S.camp, dt = 0.25; if (!c0 || !c0.on) return coHide();
+    if (!c0.tips9) { c0.tips9 = {}; if (c0.f.q1done) COL.forEach(function (q) { if (!/^(find|map)$/.test(q.id)) c0.tips9[q.id] = q.need; }), COM.forEach(function (q) { c0.tips9[q.id] = q.need; }), c0.tips9.war = 9; } // a hero already on the road knows how to walk
+    if (sheet !== CO.sh) { CO.sh = sheet; var sk9 = sheet && sheet.kind; if (sk9 === "skills") coDid("skill"); if (/^(gear|bag|kit|pack|hero|equip)/.test(sk9 || "")) coDid("gear"); window.__sk9 = sk9; }
+    if (!a) return coMap(); var p = a.p; if (a.fall) CO.fell = 1;
+    if (a.dlg && !CO.dlg) { coDid("talk"); CO.still = 0; var tk0 = nearTalk(); CO.last = tk0 && tk0.npc && tk0.npc.name || "them"; } CO.dlg = !!a.dlg;
+    if (a.dlg || sheet || B || a.job || a.fall || a.tour || document.getElementById("cine9") || coBusy("toast") || coBusy("atoast") || $("area").hidden || coSee(".v3p.on,.v3-panel.on")) return coHide();
+    var mv = CO.x === null ? 0 : Math.hypot(p.x - CO.x, p.y - CO.y); CO.x = p.x; CO.y = p.y; if (mv > 0.5 && mv < 60) { CO.d += mv; if (CO.d > 30) coDid("move"); }
+    if (p.inv > 0.3 && p.inv <= 0.36 && !(CO.inv > 0)) CO.dg = 1; if (CO.dg) { CO.dg = 0; if (CO.id === "dodge") coDid("dodge"); } CO.inv = p.inv;
+    if (CO.hp !== undefined && p.hp > CO.hp + 0.3 && CO.id === "eat") coDid("eat"); CO.hp = p.hp;
+    var foe = 1e9, dead = 0; a.en.forEach(function (e) { if (e.dead) { dead++; return; } if (e.gone || e.yield || !e.aggro) return; var d = Math.hypot(e.x - p.x, e.y - p.y); if (d < foe) foe = d; }); if (CO.ar === a && dead > CO.kills) coDid("strike"); CO.kills = dead; CO.ar = a;
+    var ow = a.proj.filter(function (q) { return q.own; }).length; if (ow > (CO.ow || 0) && CO.id === "bow") coDid("bow"); CO.ow = ow;
+    var tk = nearTalk(), lab = tk ? useLabel(tk) : "", tg = null; try { tg = targetPos(); } catch (e) {} var td = tg ? Math.hypot(tg.x - p.x, tg.y - p.y) : 0;
+    if (tg && td < 34 && CO.arr !== tg.lab) { CO.arr = tg.lab; coDid("follow"); }
+    CO.still = foe < 200 || (CO.td9 !== undefined && td < CO.td9 - 30) || CO.tl9 !== (tg && tg.lab) ? (CO.td9 = td, CO.tl9 = tg && tg.lab, 0) : CO.still + dt;
+    var c = { p: p, f: c0.f, foe: foe, calm: foe > 260, lab: lab, who: tk && tk.npc && tk.npc.name || "them", td: td, lab9: tg && tg.lab || "where you're going" }, i, q, n;
+    for (i = 0; i < COL.length; i++) { q = COL[i]; n = coN(q.id); if (n >= q.need || !q.on(c)) continue; coShow(q.id, n && q.brief ? (typeof q.brief === "function" ? q.brief(c) : q.brief) : q.full(c), n ? 1 : 0, q.hi); CO.t += dt; if (q.secs && CO.t > q.secs) { coDid(q.id); if (q.id === "fell") CO.fell = 0; } return; }
+    if (CO.still > 75 && S.day < 40 && td > 60) { var ob9 = objective(); if (ob9 && ob9.text) return coShow("still", "Not sure what's next? " + ob9.text, 1); }
+    coHide();
+  }
+  (function () { var x0 = null; addEventListener("pointerdown", function (e) { x0 = AR && !AR.dlg && !sheet && e.clientX > innerWidth * 0.5 && !(e.target.closest && e.target.closest("button")) ? e.clientX : null; }, true); addEventListener("pointermove", function (e) { if (x0 !== null && Math.abs(e.clientX - x0) > 50) { x0 = null; coDid("look"); } }, true); })();
+  setInterval(function () { try { coTick(); } catch (e) { window.__coErr = String(e && e.stack || e); } }, 250);
+  (function () { var st = document.createElement("style"); st.textContent = "@media (max-height:520px) and (orientation:landscape){html body #sheet #sbody img.scene{float:right;width:40%;height:auto;max-height:210px;object-fit:cover;margin:0 0 .7rem 1.1rem}html body #sheet #sbody:has(img.scene) .btns{clear:none}}.wt9{font-size:.9em;opacity:.85;margin-top:.9rem!important}#coach9{position:absolute;z-index:7;left:calc(17.3rem + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));transform:translateY(-10px);display:flex;align-items:center;gap:.5rem;max-width:min(26rem,calc(100vw - 29rem - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));box-sizing:border-box;padding:.35rem .4rem .35rem .85rem;border-left:3px solid #f0b860;background:rgba(14,11,8,.86);color:#fbeed2;font:400 .98rem/1.28 'IM Fell English',Georgia,serif;opacity:0;pointer-events:none;transition:opacity .45s,transform .45s}#coach9.map9{position:fixed;z-index:30;left:50%;top:auto;bottom:calc(3.9rem + env(safe-area-inset-bottom,0px));transform:translate(-50%,0);max-width:min(28rem,90vw)}#coach9.map9.on{transform:translate(-50%,0)!important}#coach9.on{opacity:1;transform:none;pointer-events:auto}html body #coach9 button{flex:none;min-height:44px;padding:0 .6rem;border:0!important;background:none!important;box-shadow:none!important;letter-spacing:0;text-transform:none;color:#f0b860;font:600 .8rem Inter,system-ui,sans-serif}#coach9.brief{background:rgba(14,11,8,.55);font-size:.9rem;padding:.4rem .85rem}#coach9.brief.on{opacity:.82;pointer-events:none}#coach9.brief button{display:none}.cotip9{animation:cotip9 1.4s ease-in-out infinite!important;border-radius:50%}#vh3d .v3-use.cotip9,#vh3d .b3-ordbtn.cotip9{border-radius:999px}#apurse.cotip9,#vh3d .b3-fan button.cotip9{border-radius:6px}@keyframes cotip9{0%,100%{box-shadow:0 0 0 2px #f0b860}50%{box-shadow:0 0 0 2px #f0b860,0 0 0 10px rgba(240,184,96,.3)}}@media (orientation:portrait){#coach9{left:.8rem;top:calc(8.6rem + env(safe-area-inset-top,0px));max-width:calc(100vw - 9rem);width:max-content}}@media (prefers-reduced-motion:reduce){#coach9{transition:none}.cotip9{animation:none!important;box-shadow:0 0 0 3px #f0b860!important}}"; document.head.appendChild(st); })();
+
   function fwTick(a) {
+    fqTick(a);
     var on = fwOn(), f = cp().f, n = f.fw || 0; document.body.classList.toggle("vhteach", on && (n === 2 || n === 4)); if (!on || a.dlg || a.job || a.fall || a.drive || sheet || a.sp.yard) return; if (a.en.some(function (e) { return e.aggro && !e.dead && !e.gone; })) return;
     var v = ashV(), k = fwPlot(), id = k < 0 ? "" : plotsOf(v)[k], bs = jobBoss("ashford", "farmer"); if (!bs || Math.hypot(bs.px - a.p.x, bs.py - a.p.y) > 160 * ATS) return;
     if (n === 0) { wk().tool.farmer = 1; fwSay(1); }
@@ -9042,16 +9137,21 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     else if (n === 7 && id) fwSay(8);
     else if (n === 8 && id && v.has && v.has[id]) fwSay(9); }
   function fwSeed(v) { if (!jt("farmer", "c2")) jtTree("farmer").c2 = 2; S.crowns = Math.max(S.crowns, ecoCost(v, "greens", 1)); v.I = Math.max(v.I, 6); fwSay(7); }
-  function fwObj() {
+  window.__plotSay = function (v, n, b) { // the button says what the quest says
+    if (!v || v.id !== "ashford") return ""; if (b === "farm" && fqStage() === 3) return "Your farm"; return !b && n.plot >= 12 && fwOn() && cp().f.fw === 5 && !(v.land || {})[n.plot] ? "Buy land" : "";
+  };
+  function fwObj0() {
     var n = cp().f.fw || 0, v = ashV(), a = AR, at = function (q, lab, t) { return q ? { wild: { x: q.px, y: q.py - 8, lab: lab }, text: t, site: "ashford", area: "ashford" } : { text: t, site: "ashford", area: "ashford" }; }, pl = function (k) { return a && a.npcs.filter(function (q) { return q.plot === k && jobHere(q) === "ashford"; })[0]; }, bs = a && jobBoss("ashford", "farmer");
-    if (n === 1) return at(bs, "The field foreman", "Earn your first crowns: ask the field foreman for work."); if (n === 3) return at(bs, "The field foreman", "Do another job, and choose how you're paid.");
-    if (n === 2) return { text: "Spend your point: Menu, Work, Farmer, Learn the trade." }; if (n === 4) return { text: "Menu, Work, Farmer: learn Ground of your own." };
-    if (n === 5) { var b = null, bd = 1e9; if (a) a.npcs.forEach(function (q) { if (!(q.plot >= 12) || jobHere(q) !== "ashford" || plotsOf(v)[q.plot]) return; var d = Math.hypot(q.px - a.p.x, q.py - a.p.y) + (wooded(v, q.plot) ? 0 : 4000); if (d < bd) { bd = d; b = q; } }); return at(b, "A field to buy", "Buy a field of your own at the marked sign."); }
-    var k = fwPlot(), q = k >= 0 ? pl(k) : null; if (n === 6) return at(q, "Your field", "Clear the trees off your field."); if (n === 7) return at(q, "Your field", v.build ? "The crew is on the " + bTable(v)[v.build.id].name.replace(/^Your /, "").toLowerCase() + ". Work or wait until they're free, then plant your field." : "Plant your field: choose Kitchen gardens."); if (n === 8) return at(q, "Your field", "Let the crew finish. Work beside them, wait, or take another job.");
+    if (n === 1) return at(bs, "The field foreman", "Talk to the field foreman and take a job."); if (n === 3) return at(bs, "The field foreman", "Do another job for the field foreman, then pick your pay.");
+    if (n === 2) return { text: "Open Menu, Work, Farmer, then tap Learn the trade." }; if (n === 4) return { text: "Open Menu, Work, Farmer, then tap Ground of your own." };
+    if (n === 5) { var b = null, bd = 1e9; if (a) a.npcs.forEach(function (q) { if (!(q.plot >= 12) || jobHere(q) !== "ashford" || plotsOf(v)[q.plot]) return; var d = Math.hypot(q.px - a.p.x, q.py - a.p.y) + (wooded(v, q.plot) ? 0 : 4000); if (d < bd) { bd = d; b = q; } }); return at(b, "A field to buy", "Go to the marked field, tap Buy land, then Buy this ground."); }
+    var k = fwPlot(), q = k >= 0 ? pl(k) : null; if (n === 6) return at(q, "Your field", "Go to your field and tap Clear the land."); if (n === 7) return at(q, "Your field", v.build ? "The crew is on the " + bTable(v)[v.build.id].name.replace(/^Your /, "").toLowerCase() + ". Work or wait until they're free, then plant your field." : "Go to your field, tap Build, then Plant something, then Kitchen gardens."); if (n === 8) return at(q, "Your field", "Go to your field, tap Lend a hand, and work until it's finished.");
     if (n === 9) return { text: "Tell Elder Mara you're earning a living.", site: "ashford", area: "ashford", npc: "mara" }; return null; }
+  function f9ok(n) { return n !== 9; }
+  function fwObj() { var o = fwObj0(), n = cp().f.fw; if (o && n) o.text = "Step " + n + " of 9: " + o.text; return o; }
   function fwNode(id) {
     var n = +id.slice(3), v = ashV(), T9 = {
-      1: "The crew needs days to raise the farm, so earn some crowns while they work.<br><b>How work goes.</b> Each trade has its own yard in town, marked with a round sign. Talk to whoever runs it, take the job, then stand by the crop and tap the big button until you have enough. Carry it back and get paid. A job takes about a day.<br>Mara has left you a <b>sickle</b>. Other trades sell you a tool, or lend you theirs for half pay.",
+      1: "Ashford's fed. Now for your own keep.<br><b>How work goes.</b> Each trade has its own yard in town, marked with a round sign. Talk to whoever runs it, take the job, then stand by the crop and tap the big button until you have enough. Carry it back and get paid. A job takes about a day.<br>Mara has left you a <b>sickle</b>. Other trades sell you a tool, or lend you theirs for half pay.",
       2: "Paid. Doing the work also makes you better at it.<br><b>Trade levels.</b> Every job fills that trade's bar. Each level gives you <b>one point</b> to spend in that trade's tree. Farmer, baker, smith and the rest all have their own.<br>Open the <b>Menu</b>, tap <b>Work</b>, pick <b>Farmer</b>, and learn <b>Learn the trade</b>.",
       3: "Now you can pick your pay.<br><b>All crowns</b> pays the most coin. <b>All goods</b> pays in what you make, worth more than the coin if you can use it. <b>Crowns and goods</b> gives you a bit of each.<br>You need goods to build: timber, stone and iron. Do another job and choose for yourself.",
       4: "You have another point.<br>Trees have three branches. <b>The work</b> makes you faster and better. <b>The pay</b> earns you more, and lets you feed the town for its goodwill. <b>Land and buildings</b> lets you own things.<br>Open <b>Menu, Work, Farmer</b> and learn <b>Ground of your own</b>.",
@@ -9060,7 +9160,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       7: "Clear ground. Mara has shown you how to raise <b>Crops</b>, so that branch is yours for free.<br><b>Building.</b> Tap the sign, choose <b>Plant something here</b>, and pick <b>Kitchen gardens</b>. They cost " + ecoCost(v, "greens", 1) + " crowns and take three days. Bigger works need timber and stone too. The crew can only raise one thing at a time.",
       8: "They're on it. You can <b>work beside the crew</b> to speed it up, <b>wait</b>, or go and do another job while the days pass.<br>When it's finished it makes goods every day, wherever you are.",
       9: "Your garden is growing. It sells what it makes and the crowns come to you every day.<br>Go and tell Elder Mara." }, last = n === 9;
-    return { n: "Earning your keep", t: T9[n] || "", c: (n === 2 || n === 4 ? [{ t: "Open Work now.", fn: function () { crT = "farmer"; crN = n === 2 ? "r" : "c1"; setTimeout(function () { openSheet("craft"); }, 60); } }] : []).concat([{ t: last ? "I'll tell her." : "Got it." }, { t: "I know how to earn. Skip this.", fn: function () { cp().f.fwdone = 1; aToast("Skipped. It's all written down under Menu, Work, How it works."); save(); } }]) }; }
+    var ob9 = fwObj(); return { n: "Earning your keep, step " + n + " of 9", t: (T9[n] || "") + (ob9 && f9ok(n) ? do9(ob9.text.replace(/^Step \d of 9: /, "")) : ""), c: (n === 2 || n === 4 ? [{ t: "Open Work now.", fn: function () { crT = "farmer"; crN = n === 2 ? "r" : "c1"; setTimeout(function () { openSheet("craft"); }, 60); } }] : []).concat([{ t: last ? "I'll tell her." : "Got it." }, { t: "I know how to earn. Skip this.", fn: function () { cp().f.fwdone = 1; aToast("Skipped. It's all written down under Menu, Work, How it works."); save(); } }]) }; }
   DLG.fw_wait = { n: "Elder Mara", t: function () { var o = fwObj(); return "You're learning to live here, and that takes longer than a day.<br><b>" + ((o && o.text) || "") + "</b>"; }, c: function () { return [{ t: "Tell me again how this part works.", go: "fw:" + (cp().f.fw || 1) }, { t: "I'm on it." }]; } };
   DLG.fw_end = { n: "Elder Mara", t: function () { return "Look at you. Ground of your own, and something growing in it.<br><b>What you make now.</b> Crowns from every job you do with your hands. Rent from ground you haven't built on. Goods from your garden, sold for you each day.<br><b>What to do next.</b> Work a trade until its tree opens a new building. Buy ground, clear it, build, then go and earn somewhere else while it pays you. A bakehouse, a smithy, a market hall: each one belongs to a trade.<br><b>Where to look.</b> Menu, Work shows your trades and your land. Tap your purse to see what came in yesterday and what went out."; }, c: [{ t: "Thank you.", give: { crowns: 80, xp: 80 }, fn: function () { S.wood = (S.wood || 0) + 10; S.stone = (S.stone || 0) + 6; }, set: { fwdone: 1 }, toast: "+80 crowns, 10 timber and 6 stone. Quest complete: Earning Your Keep." }] };
   function marDlg(f) { if (fwOn() && f.fw === 9) return "fw_end"; if (f.fqdone && fwOn() && f.fw) return "fw_wait"; if (!f.fqdone) return f.fq1 ? "fq_wait" : "fq_1"; if (!f.fmdone) return f.fm1 ? (f.fmwon ? "fm_back" : "fm_wait") : "fm_1"; return "mara_done"; }
@@ -9068,21 +9168,21 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   var FQACC = { t: "I'll build the farm.", go: "fq_acc", set: { fq1: 1 }, fn: fqSeed, toast: "New quest: The Grain Debt." };
   DLG.fq_1 = { n: "Elder Mara", t: "The carts came through, but look at the storehouse. Ashford is eating its seed corn. We have fields and not enough hands holding them. A farm in your name would change that: tenants work it, and you decide where the grain goes. The village chest will cover the cost. The chest can't pay you wages on top, so the deed is yours instead. Will you raise a farm behind Ashford?", c: [FQACC, { t: "Why me?", go: "fq_why" }, { t: "Not now." }] };
   DLG.fq_why = { n: "Elder Mara", t: "Because you are the one who opened the road, and people follow that. A farm that belongs to a stranger who walks on is just a field. One that belongs to you is a promise.", c: [FQACC, { t: "Not now." }] };
-  DLG.fq_acc = { n: "Elder Mara", t: "Good. Take the village chest's crowns. While the crew works I'll show you how to earn your own. The fields are at the edge of the village, staked out and waiting. I've had one marked for you. Walk out to it, tap Build and choose Your Farm. Ask me if you want the details." };
+  DLG.fq_acc = { n: "Elder Mara", t: function () { return "Good. The village chest covers it, and four of our men will help you raise it. I've had a field marked for you at the edge of the village.<br><b>1.</b> Build the farm on the marked field.<br><b>2.</b> Work beside the crew until it's finished.<br><b>3.</b> Set it to feed Ashford.<br><b>4.</b> Come back and tell me." + do9("Follow the marker to the field and tap Build."); }, c: [{ t: "I'm on it." }] };
   DLG.fq_wait = { n: "Elder Mara", t: function () {
     var s = fqStage();
-    return s === 1 ? "The fields, child. Pick a staked one and raise the farm: 100 crowns, 5 days, four idle hands." : s === 2 ? "The crew is at work. Work beside them to save two days, or just wait. Days pass out here too, only slower." : s === 3 ? "The farm stands. Now it must be aimed. Go and stand in it, or find Your farm on Ashford's page on the big map, and set its output to feed Ashford." : "I can see the grain in the stores already. The farm is feeding Ashford. Thank you.";
+    return s === 4 ? "I can see the grain in the stores already. The farm is feeding Ashford. Thank you." : (s === 1 ? "The field's marked and waiting, child. The village has paid for it already." : s === 2 ? "The crew's at work on your farm. Another pair of hands would have it up sooner." : "The farm stands, and our storehouse is still empty. The grain goes where you send it.") + do9(String(fmObj(cp().f).text).replace(/^Farm, step \d of 4: /, ""));
   }, c: function () {
     var c = [], s = fqStage();
     if (s === 4) c.push({ t: "Ashford is fed.", go: "fq_end", fn: fqFinish, give: { crowns: 120, xp: 60 }, set: { fqdone: 1 }, toast: "+120 crowns. The Grain Debt is paid." });
     c.push({ t: "How do I build a farm?", go: "fq_how" }, { t: "What else can I build?", go: "fq_bld" }, { t: "What do the farm settings do?", go: "fq_set" }, { t: "Later." }); return c;
   } };
-  DLG.fq_how = { n: "Elder Mara", t: "Every plot has a sign, and they're all through the village. Talk to an empty field and a list opens. Choose Your Farm: 100 crowns, 5 days, four idle men. Or do it on the big map: open Ashford, find Buildings, tap Build. The same crew does the work either way. Talk to the plot while it rises to work beside them.", c: [{ t: "Go on.", go: "fq_wait" }] };
+  DLG.fq_how = { n: "Elder Mara", t: "Follow the marker to the field with the sign. Stand by it and tap <b>Build</b>, then tap <b>Farm</b>. The village has paid.<br>The crew needs five days. Tap <b>Work beside the crew</b> and it goes faster. When it's up, tap <b>Feed Ashford</b>, then come and see me.<br>You can do it from the big map as well: open Ashford, and the farm is at the top of the page.", c: [{ t: "Go on.", go: "fq_wait" }] };
   DLG.fq_bld = { n: "Elder Mara", t: function () {
     return "A farm is only the start. A village has few idle hands, so each building has to earn them:<br>" + Object.keys(BUILDINGS).filter(function (k) { return k !== "farm"; }).map(function (k) { var b = BUILDINGS[k]; return "<b>" + b.name + "</b> · " + b.cost + " crowns · " + b.days + " days · " + b.jobs + " men: " + b.desc + "."; }).join("<br>");
   }, c: [{ t: "Go on.", go: "fq_wait" }] };
   DLG.fq_set = { n: "Elder Mara", t: "The farm grows about two grain a day. What happens to it is yours to decide, and you can change it any day:<br><b>Sell for crowns</b>: carts take it to market for steady income.<br><b>Feed my column</b>: the grain follows your army.<br><b>Feed Ashford</b>: it goes into the village stores, and they grow to trust you.<br><b>Store it</b>: it waits at the farm.<br>Right now Ashford is thin. Set it to feed them.", c: [{ t: "Go on.", go: "fq_wait" }] };
-  DLG.fq_end = { n: "Elder Mara", t: "Now you know the shape of it. Feed the village while they are thin and they grow loyal, give you men and hold the fields. When the stores are full, set the farm to sell and let it pay you, or feed your column when you march far from home. A farm is a lever. Move it when you need to. That is how a small holding pays you back for years." };
+  DLG.fq_end = { n: "Elder Mara", t: "Now you know the shape of it. Feed the village while they are thin and they grow loyal, give you men and hold the fields. When the stores are full, set the farm to sell and let it pay you, or feed your column when you march far from home. A farm is a lever. Move it when you need to. That is how a small holding pays you back for years.", c: function () { return fwOn() && !cp().f.fw ? [{ t: "Show me how to earn a living here.", fn: function () { wk().tool.farmer = 1; cp().f.fw = 1; save(); }, go: "fw:1" }, { t: "Later." }] : [{ t: "Thank you." }]; } };
   var FMACC = { t: "I'll raise a column.", go: "fm_acc", set: { fm1: 1 }, toast: "New quest: First Muster." };
   DLG.fm_1 = { n: "Elder Mara", t: "Ashford has grain now, and that makes us a target. Raiders in the hills watch our carts. A farm will not hold a bandit off. Men will. Take five idle hands into your column, free, and be ready.", c: [FMACC, { t: "How does recruiting work?", go: "fm_how0" }, { t: "Not yet." }] };
   DLG.fm_how0 = { n: "Elder Mara", t: "Every village and town has a muster yard. The recruiting sergeant there will give you our idle men. They cost nothing to take but they eat and draw wages every day.", c: [FMACC, { t: "Not yet." }] };
@@ -9092,31 +9192,30 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   DLG.fm_use = { n: "Elder Mara", t: "Your column is your strength on the map. Tap to march. Bands weaker than you run from you; bands stronger than you hunt you. Keep a week of grain and crowns in hand, avoid anything bigger than you, and fight what you can beat for loot and experience.", c: [{ t: "Go on.", go: "fm_wait" }] };
   DLG.fm_fight = { n: "Elder Mara", t: "Touch a band and the battle sheet opens with both strengths side by side. Your numbers, your gear and your skills decide it. Even a win costs you some men, so rest in a village, recruit again and keep the column fed.", c: [{ t: "Go on.", go: "fm_wait" }] };
   DLG.fm_back = { n: "Elder Mara", t: "I watched from the wall. Enough men, fed and paid, and a road kept clear. That is the whole art of it, and your column will grow as you do. Hearthmount is waiting.", c: [{ t: "Take the reward.", give: { crowns: 100, xp: 80 }, set: { fmdone: 1 }, toast: "+100 crowns. The column is mustered." }] };
-  leg("L1b", 1, "The Grain Debt", "Elder Mara, Ashford", function (f) { return f.fqdone ? 4 : fqStage() === 4 ? 3 : f.fq1 ? 2 : f.q1done ? 1 : 0; }, "Build a farm in Ashford and set it to feed the village.");
+  leg("L1b", 1, "The Grain Debt", "Elder Mara, Ashford", function (f) { return f.fqdone ? 4 : fqStage() === 4 ? 3 : f.fq1 ? 2 : f.q1done ? 1 : 0; }, "Build the farm on the marked field in Ashford, work beside the crew until it's up, set it to feed Ashford, then tell Elder Mara.");
   leg("L1d", 1, "Earning Your Keep", "Elder Mara, Ashford", function (f) { return f.fwdone ? 4 : !fwOn() ? 0 : f.fw === 9 ? 3 : f.fw ? 2 : 0; }, "Work, get paid, learn a trade, then buy a field, clear it and plant it.");
   leg("L1c", 1, "First Muster", "Elder Mara, Ashford", function (f) { return f.fmdone ? 4 : f.fmwon ? 3 : f.fm1 ? 2 : f.fqdone ? 1 : 0; }, "Raise five men and beat the bandit band.");
   function fmObj(f) {
     var v = ashV(), A = { site: "ashford", area: "ashford" };
-    if (fwOn() && f.fw && (f.fqdone || fqStage() === 2)) { var fo9 = fwObj(); if (fo9) return fo9; }
+    if (fwOn() && f.fw) { var fo9 = fwObj(); if (fo9) return fo9; }
     if (!f.fqdone) {
       var s = fqStage();
       if (s === 0) return { text: "Speak to Elder Mara about Ashford's grain.", site: "ashford", area: "ashford", npc: "mara" };
-      if (s === 4) return { text: "Tell Elder Mara the village is fed.", site: "ashford", area: "ashford", npc: "mara" };
-      var inY = AR && AR.sp.yard, pk = "";
-      if (v && s >= 2) { var pl = plotsOf(v); Object.keys(pl).forEach(function (k) { if (pl[k] === "farm") pk = "plot" + k; }); }
-      // out in the village itself: the marker stands on the field you want, then on your farm
-      var fn9; if (AR && !inY && window.__vhK3 !== false && v && (AR.sp.over || AR.id === "ashford")) {
-        if (s === 1) { var pp = plotsOf(v), bd9 = 1e9, bk = ""; AR.npcs.forEach(function (n) { if (!(n.plot >= 12) || pp[n.plot] || (n.town && n.town !== "ashford")) return; var d9 = Math.hypot(n.px - AR.p.x, n.py - AR.p.y); if (d9 < bd9) { bd9 = d9; bk = "plot" + n.plot; fn9 = n; } }); if (bk) return { wild: { x: fn9.px, y: fn9.py - 8, lab: "Build here" }, text: "Go to the marked field, tap Build and choose Your Farm.", site: "ashford", area: "ashford", npc: bk }; }
-        else if (pk) { fn9 = AR.npcs.filter(function (n) { return "plot" + n.plot === pk && (!n.town || n.town === "ashford"); })[0]; return { wild: fn9 ? { x: fn9.px, y: fn9.py - 8, lab: "Your farm" } : undefined, text: s === 2 ? "Your farm is going up. Work beside the crew at the marked field, or wait." : "Go to your farm and set it to feed Ashford.", site: "ashford", area: "ashford", npc: pk }; }
+      if (s === 4) return { text: "Farm, step 4 of 4: Tell Elder Mara the village is fed.", site: "ashford", area: "ashford", npc: "mara" };
+      var inA = AR && !AR.sp.yard && v && (AR.sp.over || AR.id === "ashford"), pp = v ? plotsOf(v) : {}, pk = "", N9 = [], fn9 = null, st9 = "Farm, step " + s + " of 4: ";
+      if (inA) N9 = AR.npcs.filter(function (n) { return n.plot >= 12 && (!n.town || n.town === "ashford"); });
+      if (s === 1) { // one field, and it stays the one: the marker doesn't hop about as you walk
+        fn9 = N9.filter(function (n) { return n.plot === f.fqpk && !pp[n.plot]; })[0]; if (!fn9) { var bd9 = 1e9; N9.forEach(function (n) { if (pp[n.plot]) return; var d9 = Math.hypot(n.px - AR.p.x, n.py - AR.p.y); if (d9 < bd9) { bd9 = d9; fn9 = n; } }); if (fn9) f.fqpk = fn9.plot; }
+        return fn9 ? { wild: { x: fn9.px, y: fn9.py - 8, lab: "Build the farm here" }, text: st9 + "Go to the marked field, tap Build, then tap Farm.", site: "ashford", area: "ashford", npc: "plot" + fn9.plot } : { text: st9 + "Go to Ashford and build the farm on the marked field.", site: "ashford", area: "ashford" };
       }
-      if (s === 1) return inY ? { text: "Raise a farm: talk to an empty plot's sign.", site: "ashford", area: AR.id, npc: "fore" } : { text: "Build a farm for Ashford: Build button, or the yard sign by the square.", site: "ashford", area: "ashford", npc: "yardgate" };
-      if (s === 2) return { text: "Let the crew finish the farm: work beside them or wait.", site: "ashford", area: inY ? AR.id : "ashford", npc: inY ? pk : "yardgate" };
-      return { text: "Set the farm's output to feed Ashford (talk to the farm in the yard, or Your farm on the map).", site: "ashford", area: inY ? AR.id : "ashford", npc: inY ? pk : "yardgate" };
+      Object.keys(pp).forEach(function (k) { if (pp[k] === "farm") pk = "plot" + k; }); fn9 = N9.filter(function (n) { return "plot" + n.plot === pk; })[0];
+      var tx9 = st9 + (s === 2 ? (fn9 ? "Go to your farm, tap Lend a hand, then Work beside the crew." : "Go back to Ashford and help the crew finish the farm.") : fn9 ? "Go to your farm, tap Your farm, then tap Feed Ashford." : "Go back to Ashford and set your farm to feed the village.");
+      return { wild: fn9 ? { x: fn9.px, y: fn9.py - 8, lab: "Your farm" } : undefined, text: tx9, site: "ashford", area: "ashford", npc: pk };
     }
     if (!f.fmdone) {
       if (!f.fm1) return { text: "Speak to Elder Mara about the raiders.", site: "ashford", area: "ashford", npc: "mara" };
       if (f.fmwon) return { text: "Tell Elder Mara the bandits are beaten.", site: "ashford", area: "ashford", npc: "mara" };
-      if (f.fmspawn) return { text: "Meet the bandit band outside Ashford on the big map.", site: "ashford" };
+      if (f.fmspawn) return { text: "Open the Menu, tap Map, then tap the bandits by Ashford to march on them.", site: "ashford" };
       var ms9 = yardMan("ashford", "must"); return { wild: ms9 ? { x: ms9.px, y: ms9.py - 8, lab: "Recruiting sergeant" } : undefined, text: "Take five men from the recruiting sergeant in Ashford's muster yard.", site: "ashford", area: "ashford", npc: "must_ashford" };
     }
     return null;
@@ -16407,7 +16506,7 @@ function useLabel(tk) {
   var n = tk.npc; if (n.chest) return "Open"; if (n.gate) return "Enter"; if (n.cell) return "Open";
   // things, not people: a fitting verb, never "Talk"
   if (n.verb) return typeof n.verb === "function" ? n.verb() : n.verb;
-  if (n.plot !== undefined) { try { var pv = site(n.town || siteOfArea(AR.id)), pb = pv && plotsOf(pv)[n.plot]; return !pb ? (wooded(pv, n.plot) && !(n.plot >= 12 && isGift(pv, "farm") && !(pv.has && pv.has.farm) && !pv.build) ? (lordOf(pv) || (pv.land || {})[n.plot] ? "Clear the land" : "Look") : "Build") : bState(pv, pb).s === "done" ? "Look" : "Lend a hand"; } catch (e) { return "Build"; } }
+  if (n.plot !== undefined) { try { var pv = site(n.town || siteOfArea(AR.id)), pb = pv && plotsOf(pv)[n.plot], qw = window.__plotSay && window.__plotSay(pv, n, pb); return qw ? qw : !pb ? (wooded(pv, n.plot) && !(n.plot >= 12 && isGift(pv, "farm") && !(pv.has && pv.has.farm) && !pv.build) ? (lordOf(pv) || (pv.land || {})[n.plot] ? "Clear the land" : "Look") : "Build") : bState(pv, pb).s === "done" ? "Look" : "Lend a hand"; } catch (e) { return "Build"; } }
   if (!useIsPerson(n)) { var id = String(n.id || ""); if (/^plot/.test(id)) return "Build"; if (/chest|stash/.test(id)) return "Open"; if (/gate/.test(id)) return "Enter"; return "Look"; }
   return "Talk";
 }
@@ -17908,6 +18007,7 @@ function ovBookNext() {
 if (typeof storyQueue === "function") {
   var storyQueueBK = storyQueue;
   storyQueue = function () {
+    var fq9 = S && S.camp && S.camp.on && S.camp.f || null; if (fq9 && S.day < 25 && fq9.q1done && !fq9.q2 && !fq9.fmdone) return; // story pages wait until Ashford's lessons are over
     storyQueueBK();
     var st = S.story; if (!storyOn() || sheet || S.intro || S.ended || (st && st.cur) || (AR && (AR.drive || AR.job || AR.fall))) return;
     if (!st.seen.p0) return;
@@ -21620,6 +21720,7 @@ setInterval(function () {
           log("Kaelren agreed to ride with me. That night at the fire he told me about [[kael|his mother]].", "e");
           toast("Kaelren rides with you now.");
         } break;
+      case "fqgo": if (v) { if (fqStage() === 1) { if (ecoRaise(v, "farm")) toast("The crew breaks ground."); } else if (fqStage() === 3) { fqFeed(); toast("The farm feeds Ashford now. Go and tell Elder Mara."); } } break;
       case "farmauto": if (v) { var nx = modeNext(v); v.mode = nx; v.autosell = nx !== "off"; } break;
       case "autobuy": S.auto.buy = !S.auto.buy; break;
       case "autodays": S.auto.days = S.auto.days >= 20 ? 5 : S.auto.days >= 10 ? 20 : 10; break;
@@ -21739,7 +21840,7 @@ setInterval(function () {
       case "backask": B.stage = "ask"; confirming = null; break;
       case "vow": vow(x); save(); return;
       case "done": closeSheet(true); return;
-      case "begin": S.intro = false; pausedSpeed = 3; closeSheet(true); if (!tutSeen()) openTutorial(false); else campKick(); return;
+      case "begin": S.intro = false; pausedSpeed = 3; closeSheet(true); if (cp().on) { tutMark(); campKick(); } else if (!tutSeen()) openTutorial(false); return;
       case "ovnight": if (ovIron(site("irontown")) && ovFinReady() && S.story && S.story.on && !S.story.fin) { if (cp().on) startArea("slagyard"); else { S.story.cur = "fin"; openSheet("story", "fin"); } } return;
       case "keepgoing": S.ended = false; if ((S.story && S.story.fin) || (S.mc && S.mc.broken)) { S.tkw = 1; ovWarSeed(); } pausedSpeed = 3; closeSheet(true); return;
       case "again": NG = null; showTitle(); return;
@@ -21765,12 +21866,12 @@ setInterval(function () {
       case "qgo": { var qs = site(x); if (qs) { S.target = { t: "p", x: qs.x, y: qs.y, site: qs.id }; closeSheet(true); S.speed = 3; pausedSpeed = 3; } return; }
       case "aenter": { var aid = areaIdFor(x); if (aid) startArea(aid); return; }
       case "abuild": ovBuildBtn(); return;
-      case "aleave": leaveArea(); return;
+      case "aleave": if (window.__mapNow) window.__mapNow(); leaveArea(); return;
       case "await": ovWaitStart(); return;
       case "agear": if (AR && !AR.dlg) { invSel = ""; openSheet("inv"); } return;
       case "atroops": if (alertEl) alertEl.style.display = "none"; if (!AR || !AR.dlg) { partyTab = "troops"; openSheet("party"); } return;
       case "askills": if (alertEl) alertEl.style.display = "none"; if (!AR || !AR.dlg) openSheet("skills"); return;
-      case "adc": dlgChoose(+x); return;
+      case "adc": if (window.__tapIn9 === false) return; dlgChoose(+x); return;
       case "tutnav": tutPage += +x; break;
       case "tutdone": tutDone(); return;
       case "invsel": invSel = invSel === x ? "" : x; if (invSel) setTimeout(function () { var d = document.getElementById("invdet"); if (d) d.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 60); break;
@@ -21822,10 +21923,9 @@ setInterval(function () {
     var wx = cam.x + (e.clientX - rc.left - W / 2) / z, wy = cam.y + (e.clientY - rc.top - H * 0.45) / z;
     var hit = null, bd = 30;
     S.sites.forEach(function (s) { var d = dist(wx, wy, s.x, s.y); if (d < bd) { bd = d; hit = s; } });
+    var eh = null, ed = 24; S.enemies.forEach(function (en) { var d = dist(wx, wy, en.x, en.y); if (d < ed) { ed = d; eh = en; } }); if (eh && ed < bd) hit = null; // a band right beside a town can still be tapped
     if (hit) S.target = { t: "p", x: hit.x, y: hit.y, site: hit.id };
     else {
-      var eh = null, ed = 24;
-      S.enemies.forEach(function (en) { var d = dist(wx, wy, en.x, en.y); if (d < ed) { ed = d; eh = en; } });
       S.target = eh ? { t: "e", id: eh.id } : { t: "p", x: wx, y: wy };
     }
     if (S.speed === 0) S.speed = 3;

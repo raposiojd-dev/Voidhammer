@@ -465,7 +465,7 @@
         '<p class="fd-oneline">' + esc(r.line) + '</p>' + qualHtml(r) + artsHtml(r) + '<p class="fd-blurb">' + esc(r.blurb) + '</p><p class="fd-motto">' + esc(r.motto) + "</p>" +
         '<dl class="fd-facts">' + fact("crack", "The price of " + r.art, r.price, "price") + fact("gift", "Realm gift", r.gift.text, "gift") + fact("compass", "Start", r.start) + "</dl></div>";
     } else if (CC.step === 2) {
-      h += '<div class="fd-pane-in"><div class="fd-over">Your road</div><h1 class="fd-h1">What brought you to Ashford</h1><p class="fd-meta">Each road sets your starting skills and what you carry</p><div class="fd-roads">';
+      h += '<div class="fd-pane-in"><div class="fd-over">Your road</div><h1 class="fd-h1">What brought you to Ashford</h1><p class="fd-meta">Scroll to see all ' + C.ROADS.length + ' roads, and tap one to read it. It sets your starting skills and what you carry.</p><div class="fd-roads">';
       C.ROADS.forEach(function (q) {
         var on = q.id === road.id;
         h += '<button class="fd-road" data-road="' + q.id + '" aria-pressed="' + on + '">' + icon(q.icon) + "<b>" + q.name + "</b><span>" + esc(q.line) + "</span>";
