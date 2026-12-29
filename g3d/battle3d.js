@@ -250,7 +250,7 @@ function buildBattle(st, api, info, done) {
 
   // their lord, in his Realm's harness, behind the line: he fights with his Realm's art (John, 25 Dec)
   let lord = null; const LD = info.lord;
-  if (LD) { const kt = KIT_LOOK[LD.fac]; lord = addUnit("e", "inf", we * 1.9, kt ? { ch: Object.assign({}, kt, { kit: LD.fac, weapon: "sword", scale: 1.16, shieldKind: kt.shield ? "round" : null }), cloth: ecol2 } : Object.assign(enemyLook("inf"), { cloak: ecol2, weapon: "sword" }), { lord: true }); lord.hp = lord.hpm = Math.max(info.heroW * 11, we * 24); lord.reach = 1.7; lord.ring.scale.setScalar(1.7); }
+  if (LD) { const kt = KIT_LOOK[LD.fac]; lord = addUnit("e", "inf", we * 1.9, kt ? { ch: Object.assign({}, kt, { kit: LD.fac, weapon: "sword", scale: 1.16, shieldKind: kt.shield ? "round" : null }), cloth: ecol2 } : Object.assign(enemyLook("inf"), { cloak: ecol2, weapon: "sword" }), { lord: true }); lord.hp = lord.hpm = Math.max(info.hb * 27.5, we * 24) * (info.lordK || 1); lord.reach = 1.7; lord.ring.scale.setScalar(1.7); }
 
   // ---------- formations ----------
   // a group: its order, anchor, facing and layout; units take slots in rows
@@ -447,7 +447,7 @@ function buildBattle(st, api, info, done) {
   function hurt(v, dmg, from, kind) {
     if (!alive(v)) return; if (v.lord && LA.ward > t0) { dmg *= 0.3; if (K2 && Math.random() < 0.3) K2.vfx.ring(v.x, v.z, 1.4, LD.col2, 0.25); }
     if (v.hero) {
-      if (dodgeT > 0) return; dmg = info.hb * (0.8 + Math.random() * 0.4) * Math.min(1.6, (from && from.w ? from.w : info.hb) / info.hb) * (kind === "arrow" ? 0.6 : kind === "cav" ? 2 : kind === "oil" || kind === "fall" ? 1.6 : 1);
+      if (dodgeT > 0) return; dmg = info.hb * (0.8 + Math.random() * 0.4) * Math.min(1.6, Math.max(info.lv > 5 ? 0.8 : 0, (from && from.w ? from.w : info.hb) / info.hb)) * (info.bite || 1) * (kind === "arrow" ? 0.6 : kind === "cav" ? 2 : kind === "oil" || kind === "fall" ? 1.6 : 1);
       const blocking = (inp.rmb || inp.keys.control || blockHeld) && !(K2 && K2.noBlock());
       const blocked = blocking && from && frontal(v, from, 1.3);
       if (blocked) { dmg *= kind === "cav" ? 0.5 : 0.2; spark(v.x, v.y + 1.3, v.z, 0xfff0c0); const bx = v.x + Math.sin(v.yaw) * 0.55, bz = v.z + Math.cos(v.yaw) * 0.55; spark(bx, v.y + 1.45, bz, 0xdff0ff, true); flashAt(bx, v.y + 1.4, bz, "block"); if (P2 && st.substeps === 1) P2.cue("clang"); shake(kind === "cav" ? 0.16 : 0.06); if (kind === "cav") hitStop(0.045); }
@@ -457,6 +457,7 @@ function buildBattle(st, api, info, done) {
     } else if (from && !v.kael && !v.lord && FORM[form[v.side][v.cls]]) dmg *= blow(v, from, kind);
     if (K2 && !v.hero) { if (from && from.side === "p" && !from.hero) dmg *= K2.allyMul(); if (v.side === "p") dmg *= 1 - K2.allyRed(); }
     else if (kind === "arrow" && v.onWall) dmg *= 0.55; // the battlements cover the men on the walk
+    if (from && from.hero && !v.lord && info.lv >= 3) { const c9 = v.hpm * 0.45; if (dmg > c9) dmg = c9 + (dmg - c9) * 0.2; } // no soldier drops to one plain blow
     v.hp -= dmg;
     if (v.hp <= 0) {
       if (v.hero) { v.hp = 0; heroDown = true; v.dead = true; v.deadT = 0; v.ring.visible = false; st.msg("You are struck down. Your sergeants drag you behind the line. The men fight on.", 4); speedK = 2; return; }

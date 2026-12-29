@@ -2253,10 +2253,14 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     log("Burned: " + FRAGS[id].title + ". Witnessed.", "burn", id);
     if (!S.firstBurnNoted) { S.firstBurnNoted = true; log("Elyndra: There was something in that sentence. I have it written down.", "ely"); }
   }
+  // soldiers learn too (John, 29 Dec): as your men get better kit and training, the men they meet close part of the gap. You keep the bigger share of it
+  function foeArmy(al) {
+    var L = Math.max(0, Math.min(1, (lvl() - 1) / 25)), ps = Math.max(0.1, pStrength()), per = ps / Math.max(1, T()), k = Math.max(1, Math.min(Math.pow(Math.max(1, per), 0.24), 1 + 1.1 * L)); return 1 + (k - 1) * ps / (ps + (al || 0));
+  }
   function startBattle(e) {
     sfx("horn");
     S.target = null;
-    var al = alliesNear(); B = { allies: al, allyS: alliesStrength(al), eid: e.id, stage: "ask", log: [], round: 0, p0: (Math.max(0.1, pStrength()) + alliesStrength(al)) * (1 + ((e.kind === "void" || e.riftId) ? 0.06 * sk("voidward") : 0) + (fallOn() && S.fall.torch ? 0.15 : 0)), e0: e.n * e.q * (e.siegeId ? 1 - 0.06 * sk("sapper") - Math.min(0.3, skfx("siege")) : 1), kaelDone: false, out: [], won: null, t0: T(), en0: e.n, kind: e.kind, siegeId: e.siegeId || null, riftId: e.riftId || null, fac: e.fac || null, title: e.title || (e.kind === "lord" ? e.name + " of " + FAC[e.fac].name : null) };
+    var al = alliesNear(); B = { allies: al, allyS: alliesStrength(al), eid: e.id, stage: "ask", log: [], round: 0, p0: (Math.max(0.1, pStrength()) + alliesStrength(al)) * (1 + ((e.kind === "void" || e.riftId) ? 0.06 * sk("voidward") : 0) + (fallOn() && S.fall.torch ? 0.15 : 0)), e0: e.n * e.q * (e.tut ? 1 : foeArmy(alliesStrength(al))) * (e.siegeId ? 1 - 0.06 * sk("sapper") - Math.min(0.3, skfx("siege")) : 1), kaelDone: false, out: [], won: null, t0: T(), en0: e.n, kind: e.kind, siegeId: e.siegeId || null, riftId: e.riftId || null, fac: e.fac || null, title: e.title || (e.kind === "lord" ? e.name + " of " + FAC[e.fac].name : null) };
     B.pCur = B.p0; B.eCur = B.e0;
     openSheet("battle");
   }
@@ -4235,7 +4239,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return row("Declare war on " + FAC[f].name, "Lets you siege their towns and castles, and attack their lords.", "War", "askwar", f, "", false, "amber");
   }
   function siegeBodyOld(s) {
-    var f = FAC[s.owner], reb = s.owner === "rebel", eff = Math.round(s.gar * s.wall * ovDefAdv(s)), my = Math.round(pStrength());
+    var f = FAC[s.owner], reb = s.owner === "rebel", eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0)), my = Math.round(pStrength());
     var h = '<div class="warn"><b>' + (reb ? (s.vh ? "The Void holds " : "The rebels hold ") : f.name + " hold ") + s.name + '.</b> ' + (reb ? (s.vh ? "It came out of a grey edge and it stayed. Any lord may take it back, and it grows harder with every hold the Void keeps." : "The people rose when the grain ran out. Any lord may take it back.") : "You are at war. The gates are shut to you.") + "</div>";
     h += "<p>The garrison is about " + Math.round(s.gar / 2) * 2 + " men behind " + (s.type === "castle" ? "high walls" : "walls") + ", worth about " + eff + " in a fight. Your column is worth about " + my + ".</p>";
     h += '<p class="dim-t">' + (my > eff * 1.15 ? "You are strong enough to try the walls." : my > eff * 0.7 ? "It would be close. Starve them first." : "Do not assault. You would be cut down.") + "</p>";
@@ -8394,7 +8398,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (id && id.indexOf("sgspot:") === 0) {
       var s = site(id.slice(7)); if (!s) return null;
       if (!hostileSite(s)) return { n: "Siege ground", t: "Trampled grass and old fire rings. " + s.name + " isn't shut against you.", c: [{ t: "Leave it." }] };
-      var e = ovEngOf(s.id), eff = Math.round(s.gar * s.wall * ovDefAdv(s)), my = Math.round(pStrength());
+      var e = ovEngOf(s.id), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0)), my = Math.round(pStrength());
       return { n: "Siege ground · " + s.name, t: "Good ground in sight of the gate, out of bowshot. The garrison is about " + Math.round(s.gar / 2) * 2 + " men behind the wall, worth about " + eff + " with the wall. Your column is worth about " + my + ".<br><span style=\"opacity:.75\">Built here: " + e.lad + " ladders, " + e.ram + " rams, " + e.twr + " towers, " + e.cat + " catapults.</span>",
         c: [
           { t: "Pitch camp and build siege engines", fn: function () { setTimeout(function () { try { ovCampOpen(s.id); } catch (x) {} }, 60); } },
@@ -11542,7 +11546,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function ovIron(st) { return !!(st && st.id === "irontown" && st.owner === "metal"); }
   function ovDefAdv(st) { return (1.35 + 0.1 * (ovSgN(st) - 1)) * ovCapMul(st); }
   function siegeBody(s) {
-    var f = FAC[s.owner], reb = s.owner === "rebel", n = ovSgN(s), eff = Math.round(s.gar * s.wall * ovDefAdv(s)), my = Math.round(pStrength()), e = ovEngOf(s.id), k;
+    var f = FAC[s.owner], reb = s.owner === "rebel", n = ovSgN(s), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0)), my = Math.round(pStrength()), e = ovEngOf(s.id), k;
     var h = '<div class="warn"><b>' + (reb ? (s.vh ? "The Void holds " : "The rebels hold ") : f.name + " hold ") + s.name + '.</b> ' + (reb ? (s.vh ? "It came out of a grey edge and it stayed. Any lord may take it back, and it grows harder with every hold the Void keeps." : "The people rose when the grain ran out. Any lord may take it back.") : "You are at war. The gates are shut to you.") + "</div>";
     h += "<p>The garrison is about " + Math.round(s.gar / 2) * 2 + " men behind " + n + " layers of wall (" + (n === 3 ? "outer wall, inner wall and keep" : "outer wall and inner ward") + "), worth about " + eff + " in a fight with the defenders' advantage. Your column is worth about " + my + ".</p>" + (ovIron(s) ? '<p class="dim-t"><b>Nobody has ever taken Iron Throne City.</b> The foundries bake their own ration-loaves, so it cannot be starved, and a new shift climbs to the walls at every whistle. ' + ovCapK(s) + " other holdings send men and iron, adding " + Math.round(ovCapK(s) * 50) + "% to its defence. Losing here is the likeliest thing that can happen to you.</p>" + ovNightRow(s) : "");
     h += '<p class="dim-t">' + (my > eff * 1.15 ? "You are strong enough to try the walls." : my > eff * 0.7 ? "It would be close. Build engines and starve them first." : "Do not assault. You would be cut down.") + " Ready: " + e.lad + " ladders, " + e.ram + " rams, " + e.twr + " towers, " + e.cat + " catapults. Without any, your men carry two rough ladders per wall.</p>";
@@ -12175,7 +12179,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     ovCampStatus();
   }
   function ovCampStatus() {
-    if (!CAMP) return; var s = site(CAMP.id), c = CAMP.cur, q = CAMP.q.length, eat = eatDay(), fd = eat > 0 ? Math.floor(foodAll() / eat) : 99, my = Math.round(pStrength()), eff = Math.round(s.gar * s.wall * ovDefAdv(s)), P9 = ovCampP();
+    if (!CAMP) return; var s = site(CAMP.id), c = CAMP.cur, q = CAMP.q.length, eat = eatDay(), fd = eat > 0 ? Math.floor(foodAll() / eat) : 99, my = Math.round(pStrength()), eff = Math.round(s.gar * s.wall * ovDefAdv(s) * foeArmy(0)), P9 = ovCampP();
     var msg = c ? "Building: " + SGE[c.k].n.toLowerCase() + ", day " + (SGE[c.k].d - c.dleft + 1) + " of " + SGE[c.k].d + (q ? ". " + q + " more to come" : "") : q ? "Next: " + SGE[CAMP.q[0]].n.toLowerCase() : CAMP.wait ? "Waiting. The garrison is eating its stores." : "Build engines, starve them out, or attack.";
     $("sgc_ms").innerHTML = "<b>" + msg + "</b>" + (c ? '<div class="sgpb"><i id="sgc_pb" style="width:' + Math.round(P9 * 100) + '%"></i></div>' : "");
     $("sgc_st").innerHTML = '<div class="nm"><span><em>' + T() + "</em>your men</span><span><em>" + Math.max(0, Math.round(s.gar)) + "</em>garrison</span><span><em" + (fd < 4 ? ' class="bad"' : "") + ">" + (fd > 98 ? "99+" : fd) + "</em>days of food</span><span><em" + (S.crowns < wageDay() * 3 ? ' class="bad"' : "") + ">" + Math.floor(S.crowns) + "</em>crowns</span></div>" +
@@ -22592,7 +22596,8 @@ setInterval(function () {
     function heroStats() {
       var PN = Math.max(1, Math.min(40, T())), hb = Math.max(0.05, (B.p0 - (B.allyS || 0)) / PN);
       var hpm = 3.2 * 2.2 * (1 + 0.15 * sk("ironhide")) * gearBattle().hp * Math.max(1, (maxHp() - sk("ironhide")) / 5);
-      return { w: hb * 2.5, hp: hb * 2.5 * hpm, hb: hb };
+      var gk = Math.max(0.85, Math.min(1.6, Math.pow(punch() / usual(), 0.5))), tough = hpm / 7.04; // your blade counts on the field, and a tougher hero is hit harder, but not by as much
+      return { w: hb * 2.5 * (lvl() < 3 ? 1 : gk), hp: hb * 2.5 * hpm, hb: hb, bite: Math.pow(Math.max(1, tough), 0.55), lordK: 1 + 0.8 * upTo(20), lv: lvl() };
     }
     var api = {
       dev: false,
@@ -22652,7 +22657,7 @@ setInterval(function () {
       var info = { p0: B.p0, e0: B.e0, allyS: B.allyS || 0, t0: B.t0, en0: B.en0, kind: B.kind, fac: fac, title: B.title || (B.kind === "void" ? "Void-touched" : B.kind === "rift" ? "A grey edge" : "Bandits"),
         siege: !!(B.siegeId || B.defId), realm: realmAt(S.px, S.py), voidNear: voidNear(S.px, S.py), banner: api.banner(), ecol: fcol(), kael: S.kael === "alive" && !B.kaelDone, kaelAlive: S.kael === "alive",
         allies: (B.allies || []).map(function (h) { var d = hdef(h); return { name: h.name.split(",")[0], col: d.col || "#f0d060", s: allyStr(h) * 0.9 }; }),
-        lord: null, heroW: hs.w, heroHp: hs.hp, hb: hs.hb, held: S.held.length, hasKael: has("kael"), pname: (S.pname || OPT.pname || "") };
+        lord: null, heroW: hs.w, heroHp: hs.hp, hb: hs.hb, bite: hs.bite, lordK: hs.lordK, lv: hs.lv, held: S.held.length, hasKael: has("kael"), pname: (S.pname || OPT.pname || "") };
       // v2: the roster's troop types (infantry, spears, archers, cavalry) and their strength, read only
       try {
         var tt = Math.max(1, T()), fr = { inf: 0, spear: 0, arch: 0, cav: 0 }, ml = { inf: 0, spear: 0, arch: 0, cav: 0 }, seen = 0;
