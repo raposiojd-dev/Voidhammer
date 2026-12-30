@@ -402,7 +402,9 @@ window.__vhGame = function () { (function () {
     lanternshore: { name: "The Lantern Shore", desc: "Adds Spiritveil along the southern coast: ghost infantry and the Lantern archives.", extra: ["spirit"] },
     shattered: { name: "The Shattered Realms", desc: "Every realm at once: Frostgrave, Spiritveil and Shadowdeep join the four. The Dominion must take them all.", extra: ["frost", "spirit", "shadow"] }
   };
-  var MONTHS = ["Thawmonth", "Emberfall", "Frostmonth", "Deepwinter"];
+  // the Emberhold Year (approved 11 Nov): twelve months of thirty days, then five Hearth Days that belong to no month. The story opens in early spring, so day 1 is the 1st of Ashraking.
+  var MONTHS = ["Coalmonth", "Hardfrost", "Lambing", "Ashraking", "Greening", "Longlight", "Fireweed", "Reaping", "Applefall", "Markers", "Lamplight", "Darkening"];
+  function dateTxt(day) { var d = (((Math.floor(day) + 90) % 365) + 365) % 365; return d >= 360 ? "Hearth Day " + (d - 359) : d === 0 ? "First Coal" : MONTHS[Math.floor(d / 30)] + " " + (d % 30 + 1); }
 
   var FRAGS = {
     forge: { title: "The Forge Where My Father Worked", desc: "Where I learned what a good edge costs.", passive: "Salvage sells for 15% more",
@@ -2051,7 +2053,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function nearSite() { var a = AR, b = null, bd = 1e9; if (a && !a.sp.over) { var sid = siteOfArea(a.id); if (sid) return site(sid); } if (a && a.sp.over) a.npcs.forEach(function (n) { if (!n.jobm || !n.town) return; var d = Math.hypot(n.px - a.p.x, n.py - a.p.y); if (d < bd) { bd = d; b = site(n.town); } }); if (!b) S.sites.forEach(function (v) { var d = dist(v.x, v.y, S.px, S.py); if (d < bd) { bd = d; b = v; } }); return b; }
   window.__vhHints = function () {
     if (!S || !AR) return {}; var o = {}, sp = 0, n = myLand().length, w = jtAll(), ob = ""; try { sp = points() || 0; } catch (e) {} try { var e9 = document.createElement("i"); e9.innerHTML = objective().text; ob = e9.textContent; } catch (e) {}
-    o.top = clockTxt().replace(/ night$/, "").replace(/^(Day \d+) /, "$1, ") + "  ·  " + Math.floor(S.crowns) + " crowns"; o.aleave = ["Travel anywhere"]; o.wkfind = [FIND ? "Showing you: " + FIND.nm.toLowerCase() : "Armour, weapons, traders, chests, houses"]; o.quest = [ob || "What to do next", S.alnew || 0]; o.agear = ["Pack " + packN() + " of " + packCap()]; o.askills = [sp ? sp + (sp === 1 ? " point" : " points") + " to spend" : "Level " + lvl(), sp]; o.wkcraft = [w ? w + (w === 1 ? " point" : " points") + " to spend" : n ? n + (n === 1 ? " plot" : " plots") + " owned" : "Trades and land", w]; o.army = [T() + " of " + capNow() + " men"]; var mp9 = COOP.on ? COOP.others() : []; o.mpopen = [mp9.length ? "With " + mp9.map(function (q) { return q.nm; }).join(", ") : COOP.on ? "Code " + COOP.code : "Join a friend's game, or host one", mp9.length ? 1 : 0]; return o; };
+    o.top = clockTxt().replace(/ night$/, "").replace(/^(Day \d+) /, "$1, ") + "  ·  " + dateTxt(S.day) + "  ·  " + Math.floor(S.crowns) + " crowns"; o.aleave = ["Travel anywhere"]; o.wkfind = [FIND ? "Showing you: " + FIND.nm.toLowerCase() : "Armour, weapons, traders, chests, houses"]; o.quest = [ob || "What to do next", S.alnew || 0]; o.agear = ["Pack " + packN() + " of " + packCap()]; o.askills = [sp ? sp + (sp === 1 ? " point" : " points") + " to spend" : "Level " + lvl(), sp]; o.wkcraft = [w ? w + (w === 1 ? " point" : " points") + " to spend" : n ? n + (n === 1 ? " plot" : " plots") + " owned" : "Trades and land", w]; o.army = [T() + " of " + capNow() + " men"]; var mp9 = COOP.on ? COOP.others() : []; o.mpopen = [mp9.length ? "With " + mp9.map(function (q) { return q.nm; }).join(", ") : COOP.on ? "Code " + COOP.code : "Join a friend's game, or host one", mp9.length ? 1 : 0]; return o; };
   // small round badges, shared by the signs over each yard and the small map
   window.__vhTI = { col: { smith: "#7a2e1c", seller: "#2f6a3a", baker: "#9a6420", farmer: "#5f7a24", woodcutter: "#3f5a30", miner: "#55555f", weaver: "#6a3a6a", cart: "#2f5a74", horse: "#6a4226", must: "#8a2f2a", dril: "#4a5a34", aren: "#9a6a14", armo: "#3f5670", weap: "#6a2a2a", fenc: "#3a3444", inn: "#9a5a14" }, pin: {}, draw: function (x, k) { // x: a 128 canvas, centred on 64
       var q = k === "cart" ? "trader" : k; if (k === "smith" || k === "seller" || !CRI[q] && !/^(horse|must|dril|aren|armo|weap|fenc)$/.test(k)) return false; x.save(); x.translate(64, 64); x.scale(3.1, 3.1); x.translate(-12, -12); x.lineWidth = 2; x.stroke(new Path2D(k === "horse" ? "M7 20c-3-4-4-15 5-16 9 1 8 12 5 16h-3c2-5 3-11-2-12-5 1-4 7-2 12z M6.500 10h.1 M7 15h.1 M17.500 10h.1 M17 15h.1" : k === "must" ? "M12 3l7 2.500v5.500c0 5-3 8-7 10-4-2-7-5-7-10V5.500z M12 8v8 M8.500 11.500h7" : k === "fenc" ? "M8 13a4.500 4.500 0 1 1 3.500-3.500L20 18v3h-3v-2h-2v-2h-2l-2.500-2.500 M6.500 8h.1" : k === "aren" ? "M6 4h12v5a6 6 0 0 1-12 0z M6 6H3c0 4 1.500 5 3.500 5.500 M18 6h3c0 4-1.500 5-3.500 5.500 M12 15v4 M8 20h8" : k === "armo" ? "M8 4L4 7l2 5 1.500-1V20h9v-9l1.500 1 2-5-4-3c-1 2-7 2-8 0z" : k === "weap" ? "M19 4L9 14 M19 4l-1 5-7 7 M19 4l-5 1-7 7 M6 12l6 6 M8.500 15.500L4 20" : k === "dril" ? "M5 4l12 13 M19 4L7 17 M14.500 18.500l4-4 M9.500 18.500l-4-4 M17.500 17.500l2.500 2.500 M6.500 17.500L4 20" : CRI[q])); x.restore(); return true; } };
@@ -3615,7 +3617,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function updateHud() {
     alertTick();
     var t = TIERS[hollow()];
-    var s = '<div class="h1"><div><span class="day">Day ' + dayN() + '</span><span class="mon">' + MONTHS[Math.floor(S.day / 30) % 4] + '</span></div><div class="spd">' +
+    var s = '<div class="h1"><div><span class="day">Day ' + dayN() + '</span><span class="mon">' + dateTxt(S.day) + '</span></div><div class="spd">' +
       [[0, "Pause"], [1, "1×"], [3, "3×"]].map(function (b) { return '<button data-act="speed" data-a="' + b[0] + '"' + (S.speed === b[0] ? ' class="on"' : "") + ">" + b[1] + "</button>"; }).join("") + '<button data-act="menu" data-a="key" aria-label="Map key">?</button><button data-act="mainmenu" aria-label="Main menu">☰</button>' +
       '</div></div><div class="chips">' + chip("Crowns", S.crowns, wageDay()) + chip("Grain", S.grain, eatDay()) + "<span>Men <b>" + T() + "</b>/" + capNow() + '</span><span>Lv <b>' + lvl() + "</b>" + (points() > 0 ? ' <b style="color:#efe6cf">+' + points() + "</b>" : "") + "</span><span class=\"v magicchip\" data-act=\"magic\">✦ Hollow <b>" + hollow() + "</b>/6 " + t[0] + "</span>" + (cp().on ? '<span class="v magicchip" style="border-color:#c8873a;color:#f0c070" data-act="quest">◆ Quest</span>' : "") + (mcOn() && S.mc.began && !S.mc.broken ? '<span style="color:' + FAC.metal.col + '">Dominion ×' + mcPower().toFixed(1) + "</span>" : "") + (S.allies.length ? '<span style="color:#f0d060">Heroes ' + S.allies.length + "</span>" : "") + (Object.keys(S.pwar).filter(function (k) { return k !== "metal"; }).length ? '<span style="color:var(--blood)">At war ×' + Object.keys(S.pwar).filter(function (k) { return k !== "metal"; }).length + "</span>" : "") + "</div>";
     if (s !== lastHud) { $("hud").innerHTML = s; lastHud = s; }
@@ -8762,7 +8764,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   }
   var ttnWt = 0, ttnAu = aUpdate; aUpdate = function (dt) { var r = ttnAu.apply(this, arguments); try { ttnTick(dt); ttnWt += dt; if (ttnWt > 4) { ttnWt = 0; ttnWord(); } } catch (e) {} return r; };
   var ttnAi = aInput; aInput = function () { var v = ttnAi.apply(this, arguments), q = AR && AR.ttn9; if (!q) return v; if (q.top && Math.hypot(v[0] || 0, v[1] || 0) > 0.6) { q.go = (q.go || 0) + 1; if (q.go > 10) q.down = 1; } else q.go = 0; aPress = false; return [0, 0]; };
-  window.__ttn = { S: ttnS, k: ttnK, due: ttnDue, dlg: function (id) { return getDlg0(id); }, day: function (d) { S.day += d; } };
+  window.__date = dateTxt; window.__ttn = { S: ttnS, k: ttnK, due: ttnDue, dlg: function (id) { return getDlg0(id); }, day: function (d) { S.day += d; } };
   function ovSpotAhead(min, max) {
     var a = AR, f = a.p.face || { x: 0, y: 1 }, L = Math.hypot(f.x, f.y) || 1, tries = 0;
     while (tries++ < 30) {
@@ -23649,7 +23651,7 @@ setInterval(function () {
           try {
             var hud = $("hud"); if (!hud || !S) return;
             var wd = wageDay(), ed = eatDay(), t = TIERS[hollow()], pts = points(), wars = Object.keys(S.pwar).filter(function (k) { return k !== "metal"; }).length;
-            var h = '<div class="p2-bar"><div class="p2-day"><b>Day ' + dayN() + "</b><span>" + MONTHS[Math.floor(S.day / 30) % 4] + '</span></div><div class="p2-stats">' +
+            var h = '<div class="p2-bar"><div class="p2-day"><b>Day ' + dayN() + "</b><span>" + dateTxt(S.day) + '</span></div><div class="p2-stats">' +
               stat(IC.crown, Math.floor(S.crowns), 0, wd, daysOf(S.crowns, wd), "Crowns") + stat(IC.grain, Math.floor(S.grain), 0, ed, daysOf(foodAll(), ed), "Grain") + stat(IC.men, T(), capNow(), 0, 99, "Men") +
               '</div><button class="p2-icon" data-act="p2menu" aria-label="Menu">' + IC.menu + "</button></div>" +
               '<div class="p2-row"><div class="p2-chips">' +
