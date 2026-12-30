@@ -1,8 +1,9 @@
-// Weather (30 Dec): every Realm has its own. The sky turns over about five times a game day, by the day and the Realm, so two
+// Weather (30 Dec): every Realm has its own. The sky turns over about four times a game day (every three minutes on foot), by the day and the Realm, so two
 // players in one world stand in the same rain. Looks and sound only; nothing here touches a roll or a hit.
 // One draw call for whatever is falling, moved on the graphics chip; the rest leans on the light, fog, cloud and ground already there.
 import * as THREE from "./three.module.min.js";
 import { VH_WX } from "./art.js";
+import { cloudOver } from "./daylight.js";
 
 // fog: how much thicker the air is. col, k: what colour it turns, and how far. fall: what comes down, amt 0..1, wind: m/s across.
 // dark: how much daylight goes. cloud: added cover. wet, snow: what it does to the ground. bolt: lightning
@@ -33,7 +34,7 @@ export const REALM_WX = {
 const FALL = { rain: [0xa9bccf, 0.0055, 0.026, 12.5, 0, 0.3, 0], sunrain: [0xffecc0, 0.006, 0.03, 11, 0, 0.45, 0.25], snow: [0xf4f8ff, 0.034, 0, 1.25, 0.6, 0.85, 0], drift: [0xf8fbff, 0.017, 0.022, 1.8, 0.5, 0.62, 0], ash: [0x3c3432, 0.036, 0, 0.7, 0.8, 0.85, 0], soot: [0x181514, 0.03, 0, 0.9, 0.5, 0.85, 0], cinder: [0xff8a38, 0.02, 0.03, -0.35, 0.9, 1, 1.6], mote: [0xffe6a8, 0.017, 0, -0.08, 0.7, 0.75, 0.6], glint: [0xe4f8ff, 0.012, 0, 0.25, 0.5, 0.95, 0.9], wisp: [0xc4dcff, 0.026, 0, -0.12, 1.2, 0.6, 0.7] };
 const mixh = (n) => { n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
 export function weatherAt(realm, day) {
-  const L = REALM_WX[realm] || REALM_WX.march, b = Math.floor(day * 5); let s = 0; for (let i = 0; i < realm.length; i++) s = s * 31 + realm.charCodeAt(i) | 0;
+  const L = REALM_WX[realm] || REALM_WX.march, b = Math.floor(day * 4); let s = 0; for (let i = 0; i < realm.length; i++) s = s * 31 + realm.charCodeAt(i) | 0;
   if (b < 4) return "clear"; // the first day is fair, so a new player sees where they are
   let r = mixh(b * 7919 + s) * L.reduce((a, q) => a + q[1], 0); for (const q of L) { r -= q[1]; if (r < 0) return q[0]; } return "clear";
 }
@@ -55,12 +56,12 @@ export function makeWeather(o) { // o: st, scene, camera, realm, base() -> { sun
     }` }));
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 6; scene.add(mesh); mesh.userData.hillBaked = 1;
   const fog0 = scene.fog.color.clone(), dn0 = scene.fog.density, fc = new THREE.Color(), tc = new THREE.Color(), sk = o.sky && o.sky.material.uniforms, cl0 = sk ? sk.cAmt.value : 0, sc0 = sk ? sk.sunC.value.clone() : null;
-  const Z = () => ({ fog: 1, k: 0, amt: 0, wind: 0, dark: 0, cloud: 0, wet: 0, snow: 0 }), now = Z(), col = fog0.clone(); let kind = null, name = null, first = true, fall = null, chk = 0, flash = 0, bolt = 7, snd = null, wdir = mixh(realm.length * 77 + 5) * 6.28;
+  let over = 0, ovT = 0, ovC = 0; const Z = () => ({ fog: 1, k: 0, amt: 0, wind: 0, dark: 0, cloud: 0, wet: 0, snow: 0 }), now = Z(), col = fog0.clone(); let kind = null, name = null, first = true, fall = null, chk = 0, flash = 0, bolt = 7, snd = null, wdir = mixh(realm.length * 77 + 5) * 6.28;
   const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   VH_WX.value.set(0, 0, 0);
   const pick = () => { let d = 1.5; try { d = window.__vhDay ? window.__vhDay() : 1.5; } catch (e) {} name = window.__vhWx || weatherAt(realm, d); kind = W[name] || W.clear; };
   const api = {
-    get name() { return name; }, amt: now, mesh,
+    get name() { return name; }, amt: now, mesh, get over() { return over; },
     tick(dt) {
       if (o.off && o.off()) return; chk -= dt; if (chk <= 0) { chk = 1.5; pick(); }
       if (window.__wxFast) { window.__wxFast = 0; now.amt = 0; first = true; } const e = first ? 1 : 1 - Math.exp(-dt / 5), T = Z(); Object.assign(T, { fog: kind.fog || 1, k: kind.k || 0, dark: kind.dark || 0, cloud: kind.cloud || 0, wind: kind.wind || 0, wet: kind.wet || 0, snow: kind.snow || 0 });
@@ -71,9 +72,12 @@ export function makeWeather(o) { // o: st, scene, camera, realm, base() -> { sun
       const b = o.base(), dim = 1 - now.dark; u.t.value += dt;
       // lightning: one soft pulse, never a strobe
       if (kind.bolt && now.amt > 0.5) { bolt -= dt; if (bolt <= 0) { bolt = 9 + Math.random() * 14; flash = calm ? 0 : 1; const far = 0.6 + Math.random() * 2.6; if (snd) snd.thunder(far); } } flash = Math.max(0, flash - dt * 1.7); const fl = flash * flash;
-      fc.copy(fog0).lerp(tc.copy(col).multiplyScalar(0.25 + 0.75 * (b.day === undefined ? 1 : b.day)), now.k); scene.fog.color.copy(fc); scene.fog.density = Math.min(Math.max(dn0, 0.034), dn0 * now.fog);
-      if (o.L) { o.L.sun.intensity = b.sun * (1 - now.dark * 1.25); o.L.hemi.intensity = b.hemi * (1 - now.dark * 0.4) + fl * 1.6; }
-      if (sk) { sk.top.value.copy(b.top).lerp(fc, Math.min(0.97, now.k * 1.15 * Math.min(1, (now.fog - 1) * 0.42 + 0.25))).multiplyScalar(1 - now.dark * 0.3 / now.fog); sk.hor.value.copy(b.hor).lerp(fc, Math.min(1, now.k * 1.15)); if (fl) { sk.top.value.addScalar(fl * 0.22); sk.hor.value.addScalar(fl * 0.2); } sk.cAmt.value = Math.min(1, cl0 + now.cloud); sk.sunC.value.copy(sc0).multiplyScalar(Math.max(0, 1 - now.dark * 2.2) / (1 + (now.fog - 1) * 0.5)); }
+      fc.copy(fog0).multiplyScalar(b.day === undefined ? 1 : 0.36 + 0.64 * (b.day - 0.3) / 0.7).lerp(tc.copy(col).multiplyScalar(0.25 + 0.75 * (b.day === undefined ? 1 : b.day)), now.k); scene.fog.color.copy(fc); scene.fog.density = Math.min(Math.max(dn0, 0.034), dn0 * now.fog * (1 + (b.mist || 0) * 0.85));
+      // shadows: none while the sun or moon is behind a cloud, or while the weather has the whole sky
+      if (b.at) { ovC -= dt; if (ovC <= 0) { ovC = 0.2; const w = (1 - Math.min(1, now.dark * 2.8)) * (1 - Math.min(1, Math.max(0, now.fog - 1.4) * 0.45)) * (1 - Math.min(1, now.cloud * 1.3)); ovT = 1 - w * (1 - THREE.MathUtils.smoothstep(cloudOver(b.at.sky, sk ? sk.t.value : 0, sk ? sk.cAmt.value : 0.5), 0.3, 0.85)); } over += (ovT - over) * (o.jump || over === 0 && ovT > 0 && u.t.value < 1 ? 1 : 1 - Math.exp(-dt * 0.9)); }
+      if (o.L && b.at) { const lost = over * b.at.k; o.L.sun.intensity = b.sun * (1 - now.dark * 0.5) * (1 - over * 0.96); o.L.hemi.intensity = b.hemi * (1 - now.dark * 0.35) * (1 + lost * (b.at.moon ? 0.12 : 0.42)) + fl * 1.6; const sh = o.L.sun.shadow; if (sh) sh.autoUpdate = over < 0.985; }
+      else if (o.L) { o.L.sun.intensity = b.sun * (1 - now.dark * 1.25); o.L.hemi.intensity = b.hemi * (1 - now.dark * 0.4) + fl * 1.6; }
+      if (sk) { sk.top.value.copy(b.top).lerp(fc, Math.min(0.97, now.k * 1.15 * Math.min(1, (now.fog - 1) * 0.42 + 0.25))).multiplyScalar(1 - now.dark * 0.3 / now.fog); sk.hor.value.copy(b.hor).lerp(fc, Math.min(1, now.k * 1.15)); if (fl) { sk.top.value.addScalar(fl * 0.22); sk.hor.value.addScalar(fl * 0.2); } sk.cAmt.value = Math.min(1, cl0 + now.cloud); sk.sunC.value.copy(b.sunC || sc0).multiplyScalar(Math.max(0, 1 - now.dark * 2.2) / (1 + (now.fog - 1) * 0.5)); }
       if (o.range && o.range.userData.air) o.range.userData.air(fc, 1 + (now.fog - 1) * 0.8, dim);
       VH_WX.value.set(now.wet, now.snow, now.wind);
       if (fall) { const f = FALL[fall], v = u.vel.value, gust = 0.75 + 0.25 * Math.sin(u.t.value * 0.35) + 0.12 * Math.sin(u.t.value * 1.3); v.set(Math.cos(wdir) * now.wind * gust, -f[3], Math.sin(wdir) * now.wind * gust); u.off.value.addScaledVector(v, dt); }

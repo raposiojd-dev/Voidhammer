@@ -6,6 +6,7 @@
 // battle sheet: wounded, never killed). Sieges add walls, a gate, towers, ladders and a ram (siege3d.js builds the walls).
 // The scene never touches game numbers: it reports how much of each side is left, and the bridge feeds that to
 // finishBattle exactly as the 2D field does.
+import { makeDaylight } from "./daylight.js";
 import { makeVitals } from "./vitals.js";
 import { K3 } from "./scene3d.js";
 import { KIT_LOOK } from "./outfit.js";
@@ -152,8 +153,10 @@ function buildBattle(st, api, info, done) {
   const kickTick = (dt) => { kick.userData.tick(dt, 1, st.canvas.height * 0.9); if (st.gfx === "low") return; kickT -= dt; if (kickT > 0) return; kickT = 0.05; let n = 0; for (let i = 0; i < units.length && n < 3; i++) { const u = units[kickI++ % units.length], v = Math.hypot(u.vx || 0, u.vz || 0); if (u.dead || u.gone || u.onWall || v < (u.cls === "cav" ? 2.5 : 2.2) || Math.hypot(u.x - hero.x, u.z - hero.z) > 32) continue; n++; kick.userData.emit(u.x, u.y || H(u.x, u.z), u.z, u.cls === "cav" ? 3 : 1, u.cls === "cav" ? 2 : 1); } };
   const burst = bursts((x) => st.track(x), kit.glowTex, st.coarse ? 200 : 320), arc = bladeArc((x) => st.track(x)), steel = strikeFx((x) => st.track(x), st.coarse ? 200 : 320); scene.add(burst, arc, steel);
   const fx = particles(st, isVoid ? "void" : P.fx, isVoid ? 240 : info.realm === "frost" ? 380 : 180, 80, 14, isVoid ? null : P.fxc); scene.add(fx);
-  const wb9 = { sun: L.sun.intensity, hemi: L.hemi.intensity, top: sky.material.uniforms.top.value.clone(), hor: sky.material.uniforms.hor.value.clone() }, wx = isVoid ? null : makeWeather({ st, scene, camera, realm: info.realm, L, sky, range, fx, fxKind: P.fx, base: () => wb9 });
-  let life = null; if (!isVoid) try { life = makeLife({ st, scene, camera, realm: info.realm, bugs: false, wx, sun: L.sun, hemi: L.hemi, night: () => 0, hgt: (x, z) => H0(x, z) * (siegeOn ? 0.35 : 1), tile: (x, z) => (siegeOn && z < -24 ? "" : "path") }); } catch (e) { console.warn("life", e); }
+  // the battle keeps the hour you met it at, and the clock runs on while you fight
+  const h9 = window.__vhHour ? window.__vhHour() : 12, t9 = performance.now(), dl = isVoid ? null : makeDaylight({ L, sky, range, realm: info.realm, scene, fight: 1, hour: () => (h9 + (performance.now() - t9) / 30000) % 24, day: () => (window.__vhDay ? window.__vhDay() : 14) });
+  const wb9 = dl ? null : { sun: L.sun.intensity, hemi: L.hemi.intensity, top: sky.material.uniforms.top.value.clone(), hor: sky.material.uniforms.hor.value.clone() }, wx = isVoid ? null : makeWeather({ st, scene, camera, realm: info.realm, L, sky, range, fx, fxKind: P.fx, base: dl ? dl.base : () => wb9 });
+  let life = null; if (!isVoid) try { life = makeLife({ st, scene, camera, realm: info.realm, bugs: false, wx, sun: L.sun, hemi: L.hemi, night: () => (dl ? dl.night : 0), mist: () => (dl ? dl.mist : 0), hgt: (x, z) => H0(x, z) * (siegeOn ? 0.35 : 1), tile: (x, z) => (siegeOn && z < -24 ? "" : "path") }); } catch (e) { console.warn("life", e); }
 
   // ---------- sides and who is attacking (sieges) ----------
   // In a siege the defenders hold the walls at -Z. info.defend: the player holds the walls (their own hold is attacked).
@@ -648,12 +651,12 @@ function buildBattle(st, api, info, done) {
   } catch (e) { K2 = null; api.fail && api.fail(e); }
   function planTick(dt) { // the field from behind your line, everyone standing easy
     for (const u of units) { if (u.dead || u.gone) continue; u.t += dt; u.y = H(u.x, u.z); u.root.position.set(u.x, u.y, u.z); u.root.rotation.y = u.yaw; if (u.hs && u.hs.userData.mixer) horseAnim(u.hs, 0, dt, 0); animFigure(u.f, u.t, 0, 0, u.cls === "inf" && shapeOf(u.side, "inf") === "wall", dt); }
-    const A = anchor.p.inf, d = front("p"); heroSpot(); hero.root.position.set(hero.x, H(hero.x, hero.z), hero.z); followCam(camera, A.x * 0.5, H(A.x * 0.5, 0), 6 * d, d > 0 ? 0 : Math.PI, 0.66, 31, 0, dt); L.sun.position.set(SUNB[0], SUNB[1], SUNB[2]); L.sun.target.position.set(0, 0, 0); if (st.substeps > 1) begin(); }
+    const A = anchor.p.inf, d = front("p"); heroSpot(); hero.root.position.set(hero.x, H(hero.x, hero.z), hero.z); followCam(camera, A.x * 0.5, H(A.x * 0.5, 0), 6 * d, d > 0 ? 0 : Math.PI, 0.66, 31, 0, dt); if (dl) dl.place(0, 0, 0); else { L.sun.position.set(SUNB[0], SUNB[1], SUNB[2]); L.sun.target.position.set(0, 0, 0); }; if (st.substeps > 1) begin(); }
   st.start((dt, time) => {
     if (K2) K2.pre();
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar((k.big ? 1.2 : 0.5) + ((k.big ? 0.45 : 0.25) - k.t) * 3); k.s.material.opacity = k.t * 4; if (k.t <= 0) k.s.visible = false; }
     burst.userData.tick(dt); steel.userData.tick(dt); arc.userData.tick(dt, hero.x, hero.y, hero.z, hero.yaw); range.userData.tick(camera.position.x, camera.position.z);
-    if (wx) wx.tick(dt); fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
+    if (dl) dl.tick(); if (wx) wx.tick(dt); fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
     if (paused) return;
     if (plan) { planT += dt; planTick(dt); return; }
     if (fan.classList.contains("on") && !over && st.substeps === 1) dt *= 0.25; // time runs slow while you think
@@ -840,7 +843,7 @@ function buildBattle(st, api, info, done) {
     // camera: over the shoulder, or a slow look over the field once you are down
     if (!heroDown) followCam(camera, hero.x, hero.y, hero.z, yaw, pitch, 8 * st.distK, 0.7, dt);
     else { let cx = 0, cz = 0, n = 0; for (const u of units) if (fighting(u)) { cx += u.x; cz += u.z; n++; } if (n) { cx /= n; cz /= n; } yaw += dt * 0.15; followCam(camera, cx, H(cx, cz), cz, yaw, 0.6, 24, 0, dt); }
-    L.sun.position.set(hero.x + SUNB[0], SUNB[1], hero.z + SUNB[2]); L.sun.target.position.set(hero.x, 0, hero.z);
+    if (dl) dl.place(hero.x, 0, hero.z); else { L.sun.position.set(hero.x + SUNB[0], SUNB[1], hero.z + SUNB[2]); L.sun.target.position.set(hero.x, 0, hero.z); }
     if (shk.t > 0) { shk.t -= dt; const q = shk.T - shk.t, k = shk.a * Math.exp(-3.2 * q / shk.T) * Math.max(0, shk.t / shk.T); shk.x = k * 0.5 * Math.sin(q * 104); shk.y = -k * 0.9 * Math.cos(q * 82); camera.position.x += shk.x; camera.position.y += shk.y; shk.r = k * 0.11 * Math.sin(q * 73 + 0.9); shk.n = k * 0.07 * Math.cos(q * 82); camera.rotateX(shk.n); camera.rotateZ(shk.r); }
     if (K2 && !paused) K2.tick(dt); if (!paused) lordTick(dt * speedK, dt);
   });

@@ -4,6 +4,7 @@
 // chests, exits, dialogue) runs exactly as before; the bridge hands this module a read-only view of it plus a few
 // input calls (move, strike, talk, shoot). So every quest, flag, number and save key is untouched.
 // One sim pixel is PX metres; one 16 px tile is T metres. Sim x runs east (+x), sim y runs south (+z).
+import { makeDaylight } from "./daylight.js";
 import { Lamp } from "./lamps.js";
 import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
@@ -165,21 +166,13 @@ function buildArea(st, api, A) {
   }
   st.setGrade(cave ? "cave" : info.realm, { town: townish });
   // time of day from the game clock: warm low sun at dawn and dusk, cold blue night, windows brighter after dark
-  const tod = { sunI: L.sun.intensity, sunC: L.sun.color.clone(), hemiI: L.hemi.intensity, hemiC: L.hemi.color.clone(), top: L.sky && L.sky.material.uniforms.top.value.clone(), hor: L.sky && L.sky.material.uniforms.hor.value.clone(), night: 0, tc: new THREE.Color(), sunT: null, hemiT: null, k: 0 };
   // walking up to a town on the open world: the light eases into the same daylight you get when you enter it from the map
-  if (over && !COLD[info.realm]) { const Q = townTone(P, info.realm); tod.sunT = mix(Q.sun, 0xffc890, 0.3); tod.hemiT = mix(Q.hemi, 0x8a9ac0, 0.4); }
-  if (sp.look && sp.look.cap === "shadow") { tod.hemiI *= 2.8; tod.sunI *= 1.8; } else if (townish && info.realm === "shadow") tod.hemiI *= 1.7;
-  const WARM = new THREE.Color(0xff9a52), NIGHT = new THREE.Color(0x52628e), NSKY = new THREE.Color(0x0b1022);
-  function timeOfDay() {
-    if (cave || !api.tod) return; const h = api.tod(); if (!(h >= 0)) return;
-    const up = THREE.MathUtils.smoothstep(h, 4.5, 6.5) * (1 - THREE.MathUtils.smoothstep(h, 18.5, 20.5)), warm = Math.max(Math.exp(-Math.pow((h - 6.6) / 1.2, 2)), Math.exp(-Math.pow((h - 18.4) / 1.2, 2)));
-    tod.night = 1 - up;
-    L.sun.intensity = tod.sunI * (0.45 + 0.55 * up); if (tod.sunT) L.sun.color.copy(tod.sunC).lerp(tod.sunT, tod.k); else L.sun.color.copy(tod.sunC); L.sun.color.lerp(WARM, warm * 0.2).lerp(NIGHT, tod.night * 0.6);
-    L.hemi.intensity = tod.hemiI * (0.8 + 0.2 * up); if (tod.hemiT) L.hemi.color.copy(tod.hemiC).lerp(tod.hemiT, tod.k); else L.hemi.color.copy(tod.hemiC); L.hemi.color.lerp(NIGHT, tod.night * 0.45);
-    if (L.range) L.range.visible = !(sp.look && !over && /ember|shadow|storm|frost|stone/.test(sp.look.cap || "")), L.range.userData.tint(tod.tc.setScalar(1 - tod.night * 0.72).lerp(WARM, warm * 0.18));
-    if (L.sky) { const u = L.sky.material.uniforms; const w9 = P.roofed ? 0 : P.air9 ? warm * 0.3 : warm; u.top.value.copy(tod.top).lerp(NSKY, tod.night * 0.7).lerp(WARM, w9 * 0.08); u.hor.value.copy(tod.hor).lerp(WARM, w9 * 0.12).lerp(NSKY, tod.night * 0.5); tod.uT = u.top.value.clone(); tod.uH = u.hor.value.clone(); }
-    tod.sb = L.sun.intensity; tod.hb = L.hemi.intensity;
-  }
+  const capShadow = sp.look && sp.look.cap === "shadow"; if (capShadow) { L.hemi.intensity *= 2.8; L.sun.intensity *= 1.8; } else if (townish && info.realm === "shadow") L.hemi.intensity *= 1.7;
+  const twn = { k: 0, sun: null, hemi: null }; if (over && !COLD[info.realm]) { const Q = townTone(P, info.realm); twn.sun = mix(Q.sun, 0xffc890, 0.3); twn.hemi = mix(Q.hemi, 0x8a9ac0, 0.4); }
+  if (L.range) L.range.visible = !(sp.look && !over && /ember|shadow|storm|frost|stone/.test(sp.look.cap || ""));
+  const tod = cave ? { night: 0, k: 0, sb: L.sun.intensity, hb: L.hemi.intensity } : makeDaylight({ L, sky: L.sky, range: L.range, realm: info.realm, scene, hour: () => (api.tod ? api.tod() : 12), day: () => (window.__vhDay ? window.__vhDay() : 14), town: { sun: twn.sun, hemi: twn.hemi, k: () => tod9() }, roofed: P.roofed, air9: P.air9 });
+  function tod9() { return twn.k; }
+  function timeOfDay() { if (!cave) tod.tick(); }
   // High: the painted sky lights the people too (image-based light); rebuilt as the day moves on
   if (L.sky) { L.env = useSkyEnv(st, scene, L.sky); st.track(L.env); }
   timeOfDay();
@@ -1595,9 +1588,9 @@ function buildArea(st, api, A) {
 
   // particles (ash, snow, motes) and the Void glow on the horizon
   const fx = cave ? particles(st, "dust", 120, 40, 6) : particles(st, P.fx, info.realm === "frost" ? 400 : 200, 70, info.realm === "storm" ? 18 : 12, P.fxc); scene.add(fx);
-  const wx = !cave && !P.roofed && L.sky ? makeWeather({ st, scene, camera, realm: info.realm, L, sky: L.sky, range: L.range, fx, fxKind: P.fx, base: () => ({ sun: tod.sb, hemi: tod.hb, top: tod.uT, hor: tod.uH, day: 1 - tod.night * 0.7 }) }) : null;
+  const wx = !cave && !P.roofed && L.sky ? makeWeather({ st, scene, camera, realm: info.realm, L, sky: L.sky, range: L.range, fx, fxKind: P.fx, base: tod.base }) : null;
   // small life and moving air (life.js)
-  let life = null; if (!cave && !P.roofed) try { life = makeLife({ st, scene, camera, realm: info.realm, hgt, wx, sun: L.sun, hemi: L.hemi, night: () => tod.night,
+  let life = null; if (!cave && !P.roofed) try { life = makeLife({ st, scene, camera, realm: info.realm, hgt, wx, sun: L.sun, hemi: L.hemi, night: () => tod.night, mist: () => tod.mist || 0,
     tile: (x, z) => { const X = Math.floor(x / T), Z = Math.floor(z / T), t = at(X, Z); return t === 3 ? "water" : t === 1 || t === 9 ? "path" : t !== 0 && t !== 8 ? "" : (inTownT && inTownT[Z * W + X] === 2) || capT[Z * W + X] ? "path" : "grass"; },
     lamps: (x, z) => { const o = []; for (const f of kit.lits || []) { let q = f.f; if (!q.parent) continue; f.f.getWorldPosition(lnv); if (Math.abs(lnv.x - x) < 13 && Math.abs(lnv.z - z) < 13) o.push([lnv.x, lnv.z, lnv.y]); if (o.length > 5) break; } for (const k in LAMPS) { const l = LAMPS[k]; if (o.length > 6) break; if (l[3] > 0.8 && Math.abs(l[0] - x) < 13 && Math.abs(l[1] - z) < 13) o.push([l[0], l[1], hgt(l[0], l[1]) + 2.15]); } return o; } }); } catch (e) { console.warn("life", e); }
   if (window.__vh) window.__vhLife = life;
@@ -1644,7 +1637,7 @@ function buildArea(st, api, A) {
   function townAir(dt, hx, hz) {
     if (!townBox.length || !scene.fog) return; const tx = hx / T, tz = hz / T; let k = 0, tn = false;
     for (const b of townBox) { const d = Math.max(b.x0 - tx, tx - b.x1, b.y0 - tz, tz - b.y1), kk = clamp(1 - d / 10, 0, 1); if (kk > k) { k = kk; tn = b.town; } }
-    townK = lerp(townK, k, Math.min(1, dt * 1.5)); tod.k = tn ? townK : 0;
+    townK = lerp(townK, k, Math.min(1, dt * 1.5)); twn.k = tn ? townK : 0;
     scene.fog.density = lerp(0.02, tn ? 0.011 : 0.014, townK);
     if (fogBase) scene.fog.color.copy(fogBase).lerp(tn ? fogTown : fogBase, townK);
     const want = tn && townK > 0.6 ? true : townK < 0.4 ? false : gradeTown; if (want !== gradeTown) { gradeTown = want; st.setGrade(info.realm, { town: want }); }
@@ -1993,7 +1986,7 @@ function buildArea(st, api, A) {
     if (st.onFrame) st.onFrame(t);
     torches.forEach((x) => x.tick(t)); fires.forEach((x) => x.tick(t)); for (const q of TOWNS) if (q.lm) q.lm.tick(t); kit.tickStatics(dt);
     if (rv3) rv3.update(t, dt);
-    if (frameN % 240 === 0) { const n0 = tod.night; timeOfDay(); if (L.env && Math.abs(tod.night - (tod.envN === undefined ? -1 : tod.envN)) > 0.06) { tod.envN = tod.night; L.env.refresh(); } }
+    { timeOfDay(); if (L.env && Math.abs(tod.night - (tod.envN === undefined ? -1 : tod.envN)) > 0.12) { tod.envN = tod.night; L.env.refresh(); } }
     // window glow breathes like a hearth behind the glass, stronger after dark
     winMat.emissiveIntensity = 0.5 * (1 + tod.night * 1.8) * (0.9 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1 + 1.3));
     if (L.band) L.band.userData.tick(camera.position.x, camera.position.z); if (L.range) L.range.userData.tick(camera.position.x, camera.position.z); if (far9) far9.userData.tick(camera.position.x, camera.position.z);
@@ -2157,7 +2150,7 @@ function buildArea(st, api, A) {
     if (gz9 > 0.01) camera.rotateX(gz9 * 0.27);
     if (titans) { const td9 = /^titan[a-z]*:(\d)/.exec(String(A.dlg || "")); titans.frame(td9 ? +td9[1] : -1, dt);
       if (A.ttn9) { if (titans.ride(A.ttn9, dt, yaw, Math.max(-0.35, pt - 0.12))) { hillOn.delete(me); if (scene.fog) scene.fog.density *= 1 - 0.62 * Math.min(1, A.ttn9.t / 11); } else { A.ttn9 = null; me.position.y = hillOn.get(me) || 0; } } titans.sync(); }
-    if (!cave) { const hy9 = hgt(hx, hz); L.sun.position.set(hx + SUN[0], SUN[1] + hy9, hz + SUN[2]); L.sun.target.position.set(hx, hy9, hz); }
+    if (!cave) { const hy9 = hgt(hx, hz); tod.place(hx, hy9, hz); }
     if (K2v) K2v.tick(dt, hx, hz, heroYaw);
     { if (!near0) near0 = camera.near; const n9 = A.job && work ? Math.max(near0, Math.min(dist - 1.8, 3.4)) : near0; if (Math.abs(camera.near - n9) > 0.01) { camera.near = n9; camera.updateProjectionMatrix(); } } // at work, nothing between you and the camera is drawn
   });

@@ -160,7 +160,7 @@ export function makePost(renderer) {
   // where the sun is on screen, and how much its shafts should show (0 when it is behind you or there is no sun)
   function sunK(scene, camera) {
     const s = scene.userData.vhSun; if (!s) return 0;
-    sv.copy(s.position).sub(s.target.position).normalize(); camera.getWorldDirection(sf); const f = sf.dot(sv); if (f < 0.05) return 0;
+    if (scene.userData.vhSunD) sv.copy(scene.userData.vhSunD); else sv.copy(s.position).sub(s.target.position).normalize(); camera.getWorldDirection(sf); const f = sf.dot(sv); if (f < 0.05) return 0;
     sv.multiplyScalar(200).add(camera.position).project(camera); mRays.uniforms.sun.value.set(sv.x * 0.5 + 0.5, sv.y * 0.5 + 0.5);
     const off = Math.max(Math.abs(sv.x), Math.abs(sv.y)); return Math.min(1, (f - 0.05) * 2.5) * Math.max(0, Math.min(1, (2.4 - off) / 1.2)) * Math.min(1, s.intensity / 1.6);
   }

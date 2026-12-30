@@ -1,6 +1,8 @@
 // Voidhammer: The Shattered Realms. The siege camp (28 Dec): your tents and fires in front of the real wall you are about to
 // attack, with the engines you order going up in the grass. The wall and the engines are the same ones the assault uses
 // (siege3d.js), so what you see here is what you fight at. Looks only: index.html keeps the days, crowns and garrison.
+import { makeDaylight } from "./daylight.js";
+import { makeWeather } from "./weather.js";
 import { K3 } from "./scene3d.js";
 import { setBiome, modelProp, biomeOf, pickW } from "./models.js";
 import { skyline, landReady } from "./land.js";
@@ -39,7 +41,9 @@ function build(st, info) {
   const B = new Batch(kit), M = new Merge(), tc = info.realm === "frost" ? 0x3a5048 : info.realm === "light" ? 0x7a8a3a : 0x2e4a2a;
   for (let i = 0; i < 90; i++) { const x = (rnd() - 0.5) * 220, z = -10 + rnd() * 110; if (Math.abs(x) < 40 && z < 62) continue; tree(B, white, x, H(x, z), z, 7 + rnd() * 9, tc, rnd); }
   if (kit.mm) for (let i = 0; i < 46; i++) { const x = (rnd() - 0.5) * 100, z = -12 + rnd() * 62; if (trod(x, z) > 0.05) continue; const b = biomeOf(); if (rnd() < 0.4) modelProp(B, pickW(b.rock, null, rnd()), kit.mm.solid, x, H(x, z) - 0.1, z, 0.8 + rnd() * 1.4, rnd() * 6, shade(P.stone, 1.6)); else modelProp(B, pickW(b.bush, null, rnd()), kit.mm.sway, x, H(x, z), z, 0.8 + rnd() * 0.8, rnd() * 6, shade(b.tint, 0.9)); }
-  scene.add(skyline((x) => st.track(x), info.realm, P, fogC, L.sun.position, 11, { q: st.tier }));
+  const range = skyline((x) => st.track(x), info.realm, P, fogC, L.sun.position, 11, { q: st.tier }); scene.add(range);
+  // the same sun, moon and weather as everywhere else
+  const dl = makeDaylight({ L, sky, range, realm: info.realm, scene, fight: 1, hour: () => (window.__vhHour ? window.__vhHour() : 12), day: () => (window.__vhDay ? window.__vhDay() : 14) }); let wx = null;
   // ---------- the camp ----------
   const mPlank = art.mat("planks", { roughness: 0.85 }), mBeam = art.mat("beam", { roughness: 0.85 }), mCloth = art.mat("cloth"), RP = canonPal(), mine = RP ? RP.a : info.banner, canvas = [0xc2b08a, 0xb09c76, 0xcabb98];
   // ridge tents, open at the end that faces the fires
@@ -112,6 +116,7 @@ function build(st, info) {
     for (const q of SM) { q.k = (q.k + dt * 0.14) % 1; q.s.position.set(q.f[0] + q.k * 2.4, 1 + q.k * 6.5, q.f[1] - q.k); q.s.scale.setScalar(0.8 + q.k * 3.2); }
     for (const f of flags) { const p = f.g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, f.o[i * 3 + 2] + Math.sin(t * 2.6 + f.ph + f.o[i * 3 + 1] * 2.2) * 0.05 * -f.o[i * 3 + 1] * 0.6); p.needsUpdate = true; }
     if (site) cut.constant = site.y + 0.3 + HT[site.k] * clamp(S.cur ? S.cur.p : 1, 0, 1);
+    dl.tick(); if (!wx) wx = makeWeather({ st, scene, camera, realm: info.realm, L, sky, range, fx, fxKind: P.fx, base: dl.base }); wx.tick(dt); dl.place(2, 0, 4); sky.material.uniforms.t.value += dt;
     fx.userData.tick(dt, 2, 26);
     let n = 0; for (const m of men) {
       if (!m.f.visible) continue; m.atk = Math.max(0, m.atk - dt * 1.7); m.t -= dt; m.mv = 0;
