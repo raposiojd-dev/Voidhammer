@@ -6,6 +6,7 @@
 // One sim pixel is PX metres; one 16 px tile is T metres. Sim x runs east (+x), sim y runs south (+z).
 import { makeDaylight } from "./daylight.js";
 import { Lamp } from "./lamps.js";
+import { roomLight, caveLight } from "./indoors.js";
 import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
@@ -177,8 +178,8 @@ function buildArea(st, api, A) {
   if (L.sky) { L.env = useSkyEnv(st, scene, L.sky); st.track(L.env); }
   timeOfDay();
   // the hero carries a lantern underground
-  const lantern = cave ? new Lamp(0xffc080, 70, 26, 1.15) : null; if (lantern) scene.add(lantern);
-  const lanternFill = cave ? new Lamp(0xffd8a8, 11, 12, 1) : null; if (lanternFill) scene.add(lanternFill); // a softer light just ahead and above, so the hero's face and the next few strides show
+  const lantern = cave && !sp.room9 ? new Lamp(0xffc080, 70, 26, 1.15) : null; if (lantern) scene.add(lantern);
+  const lanternFill = cave && !sp.room9 ? new Lamp(0xffd8a8, 11, 12, 1) : null; if (lanternFill) scene.add(lanternFill); // a softer light just ahead and above, so the hero's face and the next few strides show
 
   // ---------- ground: one vertex per tile corner, coloured by tile ----------
   // On the big overland (a whole continent, ~1.9 km) the ground, water, trees and rocks are built in chunks around the hero
@@ -825,12 +826,14 @@ function buildArea(st, api, A) {
     for (const m of tradeMarks) { const d = Math.hypot(m.x - hx, m.z - hz), o = clamp((d - 6) / 4, 0, 1) * clamp((85 - d) / 25, 0, 1); m.s.visible = o > 0.02; m.s.material.opacity = o * 0.95; if (m.s.visible) { const dc = camera.position.distanceTo(m.s.position), k = 2 * dc * Math.tan(camera.fov * Math.PI / 360) / Hs; m.s.scale.setScalar(Math.max(0.8, 24 * k)); } }
   }
   // caves: torches set into the walls every few strides, so the dark has edges you can read (the nearest four throw real light)
-  if (cave) {
+  const caveT = []; if (cave && !sp.room9) {
     const cand = [];
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (at(x, y) === 0 && (at(x - 1, y) === 2 || at(x + 1, y) === 2 || at(x, y - 1) === 2 || at(x, y + 1) === 2)) cand.push([x, y, rand()]);
     cand.sort((p, q) => p[2] - q[2]);
     const picked = []; for (const c of cand) { if (picked.length >= 18) break; if (picked.every((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) > 7)) picked.push(c); }
-    picked.forEach((c, i) => fires.push(torch(kit, scene, (c[0] + 0.5) * T, 1.9, (c[1] + 0.5) * T, 0xffa452, i < 5 && st.gfx !== "low")));
+    const onWall = (c) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(c[0] + dx, c[1] + dy) === 2) return [(c[0] + 0.5 + dx * 0.34) * T, (c[1] + 0.5 + dy * 0.34) * T]; return [(c[0] + 0.5) * T, (c[1] + 0.5) * T]; };
+    picked.forEach((c) => { c.at = onWall(c); caveT.push({ x: c.at[0], y: 2.0, z: c.at[1] }); });
+    picked.forEach((c, i) => fires.push(torch(kit, scene, c.at[0], 2.0, c.at[1], 0xffa452, i < 5 && st.gfx !== "low")));
     // dungeon dressing (Medium/High): skulls, pots, cobwebs in the corners, old coins, columns set into the walls, wall torches
     if (kit.mm && kit.g["m:skull"]) {
       const DB = new Batch(kit), wallDir = (x, y) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + dx, y + dy) === 2) return [dx, dy]; return [0, 1]; };
@@ -840,7 +843,7 @@ function buildArea(st, api, A) {
         if (isTorch(c)) { modelProp(DB, "dtorch", kit.mm.solid, (c[0] + 0.5 + dx * 0.42) * T, 1.3, (c[1] + 0.5 + dy * 0.42) * T, 0.45, face); continue; }
         if (r < 0.05) modelProp(DB, "skull", kit.mm.solid, wx, 0, wz, 0.32, rand() * 6);
         else if (r < 0.09) modelProp(DB, rand() < 0.5 ? "vase" : "barrel2", kit.mm.solid, wx, 0, wz, 0.55 + rand() * 0.2, rand() * 6);
-        else if (r < 0.13) modelProp(DB, rand() < 0.5 ? "cobweb" : "cobweb2", kit.mm.solid, (c[0] + 0.5 + dx * 0.45) * T, 1.0 + rand() * 0.8, (c[1] + 0.5 + dy * 0.45) * T, 1.0, face);
+        else if (r < 0.13) { rand(); rand(); } // cobwebs stood here: too thin to draw, they came out as loose white dots
         else if (r < 0.145) modelProp(DB, "coins", kit.mm.solid, wx, 0, wz, 0.5, rand() * 6);
         else if (r < 0.16) modelProp(DB, "coinbag", kit.mm.solid, wx, 0, wz, 0.4, rand() * 6);
       }
@@ -1589,6 +1592,11 @@ function buildArea(st, api, A) {
   // particles (ash, snow, motes) and the Void glow on the horizon
   const fx = cave ? particles(st, "dust", 120, 40, 6) : particles(st, P.fx, info.realm === "frost" ? 400 : 200, 70, info.realm === "storm" ? 18 : 12, P.fxc); scene.add(fx);
   const wx = !cave && !P.roofed && L.sky ? makeWeather({ st, scene, camera, realm: info.realm, L, sky: L.sky, range: L.range, fx, fxKind: P.fx, base: tod.base }) : null;
+  // rooms and caves: the same sun, moon and weather, let in through windows, cracks and the way out (indoors.js)
+  let indoor = null; if (cave) try { const q9 = { st, scene, camera, kit, art, L, Lamp, realm: info.realm, P, hour: () => (api.tod ? api.tod() : 12), day: () => (window.__vhDay ? window.__vhDay() : 14), buried: !!(api.buried && api.buried(A)) };
+    if (room9 && room9.light) { indoor = roomLight(Object.assign(q9, { R: room9.light })); for (const o of exits) if (o.veil) o.veil.visible = false; } // the doorway shows the street now, so it needs no marker over it
+    else if (!room9) { const s9 = rng("sky9" + (sp.name || "") + W); indoor = caveLight(Object.assign(q9, { rnd: s9, T, W, H, torches: caveT, noCracks: sp.th !== "cave", open: (x, y) => at(x, y) === 0 || at(x, y) === 1, mouths: exits.filter((o) => !api.daylit || api.daylit(o.e)).map((o) => ({ x: o.x, z: o.z, veil: o.veil, pool: o.pool })) })); } } catch (e) { console.warn("indoors", e); }
+  if (window.__vh) window.__vhIn = indoor;
   // small life and moving air (life.js)
   let life = null; if (!cave && !P.roofed) try { life = makeLife({ st, scene, camera, realm: info.realm, hgt, wx, sun: L.sun, hemi: L.hemi, night: () => tod.night, mist: () => tod.mist || 0,
     tile: (x, z) => { const X = Math.floor(x / T), Z = Math.floor(z / T), t = at(X, Z); return t === 3 ? "water" : t === 1 || t === 9 ? "path" : t !== 0 && t !== 8 ? "" : (inTownT && inTownT[Z * W + X] === 2) || capT[Z * W + X] ? "path" : "grass"; },
@@ -2026,7 +2034,7 @@ function buildArea(st, api, A) {
     const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); if (life) life.tick(dt, hx, hz, spd); if (titans) titans.tick(api.sheetOpen() ? 0 : dt, t, hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
-    if (room9) room9.tick(dt, t, hx, hz); if (lantern) { lantern.position.set(hx, 2.6, hz); lantern.intensity = lerp(42, 24, crouchK); lanternFill.intensity = lerp(8, 5, crouchK); } tickEye(dt);
+    if (room9) room9.tick(dt, t, hx, hz); if (indoor) indoor.tick(dt, t, hx, hz); if (lantern) { lantern.position.set(hx, 2.6, hz); lantern.intensity = lerp(42, 24, crouchK); lanternFill.intensity = lerp(8, 5, crouchK); } tickEye(dt);
     if (lanternFill) lanternFill.position.set(hx + Math.sin(heroYaw) * 2.2, 1.8, hz + Math.cos(heroYaw) * 2.2);
 
     // NPCs: markers, names, turning to look at you, chests that open
@@ -2135,7 +2143,7 @@ function buildArea(st, api, A) {
     // pull in when a building or cave wall sits between the hero and the camera
     { const bx = Math.sin(yaw) * Math.cos(pt), bz = Math.cos(yaw) * Math.cos(pt); let free = dist;
       if (!A.job) for (let s = 0.8; s < dist; s += 0.45) { const h = solidAtW(cx + bx * s, cz + bz * s); if (h > 0 && 1.2 + s * Math.sin(pt) < h) { free = Math.max(1.6, s - 0.4); break; } }
-      dist = Math.min(dist, free); }
+      dist = Math.min(dist, free); if (indoor && indoor.room && !A.job) dist = indoor.room(cx, cz, bx, bz, dist); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
       if (!hillSkip.size) { [wx && wx.mesh, L.sky, L.band, L.range, far9, fx, kick, ring, L.sun, L.hemi, ...(life ? life.objs() : [])].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }

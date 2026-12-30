@@ -775,15 +775,29 @@ function pool(kit, scene, x, z, col, size, op) {
   const m = new THREE.Mesh(kit.g.pool || (kit.g.pool = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ map: kit.glowTex, color: col, transparent: true, opacity: op || 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: true }));
   m.scale.setScalar(size); m.position.set(x, 0.05, z); m.renderOrder = 2; scene.add(m); return m;
 }
-function torch(kit, scene, x, y, z, col, withLight, cold) {
-  const f = new THREE.Mesh(kit.g.flame, kit.flame(cold)); f.position.set(x, y, z); scene.add(f); (kit.lits = kit.lits || []).push({ f, r: cold ? 5.5 : 7.5 });
+// a living flame: one card that always faces you, with the fire drawn moving on it (it was a six-sided cone). big: a hearth or a bonfire
+const FLM = {}; function flameCard(cold) {
+  if (FLM[cold ? 1 : 0]) return FLM[cold ? 1 : 0]; const g = new THREE.PlaneGeometry(0.62, 0.86); g.translate(0, 0.2, 0);
+  return (FLM[cold ? 1 : 0] = { g, m: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, a: { value: new THREE.Color(cold ? 0x3a6cff : 0xff4a0a) }, b: { value: new THREE.Color(cold ? 0xd4e6ff : 0xffd070) } },
+    vertexShader: "varying vec2 q; varying float s; void main(){ q = uv; vec3 c = modelMatrix[3].xyz; s = fract(c.x * 0.37 + c.z * 0.61) * 20.0; vec3 d = cameraPosition - c; vec3 r = normalize(vec3(d.z, 0.0, -d.x) + 1e-4); vec3 w = c + r * position.x * length(modelMatrix[0].xyz) + vec3(0.0, position.y * length(modelMatrix[1].xyz), 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }",
+    fragmentShader: `uniform vec3 a, b; uniform float t; varying vec2 q; varying float s;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + 1.0), f.x), f.y); }
+      void main(){ float y = q.y, w = n(vec2(q.x * 4.0 + s, y * 3.4 - t * 2.6)) * 0.65 + n(vec2(q.x * 9.0 - s, y * 7.0 - t * 4.1)) * 0.35; float x = (q.x - 0.5) * 2.0 + (n(vec2(s, y * 2.0 - t * 1.7)) - 0.5) * 0.75 * y;
+        float wd = 0.5 * pow(max(0.0, 1.0 - y), 0.75) * smoothstep(0.0, 0.16, y) + 0.02, e = 1.0 - abs(x) / (wd + 0.001), f = smoothstep(0.0, 0.55, e - (w - 0.42) * (0.35 + y * 1.5)); if (f < 0.01) discard;
+        float core = smoothstep(0.3, 1.0, f * (1.15 - y)); gl_FragColor = vec4(mix(a * 1.5, b * 2.1, core), f * smoothstep(1.0, 0.7, y));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` }) });
+}
+function torch(kit, scene, x, y, z, col, withLight, cold, big) {
+  const FC = flameCard(cold), B9 = big || 1, f = new THREE.Mesh(FC.g, FC.m); f.renderOrder = 3; f.scale.setScalar(B9); f.position.set(x, y, z); scene.add(f); (kit.lits = kit.lits || []).push({ f, r: cold ? 5.5 : 7.5 });
   const pl = y < 6 ? pool(kit, scene, x, z, col, cold ? 5 : 7, cold ? 0.35 : 0.55) : null;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cold ? kit.coldTex : kit.glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sp.scale.setScalar(1.6); sp.position.set(x, y + 0.05, z); scene.add(sp);
   let light = null;
   if (withLight) { light = new Lamp(col, cold ? 11 : 15, 16, 1.35); light.position.set(x, y + 0.3, z); scene.add(light); }
   const ph = Math.random() * 10;
-  return { tick(t) { const k = 0.85 + 0.15 * Math.sin(t * 11 + ph) * Math.sin(t * 7.3 + ph * 2); f.scale.set(1, k * 1.1, 1); sp.material.opacity = 0.38 + 0.2 * k; if (pl) pl.material.opacity = (cold ? 0.3 : 0.48) + 0.08 * k; if (light) light.intensity = (cold ? 11 : 15) * k; } };
+  return { tick(t) { const k = 0.85 + 0.15 * Math.sin(t * 11 + ph) * Math.sin(t * 7.3 + ph * 2); FC.m.uniforms.t.value = t % 500; f.scale.set(B9, k * 1.1 * B9, B9); sp.material.opacity = 0.38 + 0.2 * k; if (pl) pl.material.opacity = (cold ? 0.3 : 0.48) + 0.08 * k; if (light) light.intensity = (cold ? 11 : 15) * k; } };
 }
 
 function followCam(cam, tx, ty, tz, yaw, pitch, dist, side, dt, snap) {

@@ -7,7 +7,7 @@ import { cloudOver } from "./daylight.js";
 
 // fog: how much thicker the air is. col, k: what colour it turns, and how far. fall: what comes down, amt 0..1, wind: m/s across.
 // dark: how much daylight goes. cloud: added cover. wet, snow: what it does to the ground. bolt: lightning
-const W = {
+export const WX_KINDS = {
   clear: {},
   // Flameborne
   ash: { fog: 1.7, col: 0x5c4138, k: 0.55, fall: "ash", amt: 0.75, wind: 0.7, dark: 0.3, cloud: 0.3 }, cinder: { fog: 1.35, col: 0x96502c, k: 0.5, fall: "cinder", amt: 0.6, wind: 6, dark: 0.12, cloud: 0.15 }, smoke: { fog: 2.6, col: 0x6a5046, k: 0.6, dark: 0.22, cloud: 0.35 },
@@ -59,7 +59,7 @@ export function makeWeather(o) { // o: st, scene, camera, realm, base() -> { sun
   let over = 0, ovT = 0, ovC = 0; const Z = () => ({ fog: 1, k: 0, amt: 0, wind: 0, dark: 0, cloud: 0, wet: 0, snow: 0 }), now = Z(), col = fog0.clone(); let kind = null, name = null, first = true, fall = null, chk = 0, flash = 0, bolt = 7, snd = null, wdir = mixh(realm.length * 77 + 5) * 6.28;
   const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   VH_WX.value.set(0, 0, 0);
-  const pick = () => { let d = 1.5; try { d = window.__vhDay ? window.__vhDay() : 1.5; } catch (e) {} name = window.__vhWx || weatherAt(realm, d); kind = W[name] || W.clear; };
+  const pick = () => { let d = 1.5; try { d = window.__vhDay ? window.__vhDay() : 1.5; } catch (e) {} name = window.__vhWx || weatherAt(realm, d); kind = WX_KINDS[name] || WX_KINDS.clear; };
   const api = {
     get name() { return name; }, amt: now, mesh, get over() { return over; },
     tick(dt) {
@@ -91,13 +91,13 @@ export function makeWeather(o) { // o: st, scene, camera, realm, base() -> { sun
   };
   st.track(api); return api;
 }
-// rain and wind are the same few seconds of noise, filtered two ways
-function noise() {
+// rain and wind are the same few seconds of noise, filtered two ways. indoors: rain on a roof, with the hiss taken off it
+export function noise(indoors) {
   const nil = { set() {}, stop() {}, thunder() {} }; let c = null; try { c = window.__vhAC && window.__vhAC(); } catch (e) {} if (!c) return null;
   try {
     const b = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = l * 0.6 + w * 0.4; d[i] = l * Math.min(1, i / 2000, (d.length - i) / 2000); }
     const mk = (type, f, q, rate) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), G = c.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; F.type = type; F.frequency.value = f; F.Q.value = q; G.gain.value = 0; s.connect(F); F.connect(G); G.connect(c.destination); s.start(); return { s, F, G }; };
-    const r = mk("bandpass", 2600, 0.4, 1), w = mk("bandpass", 420, 1.1, 0.6), vol = () => { try { return window.__vhSfxVol ? window.__vhSfxVol() : 1; } catch (e) { return 1; } };
+    const r = indoors ? mk("lowpass", 720, 0.5, 0.8) : mk("bandpass", 2600, 0.4, 1), w = mk("bandpass", 420, 1.1, 0.6), vol = () => { try { return window.__vhSfxVol ? window.__vhSfxVol() : 1; } catch (e) { return 1; } };
     return { set(a, k) { const t = c.currentTime, v = vol(); r.G.gain.setTargetAtTime(a * 0.09 * v, t, 0.6); w.G.gain.setTargetAtTime(k * k * 0.16 * v * (0.7 + 0.3 * Math.sin(t * 0.6)), t, 0.6); w.F.frequency.setTargetAtTime(360 + 180 * Math.sin(t * 0.37), t, 0.8); },
       thunder(far) { const v = vol(); if (!v) return; const x = mk("lowpass", 150, 0.6, 0.45), t = c.currentTime + far; x.G.gain.setValueAtTime(0.0001, t); x.G.gain.exponentialRampToValueAtTime(0.7 * v / (0.7 + far * 0.4), t + 0.12); x.G.gain.exponentialRampToValueAtTime(0.0001, t + 3.6); x.s.stop(t + 3.8); },
       stop() { try { r.s.stop(); w.s.stop(); } catch (e) {} } };

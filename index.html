@@ -23256,6 +23256,9 @@ setInterval(function () {
       plot: function (sid, k) { try { var v = site(sid); if (!v) return null; var id = plotsOf(v)[k]; if (!id) return { s: "empty", wood: wooded(v, k) ? 1 : 0, mine: rules(v) || (v.land || {})[k] ? 1 : 0 }; var st = bState(v, id), up = v._up === id && v.build; return { id: id, s: st.s, wood: st.s === "build" && felling(v) ? 1 : 0, p: Math.round((up ? 0 : st.p) * 10) / 10, lv: lvOf(v, id) || 1, up: !!up, name: bTable(v)[id].name, left: Math.ceil(st.left || 0) }; } catch (e) { return null; } },
       prosper: function (sid) { try { var v = site(sid); return v ? prospOf(v) : 50; } catch (e) { return 50; } },
       townTh: function (aid) { try { var sp = getSpec(aid); return d2Theme(ATH[sp.th], sp.th); } catch (e) { return null; } },
+      // is there open sky past this way out? and does this room stand under stone, where there is none?
+      daylit: function (e) { try { var to = e.to; if (!to || to === "world") return true; var q = getSpec(to); return !!q && !(ATH[q.th] || {}).cave; } catch (x) { return false; } },
+      buried: function (A) { return !!(A.sp.room9 && A.sp.sid9 && A.sp.sid9 === FAC.shadow.cap); },
       exitName: function (e) { try { if (AR && AR.sp.room9) return "The street"; var to = e.to; if (!to || to === "world") return "The map"; var sp = getSpec(to); return sp ? sp.name : ""; } catch (x) { return ""; } },
       siteLook: function (id) { var s = site(id); return s ? { name: s.name, col: ownerCol(s), type: s.type, sub: s.owner && FAC[s.owner] ? FAC[s.owner].name : "walk in" } : null; },
       regTint: function (ri) { try { if (!ri || !AR.sp.RN) return null; var rc = RCOL[AR.sp.RN[ri - 1]]; return rc ? "rgb(" + rc + ")" : null; } catch (e) { return null; } },
