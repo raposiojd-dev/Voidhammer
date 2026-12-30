@@ -23,16 +23,15 @@
     s.setProperty("--p2-r-a", r.pal.a); s.setProperty("--p2-r-c", r.pal.c); s.setProperty("--p2-r-glow", r.pal.glow);
   }
 
-  // crests as images for the canvas map (drawn once per Realm from the front door's SVG crests)
+  // crests as images for the canvas map (the Realm badges, loaded once each)
   var CREST = {};
   function crestImg(id) {
     if (CREST[id] !== undefined) return CREST[id];
     CREST[id] = null;
     try {
       var f = FD(); if (!f || !f.crest || !C() || !C().realm(id) || C().realm(id).id !== id) return null;
-      var svg = f.crest(id, ""); if (svg.indexOf("xmlns") < 0) svg = svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
       var im = new Image(); im.decoding = "async"; im.onload = function () { CREST[id] = im; }; im.onerror = function () { CREST[id] = false; };
-      im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      im.src = f.badgeUrl(id);
     } catch (e) { CREST[id] = false; }
     return null;
   }

@@ -33,50 +33,21 @@
       '<path d="M52 18 L47 34 L54 44 L46 58 L53 70 L49 84" fill="none" stroke="#8e5cff" stroke-width="5" stroke-linecap="round" opacity=".55" filter="blur(1.5px)"/>' +
       '<path d="M52 18 L47 34 L54 44 L46 58 L53 70 L49 84" fill="none" stroke="#efe6ff" stroke-width="1.4" stroke-linecap="round"/></svg>';
   }
-  var SHIELD = "M50 4 L94 14 L94 58 C94 92 72 114 50 126 C28 114 6 92 6 58 L6 14 Z";
-  function crest(id, cls, initials) {
-    var r = C.realm(id), g = "fdcr" + (++uid), p = r.pal, inner = "";
-    if (id === "light") {
-      var rays = ""; for (var i = 0; i < 16; i++) { var a = i / 16 * Math.PI * 2; rays += '<line x1="' + (50 + Math.cos(a) * 25).toFixed(1) + '" y1="' + (62 + Math.sin(a) * 25).toFixed(1) + '" x2="' + (50 + Math.cos(a) * (i % 2 ? 31 : 35)).toFixed(1) + '" y2="' + (62 + Math.sin(a) * (i % 2 ? 31 : 35)).toFixed(1) + '"/>'; }
-      inner = '<g stroke="#C9A13B" stroke-width="2.4" stroke-linecap="round">' + rays + '</g><circle cx="50" cy="62" r="22" fill="#C9A13B"/><circle cx="50" cy="62" r="19" fill="none" stroke="#f2dc9a" stroke-width="1"/>' +
-        '<path d="M33 62 Q50 48 67 62 Q50 76 33 62 Z" fill="#FAFAF5" stroke="#5a4214" stroke-width="1.2"/><circle cx="50" cy="62" r="6" fill="#3a2a10"/><circle cx="48" cy="60" r="1.6" fill="#fff"/>';
-    } else if (id === "shadow") {
-      inner = '<path d="M14 24 L86 24" stroke="rgba(255,255,255,.04)" stroke-width="30"/><g stroke="#8E5CFF" stroke-width="2.2" stroke-linecap="round"><path d="M24 98 L36 88"/><path d="M27 89 L31 94"/><path d="M31 86 L35 91"/></g>';
-    } else if (id === "storm") {
-      inner = '<circle cx="50" cy="56" r="26" fill="#4F6A8A" stroke="#d8cdb5" stroke-width="1.5"/><path d="M56 26 L42 56 L53 56 L42 88 L64 50 L52 50 L62 26 Z" fill="#F2F4F7" stroke="#1f2e4a" stroke-width="1"/>' +
-        '<path d="M50 84 L50 112" stroke="#D8CDB5" stroke-width="2.4"/><circle cx="50" cy="92" r="3" fill="#D8CDB5"/><circle cx="50" cy="101" r="3" fill="#D8CDB5"/><circle cx="50" cy="110" r="3" fill="#D8CDB5"/>';
-    } else if (id === "frost") {
-      var knots = ""; for (var k = 0; k < 9; k++) { var b = k / 9 * Math.PI * 2; knots += '<circle cx="' + (50 + Math.cos(b) * 24).toFixed(1) + '" cy="' + (62 + Math.sin(b) * 24).toFixed(1) + '" r="3.2" fill="#fff"/>'; }
-      inner = '<circle cx="50" cy="62" r="24" fill="none" stroke="#fff" stroke-width="2.6"/>' + knots + '<circle cx="50" cy="62" r="15" fill="#F1F3F2" stroke="#3E5568" stroke-width="1.2"/><circle cx="50" cy="62" r="9" fill="none" stroke="rgba(62,85,104,.35)" stroke-width="1"/>';
-    } else if (id === "stone") {
-      var ini = esc((initials || "").slice(0, 2).toUpperCase()) || "&#183;&#183;";
-      inner = '<path d="M34 86 L34 44 Q34 30 50 30 Q66 30 66 44 L66 86 Z" fill="#B5893A" stroke="#4a3412" stroke-width="1.6"/><path d="M38 84 L38 46 Q38 35 50 35" fill="none" stroke="#f0d08a" stroke-width="1.2" opacity=".7"/>' +
-        '<rect x="30" y="86" width="40" height="7" fill="#7a5a24" stroke="#4a3412" stroke-width="1.2"/><text x="50" y="62" text-anchor="middle" font-family="Cinzel,serif" font-weight="900" font-size="11" fill="#4a3412">I</text>' +
-        '<text x="50" y="110" text-anchor="middle" font-family="Cinzel,serif" font-weight="900" font-size="13" letter-spacing="2" fill="#d8c8a0">' + ini + '</text>';
-    } else if (id === "ember") {
-      var fl = ""; for (var f = 0; f < 12; f++) { var c2 = f / 12 * Math.PI * 2, x0 = 50 + Math.cos(c2) * 19, y0 = 62 + Math.sin(c2) * 19, x1 = 50 + Math.cos(c2) * 31, y1 = 62 + Math.sin(c2) * 31, xl = 50 + Math.cos(c2 - 0.22) * 20, yl = 62 + Math.sin(c2 - 0.22) * 20, xr = 50 + Math.cos(c2 + 0.22) * 20, yr = 62 + Math.sin(c2 + 0.22) * 20; fl += '<path d="M' + xl.toFixed(1) + " " + yl.toFixed(1) + " Q" + x1.toFixed(1) + " " + y1.toFixed(1) + " " + x1.toFixed(1) + " " + y1.toFixed(1) + " Q" + x0.toFixed(1) + " " + y0.toFixed(1) + " " + xr.toFixed(1) + " " + yr.toFixed(1) + ' Z"/>'; }
-      inner = '<g fill="#FF7A1A" stroke="#ffcf7a" stroke-width=".6">' + fl + '</g><circle cx="50" cy="62" r="19" fill="#ff9a3a" opacity=".35"/><path d="M38 60 L45 48 L58 47 L64 58 L60 72 L46 75 Z" fill="#1a1210" stroke="#3a2a22" stroke-width="1.2"/><path d="M45 52 L52 50" stroke="#ff7a1a" stroke-width="1.4" opacity=".8"/>';
-    } else if (id === "spirit") {
-      inner = '<rect x="10" y="88" width="80" height="26" fill="#141416"/><path d="M20 96 Q30 93 40 96 T60 96 T80 96" fill="none" stroke="#C0C4C8" stroke-width="1.2"/><path d="M26 104 Q36 101 46 104 T66 104" fill="none" stroke="#C0C4C8" stroke-width="1" opacity=".6"/>' +
-        '<path d="M50 24 L50 32" stroke="#C0C4C8" stroke-width="2"/><path d="M40 40 L60 40 L57 34 L43 34 Z" fill="#C0C4C8"/><rect x="40" y="40" width="20" height="30" rx="2" fill="rgba(232,240,255,.25)" stroke="#E6EAF0" stroke-width="2"/>' +
-        '<path d="M50 46 Q56 54 50 62 Q44 54 50 46 Z" fill="#E8F0FF"/><path d="M38 70 L62 70 L58 76 L42 76 Z" fill="#C0C4C8"/><path d="M50 78 L50 90" stroke="rgba(232,240,255,.5)" stroke-width="3"/>';
-    } else if (id === "march") {
-      // per pale, fire and stone: a Flameborne flame and a Stonehold hearthstone set side by side on the Warm Rock
-      inner = '<rect x="0" y="0" width="50" height="130" fill="#9E2B25"/><path d="M50 4 V126" stroke="#B87333" stroke-width="1.6"/>' +
+  // the Realm badges (John, 18 Nov: the enamel pins are each Realm's mark everywhere). Art: premium/badges, cut from worlds/badge-*.
+  // Hearthward has no pin of its own yet, so its fire and stone are drawn on a bronze disc the same size.
+  function badgeUrl(id) { return id === "march" ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(marchBadge().replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg" width="288" height="288"')) : "premium/badges/" + id + ".webp"; }
+  function marchBadge() {
+    var g = "fdcr" + (++uid), dots = "", i, inner = '<rect x="0" y="0" width="50" height="130" fill="#9E2B25"/><path d="M50 4 V126" stroke="#B87333" stroke-width="1.6"/>' +
         '<path d="M32 76 Q22 62 30 50 Q32 58 36 58 Q34 46 42 36 Q42 50 48 56 Q52 66 46 76 Z" fill="#FF7A1A" stroke="#ffcf7a" stroke-width=".8"/>' +
         '<rect x="54" y="50" width="22" height="26" fill="#9a9a94" stroke="#3a3a36" stroke-width="1.4"/><path d="M54 63 H76 M65 50 V63" stroke="#3a3a36" stroke-width="1"/>' +
         '<path d="M18 80 Q50 72 82 80 L84 92 Q50 98 16 92 Z" fill="#141210" stroke="#3a2a22" stroke-width="1.4"/><path d="M30 84 Q50 80 70 84" stroke="#ff7a1a" stroke-width="1" opacity=".55" fill="none"/>';
-    } else if (id === "metal") {
-      inner = '<path d="M26 74 L26 52 L33 58 L38 44 L44 56 L50 40 L56 56 L62 44 L67 58 L74 52 L74 74 Z" fill="#1B1B1C" stroke="#B08D57" stroke-width="1.4"/><rect x="26" y="74" width="48" height="9" fill="#1B1B1C" stroke="#B08D57" stroke-width="1.4"/>' +
-        '<g fill="#B08D57"><circle cx="32" cy="78.5" r="1.6"/><circle cx="41" cy="78.5" r="1.6"/><circle cx="50" cy="78.5" r="1.6"/><circle cx="59" cy="78.5" r="1.6"/><circle cx="68" cy="78.5" r="1.6"/></g><circle cx="50" cy="51" r="2.6" fill="#FF6A13"/><circle cx="50" cy="51" r="6" fill="#FF6A13" opacity=".3"/>';
-    }
-    var field = { light: "#F4EFE3", shadow: "#2E2F33", storm: "#1F2E4A", frost: "#A9C9DB", stone: "#6E6E6A", ember: "#9E2B25", spirit: "#C9CCCB", metal: "#8E3B2A", march: "#6E6E6A" }[id] || p.a;
-    return '<svg class="' + (cls || "") + '" viewBox="0 0 100 130" aria-hidden="true"><defs><linearGradient id="' + g + 'f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c8"/><stop offset=".35" stop-color="#b98a40"/><stop offset=".6" stop-color="#4a3416"/><stop offset="1" stop-color="#e3c27a"/></linearGradient>' +
-      '<linearGradient id="' + g + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.22)"/><stop offset=".5" stop-color="rgba(255,255,255,0)"/><stop offset="1" stop-color="rgba(0,0,0,.35)"/></linearGradient>' +
-      '<clipPath id="' + g + 'c"><path d="' + SHIELD + '"/></clipPath></defs>' +
-      '<path d="' + SHIELD + '" fill="' + field + '"/><g clip-path="url(#' + g + 'c)">' + inner + '<rect width="100" height="130" fill="url(#' + g + 's)"/></g>' +
-      '<path d="' + SHIELD + '" fill="none" stroke="url(#' + g + 'f)" stroke-width="5"/><path d="' + SHIELD + '" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="1" transform="translate(50 65) scale(.9) translate(-50 -65)"/></svg>';
+    for (i = 0; i < 16; i++) { var a = (i + .5) / 16 * Math.PI * 2; dots += '<circle cx="' + (50 + Math.cos(a) * 43.5).toFixed(1) + '" cy="' + (50 + Math.sin(a) * 43.5).toFixed(1) + '" r="1.5"/>'; }
+    return '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="' + g + 'f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b07c"/><stop offset=".4" stop-color="#a5683a"/><stop offset=".7" stop-color="#5a3218"/><stop offset="1" stop-color="#c08a56"/></linearGradient>' +
+      '<linearGradient id="' + g + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.24)"/><stop offset=".5" stop-color="rgba(255,255,255,0)"/><stop offset="1" stop-color="rgba(0,0,0,.38)"/></linearGradient><clipPath id="' + g + 'c"><circle cx="50" cy="50" r="38"/></clipPath></defs>' +
+      '<circle cx="50" cy="50" r="49" fill="url(#' + g + 'f)" stroke="#2a180c" stroke-width="1"/><g fill="#e8bf90" stroke="#4a2a14" stroke-width=".6">' + dots + '</g><circle cx="50" cy="50" r="38" fill="#6E6E6A"/><g clip-path="url(#' + g + 'c)"><g transform="translate(0 -15)">' + inner + '</g><rect width="100" height="100" fill="url(#' + g + 's)"/></g>' +
+      '<circle cx="50" cy="50" r="38.5" fill="none" stroke="#2a180c" stroke-width="2.4"/><circle cx="50" cy="50" r="38.8" fill="none" stroke="#e2b07c" stroke-width="1"/></svg>';
   }
+  function crest(id, cls) { return '<img class="vh-badge ' + (cls || "") + '" src="' + badgeUrl(id) + '" alt="" width="288" height="288" decoding="async" draggable="false">'; }
   var ICON = {
     spear: '<path d="M4 20 L18 6"/><path d="M15 4 L20 4 L20 9 L17 7 Z" fill="currentColor"/><path d="M6 15 L9 18"/>',
     scales: '<path d="M12 4 V20"/><path d="M7 20 H17"/><path d="M5 7 H19"/><path d="M5 7 L2.5 13 H7.5 Z"/><path d="M19 7 L16.5 13 H21.5 Z"/>',
@@ -369,7 +340,6 @@
     var s = (root || document.documentElement).style;
     s.setProperty("--fd-r-a", r.pal.a); s.setProperty("--fd-r-b", r.pal.b); s.setProperty("--fd-r-c", r.pal.c); s.setProperty("--fd-r-glow", r.pal.glow); s.setProperty("--fd-r-ink", r.pal.ink);
   }
-  function initials(n) { return String(n || "").trim().split(/\s+/).map(function (w) { return w.charAt(0); }).join("").slice(0, 2); }
   function openCreator() {
     var NG = B.NG(); if (!NG) NG = B.NG(Object.assign({}, B.OPT()));
     CC = {
@@ -443,8 +413,8 @@
     var r = C.realm(CC.people), road = C.road(CC.road), root = $("#fd-cc");
     realmVars(r, root);
     $("#fd-steps").innerHTML = stepsHtml();
-    $("#fd-water").innerHTML = crest(r.id, "", initials(CC.pname));
-    $("#fd-crest-hero").innerHTML = crest(r.id, "", initials(CC.pname));
+    $("#fd-water").innerHTML = crest(r.id, "");
+    $("#fd-crest-hero").innerHTML = crest(r.id, "");
     $("#fd-plate-name").textContent = CC.step === 3 && CC.pname.trim() ? CC.pname.trim() : r.name;
     $("#fd-plate-sub").textContent = CC.step < 2 ? r.people + " · " + r.art : r.name + " · " + road.name;
     root.querySelectorAll(".fd-arrow").forEach(function (a) { a.hidden = CC.step !== 1; });
@@ -496,7 +466,7 @@
   function bannerSvg() {
     var r = C.realm(CC.people);
     return '<svg viewBox="0 0 56 76" aria-hidden="true"><path d="M6 2 V74" stroke="#b98a40" stroke-width="2.4"/><circle cx="6" cy="3" r="2.6" fill="#e8c77e"/><path d="M8 6 H52 V58 L30 70 L8 58 Z" fill="' + CC.bcol + '" stroke="#2a1606" stroke-width="1.2"/>' +
-      '<path d="M8 6 H52 V14 H8 Z" fill="rgba(0,0,0,.25)"/><g transform="translate(17 18) scale(.26)">' + crest(r.id, "", initials(CC.pname)).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "") + "</g></svg>";
+      '<path d="M8 6 H52 V14 H8 Z" fill="rgba(0,0,0,.25)"/><g transform="translate(15 19) scale(.3)">' + '<image href="' + badgeUrl(r.id) + '" width="100" height="100"/>' + "</g></svg>";
   }
   function fact(ic, dt, dd, cls) { return '<div class="fd-fact ' + (cls || "") + '">' + icon(ic) + "<div><dt>" + esc(dt) + "</dt><dd>" + esc(dd) + "</dd></div></div>"; }
   function ccClick(e) {
@@ -516,7 +486,7 @@
   }
   function renderCCKeepScroll() { var p = $("#fd-pane"), s = p ? p.scrollTop : 0, x = $(".fd-strip"), sx = x ? x.scrollLeft : 0; renderCC(true); if (p) p.scrollTop = s; x = $(".fd-strip"); if (x) x.scrollLeft = sx; }
   function ccInput(e) {
-    if (e.target.id === "fd-pname") { CC.pname = e.target.value.slice(0, 16); var s = $("#fd-sum-name"); if (s) s.textContent = sumName(); $("#fd-plate-name").textContent = CC.pname.trim() || C.realm(CC.people).name; var r = C.realm(CC.people); if (r.id === "stone") { $("#fd-crest-hero").innerHTML = crest(r.id, "", initials(CC.pname)); $("#fd-water").innerHTML = crest(r.id, "", initials(CC.pname)); } }
+    if (e.target.id === "fd-pname") { CC.pname = e.target.value.slice(0, 16); var s = $("#fd-sum-name"); if (s) s.textContent = sumName(); $("#fd-plate-name").textContent = CC.pname.trim() || C.realm(CC.people).name; }
     else if (e.target.id === "fd-bname") { CC.bname = e.target.value.slice(0, 22); var sp = $(".fd-summary span:last-child"); if (sp) sp.textContent = CC.bname.trim() || "Your banner"; }
   }
   function ccBack() {
@@ -597,7 +567,7 @@
     if (c.kind === "title") { h = sigil("fd-sigil-big") + '<div class="fd-k">' + esc(c.k) + '</div><div class="fd-big">' + esc(c.big) + '</div><div class="fd-sub">' + esc(c.sub) + "</div>"; n = 8; }
     else if (c.kind === "place") { h = '<div class="fd-big">' + esc(c.big) + '</div><div class="fd-sub">' + esc(c.sub) + "</div>"; n = 6; }
     else {
-      if (c.kind === "realm") { h += crest(c.realm, "fd-crest-big", initials(B.S() && B.S().pname)); base = 900; }
+      if (c.kind === "realm") { h += crest(c.realm, "fd-crest-big"); base = 900; }
       if (c.k) h += '<div class="fd-k" style="margin-bottom:1rem">' + esc(c.k) + "</div>";
       var wh = wordsHtml(c.text, base + (c.k ? 400 : 0)); n = wh.n; h += '<p class="fd-narr">' + wh.html + "</p>";
     }
@@ -690,7 +660,7 @@
 
   window.VHFD = {
     attach: attach, onAct: onAct, onTitle: onTitle, onIntro: onIntro, onOrigin: onOrigin, migrate: migrate,
-    idLabel: idLabel, openCreator: openCreator, toast: toast, crest: crest,
+    idLabel: idLabel, openCreator: openCreator, toast: toast, crest: crest, badgeUrl: badgeUrl,
     cue: cue, still: still, settings: openSettings, sfxOn: function () { return !!prefs.sfx; },
     _cc: function () { return CC; }, _in: function () { return IN; }, _skip: function () { endIntro(); }, _tap: function () { tapBegin(innerWidth / 2, innerHeight / 2); }
   };

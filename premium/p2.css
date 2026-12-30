@@ -103,7 +103,7 @@ html.p2-on .enter button.solid { font-family: var(--fd-display); letter-spacing:
 #sbody .p2-hdr { position: relative; margin: -.2rem -1.1rem .9rem; padding: 1.1rem 1.1rem .85rem; min-height: 6.4rem; display: flex; align-items: flex-end; gap: .8rem; overflow: hidden;
   background-color: #14100c; background-position: center, center 38%; background-size: cover, cover; background-repeat: no-repeat; border-bottom: 1px solid rgba(232, 199, 126, .22); }
 #sbody .p2-hdr::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--fd-gold) 30%, var(--fd-ember) 50%, var(--fd-gold) 70%, transparent); opacity: .7; }
-#sbody .p2-hdr > svg { flex: 0 0 auto; width: 2.6rem; height: 3.38rem; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .7)); animation: p2-crest-in 640ms var(--fd-ease-out) both; }
+#sbody .p2-hdr > .vh-badge { flex: 0 0 auto; width: 3.5rem; height: 3.5rem; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .7)); animation: p2-crest-in 640ms var(--fd-ease-out) both; }
 #sbody .p2-hdr h2 { margin: 0; font-size: 1.7rem; line-height: 1.05; text-shadow: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .95)); animation: p2-up 520ms var(--fd-ease-out) both; }
 #sbody .p2-hdr .sub { margin: .32rem 0 0; color: var(--fd-ink-2); text-shadow: 0 1px 4px #000; animation: p2-up 520ms 80ms var(--fd-ease-out) both; }
 @keyframes p2-up { from { opacity: 0; transform: translateY(8px); } }

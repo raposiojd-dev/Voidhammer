@@ -23711,7 +23711,7 @@ setInterval(function () {
             var g = ctx.createLinearGradient(0, y0, 0, y0 + hgt); g.addColorStop(0, "#f1e4c3"); g.addColorStop(1, "#d6c191"); rr(x0, y0, w, hgt, 2.5 * k); ctx.fillStyle = g; ctx.fill();
             ctx.shadowColor = "transparent"; ctx.lineWidth = 1.2 * k; ctx.strokeStyle = hostileSite(s) ? "#8e2416" : "#5a3e1a"; ctx.stroke();
             rr(x0 + 2 * k, y0 + 2 * k, w - 4 * k, hgt - 4 * k, 1.5 * k); ctx.lineWidth = 0.6 * k; ctx.strokeStyle = "rgba(90,62,26,0.55)"; ctx.stroke();
-            if (cr) { var ch = hgt * 1.22, cwid = ch * 100 / 130; ctx.drawImage(cr, x0 - cwid * 0.3, y0 + hgt / 2 - ch / 2, cwid, ch); }
+            if (cr) { var ch = hgt * 1.36, cwid = ch; ctx.drawImage(cr, x0 - cwid * 0.3, y0 + hgt / 2 - ch / 2, cwid, ch); }
             ctx.fillStyle = "#2b1d0f"; ctx.fillText(label, x0 + cw * 0.55 + (w - cw * 0.55) / 2 + fs * 0.06, y0 + hgt / 2 + fs * 0.06);
           } else {
             var f2 = px * 0.92; ctx.font = "600 " + f2.toFixed(1) + "px 'Inter', system-ui, sans-serif"; try { ctx.letterSpacing = "0px"; } catch (e) {}
