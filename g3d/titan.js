@@ -73,6 +73,7 @@ export class Titan {
     this.look += (near * Math.max(-0.7, Math.min(0.7, yawTo)) - this.look) * Math.min(1, dt * 0.12); this.lookV += (near - this.lookV) * Math.min(1, dt * 0.1);
     let lift = 0, reach = 0, lean = 0, drop = 0, drag = 0, fwd = 0; const S = THREE.MathUtils.smoothstep;
     if (s >= 0) { lean = S(s, 0.02, 0.2) * (1 - S(s, 0.62, 0.72)); lift = S(s, 0.16, 0.4) * (1 - S(s, 0.52, 0.66)); reach = S(s, 0.3, 0.56) * (1 - S(s, 0.72, 0.96)); drag = S(s, 0.7, 0.8) * (1 - S(s, 0.84, 0.97)); drop = S(s, 0.63, 0.67) * (1 - S(s, 0.67, 0.86)); fwd = 0.5 * S(s, 0.36, 0.68) + 0.5 * S(s, 0.7, 0.95); }
+    if (P === POSE.still) reach = drag = fwd = 0; // the Stillfoot lifts the one foot and sets it down in the same print
     this.fwd = fwd; B.pel.position.set(lean * 1.5 - drag * 1.0, J.pel[1] + (P.y0 || 0) + br * 0.05 - drop * 0.75 + lift * 0.15, 0); set("pel", reach * 0.05, sw * 0.012 + reach * 0.12, -lean * 0.05 + drag * 0.03);
     set("che", br * 0.014 + lean * 0.05 + drop * 0.14, sw * 0.02 - reach * 0.14 + this.look * 0.18, -lean * 0.06); set("hed", br * 0.01 - this.lookV * 0.12 + drop * 0.12, this.look * 0.55, sw * 0.02);
     set("uaL", sw * 0.02 - reach * 0.42, 0, lean * 0.12); set("uaR", -sw * 0.02 + reach * 0.34, 0, -lift * 0.1); set("faL", -reach * 0.24 + br * 0.015, 0, 0); set("faR", -lift * 0.16, 0, 0);
@@ -86,7 +87,7 @@ export class Titan {
 // ---------- the three of them, standing in the open world ----------
 // list: [{ i, cx, cy (tiles), R (tiles), a0, k() -> which step it is on, pose, sc }]. o: st, scene, kit, camera, hgt(x, z), T, me,
 // fog, sun, hemi, shake(amount, seconds), moved(i, x, z): told when one has put its foot down
-export const titanAt = (q, k) => { const a = q.a0 + k * 6 / q.R; return [q.cx + Math.cos(a) * q.R, q.cy + Math.sin(a) * q.R, Math.atan2(-Math.sin(a), Math.cos(a))]; }; // tile x, tile y, heading
+export const titanAt = (q, k) => { const a = q.a0 + (q.pose === "still" ? 0 : k * 6 / q.R); return [q.cx + Math.cos(a) * q.R, q.cy + Math.sin(a) * q.R, Math.atan2(-Math.sin(a), Math.cos(a))]; }; // tile x, tile y, heading
 export function makeTitans(o) {
   const { st, scene, camera, hgt, T } = o, track = (x) => st.track(x), low = st.gfx === "low", L = [], V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), S3 = new THREE.Vector3(), E = new THREE.Euler(); let up = null, dead = false, T0 = 0, inside = 0, snd = null; const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   st.track({ dispose() { dead = true; if (snd) snd.stop(); } });
@@ -124,7 +125,7 @@ export function makeTitans(o) {
         for (const [a, b] of [[0.04, 0.3], [0.3, 0.62], [0.72, 0.95]]) if (s > a && s < b && Math.random() < dt * (low ? 1.6 : 4)) { e.t.at(["che", "uaR", "thR", "uaL"][Math.random() * 4 | 0], (Math.random() - 0.5) * 9, 12 + Math.random() * 9, (Math.random() - 0.5) * 4, V); drop(V.x, V.y, V.z); }
         if (cr(0.17) || cr(0.45) || cr(0.78)) groan(0.2 * g, 5, 36 + Math.random() * 16); if (s > 0.06 && s < 0.6 && !calm && g > 0.35 && Math.random() < dt * 5) o.shake(0.05 * g, 0.25);
         if (cr(0.655)) { e.hit = 1; boom(g); if (!calm) o.shake(0.75 * g * g + 0.12 * g, 1.5); e.t.at("shR", -3.7, 0.5, 2, V); for (let i = 0; i < pfs.length; i++) { const a = i / pfs.length * 6.283, r = 3 + Math.random() * 1.5, y = hgt(V.x + Math.cos(a) * r, V.z + Math.sin(a) * r); puff(V.x + Math.cos(a) * r, y + 1.1, V.z + Math.sin(a) * r, Math.cos(a) * (9 + Math.random() * 5), Math.sin(a) * (9 + Math.random() * 5), 4.5 + Math.random() * 3, 4.2 + Math.random() * 2); } for (let i = 0; i < 10; i++) { e.t.at("che", (Math.random() - 0.5) * 10, 19 + Math.random() * 3, (Math.random() - 0.5) * 5, V2); drop(V2.x, V2.y, V2.z); } if (o.landed) o.landed(e.q.i, e.d); }
-        if (cr(0.93)) { boom(g * 0.35); if (!calm) o.shake(0.16 * g, 0.7); }
+        if (cr(0.93) && e.q.pose !== "still") { boom(g * 0.35); if (!calm) o.shake(0.16 * g, 0.7); }
         if (e.s >= 1) { e.s = -1; e.k++; if (o.moved) { place(e, 0); o.moved(e.q.i, e.x, e.z); } } }
       place(e, e.s >= 0 ? e.t.fwd || 0 : 0); const nr = Math.max(0, 1 - Math.max(0, e.d - 10) / 45); e.near += (nr - e.near) * Math.min(1, dt); let ya = Math.atan2(hx - e.x, hz - e.z) - e.t.grp.rotation.y; ya = Math.atan2(Math.sin(ya), Math.cos(ya)); e.t.pose(T0, dt, e.s, Math.abs(ya) < 1.7 ? e.near : 0, ya);
       if (e.s < 0 && e.d < 90) { e.creak -= dt; if (e.creak < 0) { e.creak = 9 + Math.random() * 16; groan(0.07 * Math.max(0.2, 1 - e.d / 90), 3.2, 48 + Math.random() * 30); if (Math.random() < 0.6) { e.t.at("uaL", 6.5, 18, 1, V); drop(V.x, V.y, V.z); } } }
