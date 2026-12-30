@@ -12,7 +12,9 @@ import { makeWork } from "./work.js";
 import { buildInn } from "./inn.js";
 import { buildArena, buildHall, buildHouse, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
-import { mountains, bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
+import { skyline, land, hillAt, farLand } from "./land.js";
+import { bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
+import { makeWeather } from "./weather.js";
 import { BARKS } from "./barks.js";
 import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
@@ -22,7 +24,7 @@ const { THREE, REALMS, townTone, VOIDC, GROUND_TEX, GRASS_TINT, PUD, CLOUD, COLD
 
 export const T = 1.35, PX = T / 16;
 const CH = 24; // tiles per culling chunk
-const LODR = 28; // metres: chunks further than this draw their cheap twin instead of the model trees
+let LODR = 28; // metres: chunks further than this draw their cheap twin instead of the model trees
 const WALL_STYLE = { ember: "frame", stone: "stone", storm: "frame", light: "ashlar", frost: "planks", spirit: "ashlar", shadow: "stone", metal: "brick" };
 const ROOF_TEX = { ember: "tile", stone: "stone", storm: "slate", light: "tile", frost: "slate", spirit: "slate", shadow: "slate", metal: "slate" };
 // house kinds (from the 2D town painter) that open a section of the settlement sheet
@@ -150,14 +152,14 @@ function buildArea(st, api, A) {
     const sun = new THREE.DirectionalLight(0xa89ac8, 0.6); sun.position.set(centre.x + 10, 30, centre.z + 8); sun.target.position.copy(centre); scene.add(sun, sun.target);
     L = { hemi, sun };
   } else {
-    scene.fog = new THREE.FogExp2(P.fog, over ? 0.02 : (sp.look && sp.look.cap ? 0.0075 : townish ? 0.011 : 0.014) + info.voidNear * 0.006);
+    scene.fog = new THREE.FogExp2(P.fog, over ? 0.0078 : (sp.look && sp.look.cap ? 0.0075 : townish ? 0.011 : 0.014) + info.voidNear * 0.006);
     L = lights(st, P, centre, 26, { dim: info.realm === "shadow" || info.realm === "spirit", cold: COLD[info.realm] });
     const sky = paintedSky(P.sky, mix(P.fog, 0xffffff, 0.12), L.sun.position.clone().sub(centre), L.sun.color, P.roofed ? 0 : info.voidNear, VOIDC, P.roofed ? 0 : CLOUD[info.realm]); scene.add(sky);
     L.sky = sky;
     if (P.roofed) { const rf = new THREE.Mesh(st.track(new THREE.SphereGeometry(318, 24, 12)), st.track(new THREE.MeshBasicMaterial({ color: 0x07060d, side: THREE.BackSide, fog: false, depthWrite: false }))); rf.renderOrder = (sky.renderOrder || 0) + 1; sky.add(rf); } // Hush lies under stone: no sky
     // the Realm's painted horizon (its 2D poster art), faint and far, behind the hills
     L.band = horizonBand(info.realm, P.fog, (x) => st.track(x), { amt: over ? 0.5 : 0.4 }); if (P.roofed) L.band.visible = false; scene.add(L.band);
-    L.range = mountains((x) => st.track(x), info.realm, P, P.fog, L.sun.position.clone().sub(centre), hashStr(info.realm || "x") % 97); scene.add(L.range);
+    L.range = skyline((x) => st.track(x), info.realm, P, P.fog, L.sun.position.clone().sub(centre), hashStr(info.realm || "x") % 97, { q: st.tier, world: over && W * H > 250000 ? [W * T / 2, H * T / 2] : null, ground: over ? cG0.clone().lerp(cG1, 0.5) : null }); if (over && land.h) L.band.visible = false; scene.add(L.range);
   }
   st.setGrade(cave ? "cave" : info.realm, { town: townish });
   // time of day from the game clock: warm low sun at dawn and dusk, cold blue night, windows brighter after dark
@@ -173,7 +175,8 @@ function buildArea(st, api, A) {
     L.sun.intensity = tod.sunI * (0.45 + 0.55 * up); if (tod.sunT) L.sun.color.copy(tod.sunC).lerp(tod.sunT, tod.k); else L.sun.color.copy(tod.sunC); L.sun.color.lerp(WARM, warm * 0.2).lerp(NIGHT, tod.night * 0.6);
     L.hemi.intensity = tod.hemiI * (0.8 + 0.2 * up); if (tod.hemiT) L.hemi.color.copy(tod.hemiC).lerp(tod.hemiT, tod.k); else L.hemi.color.copy(tod.hemiC); L.hemi.color.lerp(NIGHT, tod.night * 0.45);
     if (L.range) L.range.visible = !(sp.look && !over && /ember|shadow|storm|frost|stone/.test(sp.look.cap || "")), L.range.userData.tint(tod.tc.setScalar(1 - tod.night * 0.72).lerp(WARM, warm * 0.18));
-    if (L.sky) { const u = L.sky.material.uniforms; const w9 = P.roofed ? 0 : P.air9 ? warm * 0.3 : warm; u.top.value.copy(tod.top).lerp(NSKY, tod.night * 0.7).lerp(WARM, w9 * 0.08); u.hor.value.copy(tod.hor).lerp(WARM, w9 * 0.12).lerp(NSKY, tod.night * 0.5); }
+    if (L.sky) { const u = L.sky.material.uniforms; const w9 = P.roofed ? 0 : P.air9 ? warm * 0.3 : warm; u.top.value.copy(tod.top).lerp(NSKY, tod.night * 0.7).lerp(WARM, w9 * 0.08); u.hor.value.copy(tod.hor).lerp(WARM, w9 * 0.12).lerp(NSKY, tod.night * 0.5); tod.uT = u.top.value.clone(); tod.uH = u.hor.value.clone(); }
+    tod.sb = L.sun.intensity; tod.hb = L.hemi.intensity;
   }
   // High: the painted sky lights the people too (image-based light); rebuilt as the day moves on
   if (L.sky) { L.env = useSkyEnv(st, scene, L.sky); st.track(L.env); }
@@ -203,10 +206,11 @@ function buildArea(st, api, A) {
     // chamfer distance (in tiles) to the nearest flat tile
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let d = D[i]; if (x > 0) d = Math.min(d, D[i - 1] + 1); if (y > 0) { d = Math.min(d, D[i - W] + 1); if (x > 0) d = Math.min(d, D[i - W - 1] + 1.414); if (x < W - 1) d = Math.min(d, D[i - W + 1] + 1.414); } D[i] = d; }
     for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let d = D[i]; if (x < W - 1) d = Math.min(d, D[i + 1] + 1); if (y < H - 1) { d = Math.min(d, D[i + W] + 1); if (x < W - 1) d = Math.min(d, D[i + W + 1] + 1.414); if (x > 0) d = Math.min(d, D[i + W - 1] + 1.414); } D[i] = d; }
-    const W1 = W + 1, AMP = 5.2; HC = new Float32Array(W1 * (H + 1));
+    const W1 = W + 1, AMP = land.hills ? 11.5 : 5.2, RAMP = land.hills ? 17 : 9; HC = new Float32Array(W1 * (H + 1));
     for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
       let m = BIG; for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) { const tx = i + dx, ty = j + dy; if (tx < 0 || ty < 0 || tx >= W || ty >= H) { m = 0; continue; } m = Math.min(m, D[ty * W + tx]); }
-      const k = Math.min(1, Math.max(0, (m - 2) / 9)), mk = k * k * (3 - 2 * k); if (mk <= 0) continue;
+      const k = Math.min(1, Math.max(0, (m - 2) / RAMP)), mk = k * k * (3 - 2 * k); if (mk <= 0) continue;
+      if (land.hills) { HC[j * W1 + i] = AMP * mk * hillAt(i, j); continue; }
       const n = 0.62 * vnoise(i * 0.035, j * 0.035) + 0.28 * vnoise(i * 0.09 + 17, j * 0.09 + 5) + 0.1 * vnoise(i * 0.21 + 3, j * 0.21 + 11);
       HC[j * W1 + i] = AMP * mk * Math.max(0, n * 1.25 - 0.18);
     }
@@ -224,10 +228,16 @@ function buildArea(st, api, A) {
       for (let j = Math.max(1, q.oy - R); j <= Math.min(H - 1, q.oy + h + R); j++) for (let i = Math.max(1, q.ox - R); i <= Math.min(W - 1, q.ox + w + R); i++) {
         const dx = Math.max(q.ox - i, i - q.ox - w, 0), dy = Math.max(q.oy - j, j - q.oy - h, 0), d = Math.hypot(dx, dy); if (d < 3 || d > R || looks.some((o) => o !== q && i > o.ox - 4 && j > o.oy - 4 && i < o.ox + o.L.w + 4 && j < o.oy + o.L.h + 4)) continue;
         const nr = Math.min(near[j * W + i], near[(j - 1) * W + i], near[j * W + i - 1], near[(j - 1) * W + i - 1]), k = clamp((nr - 2) / (cap ? 15 : 10), 0, 1), kk = k * k * (3 - 2 * k), out = 1 - THREE.MathUtils.smoothstep(d, R * 0.72, R); if (kk <= 0) continue;
-        const v = landH(info.realm, cap, d * T, Math.atan2(j - q.oy - h / 2, (i - q.ox - w / 2) * (h / w)), i * T, j * T) * (cap ? 0.72 : 0.6); HC[j * W1 + i] = lerp(HC[j * W1 + i], v, kk * out);
+        const v = landH(info.realm, cap, d * T, Math.atan2(j - q.oy - h / 2, (i - q.ox - w / 2) * (h / w)), i * T, j * T) * (cap ? 0.72 : 0.6) * (land.hills ? 0.6 + hillAt(i, j) * 0.95 : 1); HC[j * W1 + i] = lerp(HC[j * W1 + i], v, kk * out);
       }
       if (q.L.hc) for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) HC[(j + q.oy) * W1 + i + q.ox] = q.L.hc[j * (w + 1) + i];
     }
+  }
+  // nothing stands steeper than ground can: high land is eased down until every slope could be walked, some gentler than others
+  if (big && HC && land.hills) {
+    const W1 = W + 1, skip = new Uint8Array(W1 * (H + 1)); for (const q of looks) for (let j = q.oy; j <= q.oy + q.L.h; j++) for (let i = q.ox; i <= q.ox + q.L.w; i++) skip[j * W1 + i] = 1;
+    const go = (i, j, a, b) => { const k = j * W1 + i, h = HC[k]; if (h <= 1 || skip[k]) return; const lim = T * (0.34 + 0.42 * hillAt(i + 200, j + 90)), m = Math.min(Math.max(0, HC[a]) + lim, Math.max(0, HC[b]) + lim); if (h > m) HC[k] = m; };
+    for (let j = 1; j <= H; j++) for (let i = 1; i <= W; i++) { const k = j * W1 + i; if (HC[k] > 1) go(i, j, k - 1, k - W1); } for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) { const k = j * W1 + i; if (HC[k] > 1) go(i, j, k + 1, k + W1); }
   }
   // which liquid fills a wet tile (1-based index into LQ; 0 is the Realm's plain water)
   const LQ = [], liqT = looks.some((q) => q.L.liq) ? new Uint8Array(W * H) : null, landT = big && looks.length ? new Uint8Array(W * H) : null;
@@ -265,7 +275,7 @@ function buildArea(st, api, A) {
   const sst = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
   function groundGeo(x0, y0, nx, ny) {
     const gg = new THREE.PlaneGeometry(nx * T, ny * T, nx, ny); gg.rotateX(-Math.PI / 2); gg.translate(x0 * T + nx * T / 2, 0, y0 * T + ny * T / 2);
-    const pos = gg.attributes.position, uv = gg.attributes.uv, n = pos.count, col = new Float32Array(n * 3), bl = new Float32Array(n), cb = new Float32Array(n), c = new THREE.Color(), tmp = new THREE.Color();
+    const pos = gg.attributes.position, uv = gg.attributes.uv, n = pos.count, col = new Float32Array(n * 3), bl = new Float32Array(n), cb = new Float32Array(n), dips = new Uint8Array(n), c = new THREE.Color(), tmp = new THREE.Color();
     for (let i = 0; i < n; i++) {
       const ix = x0 + i % (nx + 1), j = y0 + Math.floor(i / (nx + 1)); let r = 0, gr = 0, b = 0, k = 0, blend = 0, wet = 0, cob = 0, road = 0, wc = null;
       for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) {
@@ -281,10 +291,12 @@ function buildArea(st, api, A) {
       k = k || 1; const nz = 0.86 + vnoise(ix * 0.31, j * 0.31) * 0.28;
       col[i * 3] = r / k * nz; col[i * 3 + 1] = gr / k * nz; col[i * 3 + 2] = b / k * nz; bl[i] = Math.min(0.9, blend / k * 1.1); cb[i] = cob / k;
       let dip = 0; if (wet || isWater(ix - 2, j) || isWater(ix + 1, j) || isWater(ix, j - 2) || isWater(ix, j + 1) || isWater(ix - 2, j - 1) || isWater(ix + 1, j - 1) || isWater(ix - 1, j - 2) || isWater(ix - 1, j + 1)) { const f = wetF(ix, j), m = sst(0.2, 0.62, f), q = wc || cWater, s9 = wc && wc !== cWater ? 1 : 0.3; dip = road ? (wet ? 0.14 : 0) : 0.55 * sst(0.2, 0.85, f); if (!road) { col[i * 3] += (q.r * s9 - col[i * 3]) * m; col[i * 3 + 1] += (q.g * s9 - col[i * 3 + 1]) * m; col[i * 3 + 2] += (q.b * s9 - col[i * 3 + 2]) * m; bl[i] = Math.max(bl[i], m * 0.85, sst(0.05, 0.3, f) * 0.7); } }
-      { const h9 = HC ? HC[j * (W + 1) + ix] : 0; pos.setY(i, h9 - dip); if (HC && landT && landT[Math.min(H - 1, j) * W + Math.min(W - 1, ix)] && ix > 0 && ix < W && !capT[Math.min(H - 1, j) * W + ix]) { const s9 = Math.abs(HC[j * (W + 1) + ix + 1] - HC[j * (W + 1) + ix - 1]) / (2 * T); if (s9 > 0.3) { const q9 = Math.min(1, (s9 - 0.3) * 1.6) * 0.8; col[i * 3] += (LT[2].r * nz - col[i * 3]) * q9; col[i * 3 + 1] += (LT[2].g * nz - col[i * 3 + 1]) * q9; col[i * 3 + 2] += (LT[2].b * nz - col[i * 3 + 2]) * q9; bl[i] = Math.max(bl[i], q9 * 0.6); } } }
+      { const h9 = HC ? HC[j * (W + 1) + ix] : 0; pos.setY(i, h9 - dip); if (dip) dips[i] = 1; if (HC && landT && landT[Math.min(H - 1, j) * W + Math.min(W - 1, ix)] && ix > 0 && ix < W && !capT[Math.min(H - 1, j) * W + ix]) { const s9 = Math.abs(HC[j * (W + 1) + ix + 1] - HC[j * (W + 1) + ix - 1]) / (2 * T); if (s9 > 0.3) { const q9 = Math.min(1, (s9 - 0.3) * 1.6) * 0.8; col[i * 3] += (LT[2].r * nz - col[i * 3]) * q9; col[i * 3 + 1] += (LT[2].g * nz - col[i * 3 + 1]) * q9; col[i * 3 + 2] += (LT[2].b * nz - col[i * 3 + 2]) * q9; bl[i] = Math.max(bl[i], q9 * 0.6); } } }
       uv.setXY(i, pos.getX(i) / 3.5, pos.getZ(i) / 3.5);
     }
     gg.setAttribute("color", new THREE.BufferAttribute(col, 3)); gg.setAttribute("aBlend", new THREE.BufferAttribute(bl, 1)); gg.setAttribute("aCob", new THREE.BufferAttribute(cb, 1)); gg.computeVertexNormals();
+    // light the slope from the land itself, not this piece's own triangles, so the pieces meet without a seam
+    if (HC && big) { const nr = gg.attributes.normal, W1 = W + 1; for (let i = 0; i < n; i++) { const ix = x0 + i % (nx + 1), j = y0 + Math.floor(i / (nx + 1)); if (dips[i]) continue; const a = HC[j * W1 + Math.max(0, ix - 1)], b = HC[j * W1 + Math.min(W, ix + 1)], c0 = HC[Math.max(0, j - 1) * W1 + ix], d = HC[Math.min(H, j + 1) * W1 + ix], X = (a - b) / (2 * T), Z = (c0 - d) / (2 * T), l = 1 / Math.hypot(X, 1, Z); nr.setXYZ(i, X * l, l, Z * l); } }
     return gg;
   }
   const ground = big ? null : new THREE.Mesh(st.track(groundGeo(0, 0, W, H)), gMat); if (ground) { ground.receiveShadow = true; scene.add(ground); }
@@ -378,10 +390,12 @@ function buildArea(st, api, A) {
           if (Bs) Bs.add("rock", white, wx, h * 0.35, wz, T * 1.1, h * 1.2, T * 1.1, r2 * 6, shade(cRock.getHex(), 0.75 + r2 * 0.35));
         } else {
           solidH[y * W + x] = 7; // the camera won't sit inside a tree
-          const h = 3.6 + r1 * 3.4;
+          // (30 Dec) full-grown trees stand five to nine times your height; between them, saplings and undergrowth, so a wood has layers
+          const tn9 = !!(inTownT && inTownT[y * W + x]), k9 = (r1 * 7.13 + r2 * 3.77) % 1, h = !mm ? 6 + r1 * 5 : tn9 ? 6 + r1 * 3.5 : k9 < 0.46 ? 9.5 + r1 * 7 : 3.4 + r1 * 3;
           const tx = wx + (r2 - 0.5) * T * 0.4, tz = wz + (r1 - 0.5) * T * 0.4, tcol = (r2 < 0.5 ? cTree : cTree2).getHex();
           if (landT && landT[y * W + x] > 60 && !(inTownT && inTownT[y * W + x]) && r2 < landT[y * W + x] / 255 && !onRoad(tx, tz, 4.6)) scenery(info.realm, landT[y * W + x] > 110, M, B, kit, art, tx, 0, tz, rand, 0, (B9, x9, y9, z9, h9, r9) => { tree(B9, white, x9, y9, z9, h9, tcol, r9); if (Bs) tree(Bs, white, x9, y9, z9, h9, tcol, r9); });
           else if (capT[y * W + x] && /ember|metal|shadow|frost|storm/.test(info.realm)) scenery(info.realm, true, M, B, kit, art, tx, 0, tz, rand, 0, null);
+          else if (mm && !tn9 && k9 > 0.72) { const bo = biomeOf(); modelProp(B, pickW(bo.bush, null, r1), mm.sway, tx, -0.05, tz, 1.5 + r1 * 1.1, r2 * 6.28, shade(bo.tint, 0.8 + r2 * 0.25)); if (Bs) { const k7 = pickW(bo.bush, null, r1); Bs.add("t:" + k7, kit.tt, tx, -0.05, tz, 1.5 + r1 * 1.1, 1.5 + r1 * 1.1, 1.5 + r1 * 1.1, r2 * 6.28, shade(bo.tint, 0.8 + r2 * 0.25)); } }
           else { tree(B, white, tx, 0, tz, h, tcol, rand); if (Bs) tree(Bs, white, tx, 0, tz, h, tcol, rand); }
         }
         // forest edge (Medium/High): undergrowth where the trees meet open ground, so woods have a skirt, not a wall
@@ -444,6 +458,14 @@ function buildArea(st, api, A) {
     want.sort((a, b) => a[0] - b[0]);
     for (const w of want) { if (made >= maxNew) break; const k = w[1] + "," + w[2]; if (live.has(k)) continue; const c = buildChunk(w[1], w[2], rng((A.id || "a") + "|" + k)); if (c) { live.set(k, c); chunks.push(c); } made++; }
     for (const [k, c] of live) if (Math.hypot(c.cx - ccx, c.cz - ccz) > R + 2.2) { dropChunk(c); live.delete(k); const i = chunks.indexOf(c); if (i >= 0) chunks.splice(i, 1); }
+  }
+  // the land beyond the built pieces, all the way to the mountains
+  LODR = st.gfx === "medium" ? 30 : st.tier === "ultra" ? 66 : st.coarse ? 34 : 42;
+  const SEE = st.gfx === "low" ? 72 : st.gfx === "medium" ? 82 : st.coarse && st.tier !== "ultra" ? 86 : 96; let far9 = null;
+  if (big && HC && land.h) {
+    const fc = new THREE.Color(), fw = cWater.clone().multiplyScalar(1.1), ft = cG0.clone().lerp(cTree, 0.75).multiplyScalar(0.62), fp = cPath.clone();
+    far9 = farLand((x) => st.track(x), W, H, HC, (x, y) => { let r = 0, g0 = 0, b = 0; for (let k = 0; k < 4; k++) { const X = Math.min(W - 1, x + (k & 1) * 2), Y = Math.min(H - 1, y + (k >> 1) * 2), t = g[Y][X], q = t === 3 ? fw : t === 2 || t === 10 ? ft : t === 1 || t === 9 ? fp : t === 11 ? cRock : t === 5 || t === 6 ? cRoof : vnoise(X * 0.7, Y * 0.7) > 0.5 ? cG1 : cG0; r += q.r; g0 += q.g; b += q.b; } const s = (0.86 + vnoise(x * 0.09, y * 0.09) * 0.28) / 4; return fc.setRGB(r * s, g0 * s, b * s); }, T, 4, st.gfx === "low" ? 36 : 50);
+    scene.add(far9); far9.userData.tick(A.p.x * PX, A.p.y * PX);
   }
   if (big) streamChunks(A.p.x * PX, A.p.y * PX, 99);
   else for (let cz = 0; cz < nCZ; cz++) for (let cx = 0; cx < nCX; cx++) { const c = buildChunk(cx, cz, rand); if (c) chunks.push(c); }
@@ -1560,6 +1582,7 @@ function buildArea(st, api, A) {
 
   // particles (ash, snow, motes) and the Void glow on the horizon
   const fx = cave ? particles(st, "dust", 120, 40, 6) : particles(st, P.fx, info.realm === "frost" ? 400 : 200, 70, info.realm === "storm" ? 18 : 12, P.fxc); scene.add(fx);
+  const wx = !cave && !P.roofed && L.sky ? makeWeather({ st, scene, camera, realm: info.realm, L, sky: L.sky, range: L.range, fx, fxKind: P.fx, base: () => ({ sun: tod.sb, hemi: tod.hb, top: tod.uT, hor: tod.uH, day: 1 - tod.night * 0.7 }) }) : null;
   if (!cave && info.voidNear > 0.15) { const vs = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.coldTex, color: VOIDC, transparent: true, opacity: 0.5 * info.voidNear, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); vs.scale.set(120, 60, 1); vs.position.set(W * T / 2 - 40, 20, -150); scene.add(vs); }
   // grass tufts on High
   if (!cave && st.gfx !== "low" && !big) {
@@ -1957,7 +1980,8 @@ function buildArea(st, api, A) {
     if (frameN % 240 === 0) { const n0 = tod.night; timeOfDay(); if (L.env && Math.abs(tod.night - (tod.envN === undefined ? -1 : tod.envN)) > 0.06) { tod.envN = tod.night; L.env.refresh(); } }
     // window glow breathes like a hearth behind the glass, stronger after dark
     winMat.emissiveIntensity = 1.6 * (1 + tod.night * 0.5) * (0.9 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1 + 1.3));
-    if (L.band) L.band.userData.tick(camera.position.x, camera.position.z); if (L.range) L.range.userData.tick(camera.position.x, camera.position.z);
+    if (L.band) L.band.userData.tick(camera.position.x, camera.position.z); if (L.range) L.range.userData.tick(camera.position.x, camera.position.z); if (far9) far9.userData.tick(camera.position.x, camera.position.z);
+    if (wx && tod.uT) wx.tick(dt);
     fx.userData.tick(dt, me.position.x, me.position.z); if (L.sky) L.sky.userData.tick(dt, camera.position.x, camera.position.z);
     burst.userData.tick(dt); steel.userData.tick(dt); tickBlows(dt); arc.userData.tick(dt, me.position.x, me.position.y, me.position.z, heroYaw);
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar(0.5 + (0.28 - k.t) * 3); k.s.material.opacity = k.t * 3.5; if (k.t <= 0) k.s.visible = false; }
@@ -2089,7 +2113,7 @@ function buildArea(st, api, A) {
     if (frameN % 20 === 7) syncTowns(hx, hz); if (tradeMarks.length) tickMarks(hx, hz);
     if (big) townAir(dt, hx, hz);
     if (hotL && frameN % 9 === 3) hotTick(hx, hz);
-    if (frameN % 8 === 0) for (const c of chunks) { const d = Math.hypot(c.x - hx, c.z - hz); if (!small) c.grp.visible = d < 72; if (c.near) { const nv = d < LODR; c.near.visible = nv; c.far.visible = !nv; } }
+    if (frameN % 8 === 0) for (const c of chunks) { const d = Math.hypot(c.x - hx, c.z - hz); if (!small) c.grp.visible = d < SEE; if (c.near) { const nv = d < LODR; c.near.visible = nv; c.far.visible = !nv; } }
 
     // camera: over the shoulder; in a conversation, frame the speaker; never through a wall
     if (inDlg && !talkTo) { talkTo = nearN && nd < 4 ? nearN : null; dlgCamT = 0; } else if (!inDlg) talkTo = null;
@@ -2105,7 +2129,7 @@ function buildArea(st, api, A) {
       dist = Math.min(dist, free); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
-      if (!hillSkip.size) { [L.sky, L.band, L.range, fx, kick, ring, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
+      if (!hillSkip.size) { [wx && wx.mesh, L.sky, L.band, L.range, far9, fx, kick, ring, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o === L.sun.target || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
       cy = hgt(cx, cz) + (A.fall || A.drive ? cy : 0);
     }

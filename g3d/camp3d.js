@@ -3,7 +3,8 @@
 // (siege3d.js), so what you see here is what you fight at. Looks only: index.html keeps the days, crowns and garrison.
 import { K3 } from "./scene3d.js";
 import { setBiome, modelProp, biomeOf, pickW } from "./models.js";
-import { mountains, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
+import { skyline, landReady } from "./land.js";
+import { Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv } from "./art.js";
 import { buildSiege } from "./siege3d.js";
 const { THREE, REALMS, VOIDC, GROUND_TEX, GRASS_TINT, GRASS_N, PUD, CLOUD, COLD, tree, rng, vnoise, clamp, shade, mix, makeStage, makeKit, whenChars, heroLook, canonPal, figure, animFigure, Batch, lights, particles, torch } = K3;
 
@@ -36,9 +37,9 @@ function build(st, info) {
   const SG = buildSiege(st, kit, art, P, { title: info.title, realm: info.realm, camp: true, eng: { ram: 1 } }, H0, false), parts = SG.parts;
   // ---------- trees and stones round the edges ----------
   const B = new Batch(kit), M = new Merge(), tc = info.realm === "frost" ? 0x3a5048 : info.realm === "light" ? 0x7a8a3a : 0x2e4a2a;
-  for (let i = 0; i < 90; i++) { const x = (rnd() - 0.5) * 220, z = -10 + rnd() * 110; if (Math.abs(x) < 40 && z < 62) continue; tree(B, white, x, H(x, z), z, 3 + rnd() * 5, tc, rnd); }
+  for (let i = 0; i < 90; i++) { const x = (rnd() - 0.5) * 220, z = -10 + rnd() * 110; if (Math.abs(x) < 40 && z < 62) continue; tree(B, white, x, H(x, z), z, 7 + rnd() * 9, tc, rnd); }
   if (kit.mm) for (let i = 0; i < 46; i++) { const x = (rnd() - 0.5) * 100, z = -12 + rnd() * 62; if (trod(x, z) > 0.05) continue; const b = biomeOf(); if (rnd() < 0.4) modelProp(B, pickW(b.rock, null, rnd()), kit.mm.solid, x, H(x, z) - 0.1, z, 0.8 + rnd() * 1.4, rnd() * 6, shade(P.stone, 1.6)); else modelProp(B, pickW(b.bush, null, rnd()), kit.mm.sway, x, H(x, z), z, 0.8 + rnd() * 0.8, rnd() * 6, shade(b.tint, 0.9)); }
-  scene.add(mountains((x) => st.track(x), info.realm, P, fogC, L.sun.position, 11));
+  scene.add(skyline((x) => st.track(x), info.realm, P, fogC, L.sun.position, 11, { q: st.tier }));
   // ---------- the camp ----------
   const mPlank = art.mat("planks", { roughness: 0.85 }), mBeam = art.mat("beam", { roughness: 0.85 }), mCloth = art.mat("cloth"), RP = canonPal(), mine = RP ? RP.a : info.banner, canvas = [0xc2b08a, 0xb09c76, 0xcabb98];
   // ridge tents, open at the end that faces the fires

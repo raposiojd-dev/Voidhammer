@@ -9,7 +9,8 @@ import { makeVitals } from "./vitals.js";
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
 import { KIT_LOOK, gearHelm, gearStyle, gearSkin } from "./outfit.js";
-import { mountains, makeArt, Merge, paintedSky, grassField, gfxGet, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
+import { makeArt, Merge, paintedSky, grassField, gfxGet, gfxUltra, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
+import { land, landReady, skyline } from "./land.js";
 import { makePost } from "./post.js";
 import { loadPacks, packReady, kitModels, modelTree, setBiome } from "./models.js";
 
@@ -32,13 +33,14 @@ const GROUND_TEX = { ember: "dirt", stone: "dirt", storm: "grass", light: "grass
 let QUAL = null; // the quality this device settled on this session
 // puddles by Realm: rain country is wet, Frostgrave's are frozen, Luminant is dry
 const PUD = (r) => r === "storm" ? "rain" : r === "frost" ? "ice" : r === "light" ? 0 : 1;
-const GRASS_TINT = { ember: [0x6a5a34, 0x8a6a3a], stone: [0x6a7448, 0x8a8a5a], storm: [0x4a7040, 0x6a8a4a], light: [0x9a9a4a, 0xc8b860], frost: [0xb8c0b0, 0xd8dcd0], spirit: [0x5a7a6a, 0x8a9a8a], shadow: [0x34343e, 0x4a4656], metal: [0x4a4a38, 0x6a5a40] };
+const GRASS_TINT = { ember: [0x6a5a34, 0x8a6a3a], stone: [0x6a7448, 0x8a8a5a], storm: [0x4a7040, 0x6a8a4a], light: [0x9a9a4a, 0xc8b860], frost: [0x969cbc, 0xc4c8e6], spirit: [0x5a7a6a, 0x8a9a8a], shadow: [0x34343e, 0x4a4656], metal: [0x4a4a38, 0x6a5a40] };
 const GRASS_N = { ember: 0.55, metal: 0.4, shadow: 0.6, frost: 0.35, stone: 0.7 };
 const CLOUD = { ember: 0.55, stone: 0.5, storm: 0.95, light: 0.3, frost: 0.75, spirit: 0.6, shadow: 0.7, metal: 0.65 };
 // a pine (stacked cones) or a broadleaf (clumped rocks of foliage) into an instanced batch
 function tree(B, white, x, y, z, h, tc, rand) {
   // Medium and High: a Quaternius model tree from the scene's Realm biome (models.js); Low keeps the cone tree
   if (B.kit.mm) { modelTree(B, x, y, z, h * 0.95, tc, rand); return; }
+  if (B.kit.tt) { for (let i = 0; i < 1; i++) { const n9 = rand() < 0.65 ? 6 : 24; for (let k = 0; k < n9; k++) rand(); } modelTree(B, x, y, z, h * 0.95, tc, rand); return; }
   B.add("cyl", white, x, y + h * 0.2, z, 0.35, h * 0.45, 0.35, 0, 0x4a3420);
   if (rand() < 0.65) { for (let k = 0; k < 3; k++) { const s = (1 - k * 0.24) * h * 0.55; B.add("cone", white, x, y + h * (0.35 + k * 0.22) + s * 0.4, z, s, s * 0.9, s, rand() * 3, shade(tc, 0.75 + rand() * 0.4 + k * 0.06)); } }
   else { for (let k = 0; k < 4; k++) { const s = h * (0.32 + rand() * 0.12); B.add("rock", white, x + (rand() - 0.5) * h * 0.3, y + h * (0.62 + rand() * 0.25), z + (rand() - 0.5) * h * 0.3, s, s * 0.85, s, rand() * 6, shade(tc, 0.85 + rand() * 0.4)); } }
@@ -203,9 +205,9 @@ function makeStage(loadText, opts) {
   const coarse = matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matches;
   if (coarse || "ontouchstart" in window && navigator.maxTouchPoints > 0 && !matchMedia("(pointer:fine)").matches) root.classList.add("touch");
   const touchDev = coarse || ("ontouchstart" in window && navigator.maxTouchPoints > 0 && !matchMedia("(pointer:fine)").matches);
-  let gfx = gfxGet(touchDev);
+  let gfx = gfxGet(touchDev), ultra = gfxUltra(); // Ultra is High with the dearer extras on top
   // pixel ratio: up to 2 on High (crisp on Retina phones), 1.5 on Medium, 1.25 on Low; auto-quality trims it if frames run long
-  const prCap = () => Math.min(window.devicePixelRatio || 1, gfx === "low" ? 1.25 : gfx === "medium" ? 1.5 : touchDev ? 1.75 : 2);
+  const prCap = () => Math.min(window.devicePixelRatio || 1, gfx === "low" ? 1.25 : gfx === "medium" ? 1.5 : ultra ? 3 : touchDev ? 1.75 : 2);
   renderer.setPixelRatio(QUAL && QUAL.gfx === gfx ? Math.min(prCap(), QUAL.pr) : prCap()); root.classList.toggle("lowfx", gfx === "low");
   renderer.shadowMap.enabled = gfx !== "low"; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
@@ -334,7 +336,7 @@ function makeStage(loadText, opts) {
     if (dead) return;
     raf = requestAnimationFrame(loop);
     const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
-    stage.frames++;
+    stage.frames++; if (raw < 0.5) stage.fps = stage.fps ? stage.fps + (1 / Math.max(raw, 0.002) - stage.fps) * 0.03 : 1 / Math.max(raw, 0.002);
     if (stage.frames % 15 === 0) resize();
     pollPad(dt); if (inp.locked && (menu.isOpen() || inp.free() || inp.blocked())) { try { document.exitPointerLock(); } catch (e) {} }
     if (frameFn) for (let i = 0; i < stage.substeps; i++) frameFn(dt, t / 1000 + i * dt);
@@ -367,12 +369,12 @@ function makeStage(loadText, opts) {
   let msgT = 0;
   window.__vh3dScene = scene;
   const stage = { input: inp, ctl: CTL,
-    distK: camera.aspect < 0.8 ? 1.3 : 1, root, $, canvas, renderer, scene, camera, inp, listen, frames: 0, substeps: 1, coarse: touchDev, get gfx() { return gfx; }, onGfx: [],
+    distK: camera.aspect < 0.8 ? 1.3 : 1, root, $, canvas, renderer, scene, camera, inp, listen, frames: 0, substeps: 1, coarse: touchDev, get gfx() { return gfx; }, get tier() { return ultra ? "ultra" : gfx; }, onGfx: [],
     // graphics quality (Low / High) is a setting in the menu panel: Low drops shadows, grass and resolution
     gfxButton() { stage.hasGfx = true; },
     setGfx(q) {
-      q = q === "low" || q === "medium" ? q : "high"; if (q === gfx) return;
-      gfx = q; QUAL = null; postAuto = false; if (post) post.low = false; gfxSet(gfx); root.classList.toggle("lowfx", gfx === "low");
+      const u9 = q === "ultra"; q = q === "low" || q === "medium" ? q : "high"; if (q === gfx && u9 === ultra) return;
+      gfx = q; ultra = u9; QUAL = null; postAuto = false; if (post) post.low = false; gfxSet(u9 ? "ultra" : gfx); root.classList.toggle("lowfx", gfx === "low");
       renderer.shadowMap.enabled = gfx !== "low"; pr = prCap(); renderer.setPixelRatio(pr); resize();
       scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach((m) => { m.needsUpdate = true; }); });
       stage.onGfx.forEach((f) => f(gfx));
@@ -468,7 +470,7 @@ function makeMenu(root, listen, getStage) {
       h += '<div class="v3p-ln">' + LINKS + "</div>"; sheet.innerHTML = h; return; }
     let h = hd("Settings", "", 1); const seg = (nm, sub, at, L) => '<div class="v3p-r wide" role="group" aria-label="' + nm + '"><span>' + nm + (sub ? "<small>" + sub + "</small>" : "") + '</span><div class="v3p-seg">' + L.map((q) => '<button type="button" data-' + at + '="' + q[0] + '" class="' + (q[2] ? "on" : "") + '">' + q[1] + "</button>").join("") + "</div></div>", sw = (o, on, nm, sub) => '<button type="button" class="v3p-r' + (on ? " on" : "") + '" data-mi="' + act(o) + '" role="switch" aria-checked="' + !!on + '"><span>' + esc(nm) + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><i class="v3p-sw"></i></button>';
     h += '<div class="v3p-set">'; const mb = document.getElementById("musbtn"); if (mb) h += sw({ keep: true, run: () => mb.click() }, !/off/i.test(mb.getAttribute("aria-label") || ""), "Music");
-    if (stg.hasGfx) h += seg("Graphics", "Low saves battery. High adds glow.", "gq", ["low", "medium", "high"].map((q) => [q, q[0].toUpperCase() + q.slice(1), stg.gfx === q]));
+    if (stg.hasGfx) h += seg("Graphics", "Low saves battery. High adds glow. Ultra is for new phones and computers." + (stg.fps ? " Running at about " + Math.round(stg.fps) + " frames a second." : ""), "gq", ["low", "medium", "high", "ultra"].map((q) => [q, q[0].toUpperCase() + q.slice(1), stg.tier === q]));
     if (window.__vhGuide && area) { const g = window.__vhGuide(); h += seg("Quest guide", "How much help you get finding the next place", "gd", [["full", "Trail"], ["marker", "Marker"], ["map", "Map"], ["off", "Off"]].map((q) => [q[0], q[1], g === q[0]])); }
     h += '</div><h4>Camera and movement</h4><div class="v3p-set">'; it.toggles.forEach((t) => { h += sw(t, t.on(), t.label, t.sub); });
     h += seg("Look speed", "", "ls", LOOKS.map((q) => [q[1], q[0], Math.abs(CTL.sens - q[1]) < 0.01])) + "</div>";
@@ -555,10 +557,10 @@ function makeKit(stage) {
 function whenChars(fn, packs) {
   // the rigged people, plus (on Medium and High) the model packs this scene draws; each gives up on its own
   const need = gfxGet() === "low" ? [] : (packs || ["nature"]);
-  if (charsReady() && need.every(packReady)) { fn(); return; }
+  if (charsReady() && need.every(packReady) && land.done) { fn(); return; }
   let doneOnce = false; const go = () => { if (!doneOnce) { doneOnce = true; fn(); } };
   const pc = loadChars().catch((e) => { if (window.console) console.log("vh3d: rigged people unavailable, using box people", e && e.message); });
-  Promise.all([pc, loadPacks(need, 12000)]).then(go, go);
+  Promise.all([pc, landReady(), loadPacks(need, 12000)]).then(go, go);
   setTimeout(go, 15000);
 }
 
@@ -1092,10 +1094,10 @@ function buildWalk(st, api, info, done) {
     const a = rand() * Math.PI * 2, r = R + 7 + rand() * 40, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 5 && z > 0) continue;
     const h = 3 + rand() * 4, tc = info.realm === "frost" ? 0x3a5048 : info.realm === "light" ? 0x7a8a3a : info.realm === "shadow" ? 0x22282a : 0x2e4a2a;
-    tree(B, white, x, groundY(x, z), z, h, tc, rand);
+    tree(B, white, x, groundY(x, z), z, h * 1.9, tc, rand);
   }
   for (let i = 0; i < 18 * 6; i++) rand(); // (the old cones took these draws; the rest of the town keeps its layout)
-  const range = mountains((x) => st.track(x), info.realm, P, scene.fog.color, L.sun.position, 7); scene.add(range);
+  const range = skyline((x) => st.track(x), info.realm, P, scene.fog.color, L.sun.position, 7, { q: st.tier }); scene.add(range);
   B.build(scene); M.build(scene, (g) => st.track(g));
 
   // scattered grass and stones (High only)

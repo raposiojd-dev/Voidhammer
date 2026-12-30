@@ -9757,6 +9757,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       if (SFXT[n] && t - SFXT[n] < (SFXMIN[n] || 0.04)) return; SFXT[n] = t; SFXS[n](t + 0.005);
     } catch (e) {}
   }
+  window.__vhAC = function () { return mOn && mac && mac.state === "running" ? mac : null; }; window.__vhSfxVol = function () { return mOn && sGet() ? 1 : 0; }; window.__vhDay = function () { return S.day; };
   function stepSfx(dt) { stepT -= dt; if (stepT <= 0) { stepT = 0.3; sfx("step"); } }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);
   // visible hint until the browser lets sound play

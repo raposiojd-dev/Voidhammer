@@ -10,7 +10,8 @@ import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
 // High: Medium plus post-processing (bloom, FXAA, the Realm's colour grade; g3d/post.js).
 const GFX_KEY = "vh3d-gfx";
 // High by default everywhere, phones included (John, 1 Nov); a stored choice wins, and Low stays the manual fallback
-export function gfxGet(touch) { try { const v = localStorage.getItem(GFX_KEY); if (v === "low" || v === "medium" || v === "high") return v; } catch (e) {} return "high"; }
+export function gfxGet(touch) { try { const v = localStorage.getItem(GFX_KEY); if (v === "ultra") return "high"; if (v === "low" || v === "medium" || v === "high") return v; } catch (e) {} return "high"; }
+export function gfxUltra() { try { return localStorage.getItem(GFX_KEY) === "ultra"; } catch (e) { return false; } }
 export function gfxSet(v) { try { localStorage.setItem(GFX_KEY, v); } catch (e) {} }
 
 // ---------- shader patches, applied once to three's built-in mesh shaders ----------
@@ -19,6 +20,7 @@ export function gfxSet(v) { try { localStorage.setItem(GFX_KEY, v); } catch (e) 
 // large-scale world-space tone and roughness variation; VH_RIM gives figures a warm rim so they read against the background.
 // Grass sways with VH_TIME (driven by the stage loop). All of it is a few ALU ops per pixel; no extra textures or passes.
 export const VH_TIME = { value: 0 };
+export const VH_WX = { value: new THREE.Vector3(0, 0, 0) }; // the weather: how wet the ground is, how much snow has settled, how hard the wind blows (g3d/weather.js)
 let patched = false;
 // one small sheet of smooth noise that every shader reads, in place of working it out: one texture read for what used to be
 // sixteen lines of sums at every pixel. Shared, so clone() hands back the same sheet.
@@ -85,7 +87,7 @@ export function patchShaders() {
   const L = THREE.ShaderLib;
   const noise = "varying vec3 vVhW;\n#if defined(VH_BODY) || defined(VH_KIT)\nvarying vec3 vBP;\n#endif\nuniform highp sampler2D vhNT;\nfloat vhH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vhN(vec2 p){ vec2 i = floor(p), f = p - i; return texture2D(vhNT, (mod(i, 256.0) + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0).r; }\n";
   const vcode = "#include <fog_vertex>\n#if defined(VH_BODY) || defined(VH_KIT)\n  vBP = position;\n#endif\n  { vec4 vhw = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  vhw = instanceMatrix * vhw;\n  #endif\n  vVhW = (modelMatrix * vhw).xyz; }";
-  const hfog = "#include <fog_fragment>\n#ifdef USE_FOG\n  { float vhf = exp(-max(vVhW.y - min(cameraPosition.y - 5.0, 0.0), 0.0) * 0.42) * (1.0 - exp(-vFogDepth * 0.028)) * 0.5; gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(vhf, 0.0, 0.5)); }\n#endif";
+  const hfog = "#include <fog_fragment>\n#ifdef USE_FOG\n  { float vhf = exp(-max(vVhW.y - min(cameraPosition.y - 5.0, 0.0), 0.0) * 0.42) * (1.0 - exp(-vFogDepth * 0.028)) * clamp(fogDensity * 34.0, 0.0, 0.8); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp(vhf, 0.0, 0.8)); }\n#endif";
   // haze lit by the sun: distance fog warms towards the light (lit materials only; it reads the scene's own sun)
   const sfog = hfog.replace("#include <fog_fragment>", "#ifdef USE_FOG\n  float vhff = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);\n  vec3 vhfc = fogColor;\n  #if NUM_DIR_LIGHTS > 0\n  { float vhs = max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.0); vhfc += directionalLights[0].color * (vhs * vhs * vhs * 0.15 + pow(vhs, 20.0) * 0.28); }\n  #endif\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vhfc, vhff);\n#endif").replace("fogColor, clamp(vhf", "vhfc, clamp(vhf");
   const macro = "#include <map_fragment>\n#ifdef VH_MACRO\n  { vec2 mp = vVhW.xz * 0.09 + vVhW.y * 0.06; float mn = vhN(mp) * 0.6 + vhN(mp * 3.7 + 1.7) * 0.4; diffuseColor.rgb *= 0.86 + 0.28 * mn; }\n#endif\n#ifdef VH_GROUND\n  { float gd = length(vViewPosition); if (gd < 34.0) { float n1 = vhN(vVhW.xz * 6.3) - 0.5, n2 = vhN(vVhW.xz * 23.0 + 5.0) - 0.5; diffuseColor.rgb *= 1.0 + n1 * 0.34 * exp(-gd * 0.06) + n2 * 0.42 * exp(-gd * 0.13); } }\n#endif\n#ifdef VH_GRAIN\n  { vec2 gp = vec2(vVhW.x + vVhW.z, vVhW.y * 1.7 + vVhW.z * 0.3); diffuseColor.rgb *= 0.8 + 0.24 * vhN(gp * 5.3) + 0.16 * vhN(gp * 19.0); }\n#endif";
@@ -240,17 +242,19 @@ export function groundMat(art, a, b, puddles, c, snow) {
   const tC = c ? art.tex(c) : null;
   m.onBeforeCompile = (sh) => {
     if (tC) { sh.uniforms.mapC = { value: tC }; sh.uniforms.gainC = { value: tC.userData.gain / tA.userData.gain }; }
-    sh.uniforms.mapB = { value: tB }; if (rel) sh.uniforms.normB = { value: nB }; sh.uniforms.gainB = { value: tB.userData.gain / tA.userData.gain }; sh.uniforms.pud = { value: pk };
-    sh.vertexShader = "attribute float aBlend;\nvarying float vBlend;\n" + sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vBlend = aBlend;");
-    sh.fragmentShader = (rel ? "uniform sampler2D normB;\n" : "") + "uniform sampler2D mapB;\nuniform float gainB; uniform vec3 pud; float pd = 0.0;\nvarying float vBlend;\n#define gn vhN\n" + sh.fragmentShader
+    sh.uniforms.mapB = { value: tB }; if (rel) sh.uniforms.normB = { value: nB }; sh.uniforms.gainB = { value: tB.userData.gain / tA.userData.gain }; sh.uniforms.pud = { value: pk }; sh.uniforms.vhWX = VH_WX;
+    sh.vertexShader = "attribute float aBlend;\nvarying float vBlend, vFlat;\n" + sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vBlend = aBlend; vFlat = normal.y;");
+    sh.fragmentShader = (rel ? "uniform sampler2D normB;\n" : "") + "uniform sampler2D mapB;\nuniform float gainB; uniform vec3 pud, vhWX; float pd = 0.0;\nvarying float vBlend, vFlat;\n#define gn vhN\n" + sh.fragmentShader
       .replace("#include <map_fragment>", `
   vec4 gA = texture2D(map, vMapUv); vec4 gB = texture2D(mapB, vMapUv * 0.83 + 0.37) * gainB;
   float gnz = gn(vMapUv * 0.8) * 0.6 + gn(vMapUv * 3.3) * 0.4;
   float gk = clamp(smoothstep(0.5, 0.78, gnz) * 0.75 + vBlend, 0.0, 1.0);
   vec4 sampledDiffuseColor = mix(gA, gB, gk); diffuseColor *= sampledDiffuseColor;
-  pd = pud.x * smoothstep(pud.y, pud.y + 0.07, gn(vMapUv * 1.1 + 7.3) * 0.9 + gn(vMapUv * 5.7) * 0.1) * clamp(gk * 1.5, 0.0, 1.0);
-  diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - pd * 0.5), vec3(0.34, 0.5, 0.62), pd * pud.z * 0.75);`)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.12, pd);")
+  float pw = max(pud.x, vhWX.x), py = pud.y - 0.2 * vhWX.x * (1.0 - pud.z); pd = pw * smoothstep(py, py + 0.07, gn(vMapUv * 1.1 + 7.3) * 0.9 + gn(vMapUv * 5.7) * 0.1) * clamp(gk * 1.5, 0.0, 1.0) * smoothstep(0.975, 0.995, vFlat); // water never lies on a slope
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - pd * 0.5), vec3(0.34, 0.5, 0.62), pd * pud.z * 0.75);
+  diffuseColor.rgb *= 1.0 - 0.3 * vhWX.x * (1.0 - pud.z);
+  if (vhWX.y > 0.01) { float sn = smoothstep(1.0 - vhWX.y, 1.25 - vhWX.y, gn(vMapUv * 0.9 + 2.0) * 0.55 + gn(vMapUv * 4.3) * 0.25 + 0.3 * vFlat) * smoothstep(0.7, 0.92, vFlat); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.79, 0.86), sn * 0.9); pd *= 1.0 - sn; }`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (1.0 - 0.45 * vhWX.x), 0.12, pd);")
       // both layers' relief, eased off in puddles and with distance (where it would only shimmer)
       .replace("#include <normal_fragment_maps>", rel ? "vec3 mapN = mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(normB, vNormalMapUv * 0.83 + 0.37).xyz, gk) * 2.0 - 1.0;\n  mapN.xy *= normalScale * (1.0 - pd * 0.9) * exp(-length(vViewPosition) * 0.03);\n  normal = normalize(tbn * mapN);" : "#include <normal_fragment_maps>")
       .replace("#include <opaque_fragment>", "#ifdef USE_FOG\n  if (pd > 0.01) { float pf = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight = mix(outgoingLight, fogColor * 1.05, pd * (0.1 + 0.75 * pf * pf * pf)); }\n#endif\n#include <opaque_fragment>")

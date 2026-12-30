@@ -11,7 +11,9 @@ import { K3 } from "./scene3d.js";
 import { KIT_LOOK } from "./outfit.js";
 import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
-import { mountains, bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, footDust, grassRing } from "./art.js";
+import { makeWeather } from "./weather.js";
+import { skyline, landReady } from "./land.js";
+import { bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, footDust, grassRing } from "./art.js";
 import { buildSiege } from "./siege3d.js";
 import { FORM, formNow, decide, plansFor } from "./tactics.js";
 const { THREE, REALMS, VOIDC, GROUND_TEX, GRASS_TINT, GRASS_N, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
@@ -117,7 +119,7 @@ function buildBattle(st, api, info, done) {
   // so a battle plays out the same as before, on every preset.
   const srand = rng((info.title || "") + "|" + Math.floor(info.p0 * 100) + "|scenery"), Bdry = kit.mm ? new Batch(Object.assign({}, kit, { mm: null })) : null;
   const tc = info.realm === "frost" ? 0x3a5048 : info.realm === "light" ? 0x7a8a3a : isVoid ? 0x2a2434 : 0x2e4a2a;
-  for (let i = 0; i < 150; i++) { const x = (rand() - 0.5) * 220, z = (rand() - 0.5) * 220; if (Math.abs(x) < 34 && Math.abs(z) < (siegeOn ? 62 : 42) && rand() < 0.94) continue; const y0 = H0(x, z) * (siegeOn ? 0.35 : 1), th = 3 + rand() * 5; if (Bdry) { tree(Bdry, white, x, y0, z, th, tc, rand); tree(B, white, x, y0, z, th, tc, srand); } else tree(B, white, x, y0, z, th, tc, rand); }
+  for (let i = 0; i < 150; i++) { const x = (rand() - 0.5) * 220, z = (rand() - 0.5) * 220; if (Math.abs(x) < 34 && Math.abs(z) < (siegeOn ? 62 : 42) && rand() < 0.94) continue; const y0 = H0(x, z) * (siegeOn ? 0.35 : 1), th = (3 + rand() * 5) * 2.1; if (Bdry) { tree(Bdry, white, x, y0, z, th, tc, rand); tree(B, white, x, y0, z, th, tc, srand); } else tree(B, white, x, y0, z, th, tc, rand); }
   for (let i = 0; i < 36; i++) {
     const x = (rand() - 0.5) * 120, z = (rand() - 0.5) * 140; if (siegeOn && z < -20) continue; const s = 0.6 + rand() * 1.6, y = H0(x, z) * (siegeOn ? 0.35 : 1);
     if (kit.mm) { const ry = rand() * 6, sh = 0.75 + rand() * 0.3; modelProp(B, pickW(biomeOf().rock, null, srand()), kit.mm.solid, x, y - 0.1, z, s * 1.5, ry, shade(P.stone, sh * 1.9)); }
@@ -134,7 +136,7 @@ function buildBattle(st, api, info, done) {
   }
   if (isVoid) for (let i = 0; i < 14; i++) { const a = rand() * Math.PI * 2, r = 16 + rand() * 40, x = Math.cos(a) * r, z = Math.sin(a) * r - 10; const m = new THREE.Mesh(kit.g.cone, kit.mat(0x6a4aa0, { emissive: VOIDC, emissiveIntensity: 0.8, roughness: 0.3 })); const s = 0.6 + rand() * 1.4; m.scale.set(s, s * 3, s); m.position.set(x, H0(x, z) + s * 1.2, z); m.rotation.set(rand() - 0.5, 0, rand() - 0.5); m.castShadow = true; scene.add(m); }
   for (let i = 0; i < 16 * 5; i++) rand(); // (the old cones took these draws; the battle plays out the same)
-  const range = mountains((x) => st.track(x), info.realm, isVoid ? Object.assign({}, P, { stone: 0x2a2438 }) : P, fogC, L.sun.position, hashStr(info.realm || "x") % 97); scene.add(range);
+  const range = skyline((x) => st.track(x), info.realm, isVoid ? Object.assign({}, P, { stone: 0x2a2438 }) : P, fogC, L.sun.position, hashStr(info.realm || "x") % 97, { q: st.tier }); scene.add(range);
   B.build(scene); M.build(scene, (g) => st.track(g));
   let ring = null;
   { const tint = isVoid ? [0x3a3048, 0x5a4a6a] : GRASS_TINT[info.realm] || [0x6a8a3a, 0x9aa84a];
@@ -148,6 +150,7 @@ function buildBattle(st, api, info, done) {
   const kickTick = (dt) => { kick.userData.tick(dt, 1, st.canvas.height * 0.9); if (st.gfx === "low") return; kickT -= dt; if (kickT > 0) return; kickT = 0.05; let n = 0; for (let i = 0; i < units.length && n < 3; i++) { const u = units[kickI++ % units.length], v = Math.hypot(u.vx || 0, u.vz || 0); if (u.dead || u.gone || u.onWall || v < (u.cls === "cav" ? 2.5 : 2.2) || Math.hypot(u.x - hero.x, u.z - hero.z) > 32) continue; n++; kick.userData.emit(u.x, u.y || H(u.x, u.z), u.z, u.cls === "cav" ? 3 : 1, u.cls === "cav" ? 2 : 1); } };
   const burst = bursts((x) => st.track(x), kit.glowTex, st.coarse ? 200 : 320), arc = bladeArc((x) => st.track(x)), steel = strikeFx((x) => st.track(x), st.coarse ? 200 : 320); scene.add(burst, arc, steel);
   const fx = particles(st, isVoid ? "void" : P.fx, isVoid ? 240 : info.realm === "frost" ? 380 : 180, 80, 14, isVoid ? null : P.fxc); scene.add(fx);
+  const wb9 = { sun: L.sun.intensity, hemi: L.hemi.intensity, top: sky.material.uniforms.top.value.clone(), hor: sky.material.uniforms.hor.value.clone() }, wx = isVoid ? null : makeWeather({ st, scene, camera, realm: info.realm, L, sky, range, fx, fxKind: P.fx, base: () => wb9 });
 
   // ---------- sides and who is attacking (sieges) ----------
   // In a siege the defenders hold the walls at -Z. info.defend: the player holds the walls (their own hold is attacked).
@@ -647,7 +650,7 @@ function buildBattle(st, api, info, done) {
     if (K2) K2.pre();
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar((k.big ? 1.2 : 0.5) + ((k.big ? 0.45 : 0.25) - k.t) * 3); k.s.material.opacity = k.t * 4; if (k.t <= 0) k.s.visible = false; }
     burst.userData.tick(dt); steel.userData.tick(dt); arc.userData.tick(dt, hero.x, hero.y, hero.z, hero.yaw); range.userData.tick(camera.position.x, camera.position.z);
-    fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
+    if (wx) wx.tick(dt); fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
     if (paused) return;
     if (plan) { planT += dt; planTick(dt); return; }
     if (fan.classList.contains("on") && !over && st.substeps === 1) dt *= 0.25; // time runs slow while you think

@@ -340,7 +340,7 @@
     off: ["Let me explore", "Only the words of your objective. Ask around, read signs, get lost."]
   };
   var DIFFN = { easy: "Weaker enemies, richer loot, cheaper upkeep, and 60 crowns more to start.", normal: "The game as it was meant to be played.", hard: "Stronger enemies, thinner loot, dearer upkeep." };
-  var GFXN = { low: "Smoothest, and kindest to the battery.", medium: "Shadows, grass and mist.", high: "Everything on: glow, reflections and colour grading." };
+  var GFXN = { low: "Smoothest, and kindest to the battery.", medium: "Shadows, grass and mist.", high: "Everything on: glow, reflections and colour grading.", ultra: "Everything at its sharpest. For new phones and computers; warm and hungry." };
   function gfxNow() { try { var v = localStorage.getItem("vh3d-gfx"); if (GFXN[v]) return v; } catch (e) {} return "high"; }
   function tabs(attr, list, on) { return '<div class="fd-tabs" role="tablist">' + list.map(function (d) { return '<button class="fd-tab" role="tab" data-' + attr + '="' + d[0] + '" aria-selected="' + (on === d[0]) + '">' + d[1] + "</button>"; }).join("") + "</div>"; }
   // what the chosen guide puts on your screen, shown on the road to a keep: the painting is John's, the marks are the game's own
@@ -457,7 +457,7 @@
       h += '<div class="fd-pane-in"><h1 class="fd-h1">How do you want to play?</h1>' +
         '<div class="fd-field"><label>Finding your way</label><div class="fd-guides">' + Object.keys(GUIDES).map(function (g) { return '<button class="fd-gopt" data-guide="' + g + '" aria-pressed="' + (g === CC.guide) + '"><b>' + GUIDES[g][0] + "</b></button>"; }).join("") + '</div><p class="fd-diffnote fd-gnote">' + GUIDES[CC.guide][1] + "</p></div>" +
         '<div class="fd-field"><label>Difficulty</label>' + tabs("diff", [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]], CC.diff) + '<p class="fd-diffnote">' + DIFFN[CC.diff] + "</p></div>" +
-        '<div class="fd-field"><label>Graphics</label>' + tabs("gfx", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], CC.gfx) + '<p class="fd-diffnote">' + GFXN[CC.gfx] + "</p></div>" +
+        '<div class="fd-field"><label>Graphics</label>' + tabs("gfx", [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]], CC.gfx) + '<p class="fd-diffnote">' + GFXN[CC.gfx] + "</p></div>" +
         '<p class="fd-diffnote">You can change the guide and the graphics later, in the Menu. Difficulty stays for this game.</p></div>';
     } else if (CC.step === 1) {
       h += '<div class="fd-strip" role="listbox" aria-label="Realms">' + C.REALMS.map(function (q) { return '<button class="fd-chip-realm" data-realm="' + q.id + '" aria-pressed="' + (q.id === r.id) + '" style="--c:' + q.pal.a + ";--g:" + q.pal.glow + '">' + crest(q.id, "", "") + "<span>" + q.name + "</span></button>"; }).join("") + "</div>";
@@ -566,7 +566,7 @@
     O.world.forEach(function (t, i) { L.push({ sh: WS[i], nar: ["w" + i], kind: "narr", text: esc(t) }); });
     L.push({ sh: RS[r.id], nar: ["realm_" + r.id], kind: "realm", realm: r.id, k: r.name + " · " + r.people, text: esc(r.open) });
     L.push({ sh: TS[road.id] || "r_road", nar: ["road_" + road.id], kind: "narr", k: road.name, text: esc(road.blurb) });
-    L.push({ sh: "i:village", nar: ["arch", "arrive_" + r.id], kind: "narr", k: O.place, text: esc(O.archivist + " " + r.arrive) + (nm ? " " + esc("Her book now holds one more name:") + ' <span class="fd-name">' + esc(nm) + "</span>." : "") });
+    L.push({ sh: "i:village", nar: nm ? ["arch", "arrive_" + r.id, "book", "=" + nm] : ["arch", "arrive_" + r.id], kind: "narr", k: O.place, text: esc(O.archivist + " " + r.arrive) + (nm ? " " + esc("Her book now holds one more name:") + ' <span class="fd-name">' + esc(nm) + "</span>." : "") });
     L.push({ nar: ["place"], kind: "place", big: O.place, sub: O.where, last: true });
     return L;
   }
@@ -613,13 +613,24 @@
     IN.shownAt = performance.now();
   }
   // the narrator reads the card, and the card waits for him. No recording, or Voices off: it turns on its own time
-  function hush() { if (!IN) return; IN.say++; IN.talk = 0; try { var V = window.__VO9; if (V && V.cur() && V.cur().who === "narrator") V.stop(); } catch (e) {} }
+  function hush() { if (!IN) return; IN.say++; IN.talk = 0; try { var V = window.__VO9; if (V && V.cur() && V.cur().who === "narrator") V.stop(); if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} }
   function speak(parts, k, me) {
     try {
-      var V = window.__VO9, id = parts && parts[k]; if (!V || !id || !V.has("narrator", "in_" + id, 0)) return false;
+      var V = window.__VO9, id = parts && parts[k]; if (!V || !id) return false; if (id.charAt(0) === "=") return sayName(id.slice(1), parts, k, me);
+      if (!V.has("narrator", "in_" + id, 0)) return false;
       var ok = V.play("narrator_in_" + id + "_0", "narrator", { force: true, done: function () { if (!IN || IN.ending || me !== IN.say) return; clearTimeout(IN.timer); if (!speak(parts, k + 1, me)) { IN.talk = 0; IN.timer = setTimeout(next, 1100); } } });
       if (ok) { IN.talk = 1; clearTimeout(IN.timer); IN.timer = setTimeout(next, 45000); } return ok;
     } catch (e) { return false; }
+  }
+  // the hero's own name, whatever the player typed: the narrator's recording if he has read that name, else the phone's own voice
+  function sayName(nm, parts, k, me) {
+    var V = window.__VO9, key = "nm_" + nm.toLowerCase(), over = false;
+    var go = function () { if (over) return; over = true; if (!IN || IN.ending || me !== IN.say) return; clearTimeout(IN.timer); if (!speak(parts, k + 1, me)) { IN.talk = 0; IN.timer = setTimeout(next, 1100); } };
+    if (V.has("narrator", key, 0)) { var ok = V.play("narrator_" + key + "_0", "narrator", { force: true, done: go }); if (ok) { IN.talk = 1; clearTimeout(IN.timer); IN.timer = setTimeout(next, 9000); } return ok; }
+    var T = window.speechSynthesis; if (!T || !window.SpeechSynthesisUtterance || !V.has("narrator", "in_book", 0) || (V.on && !V.on())) return false;
+    var u = new SpeechSynthesisUtterance(nm + "."), vs = T.getVoices().filter(function (v) { return /^en[-_]GB/i.test(v.lang); }), v = vs.filter(function (x) { return /daniel|arthur|oliver|george|male/i.test(x.name) && !/female/i.test(x.name); })[0] || vs[0];
+    if (v) u.voice = v; u.lang = "en-GB"; u.rate = 0.82; u.pitch = 0.72; u.volume = 1; u.onend = u.onerror = go; T.speak(u);
+    IN.talk = 1; clearTimeout(IN.timer); IN.timer = setTimeout(go, 3500); return true;
   }
   function advance() {
     if (!IN || !IN.card) return;

@@ -12,6 +12,7 @@ import * as THREE from "./three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { MeshoptDecoder } from "./lib/meshopt_decoder.module.js";
 import { VH_TIME } from "./art.js";
+import { grow, grown } from "./trees.js";
 
 const LOAD = {}, LIB = {};
 let loader = null;
@@ -109,7 +110,7 @@ function leafy(key, g0, coarse) {
   const inset = bush ? 0.1 : pine ? 0.045 : 0.075;
   for (let i = 0; i < P.count; i++) { const lf = ro.getX(i) === 6; pos.push(P.getX(i) - (lf ? N.getX(i) * inset : 0), P.getY(i) - (lf ? N.getY(i) * inset : 0), P.getZ(i) - (lf ? N.getZ(i) * inset : 0)); const k = lf ? 0.34 : 0.8; col.push(C.getX(i) * k, C.getY(i) * k, C.getZ(i) * k); nor.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(0.02, 0.02); role.push(ro.getX(i)); }
   for (let t = 0; t < I.count; t += 3) { const i0 = I.getX(t), i1 = I.getX(t + 1), i2 = I.getX(t + 2); idx.push(i0, i1, i2); if (ro.getX(i0) !== 6) continue; a.fromBufferAttribute(P, i0); b.fromBufferAttribute(P, i1); c.fromBufferAttribute(P, i2); const A = e1.subVectors(b, a).cross(e2.subVectors(c, a)).length() / 2; area += A; leafT.push([area, i0, i1, i2]); }
-  const n = Math.round((bush ? 34 : pine ? 74 : 92) * (coarse ? 0.62 : 1)), sz = (bush ? 0.52 : pine ? 0.25 : willow ? 0.21 : 0.225) * (coarse ? 1.18 : 1), nn = new THREE.Vector3(), out = new THREE.Vector3(), rt = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Vector3(), base = new THREE.Color(), cc = new THREE.Color();
+  const n = Math.round((bush ? 34 : pine ? 110 : 150) * (coarse ? 0.66 : 1)), sz = (bush ? 0.52 : pine ? 0.21 : willow ? 0.17 : 0.178) * (coarse ? 1.16 : 1), nn = new THREE.Vector3(), out = new THREE.Vector3(), rt = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Vector3(), base = new THREE.Color(), cc = new THREE.Color();
   for (let k = 0; k < n; k++) {
     const w = (k + r()) / n * area; let lo = 0, hi = leafT.length - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (leafT[md][0] < w) lo = md + 1; else hi = md; } const T = leafT[lo]; let u = r(), v = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } a.fromBufferAttribute(P, T[1]); b.fromBufferAttribute(P, T[2]); c.fromBufferAttribute(P, T[3]); q.copy(a).addScaledVector(e1.subVectors(b, a), u).addScaledVector(e2.subVectors(c, a), v); nn.fromBufferAttribute(N, T[1]);
     out.set(q.x, (q.y - cy) * 0.8 + 0.1, q.z).normalize().multiplyScalar(0.75).add(nn.clone().multiplyScalar(0.45)).add(e1.set(0, 0.3, 0)).normalize(); const s = sz * (0.75 + r() * 0.5) * (pine ? 1.15 - q.y * 0.55 : 1); q.addScaledVector(nn, -0.012);
@@ -171,19 +172,25 @@ export function pickW(list, w, r) { let t = 0; for (let i = 0; i < list.length; 
 
 // register the nature models as instanced geometries on a scene kit (kit.g["m:broad1"], ...) so Batch can use them
 export function kitModels(kit, gfx, track) {
+  let coarse = false; try { coarse = matchMedia("(pointer:coarse)").matches; } catch (e) {}
+  // the grown trees need no download, so every setting has them; far ones are a few big sprays (trees.js)
+  if (!kit.tt) { const lm = (track || ((x) => x))(new THREE.MeshLambertMaterial({ vertexColors: true, map: leafSheet(), alphaTest: 0.36, side: THREE.DoubleSide })); lm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;")); }; lm.customProgramCacheKey = () => "vh-tree-far"; kit.tt = lm; for (const r of Object.values(BIOME)) for (const k of r.trees.concat(r.bush)) if (!kit.g["t:" + k]) kit.g["t:" + k] = grow(k, 2); }
   if (gfx === "low" || kit.mm) return !!kit.mm;
   const N = LIB.nature; if (!N) return false;
-  kit.mm = modelMats(track || ((x) => x), gfx); let coarse = false; try { coarse = matchMedia("(pointer:coarse)").matches; } catch (e) {}
-  for (const pk of ["nature", "village", "castle", "dungeon"]) if (LIB[pk]) for (const k in LIB[pk].geo) kit.g["m:" + k] = pk === "nature" && /broad|autumn|pine|birch|willow|bush/.test(k) ? leafy(k, LIB[pk].geo[k], coarse) : LIB[pk].geo[k];
+  kit.mm = modelMats(track || ((x) => x), gfx);
+  for (const pk of ["nature", "village", "castle", "dungeon"]) if (LIB[pk]) for (const k in LIB[pk].geo) kit.g["m:" + k] = pk === "nature" && grown(k) ? grow(k, coarse ? 1 : 0) : pk === "nature" && /broad|autumn|pine|birch|willow|bush/.test(k) ? leafy(k, LIB[pk].geo[k], coarse) : LIB[pk].geo[k];
   return true;
 }
 
 // one model tree (instanced through Batch): h is the height wanted, tc the scene's tree colour (a light tint toward it)
 export function modelTree(B, x, y, z, h, tc, rand) {
-  const kit = B.kit, k = pickW(biome.trees, biome.w, rand()), info = LIB.nature.info[k] || {}, s = h * (0.85 + rand() * 0.3);
+  // a tree's kind and shape come from where it stands, so the far one and the near one are the same tree. (The scene's own dice are still
+  // rolled the same number of times: battles play out as before.)
+  const kit = B.kit, far = !kit.mm; if (!far) for (let i = 0; i < 5; i++) rand(); let q = (Math.imul(Math.round(x * 20) | 0, 73856093) ^ Math.imul(Math.round(z * 20) | 0, 19349663)) >>> 0; rand = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return (q >>> 8) / 16777216; }; rand();
+  const k = pickW(biome.trees, biome.w, rand()), info = (LIB.nature && LIB.nature.info[k]) || {}, s = h * (0.85 + rand() * 0.3);
   const c = new THREE.Color(biome.tint); if (tc !== undefined && tc !== null) c.lerp(new THREE.Color(tc).multiplyScalar(2.2), 0.18);
   c.multiplyScalar(0.88 + rand() * 0.24);
-  const wk = 0.78 + rand() * 0.16; B.add("m:" + k, kit.mm.sway, x, y, z, s * wk, s, s * wk, rand() * Math.PI * 2, c.getHex());
+  const wk = 0.86 + rand() * 0.24; B.add((far ? "t:" : "m:") + k, far ? kit.tt : kit.mm.sway, x, y, z, s * wk, s, s * wk, rand() * Math.PI * 2, c.getHex());
   return info;
 }
 // small plants never cast shadows (they would cost a second pass for specks nobody sees)
