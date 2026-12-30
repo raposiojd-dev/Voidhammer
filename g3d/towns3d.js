@@ -7,7 +7,7 @@ import { Merge } from "./art.js";
 const { Batch, rng, vnoise, clamp, shade, mix, torch } = K3, T = 1.35;
 const sm = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
-const gw = (kit, hex) => kit.mat(hex, { emissive: hex, emissiveIntensity: 0.62, roughness: 1, metalness: 0 }); // coloured light that stays its colour
+const gw = (kit, hex) => kit.mat(shade(hex, 0.45).getHex(), { emissive: hex, emissiveIntensity: 0.5, roughness: 1, metalness: 0 }); // coloured light that stays its colour
 
 // ---------- the capitals' own stone, over the Realm's palette ----------
 export const CAPS = {

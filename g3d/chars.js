@@ -7,7 +7,9 @@ import * as THREE from "./three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
-import { gearHelm, dress, tickCloak, skull, band, HELMED } from "./outfit.js";
+import { gearHelm, dress, tickCloak, skull, band, HELMED, hoodPiece } from "./outfit.js";
+import { heads, loadHeads, buildHead, STYLES } from "./head.js";
+import { readBody, body } from "./folk.js";
 
 // palette cells: 0 skin, 1 hair, 2 eyes, 3 eye-white, 4 cloth, 5 cloth2, 6 legs, 7 legs2, 8 boots, 9 metal, 10 dark metal,
 // 11 leather, 12 trim (buttons, buckles), 13 spare, 14 soles, 15 hood and cloak
@@ -26,9 +28,10 @@ let loading = null, LIB = null;
 export function loadChars() {
   if (loading) return loading;
   const url = new URL("./assets/people/people.glb", import.meta.url).href;
-  loading = new GLTFLoader().loadAsync(url).then((g) => {
+  loading = Promise.all([new GLTFLoader().loadAsync(url), loadHeads()]).then(([g]) => {
     const clips = {}; g.animations.forEach((c) => { clips[c.name] = c; });
     g.scene.traverse((m) => { if (!m.isSkinnedMesh) return; smooth(m.geometry, m.name === MESH.woman ? 3 : 1); if (m.name !== MESH.woman) shorn[m.name] = shear(m.geometry); });
+    try { g.scene.traverse((m) => { if (m.isSkinnedMesh) readBody(m, g.scene); }); } catch (e) { console.warn("folk", e); }
     try { forgeSwings(g.scene, clips); } catch (e) { console.warn("swings", e); }
     LIB = { clips, root: g.scene };
     return LIB;
@@ -168,19 +171,21 @@ export function makeChar(ck, look) {
   const src = LIB.root;
   const o = skClone(src);
   const mat = ck.matFor(base, look);
-  const drop = [];
-  o.traverse((m) => { if (m.isSkinnedMesh) { if (m.name !== MESH[base]) drop.push(m); else { if (shorn[m.name] && (look.kit ? (look.gear ? gearHelm(look.gear, look.kit) : HELMED[look.kit]) : look.helm)) m.geometry = shorn[m.name]; m.material = mat; m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; } } });
+  const drop = [], face = heads.done ? faceOf(look, base) : null, helmed = look.kit ? (look.gear ? gearHelm(look.gear, look.kit) : HELMED[look.kit]) : look.helm; let made = null;
+  if (face) try { const plain = !look.kit && base !== "soldier"; made = body(MESH[base], plain ? (look.apron ? Object.assign({ apron: 1 }, face.wear) : face.wear) : { pads: !!look.kit }); } catch (e) { console.warn("folk", e); }
+  o.traverse((m) => { if (m.isSkinnedMesh) { if (m.name !== MESH[base]) drop.push(m); else { if (made) m.geometry = made; else if (shorn[m.name] && (look.kit ? (look.gear ? gearHelm(look.gear, look.kit) : HELMED[look.kit]) : look.helm)) m.geometry = shorn[m.name]; m.material = mat; m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; } } });
   drop.forEach((m) => m.parent.remove(m));
   const wrap = new THREE.Group(); wrap.rotation.order = "YXZ";
   o.scale.multiplyScalar((look.scale || 1) * (base === "woman" ? 0.98 : 1.03)); wrap.add(o);
   o.updateMatrixWorld(true);
   const hand = o.getObjectByName(BONE.hand), handL = o.getObjectByName(BONE.handL), head = o.getObjectByName(BONE.head);
-  const rest = []; if (look.gear) o.traverse((b) => { if (b.isBone) rest.push([b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]); }); const full = {}; if (look.gear) src.traverse((m) => { if (m.isSkinnedMesh) full[m.name] = m.geometry; });
+  if (made && head) topKnot(ck, head, look, face, helmed);
+  const rest = []; if (look.gear) o.traverse((b) => { if (b.isBone) rest.push([b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]); }); const full = {}; if (look.gear) src.traverse((m) => { if (m.isSkinnedMesh) full[m.name] = made || m.geometry; });
   let kit = null; if (look.kit) { try { kit = dress(ck, o, look.kit, look); } catch (e) { console.warn("outfit", e); } }
   if (!kit && look.weapon && look.weapon !== "mug" && hand) attach(hand, new THREE.Mesh(ck.geo(look.weapon), ck.vcMat(0xffffff, look.weapon !== "spear")), PROP.sword[0], look.weapon === "bow" ? [0, 0, 0] : PROP.sword[1]);
   if (!kit && look.shieldKind && handL) attach(handL, new THREE.Mesh(ck.geo("shield"), ck.vcMat(look.shield || 0x6a4a2a, false)), PROP.shield[0], PROP.shield[1]);
   if (look.hat && head) attachUp(head, new THREE.Mesh(ck.geo(look.hat), ck.clothMat(look.hatc || 0xffffff)), [0, 0.19, 0]);
-  const chest = look.apron ? o.getObjectByName("Chest") || o.getObjectByName("Torso") : null; if (chest) attachUp(chest, new THREE.Mesh(ck.geo("apron"), ck.clothMat(look.apron)), [0, 0, 0.165]);
+  const chest = look.apron ? o.getObjectByName("Chest") || o.getObjectByName("Torso") : null; if (chest) attachUp(chest, new THREE.Mesh(ck.geo("apron"), ck.clothMat(look.apron)), [0, 0, made ? 0.176 : 0.165]);
   if (!kit && look.helm && head) attach(head, new THREE.Mesh(ck.geo(look.helm === "spike" ? "spike" : "helm"), ck.vcMat(look.metal || 0x8a8e94, true)), [PROP.helm[0][0], PROP.helm[0][1] - (base === "woman" ? 0.012 : 0), PROP.helm[0][2]], PROP.helm[1]);
   if (!kit && look.lantern && handL) attach(handL, new THREE.Mesh(ck.geo("lantern"), new THREE.MeshBasicMaterial({ color: look.lantern })), [0, 0.12, 0], null);
   const mixer = new THREE.AnimationMixer(o);
@@ -191,7 +196,8 @@ export function makeChar(ck, look) {
     const P = wrap.parent, p = wrap.position.clone(), q = wrap.quaternion.clone(), s = wrap.scale.clone(), now = rest.map((z) => [z[0].position.clone(), z[0].quaternion.clone(), z[0].scale.clone()]);
     if (P) P.remove(wrap); wrap.position.set(0, 0, 0); wrap.quaternion.identity(); wrap.scale.set(1, 1, 1); rest.forEach((z) => { z[0].position.copy(z[1]); z[0].quaternion.copy(z[2]); z[0].scale.copy(z[3]); }); wrap.updateMatrixWorld(true);
     if (kit) { kit.on.forEach((m) => m.parent && m.parent.remove(m)); kit.geos.forEach((g) => g.dispose()); }
-    o.traverse((m) => { if (m.isSkinnedMesh) { m.material = ck.matFor(base, next); m.geometry = shorn[m.name] && gearHelm(next.gear, next.kit) ? shorn[m.name] : full[m.name] || m.geometry; } });
+    o.traverse((m) => { if (m.isSkinnedMesh) { m.material = ck.matFor(base, next); m.geometry = !made && shorn[m.name] && gearHelm(next.gear, next.kit) ? shorn[m.name] : full[m.name] || m.geometry; } });
+    if (made && head) { if (head.userData.top) head.remove(head.userData.top); topKnot(ck, head, next, face, gearHelm(next.gear, next.kit)); }
     try { kit = dress(ck, o, next.kit, next); } catch (e) { console.warn("outfit", e); } ch.cloak = kit && kit.cloak || null;
     rest.forEach((z, i) => { z[0].position.copy(now[i][0]); z[0].quaternion.copy(now[i][1]); z[0].scale.copy(now[i][2]); }); wrap.position.copy(p); wrap.quaternion.copy(q); wrap.scale.copy(s); if (P) P.add(wrap); wrap.updateMatrixWorld(true);
   };
@@ -200,6 +206,20 @@ export function makeChar(ck, look) {
   return wrap;
 }
 
+const base9 = (l) => l.kit === "storm" || l.kit === "spirit";
+// who this is: a face, hair and beard that stay the same for the same person, and what they wear if they're no soldier
+const STEEL = { 0x8b8b88: 0xb98a68, 0x222226: 0xa87a5c };
+function faceOf(look, base) {
+  let h = 2166136261; const rnd = look.weapon && !look.gear && look.face === undefined, t = rnd ? "" + Math.random() : look.gear ? "hero" + look.kit : JSON.stringify([look.cloth, look.cloth2, look.hood, look.skin, look.hair, look.apron, look.seed]); for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h = (h ^ (h >>> 13)) >>> 0;
+  const c = new THREE.Color(look.hair || 0x3a2414), hi = Math.max(c.r, c.g, c.b), old = hi > 0.2 && hi - Math.min(c.r, c.g, c.b) < hi * 0.25, fem = look.fem !== undefined ? look.fem : base === "woman" && !look.eyes, q = (n, s) => ((h >>> s) % n), S = STYLES[fem ? "f" : "m"];
+  const o = { face: look.face !== undefined ? look.face : fem ? old ? 10 : [6, 7, 8, 9, 11][q(5, 3)] : old ? 4 + q(2, 3) : q(4, 3), style: look.style || (fem ? S[q(5, 7)] : S[q(old ? 6 : 5, 7)]), beard: look.beard !== undefined ? look.beard : fem ? 0 : [0, 1, 2, 3, 1, 4, 5, 2, 1, 3][q(old ? 10 : 9, 11)] };
+  o.scarf = fem && !look.weapon && q(10, 15) < 3; o.wear = fem || base === "woman" ? { sleeves: 1, wear: look.weapon || look.eyes ? "tunic" : "gown", belt: 1, cowl: look.eyes || look.weapon ? 1 : 0 } : { sleeves: q(4, 17) ? 1 : 0, wear: "tunic", long: q(3, 19) ? 0 : 1, belt: 1, cowl: q(5, 21) < 2 ? 1 : 0 }; o.hood = base === "woman" && !look.kit && (look.eyes || look.weapon) || o.scarf; return o;
+}
+function topKnot(ck, bone, look, f, helmed) { // the head itself, with its hair (none under a helm or a hood)
+  const lod = look.lod !== undefined ? look.lod : look.gear ? 0 : ck.lod === undefined ? 1 : ck.lod, cover = helmed || f.hood || base9(look) || look.kit === "shadow" || look.kit === "spirit", skin = STEEL[look.skin] || look.skin || 0xc89a78, hr = look.kit === "stone" && look.hair === 0x2c435c ? 0x4a3222 : look.hair || 0x3a2414;
+  const g = new THREE.Group(); attachUp(bone, g, [-0.004, -0.022, 0.012]); g.add(buildHead(ck, { face: f.face, skin, hair: hr, style: cover ? null : f.style, beard: f.beard, lod })); if (f.hood || base9(look)) { const h = new THREE.Mesh(hoodPiece(), ck.clothMat(look.hood || look.cloth || 0x5a4a3a)); h.castShadow = true; g.add(h); }
+  bone.userData.top = g;
+}
 const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), AX = new THREE.Vector3(), E = new THREE.Euler();
 class CharAnim {
   constructor(mixer, clips, look, root) {

@@ -94,7 +94,7 @@ export function buildSiege(st, kit, art, P, info, H0, defendP) {
   const throwRock = (x, y, z, vx, vy, vz, s, fn) => { const r = rocks.find((q) => !q.on); if (!r) return; Object.assign(r, { on: true, x, y, z, vx, vy, vz, fn, s }); r.m.scale.setScalar(s); r.m.visible = true; };
   const oil = new THREE.Mesh(kit.g.cyl, kit.glow(0x6a2c08)); oil.scale.set(0.8, 6, 0.8); oil.position.set(0, 6, OUT + 1.7); oil.visible = false; scene.add(oil);
   // light in the passage, the yard and along the walk
-  const glows = []; for (const [x, y, z] of [[-4.6, 3, IN - 1.4], [4.6, 3, IN - 1.4], [-30, WH + 1.2, IN + 0.4], [-13, WH + 1.2, IN + 0.4], [13, WH + 1.2, IN + 0.4], [30, WH + 1.2, IN + 0.4], [-3.4, 3.4, OUT + 1.9], [3.4, 3.4, OUT + 1.9]]) { const f = new THREE.Mesh(kit.g.flame, kit.glow(0xff8a3a)); f.scale.set(0.9, 1.0, 0.9); f.position.set(x, y, z); scene.add(f); glows.push(f); }
+  const glows = []; for (const [x, y, z] of [[-4.6, 3, IN - 1.4], [4.6, 3, IN - 1.4], [-30, WH + 1.2, IN + 0.4], [-13, WH + 1.2, IN + 0.4], [13, WH + 1.2, IN + 0.4], [30, WH + 1.2, IN + 0.4], [-3.4, 3.4, OUT + 1.9], [3.4, 3.4, OUT + 1.9]]) { const f = new THREE.Mesh(kit.g.flame, kit.flame()); f.scale.set(0.9, 1.0, 0.9); f.position.set(x, y, z); scene.add(f); glows.push(f); }
   { const pl = new THREE.PointLight(0xffa860, 90, 34, 1.6); pl.position.set(0, 4.5, IN - 4); scene.add(pl); const p2 = new THREE.PointLight(0xff9a50, 40, 18, 1.7); p2.position.set(0, 4, OUT + 3); scene.add(p2); }
 
   let gateHP = 170, breached = false, breachT = 0, wallTaken = false, wallT = 0, inT = 0, jobT = 0, oilT = 7, oilOn = 0, balT = 5, frame = 0;

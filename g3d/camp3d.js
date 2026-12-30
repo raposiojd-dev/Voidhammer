@@ -59,7 +59,7 @@ function build(st, info) {
   banner(-3.6, 25.4, 5.0, mine, 1.0); banner(-12.6, 22, 4.4, mine, 0.9); banner(16.4, 25.4, 4.4, mine, 0.9);
   // fires: logs in a ring of stones
   const fires = []; for (const [x, z] of [[-11, 29.5], [6, 29.6], [17.6, 29.2]]) { const y = H(x, z); for (let i = 0; i < 9; i++) { const a = i * 0.7; M.add("sph", art.mat("stone"), x + Math.cos(a) * 0.75, y + 0.08, z + Math.sin(a) * 0.75, 0.32, 0.28, 0.32, a, 0x6a645c); } for (let i = 0; i < 4; i++) M.add("cyl", mBeam, x, y + 0.2, z, 0.14, 1.1, 0.14, i * 0.8, 0x2e2018, 1.25);
-    fires.push(torch(kit, scene, x, y + 0.5, z, 0xff8a3a, true)); const f = new THREE.Mesh(kit.g.flame, kit.glow(0xffb050)); f.position.set(x, y + 0.45, z); scene.add(f); fires.push({ tick: (t) => { const k = 1 + 0.18 * Math.sin(t * 13 + x); f.scale.set(3.2, 2.6 * k, 3.2); f.rotation.y = t * 2; } }); }
+    fires.push(torch(kit, scene, x, y + 0.5, z, 0xff8a3a, true)); const f = new THREE.Mesh(kit.g.flame, kit.flame()); f.position.set(x, y + 0.45, z); scene.add(f); fires.push({ tick: (t) => { const k = 1 + 0.18 * Math.sin(t * 13 + x); f.scale.set(3.2, 2.6 * k, 3.2); f.rotation.y = t * 2; } }); }
   // smoke off the fires
   const SM = []; const smk = st.track(new THREE.SpriteMaterial({ map: kit.glowTex, color: 0x8a8480, transparent: true, opacity: 0.1, depthWrite: false })); for (let i = 0; i < (low ? 0 : 18); i++) { const s = new THREE.Sprite(smk); scene.add(s); SM.push({ s, k: i / 18, f: [[-11, 29.5], [6, 29.6], [17.6, 29.2]][i % 3] }); }
   B.build(scene); M.build(scene, (g) => st.track(g));

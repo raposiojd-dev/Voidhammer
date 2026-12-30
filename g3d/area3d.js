@@ -20,7 +20,7 @@ import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE,
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 const { THREE, REALMS, townTone, VOIDC, GROUND_TEX, GRASS_TINT, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
-  SUN, makeStage, makeKit, whenChars, heroLook, mateLook, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc } = K3;
+  SUN, lantern: lanternAt, makeStage, makeKit, whenChars, heroLook, mateLook, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc } = K3;
 
 export const T = 1.35, PX = T / 16;
 const CH = 24; // tiles per culling chunk
@@ -460,7 +460,7 @@ function buildArea(st, api, A) {
     for (const [k, c] of live) if (Math.hypot(c.cx - ccx, c.cz - ccz) > R + 2.2) { dropChunk(c); live.delete(k); const i = chunks.indexOf(c); if (i >= 0) chunks.splice(i, 1); }
   }
   // the land beyond the built pieces, all the way to the mountains
-  LODR = st.gfx === "medium" ? 30 : st.tier === "ultra" ? 66 : st.coarse ? 34 : 42;
+  LODR = st.gfx === "medium" ? 42 : st.tier === "ultra" ? 70 : 46;
   const SEE = st.gfx === "low" ? 72 : st.gfx === "medium" ? 82 : st.coarse && st.tier !== "ultra" ? 86 : 96; let far9 = null;
   if (big && HC && land.h) {
     const fc = new THREE.Color(), fw = cWater.clone().multiplyScalar(1.1), ft = cG0.clone().lerp(cTree, 0.75).multiplyScalar(0.62), fp = cPath.clone();
@@ -489,7 +489,7 @@ function buildArea(st, api, A) {
   const mWall = art.mat(WS === "frame" ? "plaster" : WS);
   const roofTex = cave ? "stone" : isV && (P.roofType === "gable" || P.roofType === "steep") && info.realm !== "frost" ? "thatch" : (ROOF_TEX[info.realm] || "slate");
   const mRoof = art.mat(roofTex, { roughness: roofTex === "slate" ? 0.7 : 0.95 });
-  const beamC = info.realm === "ember" || info.realm === "metal" ? 0x2a2018 : 0x3e2c1e, winMat = kit.glow(0xffb45a), coldWin = kit.glow(0xc8dcff);
+  const beamC = info.realm === "ember" || info.realm === "metal" ? 0x2a2018 : 0x3e2c1e, winMat = kit.mat(0x6a4426, { emissive: 0xff8a30, emissiveIntensity: 1.6, roughness: 1, metalness: 0 }), coldWin = kit.mat(0x3a4a66, { emissive: 0x86a8e8, emissiveIntensity: 0.62, roughness: 1, metalness: 0 });
   // an inn wears a mug over its door, big enough to see from down the street
   const mugs = []; let mugT = null;
   function mugTex() {
@@ -556,7 +556,7 @@ function buildArea(st, api, A) {
     if (w.gate && !w.shut) { // the leaves stand open, folded back along the outside of the passage
       const o = w.wood ? w.o : (() => { const c = w.tw; return c ? (w.dx ? (w.z / T < c.oy + c.h / 2 ? -1 : 1) : (w.x / T < c.ox + c.w / 2 ? -1 : 1)) : 1; })(), lh = w.wood ? 2.5 : 4.2, lw = w.L * 0.42;
       for (const k of [-1, 1]) { const s = k * (w.L / 2 - 0.12), f = o * (lw / 2 + 0.35), x = w.x + (w.dx ? s : f), z = w.z + (w.dx ? f : s); MH.box(mPlank, x, lh / 2 + 0.1, z, w.dx ? 0.16 : lw, lh, w.dx ? lw : 0.16, 0, 0x6a4a2c); for (const y of [0.25, 0.8]) MH.box(mBeam, x, lh * y + 0.1, z, w.dx ? 0.24 : lw, 0.2, w.dx ? lw : 0.24, 0, 0x2c2622);
-        const lx = w.x + (w.dx ? k * (w.L / 2 - 0.05) : -o * 1.1), lz = w.z + (w.dx ? -o * 1.1 : k * (w.L / 2 - 0.05)); BH.add("box", winMat, lx, w.wood ? 2.5 : 3.1, lz, 0.3, 0.46, 0.3, 0, null, { noShadow: true }); MH.box(mBeam, lx, w.wood ? 2.78 : 3.38, lz, 0.4, 0.1, 0.4, 0, 0x2c2622); }
+        const lx = w.x + (w.dx ? k * (w.L / 2 - 0.05) : -o * 1.1), lz = w.z + (w.dx ? -o * 1.1 : k * (w.L / 2 - 0.05)); lanternAt(BH, MH, kit, mBeam, lx, w.wood ? 2.5 : 3.1, lz, 0.34, SY.P.lanterns); }
     }
     if (w.wood) {
       for (const k of [-1, 1]) { const x = w.x + (w.dx ? k * (w.L / 2 + 0.25) : 0), z = w.z + (w.dx ? 0 : k * (w.L / 2 + 0.25)); MH.box(mStone, x, 0.4, z, 1.1, 1.1, 1.1, 0, shade(SY.P.stone, 0.95)); MH.box(mBeam, x, 2.5, z, 0.5, 4.6, 0.5, 0, 0x7a5a3a); MH.box(mBeam, x, 4.85, z, 0.7, 0.18, 0.7, 0, 0x4a3826);
@@ -603,7 +603,7 @@ function buildArea(st, api, A) {
       if (q.kind === "hall") hall(q); else if (!(useModels && !SY.cap && modelHouse(q.x, q.z, q.w, q.d, q.kind))) house(q.x, q.z, q.w, q.d, q.ht, q.kind);
       // life by the door: a barrel, a crate, sacks, a bench, a lantern on a post
       if (mm && kit.g["m:barrel"] && q.tw) { hr = rng(q.seed + "p"); const f = q.z + q.d / 2 + 0.55, sd = hr() < 0.5 ? -1 : 1, px = q.x + sd * (q.w / 2 - 0.6), v = hr(); if (v < 0.22) { modelProp(VB, "barrel", mm.solid, px, 0, f, 0.6, hr() * 6); if (v < 0.1) modelProp(VB, "barrel", mm.solid, px - sd * 0.6, 0, f + 0.05, 0.56, hr() * 6); } else if (v < 0.38) { modelProp(VB, "crate", mm.solid, px, 0, f, 0.62, hr()); if (v < 0.3) modelProp(VB, "crate", mm.solid, px + 0.1, 0.62, f, 0.5, hr()); } else if (v < 0.48) modelProp(VB, "bags", mm.solid, px, 0, f, 0.8, hr() * 6); else if (v < 0.6) modelProp(VB, "bench", mm.solid, px - sd * 0.4, 0, f, 1.3, 0);
-        if (hr() < 0.3) { const lx = q.x - sd * 1.1, lz = q.z + q.d / 2 + 0.3; MH.box(mBeam, lx, 2.35, lz, 0.07, 0.07, 0.6, 0, beamC); BH.add("box", SY.P.lanterns ? coldWin : winMat, lx, 2.1, lz + 0.22, 0.17, 0.24, 0.17, 0, null, { noShadow: true }); lamp9(lx, lz + 0.3, 4.6, 0.85); } }
+        if (hr() < 0.3) { const lx = q.x - sd * 1.1, lz = q.z + q.d / 2 + 0.3; MH.box(mBeam, lx, 2.35, lz, 0.07, 0.07, 0.6, 0, beamC); lanternAt(BH, MH, kit, mBeam, lx, 2.08, lz + 0.22, 0.19, SY.P.lanterns); lamp9(lx, lz + 0.3, 4.6, 0.85); } }
       lamp9(q.x, q.z + q.d / 2 + 0.7, 2.6, 0.5); // what falls out of the front windows
     }
     SY = c.hs.length ? c.hs[0].sy : styleOf(info.siteId, info.type, th); hr = rng(c.x + "," + c.z); yb = 0;
@@ -705,7 +705,7 @@ function buildArea(st, api, A) {
     const wm = SY.P.lanterns || info.realm === "shadow" || cave ? coldWin : winMat, nwin = Math.max(2, Math.floor(w / 2.9));
     for (let i = 0; i < nwin; i++) { const lx = (i - (nwin - 1) / 2) * 2.7, up = h > 4.8 && hr() < 0.8; if (up) windowAt(x, z, lx, d / 2, h * 0.76, false, wm); if (Math.abs(lx) < 1.3) continue; windowAt(x, z, lx, d / 2, Math.min(h * 0.45, 1.85), false, wm); }
     if (hr() < 0.6) windowAt(x, z, w / 2, 0, Math.min(h * 0.5, 1.6), true, wm);
-    if (kind === "smithy") { const f = new THREE.Mesh(kit.g.box, kit.glow(0xff7a2a)); f.scale.set(0.8, 0.22, 0.6); f.position.set(x - w / 2 - 0.7, 0.85, z + d / 2 - 0.4); scene.add(f); MH.box(mStone, x - w / 2 - 0.7, 0.4, z + d / 2 - 0.4, 1.2, 0.8, 1.0, 0, SY.P.stone); }
+    if (kind === "smithy") { const f = new THREE.Mesh(kit.g.box, kit.flame()); f.scale.set(0.8, 0.22, 0.6); f.position.set(x - w / 2 - 0.7, 0.85, z + d / 2 - 0.4); scene.add(f); MH.box(mStone, x - w / 2 - 0.7, 0.4, z + d / 2 - 0.4, 1.2, 0.8, 1.0, 0, SY.P.stone); }
     if (kind === "tavern" || kind === "market") { const q = hr() < 0.5 ? -1 : 1; MH.add("cyl", mPlank, x + q * (w / 2 - 0.6), 0.45, z + d / 2 + 0.75, 0.7, 0.9, 0.7, 0, shade(0x8a6038, 0.9)); }
     if (hr() < 0.5) MH.box(mPlank, x - w / 2 + 0.6, 0.36, z + d / 2 + 0.7, 0.7, 0.7, 0.7, hr(), shade(0x9a7448, 0.85 + hr() * 0.25));
   }
@@ -759,7 +759,7 @@ function buildArea(st, api, A) {
     const M = new Merge(); M.box(mStone, x - 1.5, 0.45, z - 1.1, 1.7, 0.9, 1.1, 0, shade(P.stone, 0.85)); M.box(mStone, x - 1.5, 1.7, z - 1.5, 1.7, 1.7, 0.4, 0, shade(P.stone, 0.75)); M.box(mStone, x - 1.5, 3.0, z - 1.4, 0.8, 1.6, 0.6, 0, shade(P.stone, 0.7));
     M.add("cyl", mBeam, x + 0.75, 0.28, z + 0.55, 0.6, 0.56, 0.6, 0, 0x5a4028); const iron = 0x4a4e56; M.box(mStone, x + 0.75, 0.66, z + 0.55, 0.3, 0.2, 0.24, 0, iron); M.box(mStone, x + 0.75, 0.84, z + 0.55, 0.72, 0.18, 0.28, 0, 0x6a6e78); M.add("cone", mStone, x + 1.22, 0.84, z + 0.55, 0.2, 0.34, 0.2, 0, 0x6a6e78, 0, { rz: -Math.PI / 2 });
     M.box(mPlank, x + 1.9, 0.9, z - 1.2, 1.3, 0.1, 0.4, 0, 0x7a5634); M.box(mBeam, x + 1.35, 0.9, z - 1.2, 0.1, 1.8, 0.1, 0, beamC); M.box(mBeam, x + 2.45, 0.9, z - 1.2, 0.1, 1.8, 0.1, 0, beamC); M.box(mBeam, x + 1.9, 1.7, z - 1.2, 1.3, 0.1, 0.1, 0, beamC); for (let k = 0; k < 4; k++) M.box(mStone, x + 1.5 + k * 0.27, 1.2, z - 1.08, 0.06, 1.0, 0.03, 0, 0xb8bcc4);
-    M.build(grp, (q) => st.track(q)); const c = new THREE.Mesh(kit.g.box, kit.glow(0xff6a1e)); c.scale.set(1.3, 0.12, 0.7); c.position.set(x - 1.5, 0.92, z - 1.05); grp.add(c); const f = torch(kit, grp, x - 1.5, 1.1, z - 1.05, 0xff8a34, st.gfx === "high"); F.push(f);
+    M.build(grp, (q) => st.track(q)); const c = new THREE.Mesh(kit.g.box, kit.flame()); c.scale.set(1.3, 0.12, 0.7); c.position.set(x - 1.5, 0.92, z - 1.05); grp.add(c); const f = torch(kit, grp, x - 1.5, 1.1, z - 1.05, 0xff8a34, st.gfx === "high"); F.push(f);
   }
   // the muster yard: a railed square open to the street, the sergeant's table and flag at one end, straw men and a spear rack at the other
   function musterYard(grp, x, z, yd, col, F) {
@@ -995,7 +995,7 @@ function buildArea(st, api, A) {
       for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; M.add("box", mStone, px + Math.cos(a) * 0.72 * s9, 0.12, pz + Math.sin(a) * 0.72 * s9, 0.32, 0.26, 0.26, -a, shade(P.stone, 0.7 + rr() * 0.4)); }
       for (let i = 0; i < 4; i++) M.add("cyl", mBeam, px, 0.2, pz, 0.13, 1.1, 0.13, i * 0.8, 0x2e1c10, 1.35);
       for (const k of [-1, 1]) for (const e of [-0.2, 0.2]) M.add("cyl", mBeam, px + k * 0.95, 0.7, pz + e, 0.07, 1.5, 0.07, 0, 0x5a4028, e * 1.6); M.add("cyl", mBeam, px, 1.36, pz, 0.07, 2.2, 0.07, 0, 0x5a4028, 0, { rz: Math.PI / 2 }); MP("cauldron", px, pz, 0.62, 0, 0.42);
-      c.fl = new THREE.Mesh(kit.g.flame, kit.glow(0xff7a2a)); c.fl.position.set(px, 0.3, pz); c.fl.scale.setScalar(3); grp.add(c.fl);
+      c.fl = new THREE.Mesh(kit.g.flame, kit.flame()); c.fl.position.set(px, 0.3, pz); c.fl.scale.setScalar(3); grp.add(c.fl);
       const glow = new THREE.Mesh(kit.g.pool || (kit.g.pool = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ map: kit.glowTex, color: 0xff9a40, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.setScalar(bigC ? 12 : 8); glow.position.set(px, 0.06, pz); glow.renderOrder = 2; grp.add(glow); c.glow = glow;
       const L9 = new Lamp(0xff8a3a, st.gfx === "high" ? 30 : 0, 15, 1.8); L9.position.set(px, 1.5, pz); if (st.gfx === "high") { grp.add(L9); c.li = L9; }
     };
@@ -1164,7 +1164,7 @@ function buildArea(st, api, A) {
     const grp = new THREE.Group(), add = (geo, mat, px, py, pz, sc, ry) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.scale.setScalar(sc); m.rotation.y = ry || 0; m.castShadow = true; grp.add(m); return m; };
     if (kit.mm && kit.g["m:tent"]) add(kit.g["m:tent"], kit.mm.solid, x - 1.6, 0, z - 1.2, 2.6, 0.6); else { const t = add(kit.g.cone, kit.mat(0xb8a682), x - 1.6, 1.05, z - 1.2, 1, 0); t.scale.set(2.2, 2.1, 2.2); }
     if (kit.mm && kit.g["m:campfire"]) add(kit.g["m:campfire"], kit.mm.solid, x, 0, z, 1.4, 0); if (kit.mm && kit.g["m:woodlog"]) add(kit.g["m:woodlog"], kit.mm.solid, x + 1.3, 0, z + 0.7, 1.2, 0.5);
-    const f = new THREE.Mesh(kit.g.flame, kit.glow(0xff8a3a)); f.position.set(x, 0.35, z); f.scale.setScalar(3); grp.add(f);
+    const f = new THREE.Mesh(kit.g.flame, kit.flame()); f.position.set(x, 0.35, z); f.scale.setScalar(3); grp.add(f);
     const gl = new THREE.Mesh(kit.g.pool || (kit.g.pool = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ map: kit.glowTex, color: 0xff9a40, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
     gl.scale.setScalar(6); gl.position.set(x, 0.06, z); grp.add(gl); scene.add(grp);
     fires.push({ tick(t) { const k = 0.85 + 0.15 * Math.sin(t * 11 + x) * Math.sin(t * 7.3 + z); f.scale.set(3, 3.4 * k, 3); gl.material.opacity = 0.38 + 0.1 * k; } });
@@ -1290,14 +1290,14 @@ function buildArea(st, api, A) {
         // a workshop or hall: the building at the back of its lot, its trade spread out in front
         const hd = d - 2.4, hz = Z0 + hd / 2 + 0.2, hw = Math.min(w - 0.8, 5.2 + L9 * 0.9); MH = M; BH = new Batch(kit); VB = B9; SY = SYp; hr = rng(sid + id); const kindM = { tavern: "tavern", smithy: "smithy", mill: "mill", granary: "granary", barracks: "barracks", market: "market", timberyard: "yard", bakery: "tavern", weaver: "home", bloomery: "smithy" }[id];
         if (id === "quarry") { for (let i = 0; i < 16 + L9 * 6; i++) { const s9 = 0.5 + pr() * 0.5; M.box(mStone, X0 + 1 + pr() * (w - 2), s9 * 0.3 + (i > 14 ? 0.5 : 0), Z0 + 0.8 + pr() * (d - 2.4), s9 * 1.3, s9 * 0.6, s9, pr() * 0.5, shade(P.stone, 1 + pr() * 0.4)); } M.add("cyl", mBeam, cx, 2.4, cz, 0.2, 4.8, 0.2, 0, beamC); M.add("cyl", mBeam, cx + 1.1, 4.3, cz, 0.16, 3.4, 0.16, 0, beamC, 0, { rz: 1.2 }); M.box(cl, cx + 2.5, 3.6, cz, 0.05, 2.2, 0.05, 0, 0xc8b088); M.box(mStone, cx + 2.5, 2.3, cz, 0.9, 0.6, 0.7, 0.3, shade(P.stone, 1.3)); }
-        else if (id === "beacon") { M.add("cyl", mStone, cx, 3.6, cz, 3.0, 7.2, 3.0, 0, shade(P.stone, 1.1)); M.add("cyl", mStone, cx, 7.3, cz, 3.7, 0.4, 3.7, 0, shade(P.stone, 1.25)); const f = new THREE.Mesh(kit.g.box, kit.glow(0xfff0c0)); f.scale.set(1.1, 1.3, 1.1); f.position.set(cx, 8.2, cz); grp.add(f); M.add("cone", SYp.mRoof, cx, 9.9, cz, 2.8, 1.8, 2.8, 0, P.roof); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) M.box(mBeam, cx + i * 0.9, 8.3, cz + j * 0.9, 0.12, 1.7, 0.12, 0, beamC); }
+        else if (id === "beacon") { M.add("cyl", mStone, cx, 3.6, cz, 3.0, 7.2, 3.0, 0, shade(P.stone, 1.1)); M.add("cyl", mStone, cx, 7.3, cz, 3.7, 0.4, 3.7, 0, shade(P.stone, 1.25)); const f = new THREE.Mesh(kit.g.box, kit.flame()); f.scale.set(1.1, 1.3, 1.1); f.position.set(cx, 8.2, cz); grp.add(f); M.add("cone", SYp.mRoof, cx, 9.9, cz, 2.8, 1.8, 2.8, 0, P.roof); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) M.box(mBeam, cx + i * 0.9, 8.3, cz + j * 0.9, 0.12, 1.7, 0.12, 0, beamC); }
         else if (id === "palisade" || id === "walls" || id === "yard") { const wall = id === "walls"; if (id !== "yard") for (let x = X0 + 0.5; x < X0 + w - 0.3; x += wall ? 1.4 : 0.42) { if (wall) { M.box(mStone, x, 1.7, Z0 + 1, 1.4, 3.4, 1.2, 0, shade(P.stone, 1)); M.box(mStone, x, 3.7, Z0 + 1, 0.7, 0.6, 1.2, 0, shade(P.stone, 1.15)); } else { M.add("cyl", mBeam, x, 1.4, Z0 + 0.8, 0.36, 2.8, 0.36, 0, shade(0x7a5836, 0.8 + pr() * 0.4)); M.add("cone", mBeam, x, 3.0, Z0 + 0.8, 0.36, 0.6, 0.36, 0, 0xa8845a); } } fence(1.5); for (let i = 0; i < 3; i++) { const x = X0 + 1.8 + i * 2.6; M.add("cyl", mBeam, x, 0.8, cz + 0.4, 0.12, 1.6, 0.12, 0, beamC); M.add("cyl", cl, x, 1.15, cz + 0.4, 0.5, 0.9, 0.5, 0, 0xc8b080); M.box(mBeam, x, 1.3, cz + 0.4, 1.3, 0.09, 0.09, 0, beamC); M.add("cyl", cl, x, 1.8, cz + 0.4, 0.3, 0.34, 0.3, 0, 0xc8b080); } }
         else if (!(useModels && kindM !== "home" && modelHouse(cx, hz, hw, hd, kindM))) house(cx, hz, hw, hd, 3.2 + L9 * 0.4, kindM);
         BH.build(grp); const fz = Z0 + d - 1.0;
         if (id === "timberyard") { for (let i = 0; i < 4 + L9 * 2; i++) M.add("cyl", mBeam, X0 + 1.6, 0.25 + Math.floor(i / 3) * 0.4, fz - 0.4 + (i % 3) * 0.44, 0.42, 2.6, 0.42, 0, 0x7a5638, 0, { rz: Math.PI / 2 }); for (let i = 0; i < 5; i++) M.box(mPlank, X0 + w - 1.8, 0.1 + i * 0.12, fz, 2.4, 0.08, 0.7, 0.05 * i, 0xc09a64); }
         else if (id === "weaver") { for (let k = 0; k < 2; k++) { const x = X0 + 1.4 + k * (w - 3.4); M.add("cyl", mBeam, x, 1, fz, 0.1, 2, 0.1, 0, beamC); M.add("cyl", mBeam, x + 1.5, 1, fz, 0.1, 2, 0.1, 0, beamC); M.box(cl, x + 0.75, 1.3, fz, 1.4, 1.2, 0.04, 0, [0xb0402c, 0x3a5a7a][k]); } }
-        else if (id === "bakery") { M.add("cyl", mStone, X0 + w - 1.6, 0.5, fz, 1.6, 1.0, 1.6, 0, 0x9a7050); M.add("cone", mStone, X0 + w - 1.6, 1.4, fz, 1.5, 1.0, 1.5, 0, 0xa87c58); const f = new THREE.Mesh(kit.g.box, kit.glow(0xff7a2a)); f.scale.set(0.5, 0.4, 0.1); f.position.set(X0 + w - 1.6, 1.0, fz + 0.72); grp.add(f); MP("bags", X0 + 1.2, fz, 0.9, 0.3); }
-        else if (id === "bloomery") { M.add("cyl", mStone, X0 + 1.5, 1.3, fz - 0.2, 1.5, 2.6, 1.5, 0, 0x6a5448); M.add("cone", mStone, X0 + 1.5, 3.0, fz - 0.2, 1.4, 0.9, 1.4, 0, 0x5a463c); const f = new THREE.Mesh(kit.g.box, kit.glow(0xff5a18)); f.scale.set(0.5, 0.5, 0.1); f.position.set(X0 + 1.5, 0.5, fz + 0.56); grp.add(f); for (let i = 0; i < 6; i++) M.box(mStone, X0 + w - 2 + (i % 3) * 0.42, 0.1 + (i > 2 ? 0.17 : 0), fz, 0.38, 0.16, 0.6, 0, 0x5a5e68); }
+        else if (id === "bakery") { M.add("cyl", mStone, X0 + w - 1.6, 0.5, fz, 1.6, 1.0, 1.6, 0, 0x9a7050); M.add("cone", mStone, X0 + w - 1.6, 1.4, fz, 1.5, 1.0, 1.5, 0, 0xa87c58); const f = new THREE.Mesh(kit.g.box, kit.flame()); f.scale.set(0.5, 0.4, 0.1); f.position.set(X0 + w - 1.6, 1.0, fz + 0.72); grp.add(f); MP("bags", X0 + 1.2, fz, 0.9, 0.3); }
+        else if (id === "bloomery") { M.add("cyl", mStone, X0 + 1.5, 1.3, fz - 0.2, 1.5, 2.6, 1.5, 0, 0x6a5448); M.add("cone", mStone, X0 + 1.5, 3.0, fz - 0.2, 1.4, 0.9, 1.4, 0, 0x5a463c); const f = new THREE.Mesh(kit.g.box, kit.flame()); f.scale.set(0.5, 0.5, 0.1); f.position.set(X0 + 1.5, 0.5, fz + 0.56); grp.add(f); for (let i = 0; i < 6; i++) M.box(mStone, X0 + w - 2 + (i % 3) * 0.42, 0.1 + (i > 2 ? 0.17 : 0), fz, 0.38, 0.16, 0.6, 0, 0x5a5e68); }
         else if (id === "market") for (const k of [-1, 1]) MP(k < 0 ? "stall1" : "stall2", cx + k * 2.4, fz, 2.1, Math.PI);
         else { MP("barrel", X0 + 0.9, fz, 0.62, 0); MP("crate", X0 + w - 1, fz, 0.66, 0.3); }
         const nn = Math.floor(l.w), mm9 = l.h - 2; for (let y = 0; y < mm9; y++) for (let x = 1; x < nn - 1; x++) { const tx = o.lot.tw.ox + l.x + x, ty = o.lot.tw.oy + l.y + y; if (g[ty] && id !== "yard" && id !== "quarry") { g[ty][tx] = 4; covered[ty * W + tx] = 1; solidH[ty * W + tx] = 4.5; } }
@@ -1436,10 +1436,19 @@ function buildArea(st, api, A) {
     } };
   }
   const rv3 = A._rv && A._rv.stage && window.__rvInfo && window.__rvInfo(A._rv.own) ? rvStage3D() : null;
+  // an iron-bound strongbox: boarded sides on oak runners, straps and studs, a barrel lid on a hinge, a lock plate and rings
   function chest(x, z) {
-    const grp = new THREE.Group(), body = new THREE.Mesh(kit.g.box, kit.mat(0x7a4a24)), lid = new THREE.Mesh(kit.g.box, kit.mat(0x8a5a2c)), band = new THREE.Mesh(kit.g.box, kit.mat(0xb89a50, { metalness: 0.6, roughness: 0.4 }));
-    body.scale.set(0.95, 0.55, 0.62); body.position.y = 0.28; lid.scale.set(0.97, 0.18, 0.64); lid.position.y = 0.62; band.scale.set(0.12, 0.6, 0.66); band.position.y = 0.32;
-    [body, lid, band].forEach((m) => { m.castShadow = true; grp.add(m); }); grp.position.set(x, 0, z); grp.userData.lid = lid; scene.add(grp);
+    const grp = new THREE.Group(), B9 = new Merge(), L9 = new Merge(), lid = new THREE.Group(), iron = art.mat("plaster", { roughness: 0.42, metalness: 0.62 }), wd = 0x6a4830, dk = 0x4a3020, ir = 0x3c3a3c, br = 0xa8843e;
+    for (const s of [-1, 1]) { B9.box(mPlank, 0, 0.29, s * 0.28, 0.9, 0.44, 0.05, 0, wd); B9.box(mPlank, s * 0.45, 0.29, 0, 0.05, 0.44, 0.54, 0, wd); B9.box(mBeam, s * 0.36, 0.035, 0, 0.1, 0.07, 0.66, 0, dk); }
+    B9.box(mPlank, 0, 0.09, 0, 0.88, 0.05, 0.54, 0, dk); B9.box(art.mat("cloth"), 0, 0.3, 0, 0.84, 0.02, 0.5, 0, 0x1a100c);
+    for (const s of [-1, 1]) for (const e of [-1, 1]) { B9.box(iron, s * 0.45, 0.29, e * 0.285, 0.07, 0.47, 0.055, 0, ir); B9.box(iron, s * 0.47, 0.29, e * 0.27, 0.035, 0.47, 0.07, 0, ir); }
+    for (const s of [-0.22, 0.22]) { B9.box(iron, s, 0.29, 0.31, 0.055, 0.46, 0.014, 0, ir); for (const y of [0.14, 0.29, 0.44]) B9.add("sph", iron, s, y, 0.32, 0.03, 0.03, 0.02, 0, 0x5a585a); } B9.box(iron, 0, 0.5, 0.3, 0.92, 0.035, 0.03, 0, ir);
+    B9.box(iron, 0, 0.4, 0.318, 0.15, 0.17, 0.02, 0, br); B9.box(iron, 0, 0.385, 0.33, 0.02, 0.05, 0.006, 0, 0x120c08); for (const s of [-1, 1]) { B9.add("cyl", iron, s * 0.5, 0.32, 0, 0.13, 0.02, 0.13, 0, ir, 0, { rz: Math.PI / 2 }); }
+    // the lid: seven staves round a half barrel, end boards, straps that follow the curve. Its hinge is the group's origin.
+    const RZ = 0.3, RY = 0.2; for (let i = 0; i < 7; i++) { const a = (i + 0.5) / 7 * Math.PI, y = Math.sin(a) * RY, zz = RZ + Math.cos(a) * RZ, ty = Math.cos(a) * RY, tz = -Math.sin(a) * RZ, tl = Math.atan2(-ty, tz); L9.add("box", mPlank, 0, y, zz, 0.94, 0.035, 0.148, 0, i % 2 ? wd : 0x735036, tl); for (const s of [-0.43, -0.22, 0.22, 0.43]) L9.add("box", iron, s, y + Math.sin(a) * 0.014, zz + Math.cos(a) * 0.014, 0.06, 0.035, 0.15, 0, ir, tl); }
+    for (const s of [-1, 1]) for (const [h, w] of [[0.05, 0.56], [0.11, 0.46], [0.165, 0.28]]) L9.box(mPlank, s * 0.44, h, RZ, 0.04, 0.065, w, 0, dk); L9.box(iron, 0, 0.02, 0.6, 0.1, 0.16, 0.025, 0, br);
+    B9.build(grp, (q) => st.track(q)); L9.build(lid, (q) => st.track(q)); lid.position.set(0, 0.52, -0.3); lid.userData.hinge = 1; grp.add(lid);
+    grp.scale.setScalar(1.12); grp.position.set(x, 0, z); grp.userData.lid = lid; scene.add(grp);
     const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.glowTex, color: 0xffd890, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.setScalar(1.4); gl.position.y = 0.8; grp.add(gl); grp.userData.glow = gl;
     return grp;
   }
@@ -1598,22 +1607,16 @@ function buildArea(st, api, A) {
   const townBox = [];
   if (big && sp.SP) {
     for (const q of sp.SP) { const z = q.stamp; if (!z || !z.ts) continue; townBox.push({ x0: z.ox, y0: z.oy, x1: z.ox + z.ts.w, y1: z.oy + z.ts.h, town: !!(q.s && q.s.type && q.s.type !== "village") }); }
-    if (!cave && st.gfx !== "low" && townBox.length) {
-      const spots = []; for (const b of townBox) for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) { const t = g[y] && g[y][x]; if (t === 0 || t === 8) spots.push(x, y); }
-      const tint = GRASS_TINT[info.realm] || [0x6a8a3a, 0x9aa84a], n = Math.min(7000, Math.round(spots.length / 2 * 1.6));
-      const gf = n > 0 ? grassField((x) => st.track(x), n, () => { const k = Math.floor(rand() * (spots.length / 2)) * 2; const gx = (spots[k] + rand()) * T, gz = (spots[k + 1] + rand()) * T; if (capT[spots[k + 1] * W + spots[k]] && !/light|spirit/.test(info.realm)) return null; return [gx, hgt(gx, gz), gz]; }, tint[0], tint[1]) : null;
-      if (gf) { gf.frustumCulled = false; gf.userData.hillBaked = 1; scene.add(gf); st.onGfx.push((q) => { gf.visible = q !== "low"; }); }
-    }
     if (!cave && townBox.some((b) => b.town)) {
       const cMat = st.track(groundMat(art, GT, "cobble", PUD(info.realm), null, info.realm === "frost")); cMat.polygonOffset = true; cMat.polygonOffsetFactor = -1; cMat.polygonOffsetUnits = -2;
       for (const b of townBox) if (b.town) { const m = new THREE.Mesh(st.track(groundGeo(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0)), cMat); m.position.y = 0.012; m.receiveShadow = true; m.userData.hillBaked = 1; scene.add(m); }
     }
   }
-  // open country: grass grows wherever you go (Medium and High); towns keep their own
+  // grass grows wherever you go, towns included (Medium and High)
   let ring = null;
   if (big && !cave && st.gfx !== "low") {
     const tint = GRASS_TINT[info.realm] || [0x6a8a3a, 0x9aa84a], dn = { frost: 0.3, shadow: 0.5, ember: 0.42, metal: 0.5, stone: 0.75 }[info.realm] || 0.95;
-    ring = grassRing((x) => st.track(x), st.gfx === "high" ? (st.coarse ? 54 : 84) : 44, st.coarse ? 0.7 : 0.62, (x, z, h) => { const tx = Math.floor(x / T), tz = Math.floor(z / T); if (tx < 0 || tz < 0 || tx >= W || tz >= H) return null; const t = g[tz][tx], k = tz * W + tx; if ((t !== 0 && t !== 8) || (inTownT && inTownT[k]) || capT[k]) return null; if (h > dn * (0.25 + 1.25 * vnoise(x * 0.11, z * 0.11))) return null; return hgt(x, z); }, tint[0], tint[1]);
+    ring = grassRing((x) => st.track(x), st.gfx === "high" ? (st.tier === "ultra" ? 116 : st.coarse ? 68 : 84) : 44, st.gfx === "high" ? 0.5 : 0.62, (x, z, h) => { const tx = Math.floor(x / T), tz = Math.floor(z / T); if (tx < 0 || tz < 0 || tx >= W || tz >= H) return null; const t = g[tz][tx], k = tz * W + tx; if ((t !== 0 && t !== 8) || (inTownT && inTownT[k] === 2 && (g[tz][tx] !== 8)) || (capT[k] && !/light|spirit/.test(info.realm))) return null; if (h > ((inTownT && inTownT[k]) ? 1 : dn) * (0.5 + 1.3 * vnoise(x * 0.11, z * 0.11))) return null; return hgt(x, z); }, tint[0], tint[1]);
     scene.add(ring); st.onGfx.push((q) => { ring.visible = q !== "low"; });
   }
   st.lampMax = st.gfx === "low" ? 2 : st.coarse ? 4 : 6; // a fixed number of real lights: lamps.js
@@ -1879,12 +1882,12 @@ function buildArea(st, api, A) {
   // the scene round a roadside encounter: what they were doing when you came along
   function evScene(kind) {
     const grp = new THREE.Group(), B9 = new Batch(kit), M = new Merge(), cl = art.mat("cloth"), MP = (k, x, z, s9, ry, y) => { if (mm && kit.g["m:" + k]) modelProp(B9, k, k === "bush1" ? mm.sway : mm.solid, x, y || 0, z, s9, ry || 0); };
-    const fire9 = (x, z) => { MP("campfire", x, z, 1.1, 0.4); const f = new THREE.Mesh(kit.g.flame, kit.glow(0xff8a3a)); f.position.set(x, 0.25, z); f.scale.setScalar(2.2); grp.add(f); };
+    const fire9 = (x, z) => { MP("campfire", x, z, 1.1, 0.4); const f = new THREE.Mesh(kit.g.flame, kit.flame()); f.position.set(x, 0.25, z); f.scale.setScalar(2.2); grp.add(f); };
     if (kind === "wagon") { MP("cart", 2.2, -0.6, 2.3, 0.7); MP("crate", 3.6, 0.8, 0.66, 0.3); MP("crate", 1.0, 1.4, 0.6, 1.1); MP("bags", 3.2, 1.6, 0.8, 0); MP("barrel", 0.6, -1.8, 0.62, 0); }
     else if (kind === "rest") { MP("bags", 1.5, -0.4, 0.9, 0.4); MP("woodlog", -1.4, 0.6, 1.5, 0.5); M.box(cl, 1.6, 0.07, 0.8, 1.7, 0.12, 0.8, 0.4, 0x6a5a48); fire9(0.1, 1.3); }
     else if (kind === "pack") { MP("bags", 1.2, 0.2, 1.0, 0.4); MP("crate", 1.6, -0.6, 0.6, 0.2); M.box(cl, -1.2, 0.03, 0.8, 1.9, 0.04, 1.3, 0.1, 0x7a3a2c); for (let i = 0; i < 6; i++) M.add("cyl", mPlank, -1.8 + (i % 3) * 0.6, 0.14, 0.5 + (i > 2 ? 0.55 : 0), 0.2, 0.2, 0.2, 0, [0xb8863a, 0x4a6a7a, 0x8a4a3a][i % 3]); }
     else if (kind === "rope") { for (const k of [-3.2, 3.2]) M.add("cyl", mBeam, k, 0.7, 1.3, 0.2, 1.5, 0.2, 0, 0x5a4028); M.box(cl, 0, 1.0, 1.3, 6.4, 0.06, 0.06, 0, 0xc8b088); for (let i = -2; i <= 2; i++) M.box(cl, i * 1.1, 0.8, 1.3, 0.18, 0.4, 0.03, 0, 0x9a2a1a); MP("barrel", 3.6, 0.4, 0.62, 0); }
-    else if (kind === "oven") { M.add("cyl", mStone, 1.6, 0.4, 0, 1.6, 0.8, 1.6, 0, 0x8a6a50); M.add("cone", mStone, 1.6, 1.25, 0, 1.5, 1.0, 1.5, 0, 0xa07a58); const f = new THREE.Mesh(kit.g.box, kit.glow(0xff7a2a)); f.scale.set(0.5, 0.35, 0.1); f.position.set(1.6, 0.95, 0.66); grp.add(f); M.box(mPlank, -1.1, 0.75, 0.5, 1.5, 0.08, 0.7, 0, 0x8a6844); for (const k of [-1.7, -0.5]) M.box(mBeam, k, 0.37, 0.5, 0.08, 0.74, 0.5, 0, 0x5a4028); for (let i = 0; i < 4; i++) M.add("cyl", cl, -1.6 + i * 0.34, 0.83, 0.5, 0.3, 0.05, 0.3, 0, 0xc89a5a); MP("bags", 2.7, -0.8, 0.8, 0); }
+    else if (kind === "oven") { M.add("cyl", mStone, 1.6, 0.4, 0, 1.6, 0.8, 1.6, 0, 0x8a6a50); M.add("cone", mStone, 1.6, 1.25, 0, 1.5, 1.0, 1.5, 0, 0xa07a58); M.box(mStone, 1.6, 0.92, 0.6, 0.86, 0.62, 0.34, 0, 0x7a5c44); M.box(mStone, 1.6, 0.9, 0.76, 0.52, 0.42, 0.06, 0, 0x120a06); { const f = new THREE.Mesh(kit.g.box, kit.flame()); f.scale.set(0.4, 0.13, 0.05); f.position.set(1.6, 0.77, 0.79); grp.add(f); } M.box(mPlank, -1.1, 0.75, 0.5, 1.5, 0.08, 0.7, 0, 0x8a6844); for (const k of [-1.7, -0.5]) M.box(mBeam, k, 0.37, 0.5, 0.08, 0.74, 0.5, 0, 0x5a4028); for (let i = 0; i < 4; i++) M.add("cyl", cl, -1.6 + i * 0.34, 0.83, 0.5, 0.3, 0.05, 0.3, 0, 0xc89a5a); MP("bags", 2.7, -0.8, 0.8, 0); }
     else if (kind === "grind") { M.add("cyl", mStone, 1.1, 0.9, 0, 0.9, 0.16, 0.9, 0, 0x9a968e, Math.PI / 2); for (const k of [0.8, 1.4]) for (const e of [-0.25, 0.25]) M.add("cyl", mBeam, k, 0.5, e, 0.08, 1.1, 0.08, 0, 0x5a4028, e * 0.9); M.box(mPlank, 2.2, 0.6, 0.2, 0.8, 0.08, 0.5, 0, 0x7a5a38); for (let i = 0; i < 4; i++) M.box(mStone, 1.95 + i * 0.17, 0.67, 0.2, 0.05, 0.03, 0.42, 0, 0xc8ccd4); MP("bags", -1.2, -0.3, 0.8, 1); }
     else if (kind === "fire") { fire9(0, 1.6); MP("woodlog", -1.5, 1.9, 1.5, 1.2); MP("woodlog", 1.5, 2.0, 1.5, 1.9); MP("bags", 1.9, 0.2, 0.7, 0); }
     else if (kind === "grave") { M.box(art.mat("dirt"), 1.8, 0.14, 0.4, 1.0, 0.3, 2.1, 0, 0x5a4634); M.box(art.mat("dirt"), 3.0, 0.3, 0.4, 0.9, 0.6, 1.7, 0.1, 0x6a523a); M.box(mPlank, 1.8, 0.7, -0.8, 0.5, 1.2, 0.08, 0, 0x7a5a38); M.add("cyl", mBeam, 3.1, 0.9, 0.9, 0.06, 1.7, 0.06, 0, 0x6a4c30, 0.3); MP("flowers", 1.3, -0.7, 0.4, 0); }
@@ -1979,7 +1982,7 @@ function buildArea(st, api, A) {
     if (rv3) rv3.update(t, dt);
     if (frameN % 240 === 0) { const n0 = tod.night; timeOfDay(); if (L.env && Math.abs(tod.night - (tod.envN === undefined ? -1 : tod.envN)) > 0.06) { tod.envN = tod.night; L.env.refresh(); } }
     // window glow breathes like a hearth behind the glass, stronger after dark
-    winMat.emissiveIntensity = 1.6 * (1 + tod.night * 0.5) * (0.9 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1 + 1.3));
+    winMat.emissiveIntensity = 0.5 * (1 + tod.night * 1.8) * (0.9 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1 + 1.3));
     if (L.band) L.band.userData.tick(camera.position.x, camera.position.z); if (L.range) L.range.userData.tick(camera.position.x, camera.position.z); if (far9) far9.userData.tick(camera.position.x, camera.position.z);
     if (wx && tod.uT) wx.tick(dt);
     fx.userData.tick(dt, me.position.x, me.position.z); if (L.sky) L.sky.userData.tick(dt, camera.position.x, camera.position.z);
@@ -2028,7 +2031,7 @@ function buildArea(st, api, A) {
       if (frameN % 10 === 0 || o.mk < 0) {
         const mk = vis && n.mk ? (n.mk() || 0) : 0;
         if (mk !== o.mk) { o.mk = mk; if (o.mark) { scene.remove(o.mark); o.mark = null; } if (markTex[mk]) { o.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[mk], transparent: true, depthWrite: false, fog: false })); o.mark.scale.setScalar(1.1); o.mark.renderOrder = 12; scene.add(o.mark); } }
-        if ((n.chest || n.lbx) && o.obj && o.obj.userData.lid) { let open = false; try { open = n.open9 ? n.open9() : n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
+        if ((n.chest || n.lbx) && o.obj && o.obj.userData.lid) { let open = false; try { open = n.open9 ? n.open9() : n.d() === "chest_empty"; } catch (e) {} o.obj.userData.lid.rotation.x = open ? -1.1 : 0; if (!o.obj.userData.lid.userData.hinge) o.obj.userData.lid.position.z = open ? -0.2 : 0; o.obj.userData.glow.visible = !open; }
       }
       if (o.plotG) { o.plotG.visible = vis && d < (st.coarse ? 52 : 90); if (vis) tickPlot(o, Math.min(dt, 0.1), d); o.d = 99; if (vis && d < nd) { nd = d; nearN = o; } continue; }
       if (o.mark) {

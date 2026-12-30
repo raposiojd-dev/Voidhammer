@@ -504,6 +504,12 @@ function makeMenu(root, listen, getStage) {
 }
 
 // ---------- shared kit: materials, geometries, figures ----------
+// a hanging lantern: a small flame in an iron cage with a peaked cap (B: Batch, M: Merge, s: width)
+export function lantern(B, M, kit, iron, x, y, z, s, cold) {
+  B.add("box", kit.flame(cold), x, y, z, s * 0.62, s * 1.15, s * 0.62, 0, null, { noShadow: true });
+  M.box(iron, x, y - s * 0.68, z, s * 1.05, s * 0.16, s * 1.05, 0, 0x241f1c); M.box(iron, x, y + s * 0.66, z, s * 1.1, s * 0.12, s * 1.1, 0, 0x241f1c); M.add("cone", iron, x, y + s * 0.94, z, s * 1.15, s * 0.5, s * 1.15, 0, 0x2c2622);
+  for (const i of [-1, 1]) for (const j of [-1, 1]) M.box(iron, x + i * s * 0.44, y, z + j * s * 0.44, s * 0.1, s * 1.3, s * 0.1, 0, 0x241f1c);
+}
 function makeKit(stage) {
   const mats = new Map();
   const mat = (hex, o) => {
@@ -513,6 +519,8 @@ function makeKit(stage) {
     mats.set(key, m); return m;
   };
   const glow = (hex) => mat(hex, { emissive: hex, emissiveIntensity: 1.6, roughness: 1, metalness: 0 });
+  // a flame behind horn or glass: deep amber, so the bloom gives it a glow and the shape doesn't burn out to white
+  const flame = (cold) => mat(cold ? 0x3a5478 : 0x8a4010, { emissive: cold ? 0x7aa4e8 : 0xff7a1c, emissiveIntensity: cold ? 1.0 : 1.15, roughness: 1, metalness: 0 });
   const g = {
     box: new THREE.BoxGeometry(1, 1, 1),
     prism: prismGeo(),
@@ -541,14 +549,14 @@ function makeKit(stage) {
   const glowTex = stage.track(radialTex("rgba(255,220,170,1)", "rgba(255,160,80,0)"));
   const coldTex = stage.track(radialTex("rgba(220,210,255,1)", "rgba(150,120,230,0)"));
   const track = (x) => stage.track(x);
-  const ck = charsReady() ? makeCharKit(track) : null;
+  const ck = charsReady() ? makeCharKit(track) : null; if (ck) ck.lod = stage.gfx === "low" ? 2 : 1;
   const art = makeArt(track, stage.gfx);
   const statics = [];
   // blob shadows: a soft dark disc under each person, used on Low instead of the shadow map
   const blobTex = track(radialTex("rgba(0,0,0,0.55)", "rgba(0,0,0,0)")), blobGeo = track(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2));
   const blobMat = track(new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.8 }));
   blobMat.visible = stage.gfx === "low"; stage.onGfx.push((q) => { blobMat.visible = q === "low"; });
-  const kit = { mat, glow, g, glowTex, coldTex, mats, ck, art, statics, blobGeo, blobMat, mm: null, tickStatics(dt) { for (const f of statics) f.userData.ch.update(dt, 0, 0, false); } };
+  const kit = { mat, glow, flame, g, glowTex, coldTex, mats, ck, art, statics, blobGeo, blobMat, mm: null, tickStatics(dt) { for (const f of statics) f.userData.ch.update(dt, 0, 0, false); } };
   kitModels(kit, stage.gfx, track);
   return kit;
 }
@@ -632,7 +640,7 @@ function wearing(h, g) {
 function mateLook(people, banner, gear) { const h = heroLook0(banner || 0x4a6a9a, true), k = KIT_LOOK[people]; return k ? wearing(Object.assign(h, k, { kit: people, helm: false, shieldKind: k.shield ? "round" : null }), gear && typeof gear === "object" ? gear : null) : h; }
 function heroLook0(banner, armed) { return { base: "soldier", cloth: banner, cloth2: shade(banner, 0.55).getHex(), metal: 0x9a9ea4, dark: 0x4a4440, leather: 0x5a3e28, legs: 0x3a2e24, skin: 0xc89a78, hair: 0x2e2018, helm: false, weapon: "sword", shieldKind: armed ? "round" : null, shield: banner }; }
 // Kaelren in the prequel era (John, J-9): Flameborne charcoal coat, madder-red undershirt, copper buttons, dark hair, warm tawny-brown skin
-function kaelLook(armed) { return { base: "man", cloth: 0x2e2a28, cloth2: 0x9e2a2b, trim: 0xb87333, metal: 0x7a7c80, skin: 0xa0663e, hair: 0x1e1612, legs: 0x3a322c, boots: 0x2a201a, leather: 0x4a3626, weapon: "sword", shieldKind: armed ? "round" : null, shield: 0x8a5a34 }; }
+function kaelLook(armed) { return { base: "man", face: 2, style: "side", beard: 0, cloth: 0x2e2a28, cloth2: 0x9e2a2b, trim: 0xb87333, metal: 0x7a7c80, skin: 0xa0663e, hair: 0x1e1612, legs: 0x3a322c, boots: 0x2a201a, leather: 0x4a3626, weapon: "sword", shieldKind: armed ? "round" : null, shield: 0x8a5a34 }; }
 function figure(kit, o) {
   const f = figure0(kit, o);
   const b = new THREE.Mesh(kit.blobGeo, kit.blobMat); b.position.y = 0.03; b.renderOrder = 1; f.add(b);
@@ -768,14 +776,14 @@ function pool(kit, scene, x, z, col, size, op) {
   m.scale.setScalar(size); m.position.set(x, 0.05, z); m.renderOrder = 2; scene.add(m); return m;
 }
 function torch(kit, scene, x, y, z, col, withLight, cold) {
-  const f = new THREE.Mesh(kit.g.flame, kit.glow(col)); f.position.set(x, y, z); scene.add(f); (kit.lits = kit.lits || []).push({ f, r: cold ? 5.5 : 7.5 });
+  const f = new THREE.Mesh(kit.g.flame, kit.flame(cold)); f.position.set(x, y, z); scene.add(f); (kit.lits = kit.lits || []).push({ f, r: cold ? 5.5 : 7.5 });
   const pl = y < 6 ? pool(kit, scene, x, z, col, cold ? 5 : 7, cold ? 0.35 : 0.55) : null;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cold ? kit.coldTex : kit.glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sp.scale.setScalar(1.6); sp.position.set(x, y + 0.05, z); scene.add(sp);
   let light = null;
-  if (withLight) { light = new Lamp(col, cold ? 28 : 40, 16, 2); light.position.set(x, y + 0.3, z); scene.add(light); }
+  if (withLight) { light = new Lamp(col, cold ? 11 : 15, 16, 1.35); light.position.set(x, y + 0.3, z); scene.add(light); }
   const ph = Math.random() * 10;
-  return { tick(t) { const k = 0.85 + 0.15 * Math.sin(t * 11 + ph) * Math.sin(t * 7.3 + ph * 2); f.scale.set(1, k * 1.1, 1); sp.material.opacity = 0.65 + 0.3 * k; if (pl) pl.material.opacity = (cold ? 0.3 : 0.48) + 0.08 * k; if (light) light.intensity = (cold ? 28 : 40) * k; } };
+  return { tick(t) { const k = 0.85 + 0.15 * Math.sin(t * 11 + ph) * Math.sin(t * 7.3 + ph * 2); f.scale.set(1, k * 1.1, 1); sp.material.opacity = 0.38 + 0.2 * k; if (pl) pl.material.opacity = (cold ? 0.3 : 0.48) + 0.08 * k; if (light) light.intensity = (cold ? 11 : 15) * k; } };
 }
 
 function followCam(cam, tx, ty, tz, yaw, pitch, dist, side, dt, snap) {
@@ -819,7 +827,7 @@ function buildWalk(st, api, info, done) {
   const townish = info.type === "town", P0 = REALMS[info.realm] || REALMS.ember, P = townish ? townTone(P0, info.realm) : P0;
   const rand = rng(info.id + "|walk"), kit = makeKit(st), { scene, camera, inp } = st;
   if (townish) st.setGrade(info.realm, { town: true });
-  const B = new Batch(kit), white = kit.mat(0xffffff), winMat = kit.glow(0xffb45a), coldWin = kit.glow(0xc8dcff);
+  const B = new Batch(kit), white = kit.mat(0xffffff), winMat = kit.mat(0x6a4426, { emissive: 0xff8a30, emissiveIntensity: 0.8, roughness: 1, metalness: 0 }), coldWin = kit.mat(0x3a4a66, { emissive: 0x86a8e8, emissiveIntensity: 0.62, roughness: 1, metalness: 0 });
   const R = info.type === "village" ? 24 : info.type === "castle" ? 22 : info.size >= 4 ? 36 : 31;
   const walled = info.type !== "village";
   const solids = [], spots = [], torches = [], ticks = [];
@@ -929,7 +937,7 @@ function buildWalk(st, api, info, done) {
       if (h > 4.5 && rand() < 0.7) windowAt(x, z, ry, lx, d / 2, h * 0.78, false, wm);
     }
     if (rand() < 0.6) windowAt(x, z, ry, w / 2, 0, Math.min(h * 0.5, 1.6), true, wm);
-    if (P.lanterns && rand() < 0.7) { const p = W(x, z, ry, 0.9, d / 2 + 0.35); B.add("box", kit.glow(0xc8e0ff), p[0], 2.1, p[1], 0.18, 0.24, 0.18, 0, null, { noShadow: true }); }
+    if (P.lanterns && rand() < 0.7) { const p = W(x, z, ry, 0.9, d / 2 + 0.35); lantern(B, M, kit, mBeam, p[0], 2.1, p[1], 0.18, true); }
     // barrels, crates and a bench by the walls
     if (rand() < 0.6) { const p = W(x, z, ry, -w / 2 + 0.6, d / 2 + 0.75); if (rand() < 0.55) barrel(p[0], p[1]); else crate(p[0], p[1], rand()); }
     if (rand() < 0.35) { const p = W(x, z, ry, w / 2 - 0.5, d / 2 + 0.7); crate(p[0], p[1], rand()); if (rand() < 0.5) crate(p[0], p[1], rand(), 0.8); }
@@ -961,7 +969,7 @@ function buildWalk(st, api, info, done) {
     if (rand() < 0.7) { const q = W(x, z, ry, 0, -0.4); M.box(art.mat("cloth"), q[0], 1.2, q[1], 1.2, 0.5, 1.2, ry, P.cloth[Math.floor(rand() * P.cloth.length)]); }
     solid(x, z, 1.6, 2.6, ry);
   }
-  function lamp(x, z) { const sx = x > 0 ? -1 : 1; M.box(mBeam, x, 1.3, z, 0.14, 2.6, 0.14, 0, beamC); M.box(mBeam, x + sx * 0.25, 2.55, z, 0.6, 0.08, 0.08, 0, beamC); B.add("box", P.lanterns ? kit.glow(0xc8e0ff) : kit.glow(0xffb45a), x + sx * 0.5, 2.3, z, 0.2, 0.28, 0.2, 0, null, { noShadow: true }); pool(kit, scene, x + sx * 0.5, z, P.lanterns ? 0xc8dcff : 0xffa850, 4.5, 0.38); solids.push([x - 0.2, x + 0.2, z - 0.2, z + 0.2]); }
+  function lamp(x, z) { const sx = x > 0 ? -1 : 1; M.box(mBeam, x, 1.3, z, 0.14, 2.6, 0.14, 0, beamC); M.box(mBeam, x + sx * 0.25, 2.55, z, 0.6, 0.08, 0.08, 0, beamC); lantern(B, M, kit, mBeam, x + sx * 0.5, 2.3, z, 0.2, P.lanterns); pool(kit, scene, x + sx * 0.5, z, P.lanterns ? 0xc8dcff : 0xffa850, 4.5, 0.38); solids.push([x - 0.2, x + 0.2, z - 0.2, z + 0.2]); }
   const SIGNS = [];
   function keySpot(key, label, sub, x, z, light, cold) {
     spots.push({ key, label, x, z, r: 2.8 });
@@ -1019,7 +1027,7 @@ function buildWalk(st, api, info, done) {
     // tavern, smithy, barracks, shrine
     const t1 = house(9.5, 9, 7, 6, 4.4, -Math.PI / 2); keySpot("tavern", "Tavern", info.townKael ? "a young swordsman waits" : "rumours", t1.door[0], t1.door[1]);
     const s1 = house(-9.5, 9, 6, 6, 3.6, Math.PI / 2, { roof: P.roofType === "dome" ? "flat" : undefined });
-    { const p = W(-9.5, 9, Math.PI / 2, 2, 4.2); M.box(mStone, p[0], 0.5, p[1], 1.4, 1.0, 1.2, 0, P.stone); const f = new THREE.Mesh(kit.g.box, kit.glow(0xff7a2a)); f.scale.set(0.9, 0.25, 0.7); f.position.set(p[0], 1.05, p[1]); scene.add(f);
+    { const p = W(-9.5, 9, Math.PI / 2, 2, 4.2); M.box(mStone, p[0], 0.5, p[1], 1.4, 1.0, 1.2, 0, P.stone); const f = new THREE.Mesh(kit.g.box, kit.flame()); f.scale.set(0.9, 0.25, 0.7); f.position.set(p[0], 1.05, p[1]); scene.add(f);
       B.box(p[0] + 0.2, 0.55, p[1] + 1.6, 0.5, 0.5, 0.9, 0, 0x2a2a2e); torches.push(torch(kit, scene, p[0], 1.3, p[1], 0xff7a2a, true)); solid(p[0], p[1], 1.4, 1.2); }
     keySpot("smith", "Smithy", "the forge", s1.door[0], s1.door[1], false);
     const b1 = house(-10.5, -9, 9, 5.5, 3.6, Math.PI / 2, { roof: "gable" }); keySpot("barracks", "Barracks", "hire men", b1.door[0], b1.door[1]);
@@ -1536,5 +1544,5 @@ function buildBattle(st, api, info, done) {
 }
 
 // shared pieces for the other scene modules (area3d.js, siege3d.js)
-export const K3 = { SUN, THREE, REALMS, townTone, VOIDC, WALL_STYLE, ROOF_TEX, GROUND_TEX, GRASS_TINT, GRASS_N, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
+export const K3 = { lantern, SUN, THREE, REALMS, townTone, VOIDC, WALL_STYLE, ROOF_TEX, GROUND_TEX, GRASS_TINT, GRASS_N, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
   makeStage, makeKit, whenChars, charLook, heroLook, mateLook, canonPal, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc };

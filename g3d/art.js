@@ -54,7 +54,7 @@ float vhH9 = 0.0;
   } else if (T == 4.0) { float g = vhN(p * 21.0), sc = smoothstep(0.7, 0.92, vhN(vec2(p.x * 190.0 + p.y * 90.0, p.y * 13.0 - p.x * 9.0))) + smoothstep(0.74, 0.94, vhN(vec2(p.x * 11.0 + p.y * 14.0, p.y * 170.0 - p.x * 120.0))); diffuseColor.rgb *= mix(1.0, 0.76 + 0.4 * g, nk); diffuseColor.rgb += sc * 0.022 * nk; vhH9 = g * 0.004 * nk;
   } else if (T == 1.0) { float a = atan(b.x, -b.y) * 9.0, s = vhN(vec2(a * 4.0 + b.z * 3.0, b.z * 7.0)) * 0.55 + vhN(vec2(a * 7.0, b.z * 9.0)) * 0.45, hk = nk * (1.0 - smoothstep(0.5, 1.4, fwidth(a * 7.0))); diffuseColor.rgb *= mix(1.0, 0.64 + 0.7 * s, hk); vhH9 = s * 0.0025 * hk;
   } else if (T == 0.0) { vec3 q = vec3(abs(b.x), b.y, b.z); float ck = exp(-dot(q - vec3(0.062, -0.1, 0.45), q - vec3(0.062, -0.1, 0.45)) * 900.0) + 0.7 * exp(-dot(b - vec3(0.0, -0.15, 0.46), b - vec3(0.0, -0.15, 0.46)) * 2200.0); vec3 l = (b - vec3(0.0, -0.125, 0.413)) * vec3(26.0, 22.0, 90.0); float lp = exp(-dot(l, l));
-    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.1, 0.8, 0.76), min(1.0, ck) * 0.55 * nk) * mix(vec3(1.0), vec3(0.98, 0.66, 0.64), lp * 0.7 * nk) * (0.94 + 0.12 * vhN(p * 42.0)); vhH9 = vhN(p * 70.0) * 0.0007 * nk; }
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.1, 0.8, 0.76), min(1.0, ck) * 0.55 * nk) * mix(vec3(1.0), vec3(0.98, 0.66, 0.64), lp * 0.7 * nk) * (0.94 + 0.12 * vhN(p * 42.0)) * vec3(0.72, 0.62, 0.56); vhH9 = vhN(p * 70.0) * 0.0007 * nk; }
 }
 #endif`;
 // soft shadows (28 Dec): sharp where a thing touches the ground, softer the further its shadow falls. Six reads look for what
@@ -93,7 +93,9 @@ export function patchShaders() {
   const macro = "#include <map_fragment>\n#ifdef VH_MACRO\n  { vec2 mp = vVhW.xz * 0.09 + vVhW.y * 0.06; float mn = vhN(mp) * 0.6 + vhN(mp * 3.7 + 1.7) * 0.4; diffuseColor.rgb *= 0.86 + 0.28 * mn; }\n#endif\n#ifdef VH_GROUND\n  { float gd = length(vViewPosition); if (gd < 34.0) { float n1 = vhN(vVhW.xz * 6.3) - 0.5, n2 = vhN(vVhW.xz * 23.0 + 5.0) - 0.5; diffuseColor.rgb *= 1.0 + n1 * 0.34 * exp(-gd * 0.06) + n2 * 0.42 * exp(-gd * 0.13); } }\n#endif\n#ifdef VH_GRAIN\n  { vec2 gp = vec2(vVhW.x + vVhW.z, vVhW.y * 1.7 + vVhW.z * 0.3); diffuseColor.rgb *= 0.8 + 0.24 * vhN(gp * 5.3) + 0.16 * vhN(gp * 19.0); }\n#endif";
   const rough = "#include <roughnessmap_fragment>\n#ifdef VH_MACRO\n  roughnessFactor = clamp(roughnessFactor * (0.84 + 0.32 * vhN(vVhW.xz * 0.43 + 3.1)), 0.05, 1.0);\n  #ifdef USE_MAP\n  roughnessFactor *= mix(1.1, 0.66, smoothstep(0.12, 0.62, dot(sampledDiffuseColor.rgb, vec3(0.33)))); roughnessFactor = min(roughnessFactor, 1.0);\n  #endif\n#endif";
   // sheen: smooth stone, ice and metal pick up the sky at a low angle, by how rough the surface is
-  const sheen = "#if defined(VH_MACRO) && NUM_HEMI_LIGHTS > 0\n  { float sf = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), sm = 1.0 - roughnessFactor; sf *= sf; outgoingLight += hemisphereLights[0].skyColor * (0.02 + 0.5 * sf * sf) * sm * sm * 0.55; }\n#endif\n";
+  // bounce: a wall in shade takes warm light back off the ground in front of it, so shaded plaster stays plaster-coloured
+  // (left to the sky alone it went blue enough to look like a hole in the wall) and black stone still shows its courses
+  const sheen = "#if defined(VH_MACRO) && !defined(VH_GROUND) && NUM_HEMI_LIGHTS > 0\n  { float wy = inverseTransformDirection(normal, viewMatrix).y, hl = dot(hemisphereLights[0].skyColor, vec3(0.33)), al = dot(diffuseColor.rgb, vec3(0.33)); float bn = (1.0 - smoothstep(0.35, 0.9, wy)) * hl; outgoingLight += (diffuseColor.rgb * vec3(1.2, 0.92, 0.62) * (0.2 + 0.2 * smoothstep(0.15, 0.5, al)) + vec3(0.02, 0.0165, 0.013) * (1.0 - smoothstep(0.02, 0.16, al))) * bn; }\n#endif\n#if defined(VH_MACRO) && NUM_HEMI_LIGHTS > 0\n  { float sf = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), sm = 1.0 - roughnessFactor; sf *= sf; outgoingLight += hemisphereLights[0].skyColor * (0.02 + 0.5 * sf * sf) * sm * sm * 0.55; }\n#endif\n";
   // light through things: snow holds blue in its shade and glitters, leaves and grass glow with the sun behind them, skin
   // warms where the light turns away
   const through = "#if NUM_DIR_LIGHTS > 0\n  { vec3 sL = directionalLights[0].direction, sC = directionalLights[0].color, sV = normalize(vViewPosition); float lit = clamp(dot(reflectedLight.directDiffuse, vec3(0.6)), 0.0, 1.0);\n  #ifdef VH_SNOW\n    outgoingLight += diffuseColor.rgb * vec3(0.05, 0.13, 0.26) * (1.0 - smoothstep(0.0, 0.5, lit)) * dot(sC, vec3(0.33)) * 0.55;\n    float sd = length(vViewPosition); if (sd < 26.0) { vec2 sc = floor(vVhW.xz * 34.0); float h = vhH(sc); if (h > 0.972) { float tw = sin(h * 9000.0 + dot(sV, vec3(61.0, 43.0, 57.0))); outgoingLight += vec3(1.3, 1.45, 1.6) * smoothstep(0.75, 1.0, tw) * (0.15 + lit) * (1.0 - sd / 26.0); } }\n  #endif\n  #ifdef VH_LEAF\n    float bk = max(dot(-sV, sL), 0.0); outgoingLight += diffuseColor.rgb * sC * vec3(1.0, 1.08, 0.45) * (0.1 + bk * bk * 0.36);\n  #endif\n  #if defined(VH_RIM) && defined(USE_MAP)\n    if (vMapUv.x < 0.25 && vMapUv.y < 0.25) { float nl = dot(normal, sL), tm = smoothstep(-0.45, 0.05, nl) * (1.0 - smoothstep(0.05, 0.55, nl)); outgoingLight += diffuseColor.rgb * sC * vec3(0.17, 0.045, 0.02) * tm; }\n  #endif\n  }\n#endif\n";
@@ -150,10 +152,13 @@ const MAKERS = {
   plaster: [3, (n) => paint(n, (u, v) => { const a = fbm(u * 4, v * 4, 11, 4), b = fbm(u * 24, v * 24, 12, 24), s = fbm(u * 3, v * 9 + a, 13, 3); return grey(196 + a * 40 + b * 18 - Math.max(0, s - 0.62) * 120, [1, 0.97, 0.9]); })],
   planks: [1.8, (n) => paint(n, (u, v) => { // vertical boards with grain
     const b = 5, bu = u * b, i = Math.floor(bu), fu = bu - i, gap = Math.min(fu, 1 - fu) < 0.04, k = 0.82 + hash2(i, 1, 21) * 0.25;
-    const grain = Math.sin((v * 22 + fbm(u * 10, v * 2, 22 + i, 10) * 6) * Math.PI) * 0.5 + 0.5, knot = fbm(u * 18, v * 6, 23, 18);
-    return gap ? grey(60, [1, 0.85, 0.7]) : grey((150 + grain * 40 - Math.max(0, knot - 0.7) * 200) * k, [1, 0.8, 0.6]);
+    // long wavering lines down the length of each board, finer fibre between them, and the odd dark knot the lines bend round
+    const o = i * 7, wv = fbm(u * 5, v * 2, 22 + o, 5, 3), line = Math.pow(Math.sin((fu * 7 + wv * 5) * Math.PI) * 0.5 + 0.5, 1.6), fib = fbm(u * 120, v * 5, 23, 120, 2), soft = fbm(u * 5, v * 3, 24 + o, 5, 2);
+    let kn = 1; for (let q = 0; q < 1; q++) { const kx = 0.3 + hash2(i, q, 27) * 0.4, ky = hash2(i, q, 28); let dy = Math.abs(v - ky); dy = Math.min(dy, 1 - dy); const d = Math.hypot((fu - kx) * 0.36, dy * 0.9); kn = Math.min(kn, d / 0.022); }
+    const seam = Math.min(1, Math.min(fu, 1 - fu) / 0.09);
+    return gap ? grey(52, [1, 0.85, 0.7]) : grey((138 + line * 26 + fib * 34 + soft * 26) * k * (0.8 + 0.2 * seam) * (kn < 1 ? 0.55 + 0.45 * kn : 1), [1, 0.82, 0.63]);
   })],
-  beam: [1.2, (n) => paint(n, (u, v) => { const g = Math.sin((u * 30 + fbm(u * 4, v * 12, 31, 4) * 5) * Math.PI) * 0.5 + 0.5; return grey(150 + g * 50 + fbm(u * 30, v * 30, 32, 30) * 30, [1, 0.82, 0.65]); })],
+  beam: [1.2, (n) => paint(n, (u, v) => { const g = Math.pow(Math.sin((u * 16 + fbm(u * 4, v * 2, 31, 4, 3) * 4) * Math.PI) * 0.5 + 0.5, 1.5), f = fbm(u * 90, v * 4, 32, 90, 2), chk = Math.max(0, fbm(u * 26, v * 2, 33, 26, 2) - 0.68) * 260; return grey(140 + g * 28 + f * 48 - chk, [1, 0.84, 0.67]); })],
   thatch: [1.6, (n) => paint(n, (u, v) => { // straw strands running down the slope, in rows
     const rows = 5, fv = v * rows - Math.floor(v * rows), s = fbm(u * 64, v * 4, 41, 64), t = fbm(u * 120, v * 2, 42, 120);
     return grey(140 + s * 70 + t * 40 - fv * 55, [1, 0.88, 0.62]);
@@ -223,7 +228,7 @@ export function makeArt(track, quality) {
     if (mats[key]) return mats[key];
     const m = track(new THREE.MeshStandardMaterial(Object.assign({ map: tex(name), vertexColors: true, roughness: 0.92, metalness: 0 }, normal(name) ? { normalMap: normal(name) } : {}, o || {})));
     m.defines = { VH_MACRO: "" };
-    m.color.setScalar(tex(name).userData.gain); m.userData.size = tex(name).userData.size; mats[key] = m; return m;
+    m.color.setScalar(tex(name).userData.gain); m.userData.size = tex(name).userData.size; m.userData.wood = name === "planks" || name === "beam"; mats[key] = m; return m;
   }
   return { tex, mat, normal };
 }
@@ -303,11 +308,13 @@ export class Merge {
     const g = unitGeo(kind).clone();
     g.scale(sx, sy, sz);
     // box-projected UVs from scaled local coordinates, so texture density matches across sizes
-    const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, uv = new Float32Array(n * 2), ts = (m.userData && m.userData.size) || 2, ou = (opts && opts.u) || 0, ov = (opts && opts.v) || 0;
+    const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, uv = new Float32Array(n * 2), ts = (m.userData && m.userData.size) || 2, wood = m.userData && m.userData.wood && !(opts && opts.slope), ou = (opts && opts.u) || (wood ? hash2(Math.round(x * 9), Math.round(z * 9), 3) : 0), ov = (opts && opts.v) || (wood ? hash2(Math.round(x * 9), Math.round(y * 9 + z * 5), 4) : 0);
     for (let i = 0; i < n; i++) {
       const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i), ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
       let u, v;
-      if (opts && opts.slope) { u = px; v = -pz; } // roofs: rows run along the eave
+      if (wood) { // grain runs the long way of the timber; wide boarded walls keep upright boards
+        const A9 = ay >= ax && ay >= az ? [px, pz, sx, sz] : ax >= az ? [pz, py, sz, sy] : [px, py, sx, sy], sw = A9[2] > A9[3] * 1.3 && (A9[3] < 0.75 || kind !== "box"); u = sw ? A9[1] : A9[0]; v = sw ? A9[0] : A9[1];
+      } else if (opts && opts.slope) { u = px; v = -pz; } // roofs: rows run along the eave
       else if (ay >= ax && ay >= az) { u = px; v = pz; } else if (ax >= az) { u = pz; v = py; } else { u = px; v = py; }
       uv[i * 2] = u / ts + ou; uv[i * 2 + 1] = v / ts + ov;
     }
@@ -430,27 +437,29 @@ export function horizonBand(realm, fogCol, track, opts) {
 // the loading card shows the Realm's painted poster (one small webp, loaded only now)
 export function loadArt(st, realm) { try { const l = st.$(".v3-load"); l.style.backgroundImage = "linear-gradient(rgba(11,9,7,.35),rgba(11,9,7,.82)),url(" + backdropURL(realm) + ")"; l.style.backgroundSize = "cover"; l.style.backgroundPosition = "center"; l.style.alignItems = "end"; l.style.paddingBottom = "12vh"; l.style.textShadow = "0 2px 8px #000"; } catch (e) {} }
 
-// ---------- scattered grass tufts (instanced crossed cards) ----------
-function tuft(track, tint) {
-  const c = canvas(128), x = c.getContext("2d");
-  for (let i = 0; i < 46; i++) {
-    const bx = 8 + Math.random() * 112, lean = (Math.random() - 0.5) * 34, h = 60 + Math.random() * 64, w = 3 + Math.random() * 3, l = 0.65 + Math.random() * 0.35;
-    const g = x.createLinearGradient(0, 128, 0, 128 - h); g.addColorStop(0, "rgb(" + (90 * l | 0) + "," + (110 * l | 0) + "," + (60 * l | 0) + ")"); g.addColorStop(1, "rgb(" + (220 * l | 0) + "," + (235 * l | 0) + "," + (170 * l | 0) + ")");
-    x.fillStyle = g; x.beginPath(); x.moveTo(bx - w, 128); x.quadraticCurveTo(bx + lean * 0.3, 128 - h * 0.6, bx + lean, 128 - h); x.quadraticCurveTo(bx + lean * 0.3 + w * 0.4, 128 - h * 0.6, bx + w, 128); x.fill();
+// ---------- grass: real blades, a small sheaf per instance ----------
+// Every blade is a bent, tapering strip (no cards, so nothing looks like a star or a paper cut-out). Roots are dark and tips
+// catch the light. The wind is one rolling wave over the whole field, so gusts can be seen crossing the ground.
+export const GUST = "float vhGust(vec2 p){ vec2 d = vec2(0.83, 0.56); float a = dot(p, d); return 0.5 + 0.5 * sin(a * 0.16 - vhT * 1.5 + 1.7 * sin(dot(p, vec2(-d.y, d.x)) * 0.07 + vhT * 0.13)); }\n";
+function tuft(track, tint, N) {
+  N = N || 11; const pos = [], nor = [], col = [], idx = [], R = (i, k) => hash2(i, k, 301);
+  for (let i = 0; i < N; i++) {
+    const an = R(i, 1) * 6.283, rr = Math.sqrt(R(i, 2)) * 0.95, bx = Math.cos(an) * rr, bz = Math.sin(an) * rr, fc = R(i, 3) * 6.283, fx = Math.cos(fc), fz = Math.sin(fc), h = 0.6 + R(i, 4) * 0.5, w = 0.02 + R(i, 5) * 0.014, ln = 0.12 + R(i, 6) * 0.36, l = 0.82 + R(i, 7) * 0.36, b0 = pos.length / 3;
+    for (const [t, ww] of [[0, 1], [0.55, 0.72], [1, 0]]) { // width runs across (fz, -fx); the blade leans towards (fx, fz)
+      const cx = bx + fx * ln * t * t, cz = bz + fz * ln * t * t, y = h * t * (1 - ln * 0.25 * t), k = (0.3 + 0.78 * t) * l;
+      for (const sd of ww ? [-1, 1] : [0]) { pos.push(cx + fz * w * ww * sd, y, cz - fx * w * ww * sd); nor.push(fx * 0.25, 1, fz * 0.25); col.push(k * (1 + 0.12 * t), k, k * (0.92 - 0.12 * t)); }
+    }
+    idx.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2, b0 + 2, b0 + 3, b0 + 4);
   }
-  const t = track(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace;
-  // four one-sided cards (two crossed planes, both faces), so no back face gets a flipped, dark normal
-  const parts = [0, 1, 2, 3].map((k) => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(k * Math.PI / 2));
-  const geo = track(mergeGeometries(parts)); parts.forEach((g) => g.dispose());
-  // normals point up, so tufts take the same light as the ground they stand on
-  { const nr = geo.attributes.normal; for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 1, 0); }
-  const m = track(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, roughness: 1, color: tint })); m.defines = { VH_LEAF: "" };
-  // the tufts sway in the wind: tips move, roots stay; each tuft has its own phase from where it stands
+  const geo = track(new THREE.BufferGeometry()); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
+  const m = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, color: tint, side: THREE.DoubleSide })); m.defines = { VH_LEAF: "" };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.vhT = VH_TIME;
-    sh.vertexShader = "uniform float vhT;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { float ph = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.45; float k = position.y * position.y; transformed.x += (sin(vhT * 1.7 + ph) * 0.11 + sin(vhT * 3.9 + ph * 2.3) * 0.03) * k; transformed.z += cos(vhT * 1.3 + ph) * 0.07 * k; }\n#endif");
+    sh.vertexShader = "uniform float vhT;\n" + GUST + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { vec2 wp = instanceMatrix[3].xz; float k = position.y * position.y, gu = vhGust(wp), ph = wp.x * 0.7 + wp.y * 0.45 + position.x * 5.0; vec2 bd = vec2(0.83, 0.56) * (0.08 + gu * gu * 0.5) + vec2(sin(vhT * 3.4 + ph), cos(vhT * 2.9 + ph * 1.3)) * (0.03 + 0.05 * gu); bd = vec2(dot(bd, normalize(instanceMatrix[0].xz)), dot(bd, normalize(instanceMatrix[2].xz))); transformed.xz += bd * k; transformed.y -= dot(bd, bd) * 0.45 * k; }\n#endif");
+    // both faces keep the ground's light (three turns the normal over on a back face, which made half of it black)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
   };
-  m.customProgramCacheKey = () => "vh-grass-sway";
+  m.customProgramCacheKey = () => "vh-grass-blade";
   return { geo, m };
 }
 export function grassField(track, count, place, tint, tint2) {
@@ -462,7 +471,7 @@ export function grassField(track, count, place, tint, tint2) {
     const r = place(); if (!r) continue;
     const sc = 0.28 + Math.random() * 0.34;
     p.set(r[0], r[1], r[2]); q.setFromEuler(e.set(0, Math.random() * Math.PI, 0)); s.set(sc * (0.8 + Math.random() * 0.6), sc, sc); m4.compose(p, q, s);
-    im.setMatrixAt(n, m4); im.setColorAt(n, col.copy(c1).lerp(c2, Math.random()).multiplyScalar(1.7 + Math.random() * 0.6)); n++;
+    im.setMatrixAt(n, m4); im.setColorAt(n, col.copy(c1).lerp(c2, Math.random()).multiplyScalar(0.9 + Math.random() * 0.5)); n++;
   }
   im.count = n; m.color.set(0xffffff);
   if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -476,7 +485,7 @@ export function grassField(track, count, place, tint, tint2) {
 export function grassRing(track, K, gap, at, tint, tint2) {
   const { geo, m } = tuft(track, tint), im = new THREE.InstancedMesh(geo, m, K * K), cen = { value: new THREE.Vector3(0, 0, K * gap * 0.5) }, cellX = new Int32Array(K * K).fill(1e9), cellZ = new Int32Array(K * K).fill(1e9);
   const f0 = m.onBeforeCompile; m.onBeforeCompile = (sh) => { f0(sh); sh.uniforms.vhC = cen; sh.vertexShader = "uniform vec3 vhC;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed *= 1.0 - smoothstep(vhC.z * 0.62, vhC.z * 0.97, distance(instanceMatrix[3].xz, vhC.xy));"); };
-  m.customProgramCacheKey = () => "vh-grass-ring"; m.color.set(0xffffff);
+  m.customProgramCacheKey = () => "vh-grass-ring2"; m.color.set(0xffffff);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color(), c1 = new THREE.Color(tint), c2 = new THREE.Color(tint2 || tint);
   im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(K * K * 3), 3); im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; let lx = 1e9, lz = 1e9;
   im.userData.hillBaked = 1;
@@ -487,8 +496,8 @@ export function grassRing(track, K, gap, at, tint, tint2) {
       const X = cx - h + (((i - cx + h) % K) + K) % K, Z = cz - h + (((j - cz + h) % K) + K) % K, n = j * K + i; if (cellX[n] === X && cellZ[n] === Z) continue; cellX[n] = X; cellZ[n] = Z; ch = true;
       const a = hash2(X, Z, 5), b = hash2(X, Z, 9), x = (X + a - 0.5) * gap, z = (Z + b - 0.5) * gap, y = at(x, z, hash2(X, Z, 13));
       if (y === null) { m4.makeScale(0, 0, 0); m4.setPosition(x, -50, z); im.setMatrixAt(n, m4); continue; }
-      const sc = 0.2 + Math.pow(hash2(X, Z, 17), 1.6) * 0.46; p.set(x, y - 0.03, z); q.setFromAxisAngle(up, a * 97); s.set(sc * (1 + b * 0.7), sc, sc); m4.compose(p, q, s); im.setMatrixAt(n, m4);
-      im.setColorAt(n, col.copy(c1).lerp(c2, hash2(X, Z, 21)).multiplyScalar(1.85 + b * 0.75));
+      const sc = 0.24 + Math.pow(hash2(X, Z, 17), 1.6) * 0.36; p.set(x, y - 0.03, z); q.setFromAxisAngle(up, a * 97); s.set(sc * (1.25 + b * 0.6), sc, sc * 1.35); m4.compose(p, q, s); im.setMatrixAt(n, m4);
+      im.setColorAt(n, col.copy(c1).lerp(c2, hash2(X, Z, 21)).multiplyScalar(0.92 + b * 0.5));
     }
     if (ch) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   };

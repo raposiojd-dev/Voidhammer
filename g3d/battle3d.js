@@ -86,6 +86,7 @@ function buildBattle(st, api, info, done) {
   setBiome(info.realm);
   const isVoid = info.kind === "void" || info.kind === "rift";
   const P = REALMS[info.realm] || REALMS.ember, kit = makeKit(st), { scene, camera, inp } = st, rand = rng((info.title || "") + "|" + Math.floor(info.p0 * 100));
+  if (kit.ck) kit.ck.lod = 2; // a line of men: simpler heads, except the hero's
   const white = kit.mat(0xffffff), art = kit.art;
   const fogC = isVoid ? mix(P.fog, 0x2a2040, 0.6) : new THREE.Color(P.fog);
   scene.fog = new THREE.FogExp2(fogC, isVoid ? 0.018 : 0.011);
