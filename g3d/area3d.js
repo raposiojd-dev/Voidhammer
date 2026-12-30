@@ -15,6 +15,7 @@ import { K3 } from "./scene3d.js";
 import { skyline, land, hillAt, farLand } from "./land.js";
 import { bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
 import { makeWeather } from "./weather.js";
+import { makeLife } from "./life.js";
 import { BARKS } from "./barks.js";
 import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
@@ -1592,6 +1593,11 @@ function buildArea(st, api, A) {
   // particles (ash, snow, motes) and the Void glow on the horizon
   const fx = cave ? particles(st, "dust", 120, 40, 6) : particles(st, P.fx, info.realm === "frost" ? 400 : 200, 70, info.realm === "storm" ? 18 : 12, P.fxc); scene.add(fx);
   const wx = !cave && !P.roofed && L.sky ? makeWeather({ st, scene, camera, realm: info.realm, L, sky: L.sky, range: L.range, fx, fxKind: P.fx, base: () => ({ sun: tod.sb, hemi: tod.hb, top: tod.uT, hor: tod.uH, day: 1 - tod.night * 0.7 }) }) : null;
+  // small life and moving air (life.js)
+  let life = null; if (!cave && !P.roofed) try { life = makeLife({ st, scene, camera, realm: info.realm, hgt, wx, sun: L.sun, hemi: L.hemi, night: () => tod.night,
+    tile: (x, z) => { const X = Math.floor(x / T), Z = Math.floor(z / T), t = at(X, Z); return t === 3 ? "water" : t === 1 || t === 9 ? "path" : t !== 0 && t !== 8 ? "" : (inTownT && inTownT[Z * W + X] === 2) || capT[Z * W + X] ? "path" : "grass"; },
+    lamps: (x, z) => { const o = []; for (const f of kit.lits || []) { let q = f.f; if (!q.parent) continue; f.f.getWorldPosition(lnv); if (Math.abs(lnv.x - x) < 13 && Math.abs(lnv.z - z) < 13) o.push([lnv.x, lnv.z, lnv.y]); if (o.length > 5) break; } for (const k in LAMPS) { const l = LAMPS[k]; if (o.length > 6) break; if (l[3] > 0.8 && Math.abs(l[0] - x) < 13 && Math.abs(l[1] - z) < 13) o.push([l[0], l[1], hgt(l[0], l[1]) + 2.15]); } return o; } }); } catch (e) { console.warn("life", e); }
+  if (window.__vh) window.__vhLife = life;
   if (!cave && info.voidNear > 0.15) { const vs = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.coldTex, color: VOIDC, transparent: true, opacity: 0.5 * info.voidNear, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); vs.scale.set(120, 60, 1); vs.position.set(W * T / 2 - 40, 20, -150); scene.add(vs); }
   // grass tufts on High
   if (!cave && st.gfx !== "low" && !big) {
@@ -2017,7 +2023,7 @@ function buildArea(st, api, A) {
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
     meStruck(hx, hz); animFigure(me, t, moveAmt, atkK, false, dt); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
     if (room9 && room9.mine) { const m9 = room9.mine(me, t, dt, sitUp); if (m9 !== null) { heroYaw = m9; me.rotation.y = m9; } }
-    const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
+    const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); if (life) life.tick(dt, hx, hz, spd); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
     if (room9) room9.tick(dt, t, hx, hz); if (lantern) { lantern.position.set(hx, 2.6, hz); lantern.intensity = lerp(42, 24, crouchK); lanternFill.intensity = lerp(8, 5, crouchK); } tickEye(dt);
@@ -2132,7 +2138,7 @@ function buildArea(st, api, A) {
       dist = Math.min(dist, free); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
-      if (!hillSkip.size) { [wx && wx.mesh, L.sky, L.band, L.range, far9, fx, kick, ring, L.sun, L.hemi].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
+      if (!hillSkip.size) { [wx && wx.mesh, L.sky, L.band, L.range, far9, fx, kick, ring, L.sun, L.hemi, ...(life ? life.objs() : [])].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o === L.sun.target || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
       cy = hgt(cx, cz) + (A.fall || A.drive ? cy : 0);
     }

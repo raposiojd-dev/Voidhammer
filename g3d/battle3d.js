@@ -12,6 +12,7 @@ import { KIT_LOOK } from "./outfit.js";
 import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 import { makeWeather } from "./weather.js";
+import { makeLife } from "./life.js";
 import { skyline, landReady } from "./land.js";
 import { bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, footDust, grassRing } from "./art.js";
 import { buildSiege } from "./siege3d.js";
@@ -152,6 +153,7 @@ function buildBattle(st, api, info, done) {
   const burst = bursts((x) => st.track(x), kit.glowTex, st.coarse ? 200 : 320), arc = bladeArc((x) => st.track(x)), steel = strikeFx((x) => st.track(x), st.coarse ? 200 : 320); scene.add(burst, arc, steel);
   const fx = particles(st, isVoid ? "void" : P.fx, isVoid ? 240 : info.realm === "frost" ? 380 : 180, 80, 14, isVoid ? null : P.fxc); scene.add(fx);
   const wb9 = { sun: L.sun.intensity, hemi: L.hemi.intensity, top: sky.material.uniforms.top.value.clone(), hor: sky.material.uniforms.hor.value.clone() }, wx = isVoid ? null : makeWeather({ st, scene, camera, realm: info.realm, L, sky, range, fx, fxKind: P.fx, base: () => wb9 });
+  let life = null; if (!isVoid) try { life = makeLife({ st, scene, camera, realm: info.realm, bugs: false, wx, sun: L.sun, hemi: L.hemi, night: () => 0, hgt: (x, z) => H0(x, z) * (siegeOn ? 0.35 : 1), tile: (x, z) => (siegeOn && z < -24 ? "" : "path") }); } catch (e) { console.warn("life", e); }
 
   // ---------- sides and who is attacking (sieges) ----------
   // In a siege the defenders hold the walls at -Z. info.defend: the player holds the walls (their own hold is attacked).
@@ -832,7 +834,7 @@ function buildBattle(st, api, info, done) {
     vit.set(hero.hp, hero.hpm, dt, (el) => { vitV.set(hero.x, (hero.y || 0) + 2.35, hero.z).project(camera); if (vitV.z > 1 || Math.abs(vitV.x) > 1 || Math.abs(vitV.y) > 1) return false; el.style.transform = "translate(" + ((vitV.x * 0.5 + 0.5) * st.root.clientWidth).toFixed(1) + "px," + ((-vitV.y * 0.5 + 0.5) * st.root.clientHeight).toFixed(1) + "px)"; return true; }); if (elK && kael) elK.style.width = Math.round(100 * clamp(kael.dead ? 0 : kael.hp / kael.hpm, 0, 1)) + "%";
     if (st.frames % 15 === 0) { const c = (s, g) => units.filter((u) => u.side === s && u.cls === g && fighting(u) && !u.lord).length, md = (s, g) => { const v = sideM[s] - shock[s][g] * 0.7; return v > 0.62 ? "" : v > 0.38 ? " · <i>shaken</i>" : " · <i class=\"x\">breaking</i>"; }, ln = (g, n) => (c("p", g) ? "<b>" + n + "</b> " + c("p", g) + " " + FORM[shapeOf("p", g)].n.toLowerCase() + " · " + ORD[shown[g]].toLowerCase().replace("!", "") + (g === "arch" && !fire.p ? " · not shooting" : "") + md("p", g) + "<br>" : "");
       grpEl.innerHTML = ln("inf", "Foot") + ln("arch", "Bows") + ln("cav", "Horse") + "<b>Theirs</b> " + ["inf", "arch", "cav"].filter((g) => c("e", g)).map((g) => c("e", g) + " " + { inf: "foot", arch: "bows", cav: "horse" }[g]).join(", ") + (sideM.e - shock.e.inf * 0.7 > 0.62 ? "" : sideM.e - shock.e.inf * 0.7 > 0.38 ? " · <i>shaken</i>" : " · <i class=\"x\">breaking</i>"); }
-    kickTick(dt); if (ring) ring.userData.tick(hero.x, hero.z);
+    kickTick(dt); if (ring) ring.userData.tick(hero.x, hero.z); if (life) life.tick(dt, hero.x, hero.z, 0);
     if (shk.r || shk.n) { camera.rotateZ(-shk.r); camera.rotateX(-shk.n); shk.r = shk.n = 0; }
     if (shk.x || shk.y) { camera.position.x -= shk.x; camera.position.y -= shk.y; shk.x = shk.y = 0; }
     // camera: over the shoulder, or a slow look over the field once you are down

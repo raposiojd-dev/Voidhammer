@@ -454,8 +454,8 @@ function tuft(track, tint, N) {
   const geo = track(new THREE.BufferGeometry()); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeBoundingSphere();
   const m = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, color: tint, side: THREE.DoubleSide })); m.defines = { VH_LEAF: "" };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.vhT = VH_TIME;
-    sh.vertexShader = "uniform float vhT;\n" + GUST + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { vec2 wp = instanceMatrix[3].xz; float k = position.y * position.y, gu = vhGust(wp), ph = wp.x * 0.7 + wp.y * 0.45 + position.x * 5.0; vec2 bd = vec2(0.83, 0.56) * (0.08 + gu * gu * 0.5) + vec2(sin(vhT * 3.4 + ph), cos(vhT * 2.9 + ph * 1.3)) * (0.03 + 0.05 * gu); bd = vec2(dot(bd, normalize(instanceMatrix[0].xz)), dot(bd, normalize(instanceMatrix[2].xz))); transformed.xz += bd * k; transformed.y -= dot(bd, bd) * 0.45 * k; }\n#endif");
+    sh.uniforms.vhT = VH_TIME; sh.uniforms.vhWX = VH_WX;
+    sh.vertexShader = "uniform float vhT; uniform vec3 vhWX;\n" + GUST + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { vec2 wp = instanceMatrix[3].xz; float k = position.y * position.y, gu = vhGust(wp), ph = wp.x * 0.7 + wp.y * 0.45 + position.x * 5.0; vec2 bd = vec2(0.83, 0.56) * (0.08 + gu * gu * 0.5) + vec2(sin(vhT * 3.4 + ph), cos(vhT * 2.9 + ph * 1.3)) * (0.03 + 0.05 * gu); bd *= 1.0 + min(vhWX.z, 9.0) * 0.1; bd = vec2(dot(bd, normalize(instanceMatrix[0].xz)), dot(bd, normalize(instanceMatrix[2].xz))); transformed.xz += bd * k; transformed.y -= dot(bd, bd) * 0.45 * k; }\n#endif");
     // both faces keep the ground's light (three turns the normal over on a back face, which made half of it black)
     sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
   };
