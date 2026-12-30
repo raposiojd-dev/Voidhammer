@@ -49,7 +49,7 @@ export function makeDaylight(o) {
     if (u) {
       const w9 = o.roofed ? 0 : o.air9 ? w * 0.4 : w; d.uT.copy(d.top).lerp(NSKY, n * 0.78).lerp(WARM, w9 * 0.08); d.uH.copy(d.hor).lerp(DAWN, w9 * 0.3).lerp(NSKY, n * 0.58); u.top.value.copy(d.uT); u.hor.value.copy(d.uH);
       if (!o.roofed) { u.sunD.value.copy(a.sky); u.mK.value = a.moon ? 1 : 0; u.wht.value = 1 - n * 0.8; u.starA.value = SS(n, 0.55, 1) * (STARS[o.realm] === undefined ? 1 : STARS[o.realm]);
-        if (a.moon) { d.uS.copy(mc).multiplyScalar(ma * SS(a.sky.y, -0.03, 0.08)); let D = 14; try { D = o.day(); } catch (e) {} const ph = ((D + 9) % 30) / 30 * 6.2832, c = Math.cos(ph); u.mPh.value.set(Math.sin(ph) * 0.95, 0.38 - c * 0.62).normalize(); } // a month from full to full, and never quite dark
+        if (a.moon) { d.uS.copy(mc).multiplyScalar((o.realm === "metal" ? 0 : ma) * SS(a.sky.y, -0.03, 0.08)); let D = 14; try { D = o.day(); } catch (e) {} const ph = ((D + 9) % 30) / 30 * 6.2832, c = Math.cos(ph); u.mPh.value.set(Math.sin(ph) * 0.95, 0.38 - c * 0.62).normalize(); } // a month from full to full, and never quite dark
         else d.uS.copy(d.sunC).lerp(LOW, w * 0.6).multiplyScalar(SS(a.sky.y, -0.05, 0.04) * (1 + w * 0.35));
         u.sunC.value.copy(d.uS); scene.userData.vhSunD = a.sky; }
     }
