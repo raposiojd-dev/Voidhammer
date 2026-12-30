@@ -73,7 +73,7 @@
     snowmere: { z: [["mirrors", "The Sweepers’ Line", 20, 8, 0.6, 0.58, [[1, 1, 18, 1], [1, 6, 18, 1]]]] },
     stillcity_vf1: { z: [["longbarn", "The Long Barn", 24, 7, 0.6, 0.55, [[1, 1, 22, 4]], { snow: 1 }]] },
     stillcity_vf2: { r: ["fall", 8, 1], z: [["icehouses", "The Glittering Slope", 20, 11, 0.6, 0.55, [[1, 1, 18, 2], [1, 5, 18, 2], [1, 8, 18, 2]]]] },
-    rimewatch_vf1: { z: [["sleeper", "The Sleeper", 18, 14, 0.62, 0.6, [[4, 3, 10, 8]]]] },
+    rimewatch_vf1: { z: [["sleeper", "The Sleeper’s Posts", 18, 14, 0.62, 0.6, []]] },
     icewatch_vf1: { q: [{ k: "river", y: 0.72, amp: 3, w: 2.4 }], l: "ice", z: [["jarpits", "The Jar-pits", 16, 5, 0.6, 0.6, [[1, 1, 14, 2]]]] },
     icewatch_vf2: { z: [["bells", "The Bell-posts", 20, 5, 0.6, 0.6, [[1, 2, 18, 1]], { tall: 1 }]] },
     // ---- Spiritveil ----

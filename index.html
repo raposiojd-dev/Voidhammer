@@ -7539,7 +7539,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     rtEnemies(sp, c, P);
     sp.pre = function (g, keep, r) { sp.pre0(g, keep, r); try { ovApplyFelled(g); } catch (e) {} };
     sp.pre0 = function (g, keep, r) {
-      var sig = curCell() + "|" + N + "|" + SP.map(function (q) { return q.id + (q.stamp ? "s" : "") + (q.wall && q.wall.shut ? "x" : ""); }).join(",") + "|" + (sp.qsites || []).map(function (z) { return z.q.id; }).join(",") + "|" + (sp.portals || []).length;
+      var sig = curCell() + "|" + N + "|" + SP.map(function (q) { return q.id + (q.stamp ? "s" : "") + (q.wall && q.wall.shut ? "x" : ""); }).join(",") + "|" + (sp.qsites || []).map(function (z) { return z.q.id; }).join(",") + "|" + (sp.portals || []).length + "|" + (sp.titans || []).map(function (z) { return z.cx + "," + z.cy; }).join(";");
       if (OVW.tc && OVW.tc.sig === sig) {
         var TC = OVW.tc; for (var cy3 = 0; cy3 < N; cy3++) g[cy3].set(TC.g[cy3]); sp.RN = TC.RN; sp.reg = TC.reg; sp.reach = TC.reach; sp.signs = TC.signs.slice(); sp.gts = TC.gts || []; sp.rdl = TC.rdl;
         (sp.walls || []).forEach(function (w) { w.gates = (TC.gates[w.sid] || []).slice(); }); return;
@@ -7675,7 +7675,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       });
       function clearR(cx, cy, rad2) { for (var yy = -rad2; yy <= rad2; yy++) for (var xx = -rad2; xx <= rad2; xx++) { var px2 = cx + xx, py2 = cy + yy; if (px2 > 0 && py2 > 0 && px2 < N - 1 && py2 < N - 1 && g[py2][px2] !== 1) g[py2][px2] = 0; } }
       P.camps.forEach(function (cm) { clearR(cm.x, cm.y, cm.big ? 9 : 4); if (cm.big) for (var yy = -8; yy <= 8; yy++) for (var xx = -8; xx <= 8; xx++) { var d8 = Math.hypot(xx, yy), a8 = Math.atan2(yy, xx); if (Math.abs(d8 - 7) > 0.56 || [1.5708, -2.618, -0.5236].some(function (q8) { return Math.abs(Math.atan2(Math.sin(a8 - q8), Math.cos(a8 - q8))) < 0.36; })) continue; if (g[cm.y + yy] && g[cm.y + yy][cm.x + xx] !== 1) put(cm.x + xx, cm.y + yy, 5); } }); P.chests.forEach(function (cm) { clearR(cm.x, cm.y, 1); }); P.wf.forEach(function (cm) { clearR(cm.x, cm.y, 1); }); P.qc.forEach(function (cm) { if (cm) clearR(cm.x, cm.y, 3); }); P.rt.forEach(function (z) { clearR(z.g.x, z.g.y, 1); clearR(z.a.x, z.a.y, 4); });
-      (sp.qsites || []).forEach(function (z) { clearR(z.x, z.y, 4); }); (sp.portals || []).forEach(function (z) { clearR(z.x, z.y, 4); });
+      (sp.qsites || []).forEach(function (z) { clearR(z.x, z.y, 4); }); (sp.portals || []).forEach(function (z) { clearR(z.x, z.y, 4); }); (sp.titans || []).forEach(function (z) { for (var yy = -37; yy <= 37; yy++) for (var xx = -37; xx <= 37; xx++) { if (Math.hypot(xx, yy) > 37 - (hsh2(z.cx + xx, z.cy + yy) * 5)) continue; var gx = z.cx + xx, gy = z.cy + yy; if (g[gy] && gx > 0 && gx < N - 1 && g[gy][gx] !== 1) g[gy][gx] = 0; } });
       P.caves.forEach(function (cv) { clearR(cv.x, cv.y, 6); var yy, xx; for (yy = -5; yy <= -1; yy++) for (xx = -3; xx <= 4; xx++) if (g[cv.y + yy] && Math.hypot((xx - 0.5) / 3.9, (yy + 2) / 3.2) < 1.05) g[cv.y + yy][cv.x + xx] = 5; g[cv.y][cv.x - 1] = 7; g[cv.y][cv.x + 2] = 7; });
       // reachability
       function bfs(sx2, sy2) {
@@ -7909,6 +7909,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (over) {
       a.sp.P.caves.forEach(function (cv) { var p = P(cv.x, cv.y); if (on(p, 14)) pic(cv.lair ? "lair" : "cave", p, cv.lair ? 38 : 30); });
       a.sp.P.camps.forEach(function (cm) { if (cm.done) return; var p = P(cm.x, cm.y); if (!on(p, 10)) return; var z = cm.big ? 13 : 9; if (cm.big) { g.fillStyle = "rgba(190,40,20,.28)"; g.beginPath(); g.arc(p[0], p[1], 20, 0, 6.283); g.fill(); g.strokeStyle = "rgba(255,110,70,.8)"; g.lineWidth = 1.6; g.stroke(); } g.lineJoin = "round"; g.fillStyle = "#c8402c"; g.strokeStyle = "#180a06"; g.lineWidth = 3; g.beginPath(); g.moveTo(p[0], p[1] - z); g.lineTo(p[0] + z, p[1] + z * 0.75); g.lineTo(p[0] - z, p[1] + z * 0.75); g.closePath(); g.stroke(); g.fill(); g.fillStyle = "#f0907a"; g.beginPath(); g.moveTo(p[0], p[1] - z); g.lineTo(p[0] - z * 0.25, p[1] + z * 0.75); g.lineTo(p[0] - z, p[1] + z * 0.75); g.fill(); g.fillStyle = "#180a06"; g.beginPath(); g.moveTo(p[0], p[1] - z * 0.1); g.lineTo(p[0] + z * 0.32, p[1] + z * 0.75); g.lineTo(p[0] - z * 0.32, p[1] + z * 0.75); g.fill(); });
+      (a.sp.titans || []).forEach(function (z) { var p = P(z.cx, z.cy); if (!on(p, 16)) return; g.strokeStyle = "rgba(190,226,244,.75)"; g.lineWidth = 1.5; g.beginPath(); g.arc(p[0], p[1], Math.max(9, z.ring * k), 0, 6.283); g.stroke(); dot(p, 7, "#bfe4f6"); });
       (a.sp.qsites || []).forEach(function (z) { if (!z.live()) return; var p = P(z.x, z.y); if (on(p, 6)) dot(p, 6, "#ffd060"); });
       a.sp.SP.slice().sort(function (u, v) { return u.cy - v.cy; }).forEach(function (q) {
         var p = P(q.cx, q.cy); if (!on(p, 34)) return; var ty = q.s.type, w = ty === "town" ? 64 : ty === "castle" ? 56 : 48, rad = q.stamp ? Math.max(q.stamp.ts.w, q.stamp.ts.h) / 2 * k : 20, dd = Math.hypot(p[0] - m, p[1] - m), al = dd < rad + 60 ? 0 : 1, col = FAC[q.s.owner] ? FAC[q.s.owner].col : "#d8c8a0";
@@ -8666,6 +8667,88 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     den: { w: 2, n: 1, foe: 1, s: "bones", solo: 1, nm: ["A den under the roots"], init: function (l) { evFoes(l, ["hound"], 3 + Math.min(3, tier() + 1), 34); }, t: function (l) { return evLeft(l) ? "Something in there is breathing faster than you are." : "Bones, mostly sheep. A child's tin whistle, chewed at one end."; }, d: "It's only a hole now.", c: [["Reach in", function (l) { if (evLeft(l)) { evSay("Not while they're still standing."); return; } l.done = 1; var c = 16 + Math.floor(Math.random() * 20); S.crowns += c; evGood(l, 3, "clearing a den"); evSay("A purse with the strap bitten through. +" + c + " crowns, +" + evXp(20) + " xp."); }], ["Leave the whistle where it is"]] }
   };
   Object.keys(EV3).forEach(function (k) { EVN[k] = EV3[k].nm; });
+  // ================= The Frostbound Titans (30 Dec, John: "add the titans in Frostgrave… how should we interact with them… make them epic") =================
+  // Canon: ice giants eighty to a hundred feet tall; one step a season; time runs slow around them; nobody fights, rides or uses one.
+  // So you can find them, stand in the slow ground, listen (one sentence a season each), climb to a shoulder and look out, and be
+  // there when one of them puts its foot down. A season is 21 days, and the three step seven days apart. g3d/titan.js draws them.
+  var TTN_S = 21, TTN = [
+    { key: "sleep", n: "The Sleeper", pose: "sleep", near: ["rimewatch_vf1", "rimewatch"], sc: 1, wh: "It stands with its head bowed, and the frost on its shoulders has feathered like a wing. Birds nest up there. From down here you can hear them, and under them something else, very low, that might be breath.",
+      say: ["You are quick.", "The first winter had a colour. I have been trying to say which.", "There was a small one who sat where you are. She was called in to her supper.", "I am nearly ready to listen."] },
+    { key: "still", n: "The Stillfoot", pose: "still", near: ["icewatch", "glassmere"], sc: 1.08, wh: "Its feet have been here so long that the ground has grown up round them. The ice of its shins goes from white to blue to black, and a long way in there's a shape like a stone in a glacier.",
+      say: ["Stand.", "Everything in a hurry has asked me to move. I ask it where.", "I felt the river stop, once. It was only tired.", "When you are old, come and be old here. It takes longer."] },
+    { key: "walk", n: "The one with no name", pose: "walk", near: ["snowmere", "hoarfen", "stillcity"], sc: 0.94, wh: "This one was caught in the middle of a stride. The back heel is off the ground, and has been for days. It isn't looking at you. It's looking at wherever it's going.",
+      say: ["I am going back for something.", "I can't tell you what. I haven't got there.", "You walk beside me and you think I am standing.", "Have you a name to spare? I have time to learn it."] }
+  ];
+  function ttnS() { var c = S.ttn = S.ttn || {}; c.h = c.h || [0, 0, 0]; c.last = c.last || [-1, -1, -1]; c.up = c.up || [-1, -1, -1]; c.saw = c.saw || 0; return c; }
+  function ttnK(i) { return Math.floor((S.day + i * 7) / TTN_S); }
+  function ttnDue(i) { return (ttnK(i) + 1) * TTN_S - (S.day + i * 7); }
+  function ttnDays(i) { var d = ttnDue(i); return d < 1 ? "before this time tomorrow" : d < 2 ? "tomorrow" : "in " + Math.ceil(d) + " days"; }
+  function ttnName(i) { return i === 2 && ttnS().nm ? ttnS().nm : TTN[i].n; }
+  function ttnSites(SP, P) { // the same open ground every time: near the place the stories put it, clear of towns, roads' ends, caves and camps
+    var o9 = cellOrg(curCell()), out = [], by = {}; SP.forEach(function (q) { by[q.id] = q; });
+    var ok = function (x, y, m) {
+      if (x < 70 || y < 70 || x > ON - 71 || y > ON - 71) return false; var i, k; for (i = 0; i < SP.length; i++) { var z = SP[i].stamp; if (z ? x > z.ox - m && y > z.oy - m && x < z.ox + z.ts.w + m && y < z.oy + z.ts.h + m : Math.hypot(SP[i].cx - x, SP[i].cy - y) < m) return false; }
+      for (i = 0; i < out.length; i++) if (Math.hypot(out[i].cx - x, out[i].cy - y) < 260) return false;
+      var L = P.caves.concat(P.camps, P.chests, P.wf || [], P.qc || []); for (i = 0; i < L.length; i++) if (L[i] && Math.hypot(L[i].x - x, L[i].y - y) < 42) return false; for (i = 0; i < (P.rt || []).length; i++) if (Math.hypot(P.rt[i].g.x - x, P.rt[i].g.y - y) < 40 || Math.hypot(P.rt[i].a.x - x, P.rt[i].a.y - y) < 40) return false;
+      for (k = 0; k < 17; k++) { var a = k * 0.785, r = k ? (k < 9 ? 20 : 38) : 0, e = elevAtW((x + Math.cos(a) * r) * OT + o9[0], (y + Math.sin(a) * r) * OT + o9[1]); if (e < 0.385 || e > 0.63) return false; } return true; };
+    TTN.forEach(function (q, i) { var h = null; q.near.some(function (id) { h = by[id]; return h; }); if (!h) return; var a0 = (nhash("ttn" + q.key) % 628) / 100;
+      for (var n = 0; n < 900; n++) { var r = 120 + n * 0.45, a = a0 + n * 2.39996, x = Math.round(h.cx + Math.cos(a) * r), y = Math.round(h.cy + Math.sin(a) * r); if (!ok(x, y, 58)) continue; out.push({ i: i, cx: x, cy: y, R: 21, ring: 41, a0: a0, pose: q.pose, sc: q.sc, hub: h.id, k: function () { return ttnK(i); } }); return; } });
+    return out;
+  }
+  function ttnPos(z) { var a = z.a0 + z.k() * 6 / z.R; return [z.cx + Math.cos(a) * z.R, z.cy + Math.sin(a) * z.R, a]; }
+  function ttnFoot(z) { var p = ttnPos(z); return [p[0] - Math.sin(p[2]) * 5.6, p[1] + Math.cos(p[2]) * 5.6]; } // where you stand to reach it: just in front of the feet
+  var ttnMk = makeOverSpec; makeOverSpec = function () {
+    var sp = ttnMk.apply(this, arguments); try { if (OVK <= 1 || cellFac(curCell()) !== "frost") return sp;
+      sp.titans = ttnSites(sp.SP, sp.P); var KEEP = [["Ilmar Rimeside", 0], ["Linnea Stair", 1], ["Aksel Longthaw", 0]];
+      sp.titans.forEach(function (z) { var f = ttnFoot(z), i = z.i, h = sp.byId[z.hub], a = Math.atan2(h.cy - z.cy, h.cx - z.cx);
+        sp.npcs.push({ id: "titan" + i, ttn: i, name: ttnName(i), x: Math.floor(f[0]), y: Math.floor(f[1]), sign: 1, bare: 1, fix: 1, r: 74, verb: "Touch the ice", draw: function () {}, vis: function () { return !!AR && !AR.ttn9; }, d: function () { return "titan:" + i; }, mk: function () { return ttnS().last[i] < ttnK(i) && ttnS().h[i] < 4 ? 1 : 0; } });
+        sp.npcs.push({ id: "ttnkeep" + i, name: KEEP[i][0], x: Math.round(z.cx + Math.cos(a) * (z.ring + 2)), y: Math.round(z.cy + Math.sin(a) * (z.ring + 2)), fem: KEEP[i][1], col: ["#7f98a8", "#cfd6da", "#5a6a78"][i], hair: "#b8a888", d: function () { return "ttnkeep:" + i; } }); });
+      var s0 = sp.solidf; sp.solidf = function (px, py) { if (s0 && s0(px, py)) return true; for (var j = 0; j < sp.titans.length; j++) { var z = sp.titans[j], x = px / ATS, y = py / ATS; if (Math.abs(x - z.cx) > 32 || Math.abs(y - z.cy) > 32) continue; var p = ttnPos(z), c = Math.cos(p[2]), s = Math.sin(p[2]), dx = x - p[0] - 0.5, dy = y - p[1] - 0.5, sd = dx * c + dy * s, fw = -dx * s + dy * c; if (Math.abs(Math.abs(sd) - 2.6 * z.sc) < 1.9 && fw > -1.8 && fw < 3.4) return true; } return false; };
+      sp.ttnEv = function (e, i, d) {
+        if (e === "step") aToast(ttnName(i) + " is moving."); if (e === "land" && d < 140) { var c = ttnS(); c.saw++; if (c.saw === 1) { addXp(40); setTimeout(function () { aToast("One step. Somebody was here for it."); }, 2600); } else setTimeout(function () { aToast("One step. Everyone within ten miles has stopped talking."); }, 2600); }
+        if (e === "moved" && AR) { var z = sp.titans.filter(function (q) { return q.i === i; })[0], f = ttnFoot(z); AR.npcs.forEach(function (n) { if (n.ttn === i) { n.x = Math.floor(f[0]); n.y = Math.floor(f[1]); n.px = f[0] * ATS; n.py = f[1] * ATS; } }); for (var g = 0; g < 60 && AR.sp.solidf(AR.p.x, AR.p.y); g++) { AR.p.x += (AR.p.x / ATS - ttnPos(z)[0]) > 0 ? 6 : -6; AR.p.y += 6; } }
+      };
+    } catch (e) { console.warn("titans", e); } return sp; };
+  function ttnSaid(i) { return "“" + TTN[i].say.slice(0, ttnS().h[i]).join(" ") + "”"; }
+  function ttnDlg(id) {
+    var c = ttnS(), i = +id.split(":")[1], q = TTN[i], nm = ttnName(i), fresh = c.last[i] < ttnK(i) && c.h[i] < 4;
+    if (id.indexOf("ttnkeep:") === 0) { var K = [
+        ["Ilmar Rimeside, post-warden", "“Past the posts it's slow ground. You'll feel an hour go by and it'll be the evening. We don't farm it. My aunt did, a bit, and she's younger than me now.”"],
+        ["Linnea Stair, post-warden", "“Go in if you're going in. Don't shout at it. Don't leave it things, it doesn't want things. If you put your hand flat on the ice and you keep your mouth shut, it might say something. It might be Tuesday.”"],
+        ["Aksel Longthaw, post-warden", "“That one's never stopped. My mother walked beside it for a mile. It took her whole life, and she said it was good company.”"]][i];
+      return { n: K[0], t: K[1], c: [{ t: "When does it step?", go: "ttnkeep2:" + i }, { t: "Is it dangerous?", go: "ttnkeep3:" + i }, { t: "I'll go in." }] }; }
+    if (id.indexOf("ttnkeep2:") === 0) return { n: "Post-warden", t: "“Once a season. This one goes " + ttnDays(i) + ", by my knots. You want to be a good way back from the foot and you want to be looking. People come from the Still City for it and then they look at their boots.”", c: [{ t: "I'll be there." }] };
+    if (id.indexOf("ttnkeep3:") === 0) return { n: "Post-warden", t: "“It's a mountain that's thinking. It won't hurt you. It might not notice you either, and that's how you'd get hurt.”", c: [{ t: "Understood." }] };
+    var opts = [];
+    if (fresh) opts.push({ t: "Listen.", fn: function () { c.last[i] = ttnK(i); c.h[i]++; AR.p.hp = AR.p.max; addXp(15 + c.h[i] * 10); passDays(0.25); OVW.h = (OVW.h + 6) % 24; try { sfx("blip"); } catch (e) {} }, go: "titansay:" + i });
+    else if (c.h[i]) opts.push({ t: "Go over what it's said so far.", go: "titanall:" + i });
+    if (i === 2 && c.h[2] >= 4 && !c.nm) opts.push({ t: "Give it a name.", go: "titanname:2" });
+    opts.push({ t: "Climb to its shoulder.", fn: function () { AR.ttn9 = { i: i, t: 0 }; if (window.__stickReset) window.__stickReset(); } });
+    if (ttnDue(i) <= 5) opts.push({ t: "Wait for it to step (" + ttnDays(i) + ").", fn: function () { var d = ttnDue(i) - 0.004; if (d > 0) passDays(d); aToast("You wait. The light goes round. Then the birds all leave at once."); } });
+    opts.push({ t: "Step back." });
+    return { n: nm, t: q.wh + (fresh ? "" : c.h[i] >= 4 ? "<br><br>It has said what it had to say to you. It doesn't seem to mind the company." : "<br><br>It's still finishing the sentence you heard. There'll be another when it's stepped, " + ttnDays(i) + "."), c: opts };
+  }
+  function ttnMore(id) {
+    var c = ttnS(), i = +id.split(":")[1], nm = ttnName(i);
+    if (id.indexOf("titansay:") === 0) return { n: nm, t: "You put your hand flat on the ice and you wait. The cold goes in as far as the elbow. The sun gets round behind it. You've stopped expecting anything, and then it's in your teeth and the soles of your feet, one word and a long time and another word.<br><br><b>“" + TTN[i].say[c.h[i] - 1] + "”</b><br><br>When you take your hand away it's six hours later.", c: i === 2 && c.h[2] >= 4 && !c.nm ? [{ t: "Give it a name.", go: "titanname:2" }, { t: "Not yet." }] : [{ t: "Thank it." }, { t: "Say nothing." }] };
+    if (id.indexOf("titanall:") === 0) return { n: nm, t: ttnSaid(i), c: [{ t: "Step back." }] };
+    if (id.indexOf("titanname:") === 0) { var me9 = String((S.opt && S.opt.name) || "").slice(0, 18), give = function (n) { return { t: "“" + n + ".”", fn: function () { c.nm = n; if (AR) AR.npcs.forEach(function (q) { if (q.ttn === 2) q.name = n; }); addXp(50); }, go: "titannamed:2" }; }; return { n: nm, t: "It has asked you for a name, and it has all the time there is. Nobody else can hear this.", c: [give("Longroad"), give("Patience"), give("Still Going")].concat(me9 ? [give(me9)] : []).concat([{ t: "I'll think about it." }]) }; }
+    return { n: nm, t: "You say it aloud, once. Nothing happens. You're halfway to the posts when you feel it come up through the snow behind you, very slowly, getting the shape of it right.<br><br><b>“" + c.nm + ".”</b>", c: [{ t: "Walk on." }] };
+  }
+  var ttnDg = getDlg0; getDlg0 = function (id) { if (/^(titan|ttnkeep\d?):/.test(id)) return ttnDlg(id); if (/^titan(say|all|name|named):/.test(id)) return ttnMore(id); return ttnDg.apply(this, arguments); };
+  var ttnIn = 0, ttnT = 0, ttnFar = 0;
+  function ttnTick(dt) {
+    var a = AR, Z = a && a.sp.titans; if (!Z || a.dlg || sheet || B) return; var x = a.p.x / ATS, y = a.p.y / ATS, z = null, bd = 1e9; Z.forEach(function (q) { var d = Math.hypot(q.cx - x, q.cy - y); if (d < bd) { bd = d; z = q; } });
+    var c = ttnS(); if (bd < 210 && !(c.seen || {})[z.i]) { (c.seen = c.seen || {})[z.i] = 1; aToast("There's a hill out there with shoulders."); }
+    if (bd < z.ring) { // slow ground: an hour in here is most of a morning out there, and nothing that chases you can hurry
+      if (!ttnIn) { ttnIn = 1; ttnT = 0; if (S.day - (c.tin === undefined ? -9 : c.tin) > 1) aToast("The snow has stopped falling. It hasn't landed."); c.tin = S.day; } ttnT += dt; var ex = dt * S.speed * DAY_RATE * 2; S.day += ex; OVW.h = (OVW.h + dt / 60 * 3) % 24;
+      a.en.forEach(function (e) { if (e.dead || Math.hypot(e.x / ATS - z.cx, e.y / ATS - z.cy) > z.ring) return; if (!(e.k2slowT > a.t && e.k2slowK < 0.4)) { e.k2slowT = a.t + 0.25; e.k2slowK = 0.4; } });
+    } else if (ttnIn) { ttnIn = 0; if (ttnT > 45) aToast("Everything starts again at once. It's later than you left it."); }
+    if (a.ttn9) { var i = a.ttn9.i; if (a.ttn9.top && !a.ttn9.told) { a.ttn9.told = 1; if (c.up[i] < 0) addXp(30); var nu = c.up[i] < ttnK(i); c.up[i] = ttnK(i); var t1 = nu && evTip("chest"), t2 = nu && !t1 && evTip("camp"); aToast(t1 || t2 ? "From up here you can see everything. There's something half-buried out there, too. It's on your map. Walk to climb down." : "From up here you can see everything. Walk to climb down."); } }
+  }
+  var ttnAu = aUpdate; aUpdate = function (dt) { var r = ttnAu.apply(this, arguments); try { ttnTick(dt); } catch (e) {} return r; };
+  var ttnAi = aInput; aInput = function () { var v = ttnAi.apply(this, arguments), q = AR && AR.ttn9; if (!q) return v; if (q.top && Math.hypot(v[0] || 0, v[1] || 0) > 0.6) { q.go = (q.go || 0) + 1; if (q.go > 10) q.down = 1; } else q.go = 0; aPress = false; return [0, 0]; };
+  window.__ttn = { S: ttnS, k: ttnK, due: ttnDue, dlg: function (id) { return getDlg0(id); }, day: function (d) { S.day += d; } };
   function ovSpotAhead(min, max) {
     var a = AR, f = a.p.face || { x: 0, y: 1 }, L = Math.hypot(f.x, f.y) || 1, tries = 0;
     while (tries++ < 30) {
@@ -14903,6 +14986,7 @@ function qFinish(q, opt, idx) { if (cp().f["qd_" + q.id]) { aToast("Already clai
 
   // ================= Hooks: kill combos, Deeds, rare finds =================
   var HK = { c: 0, t: 0, last: 0, el: null, bn: null, q: [], bt: 0 };
+  function ttnV(k) { var c = S.ttn; if (!c) return 0; return k === 1 ? c.saw || 0 : k === 2 ? (c.up || []).filter(function (x) { return x >= 0; }).length : (c.h || []).reduce(function (a, b) { return a + b; }, 0); }
   function hkS() { if (!S.hk) S.hk = { kills: 0, bosses: 0, best: 0, rare: 0, leg: 0, d: {} }; return S.hk; }
   function hkChests() { var f = (S.camp && S.camp.f) || {}, n = 0; try { var c = cp().f || {}; Object.keys(c).forEach(function (k) { if (k.indexOf("chest:") === 0) n++; }); } catch (e) {} return n; }
   function hkQuests() { var n = 0, f = (S.camp && S.camp.f) || {}; Object.keys(f).forEach(function (k) { if (/^qd_/.test(k) || /^q\d+done$/.test(k)) n++; }); return n; }
@@ -14938,6 +15022,10 @@ function qFinish(q, opt, idx) { if (cp().f["qd_" + q.id]) { aToast("Already clai
     { id: "q3", name: "Storyteller", d: "Finish 3 quests.", n: 3, v: hkQuests, xp: 40 },
     { id: "q10", name: "Deeds Done", d: "Finish 10 quests.", n: 10, v: hkQuests, xp: 150, cr: 80 },
     { id: "q25", name: "The Whole Tale", d: "Finish 25 quests.", n: 25, v: hkQuests, xp: 400, cr: 250 },
+    { id: "tt1", name: "One Sentence", d: "Listen to a Titan.", n: 1, v: function () { return ttnV(0); }, xp: 25 },
+    { id: "tt2", name: "Somebody Was There", d: "See a Titan take its step.", n: 1, v: function () { return ttnV(1); }, xp: 40 },
+    { id: "tt3", name: "Above the Weather", d: "Stand on the shoulder of all three Titans.", n: 3, v: function () { return ttnV(2); }, xp: 90 },
+    { id: "tt4", name: "At Titan's Pace", d: "Hear everything the three Titans have to say.", n: 12, v: function () { return ttnV(0); }, xp: 300, cr: 200 },
     { id: "r1", name: "Something Rare", d: "Find a Rare item.", n: 1, v: function () { return hkS().rare; }, xp: 50 },
     { id: "r2", name: "A Legend in Your Pack", d: "Find a Legendary item.", n: 1, v: function () { return hkS().leg; }, xp: 200, cr: 100 }
   ];

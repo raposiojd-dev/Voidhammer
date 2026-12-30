@@ -16,6 +16,7 @@ import { skyline, land, hillAt, farLand } from "./land.js";
 import { bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
 import { makeWeather } from "./weather.js";
 import { makeLife } from "./life.js";
+import { makeTitans } from "./titan.js";
 import { BARKS } from "./barks.js";
 import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
@@ -203,7 +204,7 @@ function buildArea(st, api, A) {
     const flat = (cx, cy, r) => { for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, cx + r); x++) D[y * W + x] = 0; };
     for (const z of (sp.stamps || [])) { const w = (z.ts && z.ts.w) || 0, h = (z.ts && z.ts.h) || 0; for (let y = Math.max(0, z.oy - 2); y <= Math.min(H - 1, z.oy + h + 2); y++) for (let x = Math.max(0, z.ox - 2); x <= Math.min(W - 1, z.ox + w + 2); x++) D[y * W + x] = 0; }
     for (const q of (sp.SP || [])) flat(q.cx, q.cy, 6);
-    const PP = sp.P || {}; for (const c of (PP.caves || [])) flat(c.x, c.y, 7); for (const c of (PP.camps || [])) flat(c.x, c.y, c.big ? 10 : 6); for (const z of (sp.portals || [])) flat(z.x, z.y, 4);
+    const PP = sp.P || {}; for (const c of (PP.caves || [])) flat(c.x, c.y, 7); for (const c of (PP.camps || [])) flat(c.x, c.y, c.big ? 10 : 6); for (const z of (sp.portals || [])) flat(z.x, z.y, 4); for (const z of (sp.titans || [])) { const r = z.R + 11; for (let y = Math.max(0, z.cy - r); y <= Math.min(H - 1, z.cy + r); y++) for (let x = Math.max(0, z.cx - r); x <= Math.min(W - 1, z.cx + r); x++) if (Math.hypot(x - z.cx, y - z.cy) < r) D[y * W + x] = 0; }
     // chamfer distance (in tiles) to the nearest flat tile
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let d = D[i]; if (x > 0) d = Math.min(d, D[i - 1] + 1); if (y > 0) { d = Math.min(d, D[i - W] + 1); if (x > 0) d = Math.min(d, D[i - W - 1] + 1.414); if (x < W - 1) d = Math.min(d, D[i - W + 1] + 1.414); } D[i] = d; }
     for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let d = D[i]; if (x < W - 1) d = Math.min(d, D[i + 1] + 1); if (y < H - 1) { d = Math.min(d, D[i + W] + 1); if (x < W - 1) d = Math.min(d, D[i + W + 1] + 1.414); if (x > 0) d = Math.min(d, D[i + W - 1] + 1.414); } D[i] = d; }
@@ -1598,6 +1599,10 @@ function buildArea(st, api, A) {
     tile: (x, z) => { const X = Math.floor(x / T), Z = Math.floor(z / T), t = at(X, Z); return t === 3 ? "water" : t === 1 || t === 9 ? "path" : t !== 0 && t !== 8 ? "" : (inTownT && inTownT[Z * W + X] === 2) || capT[Z * W + X] ? "path" : "grass"; },
     lamps: (x, z) => { const o = []; for (const f of kit.lits || []) { let q = f.f; if (!q.parent) continue; f.f.getWorldPosition(lnv); if (Math.abs(lnv.x - x) < 13 && Math.abs(lnv.z - z) < 13) o.push([lnv.x, lnv.z, lnv.y]); if (o.length > 5) break; } for (const k in LAMPS) { const l = LAMPS[k]; if (o.length > 6) break; if (l[3] > 0.8 && Math.abs(l[0] - x) < 13 && Math.abs(l[1] - z) < 13) o.push([l[0], l[1], hgt(l[0], l[1]) + 2.15]); } return o; } }); } catch (e) { console.warn("life", e); }
   if (window.__vh) window.__vhLife = life;
+  // the Frostbound Titans (titan.js): the ice, the step, the climb. index.html says where and when
+  let titans = null; if (sp.titans && sp.titans.length) try { titans = makeTitans({ st, scene, kit, camera, hgt, T, me, list: sp.titans, fog: () => scene.fog, sun: L.sun, hemi: L.hemi, shake: (a, s) => { if (K2v && K2v.shake && !still9()) K2v.shake(a, s); }, stepping: (i) => sp.ttnEv && sp.ttnEv("step", i), landed: (i, d) => sp.ttnEv && sp.ttnEv("land", i, d),
+    moved: (i, x, z) => { if (sp.ttnEv) sp.ttnEv("moved", i); for (const q of npcs) if (q.n.ttn === i) { q.x = q.n.px * PX; q.z = q.n.py * PX; } } }); } catch (e) { console.warn("titans", e); }
+  if (window.__vh) window.__vhTitans = titans;
   if (!cave && info.voidNear > 0.15) { const vs = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.coldTex, color: VOIDC, transparent: true, opacity: 0.5 * info.voidNear, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); vs.scale.set(120, 60, 1); vs.position.set(W * T / 2 - 40, 20, -150); scene.add(vs); }
   // grass tufts on High
   if (!cave && st.gfx !== "low" && !big) {
@@ -2023,7 +2028,7 @@ function buildArea(st, api, A) {
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
     meStruck(hx, hz); animFigure(me, t, moveAmt, atkK, false, dt); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
     if (room9 && room9.mine) { const m9 = room9.mine(me, t, dt, sitUp); if (m9 !== null) { heroYaw = m9; me.rotation.y = m9; } }
-    const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); if (life) life.tick(dt, hx, hz, spd); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
+    const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); if (ring) ring.userData.tick(hx, hz); if (life) life.tick(dt, hx, hz, spd); if (titans) titans.tick(api.sheetOpen() ? 0 : dt, t, hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
     if (room9) room9.tick(dt, t, hx, hz); if (lantern) { lantern.position.set(hx, 2.6, hz); lantern.intensity = lerp(42, 24, crouchK); lanternFill.intensity = lerp(8, 5, crouchK); } tickEye(dt);
@@ -2142,10 +2147,14 @@ function buildArea(st, api, A) {
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o === L.sun.target || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
       cy = hgt(cx, cz) + (A.fall || A.drive ? cy : 0);
     }
+    const gz9 = titans && !A.ttn9 && !A.fall && !A.drive ? titans.gaze(hx, hz, yaw, dt) : 0; if (gz9 > 0.01) { pt = lerp(pt, -0.03, gz9); dist = lerp(dist, 7.6 * st.distK, gz9); }
     if (p.climb) { cy += p.climb.y; if (p.climb.ph === "up") pt = Math.min(pt, 0.2); }
     followCam(camera, cx, cy, cz, yaw + (A.fall ? fallYaw : 0), pt, dist, side, dt);
     drunkLook(dt);
     if (HC) { const gh = hgt(camera.position.x, camera.position.z) + 0.7; if (camera.position.y < gh) camera.position.y = gh; }
+    if (gz9 > 0.01) camera.rotateX(gz9 * 0.27);
+    if (titans) { const td9 = /^titan[a-z]*:(\d)/.exec(String(A.dlg || "")); titans.frame(td9 ? +td9[1] : -1, dt);
+      if (A.ttn9) { if (titans.ride(A.ttn9, dt, yaw, Math.max(-0.35, pt - 0.12))) { hillOn.delete(me); if (scene.fog) scene.fog.density *= 1 - 0.62 * Math.min(1, A.ttn9.t / 11); } else { A.ttn9 = null; me.position.y = hillOn.get(me) || 0; } } titans.sync(); }
     if (!cave) { const hy9 = hgt(hx, hz); L.sun.position.set(hx + SUN[0], SUN[1] + hy9, hz + SUN[2]); L.sun.target.position.set(hx, hy9, hz); }
     if (K2v) K2v.tick(dt, hx, hz, heroYaw);
     { if (!near0) near0 = camera.near; const n9 = A.job && work ? Math.max(near0, Math.min(dist - 1.8, 3.4)) : near0; if (Math.abs(camera.near - n9) > 0.01) { camera.near = n9; camera.updateProjectionMatrix(); } } // at work, nothing between you and the camera is drawn
