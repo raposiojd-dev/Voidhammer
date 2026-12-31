@@ -119,7 +119,7 @@
       if (glim) { glim.t += dt; var gk = glim.t / glim.T; pool(glim.x, glim.y, glim.r, "150,120,255", 0.3 * Math.sin(Math.min(1, gk) * 3.14) * (0.65 + 0.35 * Math.sin(glim.t * 31))); if (gk >= 1) { glim = null; nextG = t + 1.6 + R() * 3.4; } }
       if (!bolt) return; var b = bolt; b.t += dt; var L = lum(b) * b.k, hit = b.t >= b.lead, dn = Math.min(1, b.t / b.lead);
       g.save(); if (!hit) { g.beginPath(); g.rect(0, 0, W, b.y + (b.gy - b.y) * dn); g.clip(); } if (hit) { g.globalAlpha = Math.min(1, L * 1.15); g.drawImage(halo, 0, 0, W, H); } g.globalAlpha = Math.min(1, hit ? L * 1.3 : 0.4); g.drawImage(core, 0, 0); g.restore();
-      if (hit) { pool(b.x, b.y, m * 0.42, "168,134,255", 0.5 * L); pool(b.x1, b.gy, m * 0.15, "214,196,255", 0.42 * L); g.fillStyle = "rgba(120,92,200," + (0.1 * L).toFixed(3) + ")"; g.fillRect(0, 0, W, H); if (!b.thr) { b.thr = 1; if (prefs.sfx && T.tapped && window.VHMAGIC) setTimeout(function () { if (on) window.VHMAGIC.play("storm_boom", 0.2 * b.k, 0.8); }, 420); } }
+      if (hit) { pool(b.x, b.y, m * 0.42, "168,134,255", 0.5 * L); pool(b.x1, b.gy, m * 0.15, "214,196,255", 0.42 * L); g.fillStyle = "rgba(120,92,200," + (0.1 * L).toFixed(3) + ")"; g.fillRect(0, 0, W, H); if (!b.thr) { b.thr = 1; if (prefs.sfx && T.tapped && window.VHMAGIC) window.VHMAGIC.play("storm_boom", 0.62 * b.k, 0.92); } }
       if (b.t > b.lead + 1.7) { bolt = null; next = t + 3.6 + R() * 4.2; }
     }
     return { start: function () { if (on) return; on = true; last = performance.now(); raf = requestAnimationFrame(step); }, stop: function () { on = false; cancelAnimationFrame(raf); }, strike: strike };
@@ -288,7 +288,7 @@
     cont.hidden = !has; cont.className = "fd-btn fd-btn--primary fd-reveal d3"; nw.className = "fd-btn fd-reveal d4" + (has ? "" : " fd-btn--primary");
     var sub = $("#fd-cont-sub"); if (sub) { var l = ""; try { l = (B.slotLabel() || "").split(" · ").slice(0, 2).join(" · "); } catch (e) {} sub.textContent = l; }
     if (T.tapped) { w.classList.add("go"); var tp = $("#fd-tap"); if (tp) tp.hidden = true; }
-    T.fx.start(); T.storm.start();
+    T.fx.start(); T.storm.start(); if (window.VHMAGIC && window.VHMAGIC.load) ["storm_boom", "storm_crack1", "storm_crack2"].forEach(window.VHMAGIC.load);
     watchTitle();
   }
   function watchTitle() { var t = $("#title"); if (!t || T.mo) return; T.mo = new MutationObserver(function () { if (t.hidden) { T.fx.stop(); T.storm.stop(); } else { T.fx.start(); T.storm.start(); } }); T.mo.observe(t, { attributes: true, attributeFilter: ["hidden"] }); }

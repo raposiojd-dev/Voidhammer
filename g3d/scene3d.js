@@ -644,7 +644,7 @@ function kaelLook(armed) { return { base: "man", face: 2, style: "side", beard: 
 function figure(kit, o) {
   const f = figure0(kit, o);
   const b = new THREE.Mesh(kit.blobGeo, kit.blobMat); b.position.y = 0.03; b.renderOrder = 1; f.add(b);
-  return f;
+  const c9 = o && (o.ch || o); f.userData.fem9 = !!(c9 && c9.base === "woman"); return f;
 }
 function figure0(kit, o) {
   if (kit.ck) { try { return makeChar(kit.ck, charLook(o)); } catch (e) { if (window.console) console.log("vh3d: body fallback", e && e.message); } }

@@ -85,7 +85,7 @@ export function makeWeather(o) { // o: st, scene, camera, realm, base() -> { sun
       if (api.cx !== undefined) { const p = camera.position; u.off.value.x -= p.x - api.cx; u.off.value.y -= p.y - api.cy; u.off.value.z -= p.z - api.cz; } api.cx = camera.position.x; api.cy = camera.position.y; api.cz = camera.position.z;
       for (const k of ["x", "y", "z"]) { const s = SZ[k], v = u.off.value[k]; u.off.value[k] = v - Math.floor(v / s) * s; }
       u.amt.value = now.amt; mesh.visible = now.amt > 0.01; if (o.fx) o.fx.visible = !(/rain|snow|dust/.test(o.fxKind || "")) && now.amt < 0.4;
-      if (!snd && (now.amt > 0.05 || now.wind > 2) && chk > 1.3) snd = noise(); if (snd) snd.set(fall && /rain/.test(fall) ? now.amt : 0, Math.min(1, now.wind / 9));
+      if (!snd && (window.VHSND || now.amt > 0.05 || now.wind > 2) && chk > 1.3) snd = noise(); if (snd) snd.set(fall && /rain/.test(fall) ? now.amt : 0, Math.min(1, now.wind / 9));
     },
     dispose() { if (snd) snd.stop(); VH_WX.value.set(0, 0, 0); }
   };
@@ -93,10 +93,13 @@ export function makeWeather(o) { // o: st, scene, camera, realm, base() -> { sun
 }
 // rain and wind are the same few seconds of noise, filtered two ways. indoors: rain on a roof, with the hiss taken off it
 export function noise(indoors) {
+  const W9 = window.VHSND; if (W9) { const L = W9.loops(), r9 = Math.random() * 9; return {
+      set(a, k) { const g = 0.72 + 0.28 * Math.sin(performance.now() * 0.00031 + r9); L.set("lp_rain", a * (indoors ? 0.24 : 0.52), indoors ? 0.62 : 1); L.set("lp_wind", (indoors ? k * 0.3 : 0.085 + k * 0.62) * g, (indoors ? 0.8 : 0.9) + k * 0.22); },
+      thunder(far) { W9.play("thunder", (indoors ? 0.55 : 1) / (0.75 + far * 0.35), { wait: far, rate: 1.05 - far * 0.07, cut: indoors ? 900 : Math.max(900, 5200 - far * 1300) }); }, stop() { L.stop(); } }; }
   const nil = { set() {}, stop() {}, thunder() {} }; let c = null; try { c = window.__vhAC && window.__vhAC(); } catch (e) {} if (!c) return null;
   try {
     const b = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; l = l * 0.6 + w * 0.4; d[i] = l * Math.min(1, i / 2000, (d.length - i) / 2000); }
-    const mk = (type, f, q, rate) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), G = c.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; F.type = type; F.frequency.value = f; F.Q.value = q; G.gain.value = 0; s.connect(F); F.connect(G); G.connect(c.destination); s.start(); return { s, F, G }; };
+    const mk = (type, f, q, rate) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), G = c.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; F.type = type; F.frequency.value = f; F.Q.value = q; G.gain.value = 0; s.connect(F); F.connect(G); G.connect((window.__vhSfxBus && window.__vhSfxBus()) || c.destination); s.start(); return { s, F, G }; };
     const r = indoors ? mk("lowpass", 720, 0.5, 0.8) : mk("bandpass", 2600, 0.4, 1), w = mk("bandpass", 420, 1.1, 0.6), vol = () => { try { return window.__vhSfxVol ? window.__vhSfxVol() : 1; } catch (e) { return 1; } };
     return { set(a, k) { const t = c.currentTime, v = vol(); r.G.gain.setTargetAtTime(a * 0.09 * v, t, 0.6); w.G.gain.setTargetAtTime(k * k * 0.16 * v * (0.7 + 0.3 * Math.sin(t * 0.6)), t, 0.6); w.F.frequency.setTargetAtTime(360 + 180 * Math.sin(t * 0.37), t, 0.8); },
       thunder(far) { const v = vol(); if (!v) return; const x = mk("lowpass", 150, 0.6, 0.45), t = c.currentTime + far; x.G.gain.setValueAtTime(0.0001, t); x.G.gain.exponentialRampToValueAtTime(0.7 * v / (0.7 + far * 0.4), t + 0.12); x.G.gain.exponentialRampToValueAtTime(0.0001, t + 3.6); x.s.stop(t + 3.8); },

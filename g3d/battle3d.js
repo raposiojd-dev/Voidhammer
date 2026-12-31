@@ -657,6 +657,7 @@ function buildBattle(st, api, info, done) {
     if (K2) K2.pre();
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar((k.big ? 1.2 : 0.5) + ((k.big ? 0.45 : 0.25) - k.t) * 3); k.s.material.opacity = k.t * 4; if (k.t <= 0) k.s.visible = false; }
     burst.userData.tick(dt); steel.userData.tick(dt); arc.userData.tick(dt, hero.x, hero.y, hero.z, hero.yaw); range.userData.tick(camera.position.x, camera.position.z);
+    { const S9 = window.VHSND; if (S9) { if (hero.sx9 !== undefined && !paused) { const d9 = Math.hypot(hero.x - hero.sx9, hero.z - hero.sz9); if (d9 < 2) S9.walk(d9, wx && wx.amt.snow > 0.45 ? "snow" : wx && wx.amt.wet > 0.6 ? "dirt" : "grass", { ride: !!hero.mounted, run: d9 > dt * 4.6 }); } hero.sx9 = hero.x; hero.sz9 = hero.z; } }
     if (dl) dl.tick(); if (wx) wx.tick(dt); fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
     if (paused) return;
     if (plan) { planT += dt; planTick(dt); return; }

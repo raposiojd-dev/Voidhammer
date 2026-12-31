@@ -5,7 +5,7 @@
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process"), R = Math.random, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), TAU = 6.2832;
 const SR = 44100;
 function synth(name) {
-  const [el, kind] = name.split("_"), kind0 = kind.replace(/\d/, ""), D = { cast: { fire: 1.0, storm: 0.75, frost: 1.1, light: 1.2, stone: 1.0, veil: 1.4, shadow: 1.05, metal: 0.9 }[el], boom: { fire: 2.1, storm: 2.8, frost: 1.8, light: 2.5, stone: 2.3, veil: 2.1, shadow: 2.1, metal: 1.8 }[el], hit: 0.45, burn: 0.9, charge: 0.9 }[kind0], n = Math.floor(D * SR), o = new Float32Array(n);
+  const [el, kind] = name.split("_"), kind0 = kind.replace(/\d/, ""), D = { cast: { fire: 1.0, storm: 0.75, frost: 1.1, light: 1.2, stone: 1.0, veil: 1.4, shadow: 1.05, metal: 0.9 }[el], boom: { fire: 2.1, storm: 2.8, frost: 1.8, light: 2.5, stone: 2.3, veil: 2.1, shadow: 2.1, metal: 1.8 }[el], hit: 0.45, burn: 0.9, charge: 0.9, crack: { storm: 1.05, fire: 1.0, frost: 0.95, light: 0.9, stone: 0.85, veil: 0.95, shadow: 0.9, metal: 0.95 }[el], snap: 0.34 }[kind0], n = Math.floor(D * SR), o = new Float32Array(n);
   const nz = () => R() * 2 - 1, ex = (t, tau) => Math.exp(-t / tau), add = (f, t0, t1) => { for (let i = Math.floor((t0 || 0) * SR), e = Math.min(n, Math.floor((t1 || D) * SR)); i < e; i++) o[i] += f(i / SR - (t0 || 0), i); };
   const tone = (f0, f1, tau, v, t0, drive) => { let p = 0; add((t) => { const f = f1 + (f0 - f1) * ex(t, tau * 0.45); p += f / SR * TAU; const s = Math.sin(p) * Math.min(1, t * 400); return v * ex(t, tau) * (drive ? Math.tanh(s * drive) : s); }, t0); };
   // noise through a resonant band whose centre moves: fc(t) in Hz, env(t)
@@ -20,6 +20,25 @@ function synth(name) {
   const voice = (f, v, t0, len, att) => { let p = 0; add((t) => { p += f * (1 + 0.006 * Math.sin(t * 34 + f)) / SR * TAU; const e = Math.min(1, t / att) * Math.min(1, Math.max(0, (len - t) / (len * 0.55))); return v * e * (Math.sin(p) + 0.45 * Math.sin(p * 2 + 0.3) + 0.3 * Math.sin(p * 3) + 0.12 * Math.sin(p * 5)); }, t0, t0 + len); };
   const whisper = (v, t0, len) => { for (const [a, b] of [[520, 760], [1150, 1700], [2300, 2600]]) band((t) => a + (b - a) * (0.5 + 0.5 * Math.sin(t * 9 + a)), 7 - 0, (t) => Math.sin(Math.min(1, t / len) * Math.PI) * (0.55 + 0.45 * Math.sin(t * 27 + a * 0.01)), v * (a > 2000 ? 0.16 : a > 1000 ? 0.4 : 0.9), t0, t0 + len); };
   let drive = 1.6;
+  // The crackle on its own: only the snap of it, nothing deep, so the game can play it over the blow instead of under it. "crack" goes with a
+  // cast or a blow, "snap" with each hit. A snap is one hard edge and a very short tail; they come in clumps, the way real sparks do.
+  if (kind0 === "crack" || kind0 === "snap") {
+    const S = kind0 === "snap", L = S ? 0.26 : D - 0.1;
+    // clumps: a burst of n snaps bunched at t0, each brighter than the last is loud
+    const edge = (t0, f, tau, v, ring) => { let last = 0; add((t) => { const w = nz(), h = w - last; last = w; return v * ex(t, tau) * (h * 0.75 + ring * Math.sin(t * f * TAU)); }, t0, Math.min(D, t0 + tau * 6)); };
+    const clumps = (n, f0, f1, tau, v, ring, spread) => { for (let c = 0; c < n; c++) { const u = n > 1 ? c / (n - 1) : 0, at = Math.pow(u, 1.35) * L * 0.86 + R() * 0.02, k = 3 + Math.floor(R() * 6), fall = 1 - 0.62 * u; for (let i = 0; i < k; i++) edge(at + R() * R() * spread, f0 * Math.pow(f1 / f0, R()), tau * (0.5 + R()), v * fall * (0.35 + 0.65 * R()), ring); } };
+    if (el === "storm") { edge(0, 2600, 0.009, 2.2, 0.5); zap(0, S ? 0.24 : 0.5, 1.1, 900, 5200); clumps(S ? 4 : 13, 1800, 5200, 0.0028, 1.7, 0.5, 0.045); if (!S) zap(0.34, 0.3, 0.7, 700, 4800); }
+    if (el === "metal") { edge(0, 3100, 0.007, 1.9, 0.8); zap(0, S ? 0.2 : 0.42, 0.9, 1100, 4600); clumps(S ? 4 : 11, 2400, 5600, 0.0034, 1.4, 0.9, 0.04); }
+    if (el === "fire") { edge(0, 1500, 0.012, 1.5, 0.4); clumps(S ? 4 : 15, 1100, 3600, 0.0036, 1.8, 0.7, 0.06); band((t) => 2600 - 900 * t, 1.1, (t) => ex(t, S ? 0.08 : 0.3), 0.32); }
+    if (el === "frost") { edge(0, 2100, 0.014, 1.9, 0.9); clumps(S ? 3 : 9, 1700, 5000, 0.0075, 1.4, 1.2, 0.05); }
+    if (el === "light") { edge(0, 3200, 0.008, 1.5, 0.9); clumps(S ? 4 : 12, 2600, 5600, 0.0055, 1.2, 1.3, 0.05); band(() => 4200, 1.3, (t) => ex(t, S ? 0.07 : 0.28), 0.36); }
+    if (el === "stone") { edge(0, 900, 0.016, 2.0, 0.8); clumps(S ? 3 : 8, 750, 2300, 0.0075, 1.8, 0.9, 0.055); }
+    if (el === "veil") { edge(0, 1900, 0.008, 1.2, 0.8); clumps(S ? 4 : 12, 1300, 4200, 0.005, 1.3, 1.1, 0.07); band((t) => 2200 + 900 * Math.sin(t * 21), 4, (t) => ex(t, S ? 0.08 : 0.32), 0.5); }
+    if (el === "shadow") { edge(0, 1300, 0.011, 1.8, 0.5); zap(0, S ? 0.2 : 0.4, 0.8, 500, 2600); clumps(S ? 4 : 11, 900, 3000, 0.0045, 1.6, 0.6, 0.06); }
+    // everything under 600 Hz out, twice over
+    for (let q = 0; q < 2; q++) { const k = Math.exp(-TAU * 600 / SR); let x0 = 0, y0 = 0; for (let i = 0; i < n; i++) { const x = o[i]; y0 = k * (y0 + x - x0); x0 = x; o[i] = y0; } }
+    let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(o[i])); for (let i = 0; i < n; i++) o[i] *= 2.6 / (pk || 1);
+  } else
   if (el === "fire") {
     if (kind0 === "cast") { band((t) => 260 + 1500 * Math.sin(Math.min(1, t / 0.45) * 2.6), 1.6, (t) => Math.min(1, t / 0.05) * ex(Math.max(0, t - 0.1), 0.22), 1.0); tone(230, 70, 0.2, 0.9, 0.03, 2.2); low(() => 520, (t) => Math.min(1, t / 0.08) * ex(t, 0.35), 0.5); snaps((t) => 70 * ex(t, 0.5), 1300, 5200, 0.0022, 0.6, 0.1, 1); }
     if (kind0 === "boom") { low((t) => 200 + 2600 * ex(t, 0.09), (t) => Math.min(1, t * 300) * ex(t, 0.3), 1.8); tone(270, 92, 0.4, 1.1, 0, 2.6); band((t) => 380 + 1500 * ex(t, 0.25), 1.0, (t) => Math.min(1, t / 0.03) * ex(t, 0.42), 1.5); let a = 0; low(() => 900, (t) => { a += (R() - a) * 0.004; return Math.min(1, t / 0.12) * ex(t, 0.75) * (0.35 + a * 1.4); }, 1.0); snaps((t) => 130 * ex(t, 0.8), 900, 5600, 0.0026, 0.75, 0.12, 2.1); drive = 2.2; }
@@ -58,6 +77,8 @@ function synth(name) {
   let m = 0; for (let i = 0; i < n; i++) { o[i] = Math.tanh(o[i] * drive * 0.55); const a = Math.abs(o[i]); if (a > m) m = a; } const g = 0.96 / (m || 1), f0 = Math.floor(0.03 * SR); for (let i = 0; i < n; i++) o[i] *= g * Math.min(1, (n - i) / f0); return o;
 }
 const dir = path.join(__dirname, "..", "g3d", "assets", "magic"), NAMES = ["fire_burn", "storm_charge"]; ["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["cast", "boom", "hit1", "hit2", "hit3"].forEach((k) => NAMES.push(e + "_" + k)));
+["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["crack1", "crack2", "snap1", "snap2", "snap3"].forEach((k) => NAMES.push(e + "_" + k)));
+const ONLY = process.argv[2]; // e.g. "crack|snap" remakes only those
 fs.mkdirSync(dir, { recursive: true });
-for (const n of NAMES) { const a = synth(n), b = Buffer.alloc(a.length * 2); a.forEach((v, i) => b.writeInt16LE(Math.round(clamp(v, -1, 1) * 32767), i * 2)); execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "s16le", "-ar", String(SR), "-ac", "1", "-i", "-", "-b:a", "96k", path.join(dir, n + ".mp3")], { input: b }); }
+for (const n of NAMES) { if (ONLY && !new RegExp(ONLY).test(n)) continue; const a = synth(n), b = Buffer.alloc(a.length * 2); a.forEach((v, i) => b.writeInt16LE(Math.round(clamp(v, -1, 1) * 32767), i * 2)); execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "s16le", "-ar", String(SR), "-ac", "1", "-i", "-", "-b:a", "96k", path.join(dir, n + ".mp3")], { input: b }); }
 console.log(NAMES.length + " sounds");

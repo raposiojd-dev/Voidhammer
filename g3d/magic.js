@@ -22,21 +22,31 @@
 
   // ================================================================= sound =================================================================
   // Made by tools/magic-sounds.js, one recording for each art's cast, blow and hit (three hits each, so a flurry never repeats itself).
-  const BUF = {}, LAST = {}, NAMES = []; ["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["cast", "boom", "hit1", "hit2", "hit3"].forEach((k) => NAMES.push(e + "_" + k))); NAMES.push("fire_burn", "storm_charge");
+  const BUF = {}, LAST = {}, NAMES = []; ["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["cast", "boom", "hit1", "hit2", "hit3"].forEach((k) => NAMES.push(e + "_" + k))); NAMES.push("fire_burn", "storm_charge"); ["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["crack1", "crack2", "snap1", "snap2", "snap3"].forEach((k) => NAMES.push(e + "_" + k)));
   // fetched when a scene opens, your own art first; each is unpacked the first time sound is allowed to play
   function load(n) { if (BUF[n]) return; BUF[n] = 1; fetch("g3d/assets/magic/" + n + ".mp3").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => { BUF[n] = { ab }; unpack(n); }).catch(() => { BUF[n] = null; }); }
   function unpack(n) { const b = BUF[n], ac = window.__vhAC && window.__vhAC(); if (!b || !b.ab || !ac) return; const ab = b.ab; b.ab = null; b.wait = 1; ac.decodeAudioData(ab, (q) => { b.b = q; b.wait = 0; }, () => { BUF[n] = null; }); }
   let wt = 0;
-  function bake(first) { NAMES.slice().sort((a, b) => (b.indexOf(first) === 0) - (a.indexOf(first) === 0)).forEach((n, i) => setTimeout(() => load(n), 300 + i * 60)); if (!wt) wt = setInterval(() => { if (!(window.__vhAC && window.__vhAC())) return; const q = NAMES.filter((n) => BUF[n] && BUF[n].ab); q.slice(0, 4).forEach(unpack); if (!q.length && NAMES.every((n) => BUF[n] !== 1)) { clearInterval(wt); wt = 0; } }, 250); }
+  // unpack whatever has been fetched, a few at a time, once sound is allowed
+  function pump() { if (wt) return; wt = setInterval(() => { if (!(window.__vhAC && window.__vhAC())) return; const q = NAMES.filter((n) => BUF[n] && BUF[n].ab); q.slice(0, 4).forEach(unpack); if (!q.length && NAMES.every((n) => BUF[n] !== 1)) { clearInterval(wt); wt = 0; } }, 250); }
+  function bake(first) { NAMES.slice().sort((a, b) => (b.indexOf(first) === 0) - (a.indexOf(first) === 0)).forEach((n, i) => setTimeout(() => load(n), 300 + i * 60)); pump(); }
   let bus = null, busAc = null;
   function out(ac) { if (bus && busAc === ac) return bus; const dst = window.__vhSfxBus && window.__vhSfxBus(); if (!dst) return null; const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.002; c.release.value = 0.16; const g = ac.createGain(); g.gain.value = 1.25; c.connect(g); g.connect(dst); busAc = ac; return (bus = c); }
   const GAP = { cast: 0.09, boom: 0.09, hit: 0.055, burn: 0.45, charge: 0.4 };
+  // The crackle rides over every cast, blow and hit on a line of its own: through the shared squeeze the deep end pushed it under, and a phone
+  // speaker, which has no deep end, was left with next to nothing.
+  let cbus = null, cbusAc = null; const CK = { cast: ["crack", 2, 0.8], boom: ["crack", 2, 1.15], hit: ["snap", 3, 0.85], burn: ["snap", 3, 0.4], charge: ["snap", 3, 0.5] }, CGAP = { crack: 0.16, snap: 0.07 };
+  function crackle(ac, el, k, vol, rate, t) {
+    const q = CK[k]; if (!q) return; const id = el + "_" + q[0], b = BUF[id + (1 + Math.floor(R() * q[1]))]; if (!b || !b.b || (LAST[id] && t >= LAST[id] && t - LAST[id] < CGAP[q[0]])) return; LAST[id] = t;
+    if (!cbus || cbusAc !== ac) { const dst = window.__vhSfxBus && window.__vhSfxBus(); if (!dst) return; const c = ac.createDynamicsCompressor(); c.threshold.value = -8; c.ratio.value = 8; c.attack.value = 0.001; c.release.value = 0.07; const g = ac.createGain(); g.gain.value = 1.9; c.connect(g); g.connect(dst); cbus = c; cbusAc = ac; }
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b.b; s.playbackRate.value = (rate || 1) * (0.92 + R() * 0.16); g.gain.value = clamp(vol * q[2], 0, 1.3); s.connect(g); g.connect(cbus); s.start(t); const L = (VHM.log = VHM.log || []); L.push(id);
+  }
   // true if it played (or was held back as a repeat); false lets the caller fall back to a plain tone
   function play(name, vol, rate) {
     try {
       const ac = window.__vhAC && window.__vhAC(); if (!ac || !window.__vhSfxVol()) return false; const t = ac.currentTime, k = name.split("_")[1]; if (LAST[name] && t >= LAST[name] && t - LAST[name] < GAP[k]) return true;
       const n = k === "hit" ? name + (1 + Math.floor(R() * 3)) : name, b = BUF[n]; if (!b || !b.b) { if (b === undefined || b === null) load(n); else unpack(n); return false; } LAST[name] = t;
-      const o = out(ac); if (!o) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b.b; s.playbackRate.value = (rate || 1) * (0.95 + R() * 0.1); g.gain.value = clamp(vol === undefined ? 1 : vol, 0, 1.4); s.connect(g); g.connect(o); s.start(t); const L = (VHM.log = VHM.log || []); L.push(name); if (L.length > 60) L.shift(); return true;
+      const o = out(ac); if (!o) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b.b; s.playbackRate.value = (rate || 1) * (0.95 + R() * 0.1); g.gain.value = clamp(vol === undefined ? 1 : vol, 0, 1.4); s.connect(g); g.connect(o); s.start(t); crackle(ac, name.split("_")[0], k, vol === undefined ? 1 : vol, rate, t); const L = (VHM.log = VHM.log || []); L.push(name); if (L.length > 60) L.shift(); return true;
     } catch (e) { return false; }
   }
 
@@ -205,5 +215,5 @@
         for (const q of LP) { if (q.t > 0) { q.t -= dt; const f = Math.max(0, q.t / q.T); q.l.intensity = q.I * f * f + 0.0001; } else q.l.intensity = 0.0001; } },
       dispose() { own.forEach((x) => { try { x.dispose(); } catch (e) {} }); } };
   }
-  Object.assign(VHM, { st: () => NAMES.map((n) => n + ":" + (BUF[n] === null ? "null" : BUF[n] === undefined ? "none" : BUF[n] === 1 ? "fetching" : BUF[n].b ? "ok" : BUF[n].wait ? "decoding" : "raw")), EL, of, make, play, bake, names: NAMES }); window.VHMAGIC = VHM;
+  Object.assign(VHM, { load: (n) => { load(n); pump(); }, st: () => NAMES.map((n) => n + ":" + (BUF[n] === null ? "null" : BUF[n] === undefined ? "none" : BUF[n] === 1 ? "fetching" : BUF[n].b ? "ok" : BUF[n].wait ? "decoding" : "raw")), EL, of, make, play, bake, names: NAMES }); window.VHMAGIC = VHM;
 })();

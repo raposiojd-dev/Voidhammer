@@ -291,6 +291,7 @@ button, [data-act], [data-sg], [data-w] { touch-action: manipulation; -webkit-to
   <div class="toast" id="toast" hidden></div>
 </div>
 <script src="g3d/magic.js"></script>
+<script src="g3d/worldsound.js"></script>
 <script src="g3d/skills2.js"></script>
 <script src="g3d/starchart.js"></script>
 <script src="g3d/landscape.js"></script>
@@ -1263,7 +1264,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return how === "town" ? "Given. " + v.name + " won't forget it" : "Paid: " + (coin ? coin + " crowns" + (got.length ? ", and " : "") : "") + got.join(" and "); }
   function jobStart(sid, t, node, kind) {
     var n = node || jobNodes(sid, t).filter(function (q) { return !jobDown(q); })[0], v = site(sid); if (!n || !v || AR.fall || AR.drive) return false; if (AR.dlg) dlgClose(); if (t !== "cart" && !kind && !jobTask(sid, t)) jobTake(sid, t, 0);
-    var p = AR.p; p.x = n.px; p.y = n.py - 6; p.climb = null; p.atk = 0; AR.job = { t: t, sid: sid, id: n.id, kind: kind || "", k: 0, busy: 0.25, act: null, ev: 0, x: n.px, y: n.py - 6, done: 0 }; aPress = false; return true; }
+    var p = AR.p; p.x = n.px; p.y = n.py - 6; p.climb = null; p.atk = 0; if (window.VHSND) window.VHSND.warm(); AR.job = { t: t, sid: sid, id: n.id, kind: kind || "", k: 0, busy: 0.25, act: null, ev: 0, x: n.px, y: n.py - 6, done: 0 }; aPress = false; return true; }
   function jobSteps(j) { if (j.t !== "cart") return VHTOWNS.JOBS[j.t].steps; return j.kind === "unload" ? VHTOWNS.JOBS.cart.steps.map(function (q) { return ["Unload", "cart", q[2], "uncrate"]; }) : VHTOWNS.JOBS.cart.steps; }
   function jobHit() { var j = AR && AR.job; if (!j || j.busy > 0 || AR.dlg || sheet) return false; var st = jobSteps(j)[j.k]; j.act = { k: j.k, s: st, t: 0, hit: 0 }; j.busy = (st[2] === "reach" ? 0.78 : 0.66) * (j.t !== "cart" && jt(j.t, "a1") ? 0.67 : 1); return true; }
   function jobStop() { if (!AR || !AR.job) return; AR.job = null; try { save(); } catch (e) {} }
@@ -1272,7 +1273,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (j.over) { j.over -= dt; if (j.act) j.act.t += dt; if (j.over <= 0) jobStop(); return; }
     var v = aInput(); if (Math.hypot(v[0] || 0, v[1] || 0) > 0.45) { j.out = (j.out || 0) + dt; if (j.out > 0.16) { jobStop(); return; } } else j.out = 0;
     if (aPress) { aPress = false; jobHit(); }
-    if (j.act) { j.act.t += dt; if (!j.act.hit && j.act.t > (j.act.s[2] === "reach" ? 0.42 : 0.3)) { j.act.hit = 1; j.ev++; j.fx = j.act.s[3]; try { sfx({ dough: "step", loaf: "step", bake: "door", bread: "item", quench: "wind", heat: "wind", sheaf: "step", cut: "swing", weave: "blip", bolt: "swing", crate: "step", uncrate: "step" }[j.fx] || "hit"); if (navigator.vibrate) navigator.vibrate(18); } catch (e) {} j.k++; if (j.k >= jobSteps(j).length) jobPiece(j); } if (j.act && j.act.t > 0.8) j.act = null; }
+    if (j.act) { j.act.t += dt; if (!j.act.hit && j.act.t > (j.act.s[2] === "reach" ? 0.42 : 0.3)) { j.act.hit = 1; j.ev++; j.fx = j.act.s[3]; try { if (!(window.VHSND && window.VHSND.work(j.fx))) sfx({ dough: "step", loaf: "step", bake: "door", bread: "item", quench: "wind", heat: "wind", sheaf: "step", cut: "swing", weave: "blip", bolt: "swing", crate: "step", uncrate: "step" }[j.fx] || "hit"); if (navigator.vibrate) navigator.vibrate(18); } catch (e) {} j.k++; if (j.k >= jobSteps(j).length) jobPiece(j); } if (j.act && j.act.t > 0.8) j.act = null; }
   }
   function jobPiece(j) { // one tree down, one row cut, one batch out of the oven
     var v = site(j.sid), t = j.t, W = wk(), J = VHTOWNS.JOBS[t]; j.done++; j.k = 0; j.busy = 0.9;
@@ -8020,7 +8021,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var n, msg;
     if (s.t === 2) { n = 2 + Math.floor(Math.random() * 3); S.wood = (S.wood || 0) + n; msg = "Timber! +" + n + " timber (" + S.wood + ")."; if (Math.random() < 0.15) { S.fruit = (S.fruit || 0) + 1; msg += " +1 fruit from the branches."; } if (Math.random() < 0.08) { var c = cp(); c.bread = Math.min(breadCap(), (c.bread || 0) + 1); msg += " A forager's bundle in the roots: +1 bread."; } }
     else { n = 1 + Math.floor(Math.random() * 3); S.stone = (S.stone || 0) + n; msg = "The rock splits. +" + n + " stone (" + S.stone + ")."; if (Math.random() < 0.22) { S.iron = (S.iron || 0) + 1; msg += " +1 iron in the seam."; } if (Math.random() < 0.02) { S.loot.gems = (S.loot.gems || 0) + 1; S.salvage = lootCount(); msg += " Something in the dust catches the light: a gem."; } if (Math.random() < 0.1) { var cr = 10 + Math.floor(Math.random() * 20); S.crowns += cr; msg += " A seam of copper: +" + cr + " crowns."; } }
-    AR.floats.push({ x: AR.p.x, y: AR.p.y - 28, t: 1.3, s: s.t === 2 ? "+" + n + " timber" : "+" + n + " stone", col: "#e8d08a" }); aToast(msg); try { sfx("hit"); } catch (e) {}
+    AR.floats.push({ x: AR.p.x, y: AR.p.y - 28, t: 1.3, s: s.t === 2 ? "+" + n + " timber" : "+" + n + " stone", col: "#e8d08a" }); aToast(msg); try { if (!(window.VHSND && window.VHSND.work(s.t === 2 ? "fell" : "crack"))) sfx("hit"); } catch (e) {}
   };
   // ---- hunting (13 Nov): strike or shoot the animals you see in the open; butcher them for meat and hides ----
   var HUNT = { deer: [3, 1, "a deer hide"], stag: [4, 2, "a stag hide"], wolf: [1, 1, "a wolf pelt"], fox: [1, 1, "a fox pelt"], cow: [5, 1, "a cowhide"] };
@@ -9859,7 +9860,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   }
   window.__vhSfxBus = function () { return sGet(); };
   window.__vhAC = function () { return mOn && mac && mac.state === "running" ? mac : null; }; window.__vhSfxVol = function () { return mOn && sGet() ? 1 : 0; }; window.__vhDay = function () { return S.day; };
-  function stepSfx(dt) { stepT -= dt; if (stepT <= 0) { stepT = 0.3; sfx("step"); } }
+  function stepSfx(dt) { if (window.VHSND && window.VHSND.walking()) return; stepT -= dt; if (stepT <= 0) { stepT = 0.3; sfx("step"); } }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);
   // visible hint until the browser lets sound play
   (function () {
