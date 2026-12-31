@@ -34,9 +34,9 @@ window.VHBOSSLORE={"sb_win_race_b":{"n":"The Wind-Rival","bg":"The Wind-Rival ha
     var arr = Object.keys(uniq).map(function (n) { return uniq[n]; }).sort(function (a, c) { return c.st - a.st || a.v.n.localeCompare(c.v.n); });
     var tot = {}; Object.keys(L).forEach(function (k) { tot[L[k].n] = 1; });
     var h = '<div class="sec">The Fallen and the Met · ' + arr.filter(function (x) { return x.st === 2; }).length + "/" + Object.keys(tot).length + '</div><div class="vhfal">';
-    if (!arr.length) h += '<p class="dim">Every great foe you meet is written here: who they were, and how they came to stand in your way.</p>';
+    if (!arr.length) h += '<p class="dim-t">Every great foe you meet is written here: who they were, and how they came to stand in your way.</p>';
     arr.forEach(function (x) {
-      h += "<details><summary>" + esc(x.v.n) + (x.st === 2 ? "" : ' <span class="dim">· met, not yet beaten</span>') + "</summary>" + (x.st === 2 ? "<p>" + esc(x.v.bg) + "</p>" : "") + x.v.ln.map(function (l) { return '<p class="ln">' + esc(l) + "</p>"; }).join("") + "</details>";
+      h += "<details><summary>" + esc(x.v.n) + (x.st === 2 ? "" : ' <span class="dim-t">· met, not yet beaten</span>') + "</summary>" + (x.st === 2 ? "<p>" + esc(x.v.bg) + "</p>" : "") + x.v.ln.map(function (l) { return '<p class="ln">' + esc(l) + "</p>"; }).join("") + "</details>";
     });
     return h + "</div>";
   }

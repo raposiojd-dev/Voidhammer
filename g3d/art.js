@@ -364,10 +364,10 @@ export function paintedSky(top, horizon, sunDir, sunCol, voidAmt, voidCol, cloud
   const geo = new THREE.SphereGeometry(330, 32, 16);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { vhNT: { value: NOISE }, top: { value: new THREE.Color(top) }, hor: { value: new THREE.Color(horizon) }, sunD: { value: sunDir.clone().normalize() }, sunC: { value: new THREE.Color(sunCol) }, vAmt: { value: voidAmt || 0 }, vCol: { value: new THREE.Color(voidCol) }, t: { value: 0 }, cAmt: { value: cloudAmt == null ? 0.6 : cloudAmt }, mK: { value: 0 }, mPh: { value: new THREE.Vector2(0, 1) }, wht: { value: 1 }, starA: { value: 0 } },
+    uniforms: { vhNT: { value: NOISE }, top: { value: new THREE.Color(top) }, hor: { value: new THREE.Color(horizon) }, sunD: { value: sunDir.clone().normalize() }, sunC: { value: new THREE.Color(sunCol) }, vAmt: { value: voidAmt || 0 }, vCol: { value: new THREE.Color(voidCol) }, t: { value: 0 }, cAmt: { value: cloudAmt == null ? 0.6 : cloudAmt }, mK: { value: 0 }, mPh: { value: new THREE.Vector2(0, 1) }, wht: { value: 1 }, starA: { value: 0 }, dsk: { value: 0 }, dsD: { value: new THREE.Vector2(1, 0) } },
     vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
     fragmentShader: `
-      uniform highp sampler2D vhNT; uniform vec3 top, hor, sunC, vCol, sunD; uniform float vAmt, t, cAmt, mK, wht, starA; uniform vec2 mPh; varying vec3 vD;
+      uniform highp sampler2D vhNT; uniform vec3 top, hor, sunC, vCol, sunD; uniform float vAmt, t, cAmt, mK, wht, starA; uniform vec2 mPh, dsD; uniform float dsk; varying vec3 vD;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = p - i; return texture2D(vhNT, (mod(i, 256.0) + f*f*(3.0-2.0*f) + 0.5) / 256.0).r; }
       float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += n(p) * a; p *= 2.03; a *= 0.5; } return s; }
@@ -377,21 +377,25 @@ export function paintedSky(top, horizon, sunDir, sunCol, voidAmt, voidCol, cloud
         c = mix(c, hor * 0.8, smoothstep(0.0, -0.25, y));
         float sd = max(dot(d, sunD), 0.0);
         c = mix(c, hor * 1.12 + sunC * 0.06, smoothstep(0.22, 0.0, abs(y)) * 0.55);
+        // sunrise and sunset: gold on the horizon where the sun is, going up through crimson to violet, and a soft rose band on the far side
+        float tw = dot(normalize(d.xz + 1e-4), dsD) * 0.5 + 0.5, dk = dsk * (1.0 - 0.75 * smoothstep(0.75, 1.0, cAmt)); tw *= tw;
+        if (dk > 0.0) { float yy = max(y, 0.0); vec3 ds = mix(mix(vec3(0.22, 0.09, 0.13), vec3(0.62, 0.16, 0.022), tw), mix(vec3(0.12, 0.075, 0.17), vec3(0.3, 0.05, 0.06), tw), smoothstep(0.03, 0.3, yy)); ds = mix(ds, mix(vec3(0.025, 0.035, 0.1), vec3(0.06, 0.03, 0.11), tw), smoothstep(0.22, 0.75, yy)); c = mix(c, ds, dk * 0.92); }
         if (starA > 0.0 && y > 0.0) { // stars, thinned near the horizon and drowned round the moon
           vec2 g = d.xz / (y + 0.4) * 46.0, i = floor(g), f = fract(g) - 0.5; float r = h(i); if (r > 0.9) { vec2 q = f - (vec2(h(i + 3.1), h(i + 7.7)) - 0.5) * 0.7; float b = (r - 0.9) * 10.0; c += mix(vec3(1.0, 0.86, 0.72), vec3(0.78, 0.88, 1.0), h(i + 1.3)) * smoothstep(0.1 + b * 0.07, 0.0, length(q)) * (0.25 + b * b * 0.9) * (0.8 + 0.2 * sin(t * (1.0 + r * 3.0) + r * 90.0)) * starA * smoothstep(0.02, 0.3, y) * (1.0 - pow(sd, 24.0) * mK); }
         }
-        if (mK < 0.5) c += sunC * (pow(sd, 6.0) * 0.2 + pow(sd, 90.0) * 0.6 + smoothstep(0.9993, 0.9997, sd) * 1.2);
+        if (mK < 0.5) c += sunC * mix(vec3(1.0), vec3(1.0, 0.42, 0.12), dk) * (pow(sd, 6.0) * 0.2 * (1.0 - dk * 0.5) + pow(sd, 90.0) * 0.6 + smoothstep(0.9993, 0.9997, sd) * 1.2);
         else { c += sunC * (pow(sd, 14.0) * 0.05 + pow(sd, 260.0) * 0.2);
           vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), sunD)), upv = cross(sunD, rt); vec2 p = vec2(dot(d, rt), dot(d, upv)) / 0.04; float r = length(p);
           if (sd > 0.9 && r < 1.0) { float nzz = sqrt(1.0 - r * r), lit = smoothstep(-0.04, 0.2, p.x * mPh.x + nzz * mPh.y), sea = 0.72 + 0.34 * smoothstep(0.35, 0.65, n(p * 1.7 + 9.0) * 0.65 + n(p * 5.1 + 2.0) * 0.35); c = mix(c, c * 0.8 + sunC * (lit * sea * 1.25 + 0.02), smoothstep(1.0, 0.94, r)); } }
         if (y > 0.0) {
           // clouds with depth: seven thin slices through a slab of cloud, dark underneath, lit on the sun's side and on top
-          vec2 bp = d.xz / (y + 0.17), wd = vec2(t * 0.012, t * 0.004), sx = normalize(sunD.xz + 1e-3) * 0.3; float tr = 1.0, th = 0.66 - cAmt * 0.27, jt = h(gl_FragCoord.xy * 0.37); vec3 acc = vec3(0.0);
+          vec2 bp = d.xz / (y + 0.17), wd = vec2(t * 0.012, t * 0.004), sx = normalize(sunD.xz + 1e-3) * 0.3; float tr = 1.0, th = 0.66 - cAmt * 0.27, jt = 0.5 + (h(gl_FragCoord.xy * 0.37) - 0.5) * 0.4; vec3 acc = vec3(0.0);
           for (int i = 0; i < 7; i++) {
             float hh = (float(i) + jt) / 7.0; vec2 q = bp * (1.45 + hh * 0.5) + wd; float dn = n(q) * 0.56 + n(q * 2.6 + 3.1) * 0.27 + n(q * 6.3 + 1.7) * 0.17, pr = (hh - 0.32) * (hh - 0.32) * 0.75;
             float a = smoothstep(th, th + 0.24, dn - pr); if (a < 0.01) continue; a *= 0.42;
             float ls = clamp((dn - n(q + sx) * 0.62 - 0.17) * 2.2 + 0.4, 0.0, 1.0);
             vec3 cc = mix(hor * 0.62, mix(hor * 1.2, vec3(1.05) * wht, 0.34), clamp(hh * 0.65 + ls * 0.55, 0.0, 1.0)) + sunC * (ls * 0.07 + pow(sd, 5.0) * 0.28 + pow(sd, 18.0) * tr * 0.5) * (1.0 - mK * 0.55);
+            if (dk > 0.0) cc = mix(cc, mix(mix(vec3(0.07, 0.04, 0.085), vec3(0.12, 0.03, 0.05), tw), mix(vec3(0.27, 0.11, 0.14), vec3(0.95, 0.26, 0.05), tw), clamp(ls * 0.75 + (1.0 - hh) * 0.35, 0.0, 1.0)), dk * 0.92);
             acc += cc * a * tr; tr *= 1.0 - a; if (tr < 0.06) break;
           }
           float ck = (1.0 - tr) * smoothstep(0.0, 0.2, y); if (ck > 0.0) c = mix(c, acc / max(1.0 - tr, 1e-3) * (0.42 + 0.58 * wht), ck * 0.92);

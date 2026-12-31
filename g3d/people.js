@@ -23,12 +23,12 @@ window.VHSTATUES={"keep":{"label":"Iska Vashen","look":"Not a statue but the Gat
   function html() {
     var s = S(), met = (s && s.ppl) || {}, ids = Object.keys(met).filter(function (k) { return P[k]; }), total = Object.keys(P).length;
     var h = '<div class="sec">People you have met · ' + ids.length + "/" + total + '</div><div class="vhppl">';
-    if (!ids.length) h += '<p class="dim">Every trader, smith and townsperson you talk to is written here: where they grew up, who taught them, who they look up to, the music they love and how they vote.</p>';
+    if (!ids.length) h += '<p class="dim-t">Every trader, smith and townsperson you talk to is written here: where they grew up, who taught them, who they look up to, the music they love and how they vote.</p>';
     var by = {}; ids.forEach(function (k) { var p = P[k], key = (p.realm || "") + "|" + (p.town || p.site); (by[key] = by[key] || []).push(k); });
     var lastR = "";
     Object.keys(by).sort().forEach(function (key) {
       var r = key.split("|")[0], town = key.split("|")[1]; if (r !== lastR) { h += "<h4>" + esc(r) + "</h4>"; lastR = r; }
-      h += '<p class="dim" style="margin:.4rem 0 .1rem">' + esc(town) + "</p>" + by[key].map(person).join("");
+      h += '<p class="dim-t" style="margin:.4rem 0 .1rem">' + esc(town) + "</p>" + by[key].map(person).join("");
     });
     var sm = Object.keys(met).filter(function (k) { return k.indexOf("stat:") === 0 && ST[k.slice(5)]; });
     if (sm.length) { h += "<h4>Monuments</h4>"; sm.forEach(function (k) { var v = ST[k.slice(5)]; h += "<details><summary>" + esc(v.label) + "</summary><p>" + esc(v.look) + "</p>" + (v.plaque ? '<p class="q">' + esc(v.plaque) + "</p>" : "") + row("Custom", v.custom) + row("The argument", v.dispute) + "</details>"; }); }

@@ -29,7 +29,7 @@ window.VHAREA2SITE={"ashford": "ashford", "millroad": "millbrook", "emberfall": 
   function placesHtml() {
     var s = S(), v = (s && s.plore) || {}, ids = Object.keys(v).filter(function (k) { return L[k]; }), total = Object.keys(L).length;
     var h = '<div class="sec">Places you have been · ' + ids.length + "/" + total + '</div><div class="vhpla">';
-    if (!ids.length) h += '<p class="dim">Every town, castle and village you walk into is written here: its history, its people, what it eats and what it argues about.</p>';
+    if (!ids.length) h += '<p class="dim-t">Every town, castle and village you walk into is written here: its history, its people, what it eats and what it argues about.</p>';
     var byR = {}; ids.forEach(function (k) { var r = L[k].realm; (byR[r] = byR[r] || []).push(k); });
     Object.keys(byR).sort().forEach(function (r) {
       h += "<h4>" + esc(r) + "</h4>";
