@@ -10,3 +10,13 @@ jobs:
         with: { node-version: 22 }
       - run: cd app && npm ci && ./sync-web.sh .. && npx cap sync ios
       - run: cd app/ios/App && xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      # open the game in a simulator and ask the phone's own sound player whether it is really playing
+      - name: Sound check in a simulator
+        run: |
+          APP=$(find app/ios/App/build/Build/Products -name 'App.app' -maxdepth 2 | head -1)
+          ls "$APP/public/g3d/assets/world" | wc -l
+          U=$(xcrun simctl list devices available | grep -E 'iPhone 1[5-7]' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
+          xcrun simctl install "$U" "$APP"
+          (xcrun simctl launch --console-pty "$U" com.voidhammer.shatteredrealms -vhsoundtest > /tmp/out.txt 2>&1 &) ; sleep 100
+          grep -a VHSOUND /tmp/out.txt || (tail -40 /tmp/out.txt; exit 1)

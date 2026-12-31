@@ -24,11 +24,11 @@
   // Built from recordings by tools/real-sounds.py, one recording for each art's cast, blow and hit (three hits each, so a flurry never repeats itself).
   const BUF = {}, LAST = {}, NAMES = []; ["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["cast", "boom", "hit1", "hit2", "hit3"].forEach((k) => NAMES.push(e + "_" + k))); NAMES.push("fire_burn", "storm_charge"); ["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["crack1", "crack2", "snap1", "snap2", "snap3"].forEach((k) => NAMES.push(e + "_" + k)));
   // fetched when a scene opens, your own art first; each is unpacked the first time sound is allowed to play
-  function load(n) { if (BUF[n]) return; BUF[n] = 1; fetch("g3d/assets/magic/" + n + ".mp3").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => { BUF[n] = { ab }; unpack(n); }).catch(() => { BUF[n] = null; }); }
+  function load(n) { if (BUF[n]) return; BUF[n] = 1; if (window.VHNAT) { window.VHNAT.post({ a: "warm", l: ["magic/" + n] }); return; } fetch("g3d/assets/magic/" + n + ".mp3").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => { BUF[n] = { ab }; unpack(n); }).catch(() => { BUF[n] = null; }); }
   function unpack(n) { const b = BUF[n], ac = window.__vhAC && window.__vhAC(); if (!b || !b.ab || !ac) return; const ab = b.ab; b.ab = null; b.wait = 1; ac.decodeAudioData(ab, (q) => { b.b = q; b.wait = 0; }, () => { BUF[n] = null; }); }
   let wt = 0;
   // unpack whatever has been fetched, a few at a time, once sound is allowed
-  function pump() { if (wt) return; wt = setInterval(() => { if (!(window.__vhAC && window.__vhAC())) return; const q = NAMES.filter((n) => BUF[n] && BUF[n].ab); q.slice(0, 4).forEach(unpack); if (!q.length && NAMES.every((n) => BUF[n] !== 1)) { clearInterval(wt); wt = 0; } }, 250); }
+  function pump() { if (wt || window.VHNAT) return; wt = setInterval(() => { if (!(window.__vhAC && window.__vhAC())) return; const q = NAMES.filter((n) => BUF[n] && BUF[n].ab); q.slice(0, 4).forEach(unpack); if (!q.length && NAMES.every((n) => BUF[n] !== 1)) { clearInterval(wt); wt = 0; } }, 250); }
   function bake(first) { NAMES.slice().sort((a, b) => (b.indexOf(first) === 0) - (a.indexOf(first) === 0)).forEach((n, i) => setTimeout(() => load(n), 300 + i * 60)); pump(); }
   let bus = null, busAc = null;
   function out(ac) { if (bus && busAc === ac) return bus; const dst = window.__vhSfxBus && window.__vhSfxBus(); if (!dst) return null; const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.002; c.release.value = 0.16; const g = ac.createGain(); g.gain.value = 1.25; c.connect(g); g.connect(dst); busAc = ac; return (bus = c); }
@@ -44,6 +44,10 @@
   // true if it played (or was held back as a repeat); false lets the caller fall back to a plain tone
   function play(name, vol, rate) {
     try {
+      const nat = window.VHNAT; if (nat) { // the phone plays it: the blow, and its crackle over the top
+        if (!nat.on()) return false; const t = performance.now() / 1000, p = name.split("_"), k = p[1]; vol = vol === undefined ? 1 : vol; if (LAST[name] && t - LAST[name] < GAP[k]) return true; LAST[name] = t;
+        nat.post({ a: "play", f: "magic/" + (k === "hit" ? name + (1 + Math.floor(R() * 3)) : name), v: clamp(vol, 0, 1) }); const q = CK[k], id = p[0] + "_" + (q && q[0]); if (q && !(LAST[id] && t - LAST[id] < CGAP[q[0]])) { LAST[id] = t; nat.post({ a: "play", f: "magic/" + id + (1 + Math.floor(R() * q[1])), v: clamp(vol * q[2], 0, 1) }); }
+        const L = (VHM.log = VHM.log || []); L.push(name); if (L.length > 60) L.shift(); return true; }
       const ac = window.__vhAC && window.__vhAC(); if (!ac || !window.__vhSfxVol()) return false; const t = ac.currentTime, k = name.split("_")[1]; if (LAST[name] && t >= LAST[name] && t - LAST[name] < GAP[k]) return true;
       const n = k === "hit" ? name + (1 + Math.floor(R() * 3)) : name, b = BUF[n]; if (!b || !b.b) { if (b === undefined || b === null) load(n); else unpack(n); return false; } LAST[name] = t;
       const o = out(ac); if (!o) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b.b; s.playbackRate.value = (rate || 1) * (0.95 + R() * 0.1); g.gain.value = clamp(vol === undefined ? 1 : vol, 0, 1.4); s.connect(g); g.connect(o); s.start(t); crackle(ac, name.split("_")[0], k, vol === undefined ? 1 : vol, rate, t); const L = (VHM.log = VHM.log || []); L.push(name); if (L.length > 60) L.shift(); return true;

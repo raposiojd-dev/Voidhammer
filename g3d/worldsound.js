@@ -6,18 +6,24 @@
   const R = Math.random, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), BUF = {}, LAST = {}, SETS = [];
   // how many takes there are of each sound, and how long each loop runs before it repeats
   const TAKES = { step_dirt: 5, step_grass: 5, step_stone: 5, step_wood: 5, step_snow: 5, step_water: 4, hoof: 4, chop: 3, pick: 4, sickle: 2, anvil: 4, knead: 3, loom: 3, crate: 3, thunder: 3, bird: 5, crow: 2, owl: 2, wolf: 2, hen: 3, rooster: 2, pig: 3, sheep: 2, dog: 3, cat: 2, laugh: 2, cups: 3, hit: 4, hurt: 4, thud: 4, clash: 4, swing: 3, kill: 2, shoot: 2, coin: 2, door: 2, click: 2, titan_groan: 3, titan_step: 2 }, LOOP = { lp_crowd: 13, lp_wind: 13, lp_leaves: 12, lp_rain: 13, lp_stream: 5.8, lp_fire: 13, lp_night: 13 };
-  const AC = () => (window.__vhAC && window.__vhAC()) || null;
+  // In the iPhone app the phone plays the effects itself (app/ios/App/App/AppDelegate.swift, VHSound). A web page's sound engine on an iPhone can say it is
+  // running and still be silent; the music gets through because it is an ordinary player. On the web this is null and everything goes through the page as before
+  const NH = (() => { try { return (window.webkit && webkit.messageHandlers && webkit.messageHandlers.vhsnd) || null; } catch (e) { return null; } })(), fxOn = () => !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn());
+  const NAT = NH && { on: fxOn, post: (m) => { try { NH.postMessage(m); } catch (e) {} } }; window.VHNAT = NAT;
+  if (NAT) { let was = true; setInterval(() => { const o = fxOn(); if (was && !o) NAT.post({ a: "quiet" }); was = o; }, 300); }
+  let loopN = 0; const AC = () => (window.__vhAC && window.__vhAC()) || null;
   function get(n) { // fetched and unpacked the first time it's wanted; null until then
     const b = BUF[n], ac = AC(); if (b && b.b) return b.b; if (!ac || b === 1 || b === 0) return null; BUF[n] = 1;
     fetch("g3d/assets/world/" + n + ".mp3").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => new Promise((ok, no) => ac.decodeAudioData(ab, ok, no))).then((q) => { BUF[n] = { b: q }; }).catch(() => { BUF[n] = 0; setTimeout(() => { if (BUF[n] === 0) delete BUF[n]; }, 20000); }); return null;
   }
-  const want = (k) => { const c = TAKES[k]; if (!c) get(k); else for (let i = 1; i <= c; i++) get(k + i); };
+  const want = (k) => { const c = TAKES[k]; if (NAT) { const l = []; if (!c) l.push("world/" + k); else for (let i = 1; i <= c; i++) l.push("world/" + k + i); NAT.post({ a: "warm", l }); return; } if (!c) get(k); else for (let i = 1; i <= c; i++) get(k + i); };
   // hush: a film is playing over the scene, so the scene goes quiet under it
   let bus = null, busAc = null, hush = 1, hT = 0;
   function out() { const ac = AC(); if (!ac) return null; if (bus && busAc === ac) return bus; const d = window.__vhSfxBus && window.__vhSfxBus(); if (!d) return null; const c = ac.createDynamicsCompressor(), g = ac.createGain(); c.threshold.value = -12; c.ratio.value = 4; c.attack.value = 0.004; c.release.value = 0.15; g.gain.value = 1.9; c.connect(g); g.connect(d); busAc = ac; return (bus = c); }
   // one sound. o: { rate, pan, wait, cut } (cut takes the top off it, for something far away)
   function play(k, vol, o) {
     try {
+      if (NAT) { if (!fxOn() || vol < 0.012 || hush < 0.5) return false; o = o || {}; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); LAST[k] = i; NAT.post({ a: "play", f: "world/" + k + i, v: Math.min(1, vol * (o.cut ? 0.8 : 1.15)), p: o.pan || 0, w: o.wait || 0 }); V.log.push(k + i); if (V.log.length > 60) V.log.shift(); return true; }
       const ac = AC(), d = out(); if (!ac || !d || vol < 0.012 || hush < 0.5) return false; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); const b = get(k + i); if (!b) { want(k); const t9 = (o && o.t9) || 0; if (t9 < 3 && !/^step_|^hoof/.test(k)) setTimeout(() => play(k, vol, Object.assign({}, o, { t9: t9 + 1 })), 160); return false; } // still on its way: a moment late beats never LAST[k] = i; o = o || {};
       const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (0.94 + R() * 0.12); g.gain.value = clamp(vol, 0, 1.3); let e = s; if (o.cut) { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.cut; e.connect(f); e = f; } e.connect(g); e = g; if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -0.85, 0.85); e.connect(p); e = p; } e.connect(d); s.start(ac.currentTime + (o.wait || 0)); const L = V.log; L.push(k); if (L.length > 80) L.shift(); return true;
     } catch (e) { return false; }
@@ -28,10 +34,10 @@
   // a set of loops that belong to one scene and stop with it
   function loops() {
     const L = {}, me = { dead: false,
-      set(k, v, rate) { if (me.dead) return; try { const ac = AC(); if (!ac) return; let q = L[k]; v = v < 0.004 ? 0 : v; if (!q) { if (!v) return; const b = get(k), d = out(); if (!b || !d) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.12; s.loopEnd = 0.12 + LOOP[k]; g.gain.value = 0; s.connect(g); g.connect(d); s.start(ac.currentTime, 0.12 + R() * (LOOP[k] - 1)); q = L[k] = { s, g, off: 0 }; }
+      set(k, v, rate) { if (me.dead) return; if (NAT) { v = v < 0.004 || !fxOn() ? 0 : v; let q = L[k]; if (!q) { if (!v) return; q = L[k] = { id: "l" + ++loopN, v: -1, off: 0 }; } const w = Math.min(1, v * 2.6 * hush); if (Math.abs(w - q.v) > 0.004 || (w > 0) !== (q.v > 0)) { q.v = w; q.r = v; NAT.post({ a: "loop", id: q.id, f: "world/" + k, v: w, s: 0.12 + R() * 3, t: hush < 0.5 ? 0.2 : 0.8 }); } if (v) q.off = 0; else if (++q.off > 60) { NAT.post({ a: "stop", id: q.id }); delete L[k]; } return; } try { const ac = AC(); if (!ac) return; let q = L[k]; v = v < 0.004 ? 0 : v; if (!q) { if (!v) return; const b = get(k), d = out(); if (!b || !d) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.12; s.loopEnd = 0.12 + LOOP[k]; g.gain.value = 0; s.connect(g); g.connect(d); s.start(ac.currentTime, 0.12 + R() * (LOOP[k] - 1)); q = L[k] = { s, g, off: 0 }; }
         q.g.gain.setTargetAtTime(v * 3.4 * hush, ac.currentTime, hush < 0.5 ? 0.15 : 0.7); if (rate) q.s.playbackRate.setTargetAtTime(rate, ac.currentTime, 1); q.v = v; if (v) q.off = 0; else if (++q.off > 60) { q.s.stop(); delete L[k]; } } catch (e) {} },
-      vols: () => { const r = {}; for (const k in L) r[k] = +(L[k].v || 0).toFixed(3); return r; },
-      stop() { if (me.dead) return; me.dead = true; SETS.splice(SETS.indexOf(me), 1); const ac = AC(); for (const k in L) try { if (ac) L[k].g.gain.setTargetAtTime(0, ac.currentTime, 0.2); L[k].s.stop(ac ? ac.currentTime + 1 : 0); } catch (e) {} } };
+      vols: () => { const r = {}; for (const k in L) r[k] = +((NAT ? L[k].r : L[k].v) || 0).toFixed(3); return r; },
+      stop() { if (me.dead) return; me.dead = true; SETS.splice(SETS.indexOf(me), 1); if (NAT) { for (const k in L) NAT.post({ a: "stop", id: L[k].id }); return; } const ac = AC(); for (const k in L) try { if (ac) L[k].g.gain.setTargetAtTime(0, ac.currentTime, 0.2); L[k].s.stop(ac ? ac.currentTime + 1 : 0); } catch (e) {} } };
     SETS.push(me); return me;
   }
   // ---------- feet ----------
@@ -51,11 +57,12 @@
   const ui = (n) => { const h = hush; hush = 1; const r = UI[n] ? play(UN[n] || "ui_" + n, UI[n]) : false; hush = h; return r; }; // menus sound over the title as well
   // Settings, Test sound: plays three things and says, in plain words, what the phone is doing
   function test(say) {
+    if (NAT) { if (!fxOn()) return say("Sound effects are switched off. Turn them on above."); let told = 0; window.__vhNatTold = (d) => { told = 1; say(!d.ok ? "The phone wouldn't play it" + (d.why ? ": " + d.why : "") + "." : d.volume < 8 ? "Playing, but the phone's volume is at " + d.volume + "%. Turn it up." : "Playing on " + (d.route || "the phone") + ", volume " + d.volume + "%, level " + d.peak + ", " + d.played + " played."); }; say("Playing now."); NAT.post({ a: "test" }); const h = hush; hush = 1; play("step_stone", 1, { wait: 1.6 }); play("step_stone", 1, { wait: 2 }); play("hit", 1, { wait: 2.5 }); hush = h; setTimeout(() => { if (!told) say("The phone's sound player didn't answer."); }, 3000); return; }
     let n = 0; const go = () => { n++; const ac = AC(), sw = !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn()); if (!sw) return say("Sound effects are switched off. Turn them on above."); if (!ac) { if (n < 12) return setTimeout(go, 200); return say("The phone hasn't started sound yet (" + ((window.__mus && window.__mus().state) || "no sound engine") + "). Tap once more."); }
       const L = ["step_stone1", "hit1", "thunder1"]; L.forEach(get); if (!L.every((k) => BUF[k] && BUF[k].b)) { if (n < 40) { say("Loading the sounds..."); return setTimeout(go, 200); } return say("The sound files won't load (" + L.filter((k) => !(BUF[k] && BUF[k].b)).join(", ") + ")."); }
       const h = hush; hush = 1; play("step_stone", 1); play("step_stone", 1, { wait: 0.4 }); play("hit", 1, { wait: 0.9 }); play("thunder", 1, { wait: 1.5 }); hush = h; say("Playing now. Engine " + ac.state + ", " + Math.round(ac.sampleRate / 1000) + " kHz, " + V.have() + " sounds ready."); }; go(); }
   // the short ones everybody hears are fetched as soon as sound is allowed, so the first one isn't lost
-  const first = setInterval(() => { if (!AC()) return; clearInterval(first); ["ui_boom", "ui_press", "ui_back", "ui_open", "ui_close", "ui_select", "ui_whoosh", "ui_card", "ui_tick", "ui_forge"].forEach(want); setTimeout(() => ["hit", "hurt", "swing", "clash", "kill", "thud", "coin", "door", "item", "click", "shoot", "step_dirt"].forEach(want), 1500); }, 60);
+  const first = setInterval(() => { if (!NAT && !AC()) return; clearInterval(first); ["ui_boom", "ui_press", "ui_back", "ui_open", "ui_close", "ui_select", "ui_whoosh", "ui_card", "ui_tick", "ui_forge"].forEach(want); setTimeout(() => ["hit", "hurt", "swing", "clash", "kill", "thud", "coin", "door", "item", "click", "shoot", "step_dirt"].forEach(want), 1500); }, 60);
   const warm = () => { for (const k in WORK) { want(WORK[k][0]); if (WORK[k][2]) want(WORK[k][2]); } };
   // ---------- a place: called every frame with what's round you ----------
   // s: { x, z, yaw, out, room, asleep, cave, realm, night, wind 0..1, rain 0..1, snow, trees 0..1, water: metres or 99, fire: metres or 99, people: [{x,z,f}] near you, talk: someone is speaking to you }
@@ -80,7 +87,7 @@
     }, stop() { L.stop(); } };
   }
   setInterval(() => { // a film or the title over the top of the scene
-    let on = false; try { for (const v of document.querySelectorAll("video")) if (!v.paused && !v.muted && v.offsetParent !== null) on = true; const t = document.getElementById("title"); if (t && !t.hidden) on = true; } catch (e) {} const h = on ? 0 : 1; if (h === hush) return; hush = h; const ac = AC(); if (ac && !h && bus) for (const s of SETS) for (const k in s.vols()) s.set(k, s.vols()[k]);
+    let on = false; try { for (const v of document.querySelectorAll("video")) if (!v.paused && !v.muted && v.offsetParent !== null) on = true; const t = document.getElementById("title"); if (t && !t.hidden) on = true; } catch (e) {} const h = on ? 0 : 1; if (h === hush) return; hush = h; const ac = AC(); if (NAT) { for (const s of SETS) { const q = s.vols(); for (const k in q) s.set(k, q[k]); } return; } if (ac && !h && bus) for (const s of SETS) for (const k in s.vols()) s.set(k, s.vols()[k]);
   }, 400);
   const V = (window.VHSND = { game, ui, test, play, at, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
 })();

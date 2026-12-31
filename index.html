@@ -6328,7 +6328,7 @@ Q = function (o) {
       var L = sd === "N" || sd === "S" ? w : h, G = [], run = -1, a, k;
       for (a = 0; a <= L; a++) { var o = a < L && a > 2 && a < L - 3 && (street(get(sd, a, 0)) || (shut && get(sd, a, 0) === 6)) && street(get(sd, a, 1)); if (o && run < 0) run = a; if (!o && run >= 0) { G.push({ a: (run + a - 1) >> 1, old: 1 }); run = -1; } }
       var cr = tq.cr.filter(function (z) { return z[0] === sd; }).map(function (z) { return z[1]; }), cl = []; cr.forEach(function (v) { var l = cl[cl.length - 1]; if (l && v - l[l.length - 1] < 6) l.push(v); else cl.push([v]); });
-      cl.forEach(function (l) { var v = Math.max(9, Math.min(L - 12, Math.round((l[0] + l[l.length - 1]) / 2))); if (!G.some(function (z) { return Math.abs(z.a - v) < 12; })) G.push({ a: v }); });
+      cl.forEach(function (l) { var v = Math.max(9, Math.min(L - 12, Math.round((l[0] + l[l.length - 1]) / 2))); if (!G.some(function (z) { return Math.abs(z.a - v) < (z.old ? 46 : 14); })) G.push({ a: v }); });
       if (!G.length) { var bv = L >> 1, bs = 1e9; for (a = 12; a < L - 12; a++) for (k = 1; k < 9; k++) if (street(get(sd, a, k)) && street(get(sd, a, k + 3))) { var sc = Math.abs(a - L / 2) + k * 2; if (sc < bs) { bs = sc; bv = a; } break; } G.push({ a: bv }); }
       for (a = -1; a <= L; a++) for (k = -1; k > -4; k--) if (get(sd, a, k) === 1) put(sd, a, k, 0);
       G.forEach(function (z) {
@@ -6341,8 +6341,27 @@ Q = function (o) {
         var m = at(sd, A, 0), dx = sd === "N" || sd === "S" ? 1 : 0; sp.gts.push({ sid: q.id, nm: q.s.name, sd: sd, a: A, x: ox + m[0] + (dx ? 1 : 0.5), y: oy + m[1] + (dx ? 0.5 : 1), dx: dx, o: sd === "N" || sd === "W" ? -1 : 1, wall: q.wall ? 1 : 0, shut: shut ? 1 : 0, n: 0, in: end0 });
       });
     });
-    // the signposts stand at the gate you'd take, just inside it, so you can read them before you leave
     var mine = sp.gts.filter(function (z) { return z.sid === q.id; });
+    // John, 1 Jan 2027 ("Millbrook's entrance is sideways on a road"): every country road comes in square to a gate and straight through it.
+    // The last stretch of each road is taken up and laid again in one easy bend; a gate nobody's road uses gets a footpath that wears out in the grass
+    var AR9 = [], FR = 26, X1 = ox + w - 1, Y1 = oy + h - 1, off9 = function (c) { return Math.max(ox - c[0], c[0] - X1, oy - c[1], c[1] - Y1); };
+    (sp.rdl || []).forEach(function (l) {
+      var p = l.p, run = null, R = [], k; for (k = 0; k < p.length; k++) { var d = off9(p[k]); if (d < FR) { if (!run) run = { i: k, j: k, m: d }; run.j = k; run.m = Math.min(run.m, d); } else if (run) { R.push(run); run = null; } } if (run) R.push(run);
+      R = R.filter(function (z) { return z.m <= 5; }); if (!R.length) return; var cut = {}, me = function (k0, st) { var c = p[k0], t = p[Math.max(0, Math.min(p.length - 1, k0 + st * 14))], L = Math.hypot(t[0] - c[0], t[1] - c[1]) || 1; return { x: c[0], y: c[1], tx: (t[0] - c[0]) / L, ty: (t[1] - c[1]) / L, l: l }; };
+      R.forEach(function (z) { for (var n = z.i; n <= z.j; n++) { cut[n] = 1; var c = p[n]; if (off9(c) > 0) for (var b = -1; b < 2; b++) for (var a = -1; a < 2; a++) if (g[c[1] + b] && g[c[1] + b][c[0] + a] === 1) g[c[1] + b][c[0] + a] = 0; } if (z.i > 0) AR9.push(z.A = me(z.i - 1, -1)); if (z.j < p.length - 1) AR9.push(z.B = me(z.j + 1, 1)); });
+      l.re = function () { var o = [], n = 0; R.forEach(function (z) { while (n < z.i) o.push(p[n++]); if (z.A && z.A.c) o.push.apply(o, z.A.c.reverse()); if (z.B && z.B.c) o.push.apply(o, z.B.c); n = z.j + 1; }); while (n < p.length) o.push(p[n++]); l.p = o; delete l.re; };
+    });
+    var nrm = function (t) { return t.dx ? [0, t.o] : [t.o, 0]; }, gm = function (t) { return [t.dx ? t.x : ox + (t.o < 0 ? 0 : w - 1), t.dx ? oy + (t.o < 0 ? 0 : h - 1) : t.y]; };
+    mine.forEach(function (t) { for (var e = -1; e < 3; e++) for (var d = -1; d > -5; d--) put(t.sd, t.a + e, d, 1); });
+    AR9.forEach(function (z) {
+      var b = null, bd = 1e9; mine.forEach(function (t) { var m = gm(t), n = nrm(t), out = (z.x - m[0]) * n[0] + (z.y - m[1]) * n[1]; if (out < 12) return; var d = Math.hypot(z.x - m[0] - n[0] * 10, z.y - m[1] - n[1] * 10); if (d < bd) { bd = d; b = t; } }); if (!b) return;
+      b.used = 1; z.g = b; z.c = []; var m = gm(b), n = nrm(b); m = [m[0] + n[0] * 7, m[1] + n[1] * 7]; for (var k7 = 1; k7 < 7; k7++) z.c.push([Math.round(m[0] - n[0] * k7), Math.round(m[1] - n[1] * k7)]); z.c.reverse(); mine.forEach(function (t) { if (t === b) for (var e = -1; e < 3; e++) for (var d = -5; d > -7; d--) put(t.sd, t.a + e, d, 1); }); var D = Math.hypot(z.x - m[0], z.y - m[1]), c1 = [m[0] + n[0] * Math.max(5, D * 0.4), m[1] + n[1] * Math.max(5, D * 0.4)], c2 = [z.x - z.tx * D * 0.35, z.y - z.ty * D * 0.35], N2 = Math.ceil(D * 2.2), k;
+      for (k = 0; k <= N2; k++) { var u = k / N2, v = 1 - u, X = Math.round(v * v * v * m[0] + 3 * v * v * u * c1[0] + 3 * v * u * u * c2[0] + u * u * u * z.x), Y = Math.round(v * v * v * m[1] + 3 * v * v * u * c1[1] + 3 * v * u * u * c2[1] + u * u * u * z.y); if (off9([X, Y]) < 1) continue; z.c.push([X, Y]); for (var f = -1; f < 2; f++) for (var e = -1; e < 2; e++) { var gx = X + e, gy = Y + f; if (gx > 0 && gy > 0 && gx < N - 1 && gy < N - 1 && !hard(g[gy][gx]) && off9([gx, gy]) > 0) g[gy][gx] = 1; } }
+    });
+    (sp.rdl || []).forEach(function (l) { if (l.re) l.re(); });
+    mine.forEach(function (t) { if (t.used) return; var m = gm(t), n = nrm(t), L = 13 + hsh2(ox + t.a, oy) * 8, bn = (hsh2(oy + t.a, ox) - 0.5) * 9, k; for (k = 4; k < L; k++) { var u = Math.max(0, k - 6) / (L - 6), X = Math.round(m[0] + n[0] * k + n[1] * bn * u * u), Y = Math.round(m[1] + n[1] * k + n[0] * bn * u * u), R2 = u < 0.45 ? 1 : 0; for (var f = -R2; f <= 1; f++) for (var e = -R2; e <= 1; e++) { var gx = X + e, gy = Y + f; if (u > 0.8 && (e || f)) continue; if (gx > 0 && gy > 0 && gx < N - 1 && gy < N - 1 && !hard(g[gy][gx]) && g[gy][gx] !== 3) g[gy][gx] = 1; } } });
+    (sp.signs || []).forEach(function (z) { if (z.q !== q) return; var b = null, bd = 1e9; AR9.forEach(function (a) { if (!a.g) return; var d = Math.hypot(a.x - z.x, a.y - z.y); if (d < bd) { bd = d; b = a.g; } }); if (b) { z.x = Math.round(b.x); z.y = Math.round(b.y); } });
+    // the signposts stand at the gate you'd take, just inside it, so you can read them before you leave
     (sp.signs || []).forEach(function (z) { if (z.q !== q) return; z.q = null; var b = null, bd = 1e9; mine.forEach(function (t) { var d = Math.hypot(t.x - z.x, t.y - z.y); if (d < bd) { bd = d; b = t; } }); if (!b) return;
       for (var k = 0; k < 14; k++) { var side = (b.n + k) % 2 ? -1 : 1, c = at(b.sd, b.a + (side > 0 ? 4 : -3) + side * ((b.n + k) >> 2), 2 + 2 * (((b.n + k) >> 1) % 2)), t = g[oy + c[1]] && g[oy + c[1]][ox + c[0]]; if (hard(t) || bad[c[1] * w + c[0]]) continue; z.x = ox + c[0]; z.y = oy + c[1]; if (t !== 1) g[z.y][z.x] = 0; b.n += k + 1; break; } });
   }
@@ -7711,13 +7730,6 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
               else g[gy2][gx2] = 5;
             }
           }
-          // a road round the outside, so every road that reaches a big town also reaches its gates
-          if (ts._gw) {
-            var RX0 = tq.ox - 5, RY0 = tq.oy - 5, RX1 = tq.ox + ts.w + 3, RY1 = tq.oy + ts.h + 3;
-            for (X = RX0; X <= RX1 + 1; X++) { put(X, RY0, 1); put(X, RY0 + 1, 1); put(X, RY1, 1); put(X, RY1 + 1, 1); } for (Y = RY0; Y <= RY1 + 1; Y++) { put(RX0, Y, 1); put(RX0 + 1, Y, 1); put(RX1, Y, 1); put(RX1 + 1, Y, 1); }
-            for (X = 0; X < ts.w; X++) { if (g[tq.oy][tq.ox + X] === 1) for (Y = 1; Y <= 4; Y++) put(tq.ox + X, tq.oy - Y, 1); if (g[tq.oy + ts.h - 1][tq.ox + X] === 1) for (Y = 0; Y <= 3; Y++) put(tq.ox + X, tq.oy + ts.h + Y, 1); }
-            for (Y = 0; Y < ts.h; Y++) { if (g[tq.oy + Y][tq.ox] === 1) for (X = 1; X <= 4; X++) put(tq.ox - X, tq.oy + Y, 1); if (g[tq.oy + Y][tq.ox + ts.w - 1] === 1) for (X = 0; X <= 3; X++) put(tq.ox + ts.w + X, tq.oy + Y, 1); }
-          }
           return;
         }
         var town = q.s.type !== "village", rad = town ? 3 : 2, xx, yy;
@@ -7764,7 +7776,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         pts.forEach(function (p3) {
           if (vis[p3[1] * N + p3[0]]) return; var bs = null, bdist = 1e9;
           OPN.forEach(function (q) { if (vis[(q.cy + 2) * N + q.cx]) { var d5 = Math.hypot(q.cx - p3[0], q.cy - p3[1]); if (d5 < bdist) { bdist = d5; bs = q; } } });
-          if (bs) { road(p3[0], p3[1], bs.cx, bs.cy + 2); fixed = true; }
+          if (bs && OVK > 1) { // out from the cut-off place only as far as open ground, never on through the town
+            var D8 = Math.hypot(bs.cx - p3[0], bs.cy + 2 - p3[1]), k8; for (k8 = 0; k8 <= D8; k8++) { var x8 = Math.round(p3[0] + (bs.cx - p3[0]) * k8 / D8), y8 = Math.round(p3[1] + (bs.cy + 2 - p3[1]) * k8 / D8); if (k8 > 1 && vis[y8 * N + x8]) break; rdPut(x8, y8); } fixed = true; }
+          else if (bs) { road(p3[0], p3[1], bs.cx, bs.cy + 2); fixed = true; }
         });
         if (!fixed) break;
       }
