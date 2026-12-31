@@ -6348,7 +6348,7 @@ Q = function (o) {
     (sp.rdl || []).forEach(function (l) {
       var p = l.p, run = null, R = [], k; for (k = 0; k < p.length; k++) { var d = off9(p[k]); if (d < FR) { if (!run) run = { i: k, j: k, m: d }; run.j = k; run.m = Math.min(run.m, d); } else if (run) { R.push(run); run = null; } } if (run) R.push(run);
       R = R.filter(function (z) { return z.m <= 5; }); if (!R.length) return; var cut = {}, me = function (k0, st) { var c = p[k0], t = p[Math.max(0, Math.min(p.length - 1, k0 + st * 14))], L = Math.hypot(t[0] - c[0], t[1] - c[1]) || 1; return { x: c[0], y: c[1], tx: (t[0] - c[0]) / L, ty: (t[1] - c[1]) / L, l: l }; };
-      R.forEach(function (z) { for (var n = z.i; n <= z.j; n++) { cut[n] = 1; var c = p[n]; if (off9(c) > 0) for (var b = -1; b < 2; b++) for (var a = -1; a < 2; a++) if (g[c[1] + b] && g[c[1] + b][c[0] + a] === 1) g[c[1] + b][c[0] + a] = 0; } if (z.i > 0) AR9.push(z.A = me(z.i - 1, -1)); if (z.j < p.length - 1) AR9.push(z.B = me(z.j + 1, 1)); });
+      R.forEach(function (z) { for (var n = z.i; n <= z.j; n++) { cut[n] = 1; var c = p[n]; for (var b = -1; b < 2; b++) for (var a = -1; a < 2; a++) if (off9([c[0] + a, c[1] + b]) > 0 && g[c[1] + b] && g[c[1] + b][c[0] + a] === 1) g[c[1] + b][c[0] + a] = 0; } if (z.i > 0) AR9.push(z.A = me(z.i - 1, -1)); if (z.j < p.length - 1) AR9.push(z.B = me(z.j + 1, 1)); });
       l.re = function () { var o = [], n = 0; R.forEach(function (z) { while (n < z.i) o.push(p[n++]); if (z.A && z.A.c) o.push.apply(o, z.A.c.reverse()); if (z.B && z.B.c) o.push.apply(o, z.B.c); n = z.j + 1; }); while (n < p.length) o.push(p[n++]); l.p = o; delete l.re; };
     });
     var nrm = function (t) { return t.dx ? [0, t.o] : [t.o, 0]; }, gm = function (t) { return [t.dx ? t.x : ox + (t.o < 0 ? 0 : w - 1), t.dx ? oy + (t.o < 0 ? 0 : h - 1) : t.y]; };
@@ -8950,7 +8950,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if ((a.rpCd || 0) > a.t) return; var d = Math.hypot(e.x - p.x, e.y - p.y); a.rpCd = a.t + 1.2; if (d > bhReach()) { aToast("Too far. Get closer."); return; }
     p.face = { x: (e.x - p.x) / (d || 1), y: (e.y - p.y) / (d || 1) }; p.atk2 = 0.2; bhRp = { e: e, k: 0.36 + 0.3 * (1 - e.hp / e.hpm), t: 0 }; e.aggro = true; e.run9 = 0; try { sfx("shoot"); } catch (x) {} aToast("Got him! Keep pulling.");
   }
-  function bhTie(e) { e.yield = true; e.tied = 1; e.run9 = 0; e.stun = 0; e.hp = Math.max(1, e.hp); bhRp = null; var q = bhS().cur; q.s = "tied"; q.amb = jt("hunter", "a3") || Math.random() > 0.4 ? 0 : 1; q.at = AR.t; try { sfx("item"); if (navigator.vibrate) navigator.vibrate(30); } catch (x) {} __prac("agi", 2); aToast(q.nm + " is tied. Lift him and take him to a watch house."); save(); }
+  function bhTie(e) { e.aggro = false; e.yield = true; e.tied = 1; e.run9 = 0; e.stun = 0; e.hp = Math.max(1, e.hp); bhRp = null; var q = bhS().cur; q.s = "tied"; q.amb = jt("hunter", "a3") || Math.random() > 0.4 ? 0 : 1; q.at = AR.t; try { sfx("item"); if (navigator.vibrate) navigator.vibrate(30); } catch (x) {} __prac("agi", 2); aToast(q.nm + " is tied. Tap Lift, then follow the marker to a watch house."); save(); }
   function bhLift(e) { var up = !e.up9; e.up9 = up ? 1 : 0; if (!up) { e.x = AR.p.x + (AR.p.face ? AR.p.face.x : 0) * 10; e.y = AR.p.y + (AR.p.face ? AR.p.face.y : 1) * 10; if (!boxFree(AR, e.x, e.y)) { e.x = AR.p.x; e.y = AR.p.y; } } try { sfx("thud"); } catch (x) {} }
   var BHG = ["“I've a mother, you know.” He thinks about it. “She's the one who turned me in.”", "“Left. No, left. I'm only trying to help.”", "“You're holding me like a sack. I've been held better by worse.”", "“How much, alive? That's an insult. Go back and ask for more.”", "“My foot's gone to sleep. It's the only bit of me that has.”", "“We could say you never found me. People don't find me all the time.”"];
   function bhTick(dt) {
@@ -8970,12 +8970,12 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (bhRp && bhRp.e === e) { var R = bhRp; R.t += dt; R.tug = Math.max(0, (R.tug || 0) - dt); e.stun = 0.2; R.k -= dt * (0.17 + 0.2 * e.hp / e.hpm) * (0.8 + 0.18 * q.st9); if (d > 26) { var pl = 26 * dt * (R.tug ? 2.4 : 1), ux = (p.x - e.x) / d, uy = (p.y - e.y) / d; if (boxFree(a, e.x + ux * pl, e.y + uy * pl)) { e.x += ux * pl; e.y += uy * pl; } } if (d > bhReach() * 1.7 || a.dlg) R.k = 0; if (R.k >= 1) bhTie(e); else if (R.k <= 0) { bhRp = null; a.rpCd = a.t + 2.5; aToast("He's slipped it."); } }
   }
   function bhLow(e) { // beaten: he gives it up rather than die
-    if (e.yield || e.dead) return; var q = bhS().cur, at = jt("hunter", "b2") ? 0.55 : 0.3; if (e.hp > e.hpm * at) return; e.hp = Math.max(1, e.hp); e.yield = true; e.run9 = 0; e.yT = AR.t; bhRp = null; aToast(["“All right! All right.” " + q.nm.split(" ")[0] + " drops it and puts his hands out.", "“That's enough. I know when it's enough.”"][Math.random() * 2 | 0]);
+    if (e.yield || e.dead) return; var q = bhS().cur, at = jt("hunter", "b2") ? 0.55 : 0.3; if (e.hp > e.hpm * at) return; e.hp = Math.max(1, e.hp); e.yield = true; e.aggro = false; e.run9 = 0; e.yT = AR.t; bhRp = null; aToast(["“All right! All right.” " + q.nm.split(" ")[0] + " drops it and puts his hands out.", "“That's enough. I know when it's enough.”"][Math.random() * 2 | 0]);
   }
   function bhDlg(id) {
-    var q = bhS().cur, e = bhE(), k = id.slice(3), v; if (k.indexOf("in:") === 0) { v = site(k.slice(3)); var f = siteF(v), L = LAW[f] || LAW.stone; return { n: L[0], t: "The watch house of " + v.name + ". One desk, one lamp, one wall covered in other people's names.", o: [{ t: "Look at the wall and settle what I owe", fn: function () { setTimeout(function () { openSheet("watch", v.id); }, 40); } }, { t: "Leave" }] }; }
-    if (!q || !e) return { n: "", t: "Nobody's there.", o: [{ t: "Leave" }] };
-    var bribe = Math.round(bhPay(q) * 0.6); return { n: q.nm, t: "He's on his knees with his hands out. “What's it say about me? On the wall? Did they put the thing about the goose?”", o: [{ t: "Tie him up. (Alive, " + bhPay(q) + " crowns)", fn: function () { bhTie(e); } }, { t: "Finish it. (Dead, " + bhPay(q, 1) + " crowns)", fn: function () { e.fin = 1; e.yield = false; e.hp = 0; q.s = "dead"; killEn(e); aToast("It's done. The watch house will want to know."); save(); } }, { t: "“I've " + bribe + " crowns sewn in my coat. You never saw me.” Take it.", fn: function () { S.crowns += bribe; bhS().done[q.id] = 1; try { opAdd(siteF(site(q.sid)), -3, "letting a wanted man walk"); } catch (x) {} e.gone = true; toast("+" + bribe + " crowns. He's gone before you've counted it."); bhS().cur = null; save(); } }, { t: "Leave him there a moment" }] };
+    var q = bhS().cur, e = bhE(), k = id.slice(3), v; if (k.indexOf("in:") === 0) { v = site(k.slice(3)); var f = siteF(v), L = LAW[f] || LAW.stone; return { n: L[0], t: "The watch house of " + v.name + ". One desk, one lamp, one wall covered in other people's names.", c: [{ t: "Look at the wall and settle what I owe", fn: function () { setTimeout(function () { openSheet("watch", v.id); }, 40); } }, { t: "Leave" }] }; }
+    if (!q || !e) return { n: "", t: "Nobody's there.", c: [{ t: "Leave" }] };
+    var bribe = Math.round(bhPay(q) * 0.6); return { n: q.nm, t: "He's on his knees with his hands out. “What's it say about me? On the wall? Did they put the thing about the goose?”", c: [{ t: "Tie him up. (Alive, " + bhPay(q) + " crowns)", fn: function () { bhTie(e); } }, { t: "Finish it. (Dead, " + bhPay(q, 1) + " crowns)", fn: function () { e.fin = 1; e.yield = false; e.hp = 0; q.s = "dead"; killEn(e); aToast("It's done. The watch house will want to know."); save(); } }, { t: "“I've " + bribe + " crowns sewn in my coat. You never saw me.” Take it.", fn: function () { S.crowns += bribe; bhS().done[q.id] = 1; try { opAdd(siteF(site(q.sid)), -3, "letting a wanted man walk"); } catch (x) {} e.gone = true; toast("+" + bribe + " crowns. He's gone before you've counted it."); bhS().cur = null; save(); } }, { t: "Leave him there a moment" }] };
   }
   function bhGive(v) {
     var B = bhS(), q = B.cur, e = bhE(); if (!q || q.s === "out") return; var dead = q.s === "dead", c = bhPay(q, dead), f = siteF(v), L = LAW[f] || LAW.stone; S.crowns += c; ecoLog("i", "Bounties", c); if (e) e.gone = true; B.done[q.id] = 1; B.n++; B.cur = null; bhRp = null;
@@ -8998,6 +8998,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var q = S.bh && S.bh.cur, a = AR; if (!q || !q.track || !a || !a.sp.over || a.dlg) return null; if (q.s === "out") { if (q.cell !== OVW.cell) return null; var e = bhE(); if (e && !e.dead) return { x: e.x, y: e.y - 8, lab: q.nm }; var far = !jt("hunter", "c1") && Math.hypot(q.x - a.p.x, q.y - a.p.y) > 50 * ATS; return { x: q.x + (far ? q.ox : 0), y: q.y + (far ? q.oy : 0), lab: far ? "Last seen here" : q.nm }; }
     var e2 = bhE(); if (q.s === "tied" && e2 && !e2.up9) return { x: e2.x, y: e2.y - 8, lab: q.nm }; var b = null, bd = 1e9; (a.sp.houses || []).forEach(function (h, i) { if ((a.sp.hk || [])[i] !== "watch") return; var x = (h[0] + h[2] / 2) * ATS, y = (h[1] + h[3] + 0.8) * ATS, d = Math.hypot(x - a.p.x, y - a.p.y); if (d < bd) { bd = d; b = { x: x, y: y, lab: "Watch house" }; } }); return b;
   }
+  // at a watch house door with him over your shoulder: one press hands him in
+  function bhDoor() { var a = AR, r = null; if (!a || !a.sp.over) return null; (a.sp.houses || []).forEach(function (h, i) { if ((a.sp.hk || [])[i] !== "watch") return; if (Math.hypot((h[0] + h[2] / 2) * ATS - a.p.x, (h[1] + h[3] + 0.8) * ATS - a.p.y) < 52) r = site(a.sp.hsid[i]); }); return r; }
+  window.__bhDoor = bhDoor;
   // the rope, the struggle and the quick way to pay, on the screen while you need them
   var bhEl = null, bhHk = "";
   function bhHud() {
@@ -9013,7 +9016,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     return { n: "The ring sergeant", t: first ? "“Mara says you're off up the road. With that?” She looks at what you're carrying. “Half a minute in my ring first. Lads come at you, you stay on your feet, and there's a better blade in it. Every city has a ring like it, and real tournaments with real prizes. When a fight's too hard, that's where you go.”" : "“Back again. They get up quicker than you'd think.” Best stand so far: " + stS().lv + ".", c: c }; };
   var bhGd = getDlg; getDlg = function (id) { return id && String(id).indexOf("bh:") === 0 ? bhDlg(String(id)) : bhGd.apply(this, arguments); };
   var bhAu = aUpdate; aUpdate = function (dt) {
-    var a = AR; if (a && !a.dlg && window.aUsePress) { var t = nearTalk(), e = t && t.en; if (!e || !e.bh) { var c = bhE(); if (c && c.up9 && !t) e = c; } if (e && e.bh) { window.aUsePress = false; if (e.tied) bhLift(e); else if (hasTool("hunter")) dlgOpen("bh:end"); } }
+    var a = AR; if (a && !a.dlg && window.aUsePress) { var t = nearTalk(), e = t && t.en; if (!e || !e.bh) { var c = bhE(); if (c && c.up9 && !t) e = c; } if (e && e.bh) { window.aUsePress = false; var dv9 = e.tied && e.up9 ? bhDoor() : null; if (dv9) { var nm9 = e.d.name, py9 = bhPay(bhS().cur); bhGive(dv9); aToast((LAW[siteF(dv9)] || LAW.stone)[0] + " takes " + nm9 + ". +" + py9 + " crowns.", "#ffd84a"); } else if (e.tied) bhLift(e); else if (hasTool("hunter")) bhTie(e); else dlgOpen("bh:end"); } }
     if (a && aPress) { var u = bhE(); if (u && u.up9 && a.en.some(function (z) { return z.aggro && !z.dead && !z.gone && !z.bh && Math.hypot(z.x - a.p.x, z.y - a.p.y) < 60; })) bhLift(u); }
     var r = bhAu.apply(this, arguments); try { bhTick(dt); bhHud(); } catch (e2) { if (window.console) console.warn("bounty", e2); } return r; };
   setInterval(function () { try { if (bhEl && (!AR || AR.dlg || sheet)) { bhHk = "x"; bhEl.querySelectorAll("button,.mt").forEach(function (n) { n.hidden = true; }); } } catch (e) {} }, 300);
@@ -17019,7 +17022,7 @@ function vhInFight() {
 }
 function useLabel(tk) {
   if (!tk) return null;
-  if (tk.en) return tk.en.bh ? (tk.en.tied ? (tk.en.up9 ? "Put him down" : "Lift him") : "Tie him up") : "Parley";
+  if (tk.en) return tk.en.bh ? (tk.en.tied ? (tk.en.up9 ? (window.__bhDoor && window.__bhDoor() ? "Hand him in" : "Put him down") : "Lift him") : "Tie him up") : "Parley";
   var n = tk.npc; if (n.chest) return "Open"; if (n.gate) return "Enter"; if (n.cell) return "Open";
   // things, not people: a fitting verb, never "Talk"
   if (n.verb) return typeof n.verb === "function" ? n.verb() : n.verb;

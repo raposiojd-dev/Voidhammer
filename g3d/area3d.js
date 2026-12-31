@@ -1902,7 +1902,7 @@ function buildArea(st, api, A) {
     // health bars over hurt foes and every boss
     let k = 0; const fn9 = api.foeName ? api.foeName() : null; // and the name of the one in front of you
     for (const e of A.en) {
-      if (k >= hbEls.length) break; if (e.dead || e.gone || !(e.hp < e.hpm || e.d.boss || fn9 && fn9.e === e)) continue;
+      if (k >= hbEls.length) break; if (e.dead || e.gone || e.tied || !(e.hp < e.hpm || e.d.boss || fn9 && fn9.e === e)) continue;
       const ex = e.x * PX, ez = e.y * PX; if (Math.hypot(ex - me.position.x, ez - me.position.z) > 26) continue;
       const el = hbEls[k++]; el.className = "v3-hb" + (e.d.boss ? " boss" : "") + (e.yield ? " y" : "");
       if (proj(ex, e.d.big ? 2.55 : 2.2, ez, el)) el.firstChild.style.width = Math.round(100 * clamp(e.hp / e.hpm, 0, 1)) + "%";
