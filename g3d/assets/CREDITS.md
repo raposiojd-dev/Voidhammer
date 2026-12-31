@@ -28,3 +28,9 @@ plaster, roof, stone, window, foliage, cloth, fire) so the game can recolour it 
 and meshopt-compressed. The horse keeps its rig and four of its clips, joined into one skinned primitive. Total about 0.55 MB.
 Low keeps the procedural shapes and never downloads these files.
 No paid, unclear or AI-generated 3D assets are used.
+
+## Sound effects (1 Jan 2027)
+
+Every file in `world/` and `magic/` is cut and layered from recordings by `tools/real-sounds.py`. The recordings come from the npm package
+`game-sound-effects` 0.2.6, whose sounds are released as CC0 1.0: packs by Kenney (kenney.nl), and recordings by authors on OpenGameArt
+and Freesound (through the FSD50K dataset, only clips marked CC0). No credit is required; thank you all the same.

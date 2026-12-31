@@ -128,6 +128,7 @@ function paint(n, fn) {
   x.putImageData(d, 0, 0); return c;
 }
 const cl = (v) => v < 0 ? 0 : v > 255 ? 255 : v;
+const cl9 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const grey = (v, tint) => [cl(v * (tint ? tint[0] : 1)), cl(v * (tint ? tint[1] : 1)), cl(v * (tint ? tint[2] : 1))];
 
 // each texture: one tile covering `size` metres
@@ -172,11 +173,12 @@ const MAKERS = {
     const rows = 7, fv = v * rows - Math.floor(v * rows), ru = u * 6 + (Math.floor(v * rows) % 2) * 0.5, fu = ru - Math.floor(ru), c = Math.sin(fu * Math.PI);
     return grey((110 + c * 110) * (1 - fv * 0.3) + fbm(u * 20, v * 20, 61, 20) * 30, [1, 0.78, 0.62]);
   })],
-  cobble: [2.4, (n) => paint(n, (u, v) => { // rounded setts via cell noise
-    const g = 7, x = u * g, y = v * g, ix = Math.floor(x), iy = Math.floor(y); let d1 = 9, d2 = 9, id = 0;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = ix + i, cy = iy + j, wx = ((cx % g) + g) % g, wy = ((cy % g) + g) % g, px = cx + 0.2 + hash2(wx, wy, 71) * 0.6, py = cy + 0.2 + hash2(wx, wy, 72) * 0.6, d = Math.hypot(x - px, y - py); if (d < d1) { d2 = d1; d1 = d; id = hash2(wx, wy, 73); } else if (d < d2) d2 = d; }
-    const e = d2 - d1, joint = e < 0.08, n2 = fbm(u * 30, v * 30, 74, 30);
-    return joint ? grey(70 + n2 * 30, [1, 0.95, 0.85]) : grey((135 + id * 60 + n2 * 30) * (0.8 + Math.min(1, e * 3) * 0.2), [1, 0.97, 0.92]);
+  cobble: [2.4, (n) => paint(n, (u, v) => { // small worn cobbles laid in wandering courses, each one domed, with trodden earth between (John, 1 Jan: the old ones were jagged)
+    const g = 14, wob = (fbm(u * 3, v * 3, 75, 3) - 0.5) * 0.9, x = u * g, y = v * g + wob; let best = 9, id = 0, id2 = 0;
+    for (let j = -1; j <= 1; j++) { const cy = Math.floor(y) + j, wy = ((cy % g) + g) % g, sh = hash2(wy, 5, 70) * 0.7 + (wy & 1) * 0.5, fx = Math.floor(x - sh);
+      for (let i = -1; i <= 1; i++) { const cx = fx + i, wx = ((cx % g) + g) % g, h1 = hash2(wx, wy, 71), h2 = hash2(wx, wy, 72), px = cx + 0.5 + sh + (h1 - 0.5) * 0.16, py = cy + 0.5 + (h2 - 0.5) * 0.16, hw = 0.40 + 0.08 * h2, hh = 0.39 + 0.07 * h1, rd = 0.24 + 0.12 * hash2(wx, wy, 76), a9 = (h1 - 0.5) * 0.3, dx = x - px, dy = y - py, qx = Math.abs(dx + dy * a9) - hw + rd, qy = Math.abs(dy - dx * a9) - hh + rd, d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rd; if (d < best) { best = d; id = hash2(wx, wy, 73); id2 = hash2(wx, wy, 77); } } }
+    const n2 = fbm(u * 34, v * 34, 74, 34), n3 = fbm(u * 80, v * 80, 78, 80), e = best + (n2 - 0.5) * 0.09, k = cl9((-e + 0.02) / 0.09), dome = cl9(-e / 0.34), soil = 104 + n2 * 34 + n3 * 18, st = (138 + id * 40 + n2 * 22 + n3 * 14) * (0.86 + 0.16 * dome), q = k * k * (3 - 2 * k), l = soil + (st - soil) * q, w = 1 - q;
+    return [cl(l * (1 + 0.02 * w + (id2 - 0.5) * 0.05 * q)), cl(l * (0.975 - 0.05 * w)), cl(l * (0.93 - 0.15 * w - (id2 - 0.5) * 0.05 * q))];
   })],
   dirt: [4, (n) => paint(n, (u, v) => { const a = fbm(u * 5, v * 5, 81, 5), b = fbm(u * 40, v * 40, 82, 40), pb = hash2(Math.floor(u * 90), Math.floor(v * 90), 83) > 0.97 ? 30 : 0; return grey(150 + a * 60 + b * 30 + pb, [1, 0.9, 0.75]); })],
   grass: [6, (n) => paint(n, (u, v) => { // grass with bare patches; tinted per Realm by vertex colour
@@ -190,7 +192,7 @@ const MAKERS = {
 
 // surface relief: a normal map worked out from the texture's own light and dark, so mortar sits back, cobbles round over and
 // planks have edges. Built on demand for the few textures a scene uses; one extra texture read per pixel. Not on Low.
-const RELIEF = { stone: 2.6, ashlar: 2.2, brick: 2.4, plaster: 1.3, planks: 2.0, beam: 1.2, thatch: 2.2, slate: 2.2, tile: 2.0, cobble: 3.2, dirt: 2.4, grass: 1.6, cloth: 0 };
+const RELIEF = { stone: 2.6, ashlar: 2.2, brick: 2.4, plaster: 1.3, planks: 2.0, beam: 1.2, thatch: 2.2, slate: 2.2, tile: 2.0, cobble: 2.6, dirt: 2.4, grass: 1.6, cloth: 0 };
 function reliefCanvas(cv, k) {
   const n = cv.width, src = cv.getContext("2d").getImageData(0, 0, n, n).data, h = new Float32Array(n * n), h2 = new Float32Array(n * n), m = n - 1;
   for (let i = 0; i < n * n; i++) h[i] = (src[i * 4] + src[i * 4 + 1] + src[i * 4 + 2]) / 765;
@@ -255,14 +257,14 @@ export function groundMat(art, a, b, puddles, c, snow) {
   float gnz = gn(vMapUv * 0.8) * 0.6 + gn(vMapUv * 3.3) * 0.4;
   float gk = clamp(smoothstep(0.5, 0.78, gnz) * 0.75 + vBlend, 0.0, 1.0);
   vec4 sampledDiffuseColor = mix(gA, gB, gk); diffuseColor *= sampledDiffuseColor;
-  float pw = max(pud.x, vhWX.x), py = pud.y - 0.2 * vhWX.x * (1.0 - pud.z); pd = pw * smoothstep(py, py + 0.07, gn(vMapUv * 1.1 + 7.3) * 0.9 + gn(vMapUv * 5.7) * 0.1) * clamp(gk * 1.5, 0.0, 1.0) * smoothstep(0.975, 0.995, vFlat); // water never lies on a slope
+  float pw = max(pud.x, vhWX.x), py = pud.y - 0.2 * vhWX.x * (1.0 - pud.z); pd = pw * smoothstep(py + 0.02, py + 0.2, gn(vMapUv * 1.1 + 7.3) * 0.8 + gn(vMapUv * 3.1) * 0.14 + gn(vMapUv * 9.7) * 0.06) * clamp(gk * 1.5, 0.0, 1.0) * smoothstep(0.975, 0.995, vFlat); // water never lies on a slope
   diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - pd * 0.5), vec3(0.34, 0.5, 0.62), pd * pud.z * 0.75);
   diffuseColor.rgb *= 1.0 - 0.3 * vhWX.x * (1.0 - pud.z);
   if (vhWX.y > 0.01) { float sn = smoothstep(1.0 - vhWX.y, 1.25 - vhWX.y, gn(vMapUv * 0.9 + 2.0) * 0.55 + gn(vMapUv * 4.3) * 0.25 + 0.3 * vFlat) * smoothstep(0.7, 0.92, vFlat); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.79, 0.86), sn * 0.9); pd *= 1.0 - sn; }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (1.0 - 0.45 * vhWX.x), 0.12, pd);")
       // both layers' relief, eased off in puddles and with distance (where it would only shimmer)
       .replace("#include <normal_fragment_maps>", rel ? "vec3 mapN = mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(normB, vNormalMapUv * 0.83 + 0.37).xyz, gk) * 2.0 - 1.0;\n  mapN.xy *= normalScale * (1.0 - pd * 0.9) * exp(-length(vViewPosition) * 0.03);\n  normal = normalize(tbn * mapN);" : "#include <normal_fragment_maps>")
-      .replace("#include <opaque_fragment>", "#ifdef USE_FOG\n  if (pd > 0.01) { float pf = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight = mix(outgoingLight, fogColor * 1.05, pd * (0.1 + 0.75 * pf * pf * pf)); }\n#endif\n#include <opaque_fragment>")
+      .replace("#include <opaque_fragment>", "#ifdef USE_FOG\n  if (pd > 0.01) { float pf = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight = mix(outgoingLight, fogColor * mix(0.72, 1.05, pud.z), pd * mix(0.05 + 0.36 * pf * pf * pf, 0.1 + 0.6 * pf * pf * pf, pud.z)); }\n#endif\n#include <opaque_fragment>")
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 1.0 - pd * 0.8;");
   };
   if (tC) { const f0 = m.onBeforeCompile; m.onBeforeCompile = (sh) => { f0(sh);

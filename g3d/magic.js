@@ -21,7 +21,7 @@
   const of = (c) => OF[String(c).toLowerCase()] || null;
 
   // ================================================================= sound =================================================================
-  // Made by tools/magic-sounds.js, one recording for each art's cast, blow and hit (three hits each, so a flurry never repeats itself).
+  // Built from recordings by tools/real-sounds.py, one recording for each art's cast, blow and hit (three hits each, so a flurry never repeats itself).
   const BUF = {}, LAST = {}, NAMES = []; ["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["cast", "boom", "hit1", "hit2", "hit3"].forEach((k) => NAMES.push(e + "_" + k))); NAMES.push("fire_burn", "storm_charge"); ["storm", "fire", "frost", "light", "stone", "veil", "shadow", "metal"].forEach((e) => ["crack1", "crack2", "snap1", "snap2", "snap3"].forEach((k) => NAMES.push(e + "_" + k)));
   // fetched when a scene opens, your own art first; each is unpacked the first time sound is allowed to play
   function load(n) { if (BUF[n]) return; BUF[n] = 1; fetch("g3d/assets/magic/" + n + ".mp3").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => { BUF[n] = { ab }; unpack(n); }).catch(() => { BUF[n] = null; }); }

@@ -1,11 +1,11 @@
 // The everyday sounds of the world (John, 31 Dec): feet on whatever you're walking on, tools at work, wind, rain, water, birds, fires and talk.
-// The files come from tools/world-sounds.js. Everything goes out through the game's own sound line (__vhSfxBus), so it follows the sound switch
+// They are recordings, cut and layered by tools/real-sounds.py. Everything goes out through the game's own sound line (__vhSfxBus), so it follows the sound switch
 // and the phone's side switch the same way the music does. Classic script: defines window.VHSND.
 (function () {
   "use strict";
   const R = Math.random, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), BUF = {}, LAST = {}, SETS = [];
   // how many takes there are of each sound, and how long each loop runs before it repeats
-  const TAKES = { step_dirt: 4, step_grass: 4, step_stone: 4, step_wood: 4, step_snow: 4, step_water: 4, hoof: 4, chop: 3, pick: 3, sickle: 3, anvil: 3, knead: 2, loom: 2, crate: 2, thunder: 2, bird: 5, crow: 2, owl: 2, say_m: 4, say_f: 4, laugh: 2 }, LOOP = { lp_crowd: 11, lp_wind: 12, lp_leaves: 9, lp_rain: 8, lp_stream: 8, lp_fire: 7, lp_night: 8 };
+  const TAKES = { step_dirt: 5, step_grass: 5, step_stone: 5, step_wood: 5, step_snow: 5, step_water: 4, hoof: 4, chop: 3, pick: 4, sickle: 2, anvil: 4, knead: 3, loom: 3, crate: 3, thunder: 3, bird: 5, crow: 2, owl: 2, wolf: 2, hen: 3, rooster: 2, pig: 3, sheep: 2, dog: 3, cat: 2, laugh: 2, cups: 3, hit: 4, hurt: 4, thud: 4, clash: 4, swing: 3, kill: 2, shoot: 2, coin: 2, door: 2, click: 2, titan_groan: 3, titan_step: 2 }, LOOP = { lp_crowd: 13, lp_wind: 13, lp_leaves: 12, lp_rain: 13, lp_stream: 5.8, lp_fire: 13, lp_night: 13 };
   const AC = () => (window.__vhAC && window.__vhAC()) || null;
   function get(n) { // fetched and unpacked the first time it's wanted; null until then
     const b = BUF[n], ac = AC(); if (b && b.b) return b.b; if (!ac || b === 1 || b === 0) return null; BUF[n] = 1;
@@ -18,7 +18,7 @@
   // one sound. o: { rate, pan, wait, cut } (cut takes the top off it, for something far away)
   function play(k, vol, o) {
     try {
-      const ac = AC(), d = out(); if (!ac || !d || vol < 0.012 || hush < 0.5) return false; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); const b = get(k + i); if (!b) { want(k); return false; } LAST[k] = i; o = o || {};
+      const ac = AC(), d = out(); if (!ac || !d || vol < 0.012 || hush < 0.5) return false; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); const b = get(k + i); if (!b) { want(k); const t9 = (o && o.t9) || 0; if (t9 < 3 && !/^step_|^hoof/.test(k)) setTimeout(() => play(k, vol, Object.assign({}, o, { t9: t9 + 1 })), 160); return false; } // still on its way: a moment late beats never LAST[k] = i; o = o || {};
       const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (0.94 + R() * 0.12); g.gain.value = clamp(vol, 0, 1.3); let e = s; if (o.cut) { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.cut; e.connect(f); e = f; } e.connect(g); e = g; if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -0.85, 0.85); e.connect(p); e = p; } e.connect(d); s.start(ac.currentTime + (o.wait || 0)); const L = V.log; L.push(k); if (L.length > 80) L.shift(); return true;
     } catch (e) { return false; }
   }
@@ -44,12 +44,19 @@
   // ---------- work: what each stroke in g3d/townplan.js JOBS sounds like ----------
   const WORK = { chop: ["chop", 0.95], fell: ["fell", 1, "chop"], cut: ["sickle", 0.8], sheaf: ["sheaf", 0.8], dig: ["pick", 0.9], crack: ["crumble", 1, "pick"], dough: ["knead", 0.75], loaf: ["knead", 0.6], bake: ["oven", 0.8], bread: ["oven", 0.7], heat: ["bellows", 0.8], forge: ["anvil", 0.8], quench: ["quench", 0.85], weave: ["loom", 0.75], bolt: ["shears", 0.7], crate: ["crate", 0.8], uncrate: ["crate", 0.8] };
   function work(k) { const w = WORK[k]; if (!w) return false; if (w[2]) { const a = play(w[2], 0.95); return play(w[0], w[1], { wait: 0.09 }) || a; } return play(w[0], w[1]); }
+  // ---------- the game's own effects, by the names it has always called them ----------
+  const GAME = { hit: ["hit", 0.85, "clash", 0.28], hurt: ["hurt", 0.95], thud: ["thud", 0.6], swing: ["swing", 0.3], kill: ["kill", 0.9], shoot: ["shoot", 0.6], arrow: ["shoot", 0.6], coin: ["coin", 0.5], item: ["item", 0.6], pickup: ["item", 0.6], rare: ["rare", 0.7], click: ["click", 0.3], blip: ["click", 0.16], level: ["level", 0.7], win: ["win", 0.8], door: ["door", 0.7], gate: ["gate", 0.7], horn: ["horn", 0.6], sting: ["sting", 0.75], wind: ["ui_whoosh", 0.3], crowd: ["cheer", 0.75], step: ["step_dirt", 0.3], cast: ["ui_whoosh", 0.4], clang: ["clash", 0.6] }, GT = {};
+  function game(n) { const g = GAME[n]; if (!g) return false; const t = performance.now(); if (GT[n] && t - GT[n] < (n === "horn" || n === "crowd" ? 1200 : 55)) return true; GT[n] = t; play(g[0], g[1]); if (g[2]) play(g[2], g[3]); return true; }
+  const UI = { tick: 0.14, press: 0.42, back: 0.4, select: 0.4, whoosh: 0.34, boom: 0.75, forge: 0.7, card: 0.4, confirm: 0.42, open: 0.4, close: 0.36, focus: 0.3, clang: 0.5, victory: 0.8, defeat: 0.8 }, UN = { confirm: "ui_press", focus: "ui_select", clang: "clash", victory: "win" };
+  const ui = (n) => (UI[n] ? play(UN[n] || "ui_" + n, UI[n]) : false);
+  // the short ones everybody hears are fetched as soon as sound is allowed, so the first one isn't lost
+  const first = setInterval(() => { if (!AC()) return; clearInterval(first); ["ui_boom", "ui_press", "ui_back", "ui_open", "ui_close", "ui_select", "ui_whoosh", "ui_card", "ui_tick", "ui_forge"].forEach(want); setTimeout(() => ["hit", "hurt", "swing", "clash", "kill", "thud", "coin", "door", "item", "click", "shoot", "step_dirt"].forEach(want), 1500); }, 60);
   const warm = () => { for (const k in WORK) { want(WORK[k][0]); if (WORK[k][2]) want(WORK[k][2]); } };
   // ---------- a place: called every frame with what's round you ----------
   // s: { x, z, yaw, out, room, asleep, cave, realm, night, wind 0..1, rain 0..1, snow, trees 0..1, water: metres or 99, fire: metres or 99, people: [{x,z,f}] near you, talk: someone is speaking to you }
   const LOUD = { bird: { stone: 1, storm: 0.6, light: 1.2, spirit: 0.7, march: 1, ember: 0.15, frost: 0.3, metal: 0.25, shadow: 0.1 }, crow: { ember: 1, metal: 0.9, shadow: 0.8, frost: 0.7, storm: 0.5, stone: 0.3, march: 0.4 }, night: { stone: 1, light: 1, spirit: 0.8, march: 1, storm: 0.4 }, owl: { stone: 1, spirit: 1, march: 1, shadow: 0.9, frost: 0.7, light: 0.6, storm: 0.4 } };
   function place() {
-    const L = loops(); let bT = 2 + R() * 4, cT = 8 + R() * 14, oT = 6 + R() * 12, sT = 1.5, k = 0, crowd = 0;
+    const L = loops(); let bT = 2 + R() * 4, cT = 8 + R() * 14, oT = 6 + R() * 12, sT = 4, aT = 5, k = 0, crowd = 0;
     return { L, tick(dt, s) {
       ear.x = s.x; ear.z = s.z; ear.yaw = s.yaw || 0; k -= dt; const day = 1 - clamp(s.night, 0, 1), still = 1 - clamp((s.rain || 0) * 1.4 + Math.max(0, (s.wind || 0) - 0.45) * 1.2, 0, 1), P = s.people || [];
       if (k <= 0) { k = 0.25; let c = 0; for (const p of P) { const d = Math.hypot(p.x - s.x, p.z - s.z); c += 1 / (1 + (d / 9) * (d / 9)); } crowd += ((s.room ? (s.room === "inn" ? (s.asleep ? 0 : 1) : 0) : P.length < 3 ? 0 : clamp((c - 0.8) / 6, 0, 1)) - crowd) * 0.3;
@@ -61,12 +68,14 @@
         cT -= dt; if (cT <= 0) { cT = 14 + R() * 26; const w = (LOUD.crow[s.realm] || 0) * day * still; if (R() < w) play("crow", 0.09 + R() * 0.09, { pan: R() * 1.5 - 0.75, cut: 3600 }); }
         oT -= dt; if (oT <= 0) { oT = 13 + R() * 24; if (s.night > 0.7 && R() < (LOUD.owl[s.realm] || 0) * still) play("owl", 0.1 + R() * 0.1, { pan: R() * 1.5 - 0.75, cut: 2600 }); }
       }
-      // whoever is nearest says something now and then; in an inn, somebody laughs
-      sT -= dt; if (sT <= 0) { sT = s.room === "inn" ? 2 + R() * 4 : 2.2 + R() * 6; if (!s.talk && !s.asleep) { const N = P.filter((p) => { const d = Math.hypot(p.x - s.x, p.z - s.z); return d > 1.5 && d < 15; }), p = N[Math.floor(R() * N.length)]; if (p) at(R() < (s.room === "inn" ? 0.3 : 0.07) ? "laugh" : p.f ? "say_f" : "say_m", p.x, p.z, 0.36, { rate: 0.94 + R() * 0.12 }); else if (s.room === "inn" && R() < 0.5) play("laugh", 0.12, { pan: R() - 0.5 }); } }
+      // a laugh from somebody near; in an inn, cups as well
+      sT -= dt; if (sT <= 0) { sT = s.room === "inn" ? 3 + R() * 5 : 9 + R() * 16; if (!s.talk && !s.asleep) { const N = P.filter((p) => { const d = Math.hypot(p.x - s.x, p.z - s.z); return d > 2 && d < 15; }), p = N[Math.floor(R() * N.length)]; if (s.room === "inn") play(R() < 0.65 ? "cups" : "laugh", 0.16 + R() * 0.12, { pan: R() * 1.4 - 0.7 }); else if (p && s.realm !== "shadow") at("laugh", p.x, p.z, 0.3, { rate: p.f ? 1.12 : 0.95 }); } }
+      // the farm animals and dogs of a place with people in it; wolves out in the dark
+      aT -= dt; if (aT <= 0) { aT = 7 + R() * 14; if (s.out && !s.talk) { const o = { pan: R() * 1.6 - 0.8, cut: 2600 + R() * 2600 }, v = 0.1 + R() * 0.16; if (s.town) play(s.dawn ? "rooster" : s.night > 0.6 ? (R() < 0.7 ? "dog" : "cat") : ["hen", "hen", "hen", "dog", "dog", "sheep", "pig", "cow", "horse", "cat"][Math.floor(R() * 10)], v, o); else if (s.night > 0.7 && R() < 0.35 && !/shadow|metal/.test(s.realm)) play("wolf", v * 0.8, o); } }
     }, stop() { L.stop(); } };
   }
   setInterval(() => { // a film or the title over the top of the scene
     let on = false; try { for (const v of document.querySelectorAll("video")) if (!v.paused && !v.muted && v.offsetParent !== null) on = true; const t = document.getElementById("title"); if (t && !t.hidden) on = true; } catch (e) {} const h = on ? 0 : 1; if (h === hush) return; hush = h; const ac = AC(); if (ac && !h && bus) for (const s of SETS) for (const k in s.vols()) s.set(k, s.vols()[k]);
   }, 400);
-  const V = (window.VHSND = { play, at, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
+  const V = (window.VHSND = { game, ui, play, at, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
 })();

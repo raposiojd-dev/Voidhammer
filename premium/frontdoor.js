@@ -119,7 +119,7 @@
       if (glim) { glim.t += dt; var gk = glim.t / glim.T; pool(glim.x, glim.y, glim.r, "150,120,255", 0.3 * Math.sin(Math.min(1, gk) * 3.14) * (0.65 + 0.35 * Math.sin(glim.t * 31))); if (gk >= 1) { glim = null; nextG = t + 1.6 + R() * 3.4; } }
       if (!bolt) return; var b = bolt; b.t += dt; var L = lum(b) * b.k, hit = b.t >= b.lead, dn = Math.min(1, b.t / b.lead);
       g.save(); if (!hit) { g.beginPath(); g.rect(0, 0, W, b.y + (b.gy - b.y) * dn); g.clip(); } if (hit) { g.globalAlpha = Math.min(1, L * 1.15); g.drawImage(halo, 0, 0, W, H); } g.globalAlpha = Math.min(1, hit ? L * 1.3 : 0.4); g.drawImage(core, 0, 0); g.restore();
-      if (hit) { pool(b.x, b.y, m * 0.42, "168,134,255", 0.5 * L); pool(b.x1, b.gy, m * 0.15, "214,196,255", 0.42 * L); g.fillStyle = "rgba(120,92,200," + (0.1 * L).toFixed(3) + ")"; g.fillRect(0, 0, W, H); if (!b.thr) { b.thr = 1; if (prefs.sfx && T.tapped && window.VHMAGIC) window.VHMAGIC.play("storm_boom", 0.62 * b.k, 0.92); } }
+      if (hit) { pool(b.x, b.y, m * 0.42, "168,134,255", 0.5 * L); pool(b.x1, b.gy, m * 0.15, "214,196,255", 0.42 * L); g.fillStyle = "rgba(120,92,200," + (0.1 * L).toFixed(3) + ")"; g.fillRect(0, 0, W, H); if (!b.thr) { b.thr = 1; if (prefs.sfx && window.VHMAGIC) window.VHMAGIC.play("storm_boom", 0.62 * b.k, 0.92); } }
       if (b.t > b.lead + 1.7) { bolt = null; next = t + 3.6 + R() * 4.2; }
     }
     return { start: function () { if (on) return; on = true; last = performance.now(); raf = requestAnimationFrame(step); }, stop: function () { on = false; cancelAnimationFrame(raf); }, strike: strike };
@@ -162,7 +162,7 @@
     victory: function (t) { [392, 494, 587, 784].forEach(function (f, i) { tone(t + i * 0.11, f, f, 1.5 - i * 0.2, 0.07, "triangle"); tone(t + i * 0.11, f * 2, f * 2, 0.9, 0.025, "sine"); }); tone(t, 98, 49, 1.4, 0.24, "sine"); hiss(t, 0.9, 0.05, 1800, "lowpass", 300); },
     defeat: function (t) { [330, 262, 196].forEach(function (f, i) { tone(t + i * 0.22, f, f * 0.98, 1.4, 0.06, "triangle"); }); tone(t, 82, 41, 2, 0.24, "sine"); hiss(t, 1.6, 0.05, 600, "lowpass", 120); }
   };
-  function cue(n, arg) { var c = au(); if (!c || c.state !== "running") return; try { SFX[n](c.currentTime + 0.005, arg); } catch (e) {} }
+  function cue(n, arg) { if (window.VHSND && window.VHSND.ui) { if (prefs.sfx) window.VHSND.ui(n); return; } var c = au(); if (!c || c.state !== "running") return; try { SFX[n](c.currentTime + 0.005, arg); } catch (e) {} }
   // unlock on the first touch (iOS needs this inside a gesture), for our cues and for the game's music
   function unlock() {
     var c = au(); if (c) { try { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {} }
