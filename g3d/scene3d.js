@@ -9,7 +9,7 @@ import { makeVitals } from "./vitals.js";
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
 import { KIT_LOOK, gearHelm, gearStyle, gearSkin } from "./outfit.js";
-import { makeArt, Merge, paintedSky, grassField, gfxGet, gfxUltra, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
+import { HARD, makeArt, Merge, paintedSky, grassField, gfxGet, gfxUltra, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
 import { land, landReady, skyline } from "./land.js";
 import { makePost } from "./post.js";
 import { loadPacks, packReady, kitModels, modelTree, setBiome } from "./models.js";
@@ -703,15 +703,18 @@ function animFigure(f, t, move, atk, block, dt, skip) {
 }
 
 // ---------- batched static geometry (instanced) ----------
+const SOFT9 = /grass|fern|flow|bush|stalk|sheaf|wheat|flame|glow|pool|leaf|leaves|cobweb|crow|reed|moss|mush|plane|cloth|banner/, TREE9 = /^t:|^m:(broad|birch|autumn|pine|spruce|dead|tree|willow|oak|fir)/;
 class Batch {
   constructor(kit) { this.kit = kit; this.items = new Map(); }
   add(geoKey, matObj, x, y, z, sx, sy, sz, ry, col, opts) {
     const key = geoKey + "|" + matObj.uuid + "|" + (opts && opts.noShadow ? 1 : 0);
     if (!this.items.has(key)) this.items.set(key, { geo: this.kit.g[geoKey], mat: matObj, list: [], opts: opts || {} });
     this.items.get(key).list.push([x, y, z, sx, sy, sz, ry || 0, col]);
+    if (HARD.on && !matObj.transparent && !SOFT9.test(geoKey)) { const g = this.kit.g[geoKey]; if (g) { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, y0 = y - (this.base || 0), top = y0 + b.max.y * sy, bot = y0 + b.min.y * sy; let hw = (b.max.x - b.min.x) * sx / 2, hd = (b.max.z - b.min.z) * sz / 2, cx = (b.max.x + b.min.x) * sx / 2, cz = (b.max.z + b.min.z) * sz / 2; const r = ry || 0, c = Math.cos(r), s = Math.sin(r); if (TREE9.test(geoKey)) { hw = hd = Math.min(0.34, 0.05 * (top - bot)); cx = cz = 0; } else if (/^m:/.test(geoKey) && top > 3.4 && Math.min(hw, hd) > 1.4) hw = 0; else if (/^m:/.test(geoKey) && top > 1.6) { hw *= 0.84; hd *= 0.84; } if (hw) (this.hard = this.hard || []).push([x + cx * c + cz * s, z - cx * s + cz * c, hw, hd, r, bot, top]); } }
   }
   box(x, y, z, sx, sy, sz, ry, col, m, opts) { this.add("box", m || this.kit.mat(0xffffff), x, y, z, sx, sy, sz, ry, col, opts); }
   build(scene) {
+    if (HARD.on && this.hard) for (const q of this.hard) HARD.on.offer(scene, ...q); this.hard = null;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
     for (const it of this.items.values()) {
       const im = new THREE.InstancedMesh(it.geo, it.mat, it.list.length);

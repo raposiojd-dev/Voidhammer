@@ -33,6 +33,7 @@ function lump(M, mat, x, y, z, rx, rz, h, col, o) {
   for (let j = 0; j <= V; j++) { P.push([]); for (let i = 0; i < A; i++) P[j].push(at(i, j)); }
   const tri = (a, b, c) => { pos.push(...a, ...b, ...c); const ny = Math.abs((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])) / (Math.hypot((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) || 1), k = 0.82 + vnoise(a[0] * 0.6, a[2] * 0.6 + a[1] * 0.4) * 0.36, cc = C.clone().lerp(C2, sm((ny - 0.45) * 2.6)).multiplyScalar(k); for (let t = 0; t < 3; t++) cl.push(cc.r, cc.g, cc.b); };
   for (let j = 0; j < V; j++) for (let i = 0; i < A; i++) { const a = P[j][i], b = P[j][(i + 1) % A], c = P[j + 1][i], d = P[j + 1][(i + 1) % A]; tri(a, c, b); if (j < V - 1) tri(b, c, d); }
+  if (M.offer9) M.offer9(x, y, z, rx, rz, h);
   raw(M, mat, pos, cl); return (a, v) => { const i = ((Math.round(a / (Math.PI * 2) * A) % A) + A) % A, j = clamp(v, 0, 1) * V, j0 = Math.min(V - 1, Math.floor(j)), f = j - j0, p = P[j0][i], q9 = P[j0 + 1][i]; return [p[0] + (q9[0] - p[0]) * f, p[1] + (q9[1] - p[1]) * f, p[2] + (q9[2] - p[2]) * f]; };
 }
 function raw(M, mat, pos, cl) {
@@ -49,7 +50,7 @@ export function landmarks(c) {
     gold = art.mat("plaster", { metalness: 0.75, roughness: 0.32 }), iron = art.mat("plaster", { metalness: 0.55, roughness: 0.5 }), gls = art.mat("plaster", { metalness: 0.1, roughness: 0.08 }), ice = art.mat("plaster", { roughness: 0.12, metalness: 0.05, emissive: 0x2a6a8a, emissiveIntensity: 0.22 });
   const S = P.stone, WARM = 0xffa040, COLD = 0xc8dcff, PEAR = 0x6a7a3a;
   look.zones.forEach((z, zi) => {
-    const W = z.w * T, D = z.h * T, cx = ox + (z.x + z.w / 2) * T, cz = oz + (z.y + z.h / 2) * T, y0 = c.hc(z.x, z.y), r = rng(look.sid + z.k + zi), O = z.o || {};
+    const W = z.w * T, D = z.h * T, cx = ox + (z.x + z.w / 2) * T, cz = oz + (z.y + z.h / 2) * T, y0 = c.hc(z.x, z.y), r = rng(look.sid + z.k + zi), O = z.o || {}; M.base = G.base = y0;
     // local helpers: x, z from the middle of the plot, y up from its ground, sizes in metres
     const b = (x, y, zz, w, h, d, col, m, ry, o) => M.box(m || st, cx + x, y0 + y + h / 2, cz + zz, w, h, d, ry || 0, col, o);
     const cy = (x, y, zz, dia, h, col, m, kd, dz) => M.add(kd || "cyl", m || st, cx + x, y0 + y + h / 2, cz + zz, dia, h, dz || dia, 0, col);

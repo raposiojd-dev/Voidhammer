@@ -15,7 +15,7 @@ import { buildInn } from "./inn.js";
 import { buildArena, buildHall, buildHouse, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
 import { skyline, land, hillAt, farLand } from "./land.js";
-import { bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
+import { HARD, hardMap, bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
 import { makeWeather } from "./weather.js";
 import { makeLife } from "./life.js";
 import { makeTitans } from "./titan.js";
@@ -32,7 +32,7 @@ let LODR = 28; // metres: chunks further than this draw their cheap twin instead
 const WALL_STYLE = { ember: "frame", stone: "stone", storm: "frame", light: "ashlar", frost: "planks", spirit: "ashlar", shadow: "stone", metal: "brick" };
 const ROOF_TEX = { ember: "tile", stone: "stone", storm: "slate", light: "tile", frost: "slate", spirit: "slate", shadow: "slate", metal: "slate" };
 // house kinds (from the 2D town painter) that open a section of the settlement sheet
-const KIND = { tavern: ["tavern", "Inn"], smithy: ["smith", "Smithy"], barracks: ["barracks", "Barracks"], market: ["market", "Market"], granary: ["market", "Granary"], mill: ["market", "Mill"], yard: ["build", "Builders' Yard"], farm: ["fields", "The Fields"] };
+const KIND = { tavern: ["tavern", "Inn"], smithy: ["smith", "Smithy"], barracks: ["barracks", "Barracks"], market: ["market", "Market"], granary: ["market", "Granary"], mill: ["market", "Mill"], yard: ["build", "Builders' Yard"], farm: ["fields", "The Fields"], watch: ["watch", "Watch house"] };
 const FEMALE = /\b(Mara|Marta|Nessa|Odela|Ilythe|Sella|Tamsin|Wen|Anwen|Orrel|Elyndra|Wren|Lady|Sister|Mother|Widow|Dame|Aunt|Gran|Nan|Maid|Mistress|Hild|Brannagh|Ysane|Lume)\b/i;
 
 let styled = false;
@@ -345,6 +345,8 @@ function buildArea(st, api, A) {
   st.onFrame = (t) => { if (liqTex) { liqTex.offset.set(t * 0.012, t * 0.004); for (const m of LM) if (m.userData.q.tex) m.emissiveIntensity = m.userData.q.i * (0.9 + 0.12 * Math.sin(t * 0.9)); } };
 
   // ---------- chunks: trees, rocks, cave walls, flowers (culled by distance) ----------
+  const hard = hardMap(); HARD.on = hard; A.hard9 = (px, py) => hard.hit(px * PX, py * PX, 0.2); st.track({ dispose() { if (HARD.on === hard) HARD.on = null; if (A.hard9) A.hard9 = null; } }); // fences, tables, barrels: you walk round them
+  window.__vh && (window.__vhCrowd = () => crowd);
   const chunks = [], solidH = new Float32Array(W * H); // tile heights for the camera
   const nCX = Math.ceil(W / CH), nCZ = Math.ceil(H / CH), small = W * H <= 48 * 48;
   const mStone = art.mat("stone"), mPlank = art.mat("planks", { roughness: 0.85 }), mBeam = art.mat("beam", { roughness: 0.85 });
@@ -487,8 +489,15 @@ function buildArea(st, api, A) {
   const mRoof = art.mat(roofTex, { roughness: roofTex === "slate" ? 0.7 : 0.95 });
   const beamC = info.realm === "ember" || info.realm === "metal" ? 0x2a2018 : 0x3e2c1e, winMat = kit.mat(0x6a4426, { emissive: 0xff8a30, emissiveIntensity: 1.6, roughness: 1, metalness: 0 }), coldWin = kit.mat(0x3a4a66, { emissive: 0x86a8e8, emissiveIntensity: 0.62, roughness: 1, metalness: 0 });
   // an inn wears a mug over its door, big enough to see from down the street
-  const mugs = []; let mugT = null;
-  function mugTex() {
+  const mugs = []; let mugT = null, rideNow9 = false, ropeL = null; const ropeM = st.track(new THREE.MeshStandardMaterial({ color: 0xc8a468, roughness: 0.95 })), ropeG = st.track(new THREE.CylinderGeometry(0.022, 0.022, 1, 6)), ropeA = new THREE.Vector3(), ropeU = new THREE.Vector3(0, 1, 0);
+  let shkT = null; function watchTex() { // two iron cuffs on a chain, drawn like the inn's mug
+    if (shkT) return shkT; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.lineCap = x.lineJoin = "round"; const ring = (cx, cy, rr) => { x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.stroke(); }, all = () => { ring(40, 74, 23); ring(88, 74, 23); for (const [a, b] of [[51, 45], [64, 39], [77, 45]]) { x.beginPath(); x.ellipse(a, b, 8.5, 5.5, a < 60 ? -0.5 : a > 70 ? 0.5 : 0, 0, 7); x.stroke(); } };
+    x.strokeStyle = "#1a120a"; x.lineWidth = 19; all(); x.strokeStyle = "#e9c274"; x.lineWidth = 9; all(); x.strokeStyle = "#fff2cc"; x.lineWidth = 3; x.beginPath(); x.arc(40, 74, 23, 3.5, 4.6); x.stroke(); x.beginPath(); x.arc(88, 74, 23, 3.5, 4.6); x.stroke(); shkT = st.track(new THREE.CanvasTexture(c)); shkT.colorSpace = THREE.SRGBColorSpace; return shkT; }
+  let wantT = null; function wantedTex() { // the wall: other people's faces, badly drawn
+    if (wantT) return wantT; const c = document.createElement("canvas"); c.width = 512; c.height = 320; const x = c.getContext("2d"), r = rng("wanted"); x.fillStyle = "#4a3320"; x.fillRect(0, 0, 512, 320); for (let i = 0; i < 9; i++) { x.fillStyle = i % 2 ? "#523925" : "#432d1b"; x.fillRect(0, i * 36, 512, 34); }
+    [[18, 20, 150, 200], [186, 34, 140, 190], [344, 16, 150, 206], [60, 232, 110, 76], [230, 236, 100, 70], [366, 236, 116, 72]].forEach(([a, b, w, h], i) => { x.save(); x.translate(a + w / 2, b + h / 2); x.rotate((r() - 0.5) * 0.09); x.fillStyle = "#0006"; x.fillRect(-w / 2 + 4, -h / 2 + 6, w, h); x.fillStyle = ["#e4d3a8", "#d9c593", "#ecdcb4"][i % 3]; x.fillRect(-w / 2, -h / 2, w, h); x.fillStyle = "#3a2414"; if (h > 100) { x.font = "700 24px Cinzel,Georgia,serif"; x.textAlign = "center"; x.fillText("WANTED", 0, -h / 2 + 30); x.beginPath(); x.ellipse(0, -8, 25, 32, 0, 0, 7); x.fill(); x.fillStyle = "#e4d3a8"; x.beginPath(); x.ellipse(0, -2, 18, 24, 0, 0, 7); x.fill(); x.fillStyle = "#3a2414"; x.fillRect(-10, -8, 6, 4); x.fillRect(5, -8, 6, 4); x.fillRect(-7, 10, 14, 3); x.beginPath(); x.moveTo(-40, 48); x.quadraticCurveTo(0, 12, 40, 48); x.fill(); for (let k = 0; k < 3; k++) x.fillRect(-w / 2 + 20, 60 + k * 11, w - 40 - k * 18, 4); } else for (let k = 0; k < 4; k++) x.fillRect(-w / 2 + 10, -h / 2 + 14 + k * 13, w - 20 - (k % 2) * 22, 4); x.fillStyle = "#6a6e74"; x.beginPath(); x.arc(0, -h / 2 + 7, 4, 0, 7); x.fill(); x.restore(); });
+    wantT = st.track(new THREE.CanvasTexture(c)); wantT.colorSpace = THREE.SRGBColorSpace; wantT.anisotropy = 4; return wantT; }
+  let wantM = null; function mugTex() {
     if (mugT) return mugT; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), gr = x.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, "#ffb84aaa"); gr.addColorStop(1, "#ffb84a00"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
     x.translate(10, 8); x.scale(4.5, 4.5); x.lineCap = x.lineJoin = "round"; const cup = new Path2D("M5 9h10v12H5z"), ear = new Path2D("M15 11.5h2.5a2 2 0 0 1 2 2v2.5a2 2 0 0 1-2 2H15"), foam = new Path2D("M4 9a2.6 2.6 0 0 1 2.200-4 3.400 3.400 0 0 1 6-.6A2.700 2.700 0 0 1 16 9z"), bars = new Path2D("M8.300 12v6 M11.700 12v6");
     x.strokeStyle = "#1a1209"; x.lineWidth = 4; for (const q of [ear, cup, foam]) x.stroke(q); x.strokeStyle = "#ffc04a"; x.lineWidth = 1.7; x.stroke(ear); x.fillStyle = "#ffb03a"; x.fill(cup); x.strokeStyle = "#8a5210"; x.lineWidth = 1.2; x.stroke(bars); x.fillStyle = "#fff6e0"; x.fill(foam);
@@ -522,6 +531,7 @@ function buildArea(st, api, A) {
       doors.push({ key: kd[0], label: kd[1], x: dx, z: dz, r: 2.2, sid: dsid });
       const sg = labelSprite(st, kd[1], "go in"); sg.scale.set(3.2, 0.8, 1); sg.position.set(dx, ht + 0.9, dz - 1.2); scene.add(sg); signs.push(sg);
       if (kd[0] === "tavern") { const mg = new THREE.Sprite(new THREE.SpriteMaterial({ map: mugTex(), transparent: true, depthWrite: false, depthTest: false, fog: false })); mg.renderOrder = 12; scene.add(mg); mugs.push({ m: mg, x: dx, z: dz - 0.6, y: ht }); }
+      if (kd[0] === "watch") { const mg = new THREE.Sprite(new THREE.SpriteMaterial({ map: watchTex(), transparent: true, depthWrite: false, depthTest: false, fog: false })); mg.renderOrder = 12; scene.add(mg); mugs.push({ m: mg, x: dx, z: dz - 0.6, y: ht }); wantM = wantM || st.track(new THREE.MeshStandardMaterial({ map: wantedTex(), roughness: 0.9 })); const bg = new THREE.Mesh(st.track(new THREE.BoxGeometry(1.9, 1.2, 0.08)), wantM), sx9 = hw * T / 2 > 2.6 ? 1.95 : -1.5; bg.position.set(dx + sx9, 1.6, dz - 0.92); bg.castShadow = true; scene.add(bg); }
       if (torches.length < 5) torches.push(torch(kit, scene, dx + 1.2, 2.1, (hy + hd) * T + 0.25, P.torch, torches.length < 3 && st.gfx !== "low"));
     }
   });
@@ -1201,16 +1211,25 @@ function buildArea(st, api, A) {
   const openAt = (x, z) => { const tx = Math.floor(x / T), tz = Math.floor(z / T); return tx > 0 && tz > 0 && tx < W - 1 && tz < H - 1 && !!WALK[g[tz][tx]] && !propT[tz * W + tx]; };
   const lineOpen = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.45); for (let i = 1; i <= n; i++) if (!openAt(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; return true; };
   const roams = (o) => !cave && !sp.room9 && !o.n.cell && !o.n.small9 && o.fig && (A.sp.safe || o.n.town);
+  // walking folk keep going: round you, round each other and round the furniture (they used to stop dead in front of you until you moved)
+  const stv = { x: 0, z: 0 }, lookFor = (x, z) => openAt(x, z) && !hard.hit(x, z, 0.24);
+  function steer(o, ux, uz, step) {
+    const hx = A.p.x * PX, hz = A.p.y * PX; let sx = 0, sz = 0;
+    const off = (ax, az, R9, k) => { const dx = ax - o.x, dz = az - o.z, d = Math.hypot(dx, dz); if (d > R9 || d < 0.01 || (dx * ux + dz * uz) / d < -0.15) return; const lat = dz * ux - dx * uz; if (!o.sd9 || Math.abs(lat) > 0.3) o.sd9 = lat > 0 ? -1 : 1; const w = (1 - d / R9) * k; sx += -uz * o.sd9 * w; sz += ux * o.sd9 * w; if (d < 0.75) { sx -= dx / d * 1.6; sz -= dz / d * 1.6; } };
+    off(hx, hz, 2.6, 2.4); if (Math.abs(o.x - hx) < 24 && Math.abs(o.z - hz) < 24) for (const c of crowd) if (c !== o && Math.abs(c.x - o.x) < 1 && Math.abs(c.z - o.z) < 1) off(c.x, c.z, 1, 1.1);
+    let vx = ux + sx, vz = uz + sz; const L = Math.hypot(vx, vz) || 1; vx /= L; vz /= L;
+    for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.75, -1.75]) { const g = a * (o.sd9 || 1), c = Math.cos(g), s = Math.sin(g), x = vx * c - vz * s, z = vx * s + vz * c; if (lookFor(o.x + x * 0.42, o.z + z * 0.42) || (a === 0 && !lookFor(o.x, o.z))) { stv.x = x; stv.z = z; o.x += x * step; o.z += z * step; return true; } } return false;
+  }
   function npcLife(o, dt, t, d, busy) {
     const n = o.n, w = o.w9 || (o.w9 = { hx: n.hx9 * PX, hz: n.hy9 * PX, t: 1 + Math.random() * 5, tx: 0, tz: 0, go: false, mv: 0, atk: 0, face: Math.random() * 6.28, job: jobOf(n) });
-    const still = busy || d < 3.6, post = w.job === "smith" || w.job === "seller" || w.job === "inn"; w.atk = Math.max(0, w.atk - dt * 1.6); w.t -= dt;
+    const still = busy || (d < 3.6 && (!w.go || o.mk > 0)), post = w.job === "smith" || w.job === "seller" || w.job === "inn"; w.atk = Math.max(0, w.atk - dt * 1.6); w.t -= dt;
     if (still) { w.go = false; w.t = Math.max(w.t, 1.5); }
     else if (w.job === "smith") { w.face = w.at9 ? Math.PI * 0.42 : -2.2; if (w.t <= 0) { w.t = w.at9 ? 1.15 : 2.4; if (w.at9) { w.atk = 1; if (SND) SND.at("anvil", o.x, o.z, 0.6, { wait: 0.16 }); } w.n9 = (w.n9 || 0) + 1; if (w.n9 > 7) { w.n9 = 0; w.at9 = !w.at9; } } }
     else if (w.job === "seller") { if (w.t <= 0) { w.t = 3 + Math.random() * 4; w.face = (Math.random() - 0.5) * 1.9; } }
     else if (!w.go && w.t <= 0) {
       const R = o.mk > 0 ? 4 : post ? 2 : 11; for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, r9 = 1.5 + Math.random() * R, x = w.hx + Math.cos(a) * r9, z = w.hz + Math.sin(a) * r9; if (Math.hypot(x - o.x, z - o.z) > 1.2 && lineOpen(o.x, o.z, x, z)) { w.tx = x; w.tz = z; w.go = true; break; } } w.t = 2 + Math.random() * 6; if (!w.go) w.face += (Math.random() - 0.5) * 2; }
     let mv = 0;
-    if (w.go) { const dx = w.tx - o.x, dz = w.tz - o.z, L9 = Math.hypot(dx, dz); if (L9 < 0.15) { w.go = false; w.t = 2.5 + Math.random() * 7; } else { const sp9 = Math.min(L9, 1.15 * dt), nx = o.x + dx / L9 * sp9, nz = o.z + dz / L9 * sp9; if (openAt(nx, nz)) { o.x = nx; o.z = nz; w.face = Math.atan2(dx, dz); mv = 0.6; } else { w.go = false; w.t = 1; } } }
+    if (w.go) { const dx = w.tx - o.x, dz = w.tz - o.z, L9 = Math.hypot(dx, dz); if (L9 < 0.15) { w.go = false; w.t = 2.5 + Math.random() * 7; } else { const sp9 = Math.min(L9, 1.15 * dt), x9 = o.x, z9 = o.z; if (steer(o, dx / L9, dz / L9, sp9)) { w.face = Math.atan2(stv.x, stv.z); mv = 0.6; w.st9 = Math.hypot(w.tx - o.x, w.tz - o.z) < L9 - sp9 * 0.2 ? 0 : (w.st9 || 0) + dt; if (w.st9 > 1.6) { w.st9 = 0; w.go = false; w.t = 0.6; } } else { o.x = x9; o.z = z9; w.go = false; w.t = 1; } } }
     w.mv = lerp(w.mv, mv, 1 - Math.exp(-dt * 8));
     n.px = o.x / PX; n.py = o.z / PX; n.x = Math.floor(n.px / 16); n.y = Math.floor(n.py / 16); o.fig.position.x = o.x; o.fig.position.z = o.z;
     if (d >= 5 || !still) o.fig.rotation.y = angLerp(o.fig.rotation.y, w.face, 1 - Math.exp(-dt * 5));
@@ -1238,10 +1257,9 @@ function buildArea(st, api, A) {
       crowd.first = 1;
     }
     for (const c of crowd) {
-      const gx = (c.tx + 0.5) * T + (c.dir % 2 ? c.off : 0), gz = (c.tz + 0.5) * T + (c.dir % 2 ? 0 : c.off), dx = gx - c.x, dz = gz - c.z, L9 = Math.hypot(dx, dz), dh = Math.hypot(c.x - hx, c.z - hz), ahead = ((hx - c.x) * dx + (hz - c.z) * dz) / (L9 * dh || 1); let mv = 0;
-      if (c.wait > 0) c.wait -= dt; else if (dh < 1.3 && ahead > 0.2) { c.off = -c.off || 0.4; mv = 0; }
-      else if (L9 < 0.3) { if (Math.random() < 0.02) c.wait = 2 + Math.random() * 6; if (!crowdTurn(c)) c.wait = 2; mv = c.mv; }
-      else { const s9 = Math.min(L9, c.v * dt); c.x += dx / L9 * s9; c.z += dz / L9 * s9; c.yaw = angLerp(c.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 5)); mv = 0.55 * c.v; }
+      const gx = (c.tx + 0.5) * T + (c.dir % 2 ? c.off : 0), gz = (c.tz + 0.5) * T + (c.dir % 2 ? 0 : c.off), dx = gx - c.x, dz = gz - c.z, L9 = Math.hypot(dx, dz), dh = Math.hypot(c.x - hx, c.z - hz), mvN = 0; let mv = mvN;
+      if (c.wait > 0) c.wait -= dt; else if (L9 < 0.3 || (L9 < 1.5 && Math.hypot(gx - hx, gz - hz) < 1.1)) { if (Math.random() < 0.02) c.wait = 2 + Math.random() * 6; if (!crowdTurn(c)) c.wait = 2; mv = c.mv; }
+      else { const s9 = Math.min(L9, c.v * dt); if (steer(c, dx / L9, dz / L9, s9)) { c.yaw = angLerp(c.yaw, Math.atan2(stv.x, stv.z), 1 - Math.exp(-dt * 6)); mv = 0.55 * c.v; } c.st9 = Math.hypot(gx - c.x, gz - c.z) < L9 - s9 * 0.2 ? 0 : (c.st9 || 0) + dt; if (c.st9 > 1.4) { c.st9 = 0; crowdTurn(c); } }
       c.mv = lerp(c.mv, mv, 1 - Math.exp(-dt * 8)); c.f.position.set(c.x, 0, c.z); c.f.rotation.y = c.yaw; if (dh < 34 || frameN % 3 === 0) animFigure(c.f, t, c.mv, 0, false, dh < 34 ? dt : dt * 3, dh > 22 ? 2 : 0);
     }
   }
@@ -1801,6 +1819,9 @@ function buildArea(st, api, A) {
     for (const [id, o] of mates) if (!seen.has(id)) { scene.remove(o.f); scene.remove(o.lab); mates.delete(id); }
   }
   function syncFoes(dt, t, pX, pZ) {
+    { // the rope between your hand and theirs, sagging when it's slack
+      const R9 = window.__bhRp && window.__bhRp(); if (R9 && !ropeL) { ropeL = []; for (let k = 0; k < 9; k++) { const m = new THREE.Mesh(ropeG, ropeM); m.userData.hillBaked = 1; m.castShadow = true; scene.add(m); ropeL.push(m); } }
+      if (ropeL) for (const m of ropeL) m.visible = !!R9; if (R9) { const ax = pX + Math.sin(heroYaw) * 0.4 + Math.cos(heroYaw) * 0.22, az = pZ + Math.cos(heroYaw) * 0.4 - Math.sin(heroYaw) * 0.22, ay = hgt(pX, pZ) + 1.15, bx = R9.e.x * PX, bz = R9.e.y * PX, by = hgt(bx, bz) + 1.15, go = Math.min(1, R9.t / 0.22), sag = 0.5 * (1 - Math.min(1, R9.k)) + (R9.tug ? 0 : 0.12); const P9 = (k) => { const u = k / 9 * go; return [ax + (bx - ax) * u, ay + (by - ay) * u - Math.sin(u * Math.PI) * sag + (1 - go) * Math.sin(u * 9) * 0.2, az + (bz - az) * u]; }; for (let k = 0; k < 9; k++) { const p = P9(k), q = P9(k + 1), m = ropeL[k]; ropeA.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const L = ropeA.length() || 0.01; m.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(ropeU, ropeA.divideScalar(L)); } } }
     const all = A.al && A.al.length ? A.en.concat(A.al) : A.en; // your own soldiers, when your army fights on the open world
     for (const e of all) {
       let o = foes.get(e);
@@ -1826,7 +1847,12 @@ function buildArea(st, api, A) {
       if (e.cd > o.cd + 0.2 && e.aggro && !e.d.ranged) o.atk = 1; o.cd = e.cd;
       if (e.d.ranged && e.shot > o.shot + 0.3) o.atk = 1; o.shot = e.shot;
       o.atk = Math.max(0, o.atk - dt * 2.2);
-      o.f.position.set(ex, 0, ez); o.f.rotation.y = o.yaw; if (o.hp9 !== undefined && e.hp < o.hp9 - 0.005) struck(o, e, ex, ez, o.hp9 - e.hp); o.hp9 = e.hp;
+      o.f.position.set(ex, 0, ez); o.f.rotation.y = o.yaw;
+      if (e.bh) { // someone off the bounty wall: on his knees when he's beaten, roped when he's caught, over your shoulder or saddle after that
+        const up = e.up9; o.kn9 = lerp(o.kn9 || 0, e.yield && !up ? 1 : 0, 1 - Math.exp(-dt * 6)); if (e.tied && !o.rp9) { const g9 = st.track(new THREE.TorusGeometry(0.235, 0.022, 6, 20)); o.rp9 = [1.0, 1.1, 1.2, 1.3].map((y, i) => { const m = new THREE.Mesh(g9, ropeM); m.rotation.set(Math.PI / 2 + (i % 2 ? 0.1 : -0.08), 0, 0); m.scale.set(1.15, 0.86, 1); m.position.y = y; m.castShadow = true; o.f.add(m); return m; }); }
+        if (up) { const rd = A.p && rideNow9, s = Math.sin(heroYaw), c = Math.cos(heroYaw); o.f.rotation.order = "YXZ"; o.f.rotation.set(0, heroYaw + Math.PI / 2, 0); o.f.rotation.x = 0; o.f.rotation.z = 0; const h = rd ? 1.42 : 1.5, bk = rd ? -0.62 : 0.02; o.f.rotation.set(Math.PI / 2, heroYaw + Math.PI / 2, 0); o.f.position.set(pX + s * bk - c * 0.95, h + (rd ? 0 : Math.abs(Math.sin(t * 7)) * 0.03 * Math.min(1, moveAmt)), pZ + c * bk + s * 0.95); }
+        else { o.f.rotation.set(o.kn9 * 0.12, o.yaw, 0); o.f.position.y = -0.42 * o.kn9; if (e.yield) o.yaw = angLerp(o.yaw, Math.atan2(pX - ex, pZ - ez), 1 - Math.exp(-dt * 4)); } }
+      if (o.hp9 !== undefined && e.hp < o.hp9 - 0.005) struck(o, e, ex, ez, o.hp9 - e.hp); o.hp9 = e.hp;
       if (e.gar || (e.lk !== undefined && !e.yield && !e.army)) {
         if (!e.aggro && sp < 0.3 && e.lk !== undefined) o.yaw = angLerp(o.yaw, e.lk, 1 - Math.exp(-dt * 6));
         if (e.aggro) o.ag9 = (o.ag9 || 0) + dt; else o.ag9 = 0; const st9 = e.aggro ? (e.gar || o.ag9 < 1.4 ? 1 : 0) : e.susp > 0.12 ? 2 : 0; if (!o.mk9 && st9) { o.mk9 = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex[1], transparent: true, depthWrite: false, depthTest: false, fog: false })); o.mk9.renderOrder = 13; o.f.add(o.mk9); }
@@ -2045,7 +2071,7 @@ function buildArea(st, api, A) {
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
     meStruck(hx, hz); animFigure(me, t, moveAmt, atkK, false, dt); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
     if (room9 && room9.mine) { const m9 = room9.mine(me, t, dt, sitUp); if (m9 !== null) { heroYaw = m9; me.rotation.y = m9; } }
-    const rd9 = horseTick(dt, hx, hz, spd); if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); soundTick(dt, hx, hz, spd, !!(rd9 || A.drive), paused || api.inDlg()); if (ring) ring.userData.tick(hx, hz); if (life) life.tick(dt, hx, hz, spd); if (titans) titans.tick(api.sheetOpen() ? 0 : dt, t, hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
+    const rd9 = horseTick(dt, hx, hz, spd); rideNow9 = !!rd9; if (rd9 && work) { work.ride(); me.position.y = 0.86; } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); soundTick(dt, hx, hz, spd, !!(rd9 || A.drive), paused || api.inDlg()); if (ring) ring.userData.tick(hx, hz); if (life) life.tick(dt, hx, hz, spd); if (titans) titans.tick(api.sheetOpen() ? 0 : dt, t, hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
     hurtEl.style.opacity = p.flash > 0 ? Math.min(1, p.flash * 4).toFixed(2) : "0";
     if (room9) room9.tick(dt, t, hx, hz); if (indoor) indoor.tick(dt, t, hx, hz); if (lantern) { lantern.position.set(hx, 2.6, hz); lantern.intensity = lerp(42, 24, crouchK); lanternFill.intensity = lerp(8, 5, crouchK); } tickEye(dt);

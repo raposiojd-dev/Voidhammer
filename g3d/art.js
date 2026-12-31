@@ -303,8 +303,21 @@ function unitGeo(kind) {
   g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals();
   UNIT[kind] = g; return g;
 }
+// ---------- what you can walk into: worked out from what is drawn ----------
+// Anything that stands between your knee and your chest stops you: fences, tables, barrels, posts, crates, carts. Merge and Batch hand every
+// piece over as it's built; a place collects them while HARD.on is set (area3d.js), and the sim asks it before each step you take.
+export const HARD = { on: null };
+export function hardMap() {
+  const C = 2, cells = new Map(), me = { n: 0,
+    add(grp, x, z, hw, hd, ry) { const c = Math.cos(ry || 0), s = Math.sin(ry || 0), ex = Math.abs(c) * hw + Math.abs(s) * hd + 0.3, ez = Math.abs(s) * hw + Math.abs(c) * hd + 0.3, e = { grp, x, z, hw, hd, c, s }; me.n++; for (let i = Math.floor((x - ex) / C); i <= Math.floor((x + ex) / C); i++) for (let j = Math.floor((z - ez) / C); j <= Math.floor((z + ez) / C); j++) { const k = i * 65536 + j; let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(e); } },
+    hit(x, z, r) { const L = cells.get(Math.floor(x / C) * 65536 + Math.floor(z / C)); if (!L) return false; for (let i = L.length - 1; i >= 0; i--) { const e = L[i]; if (!e.grp.parent && !e.grp.isScene) { L.splice(i, 1); continue; } if (e.grp.visible === false) continue; const dx = x - e.x - e.grp.position.x, dz = z - e.z - e.grp.position.z, a = Math.abs(dx * e.c - dz * e.s) - e.hw, b = Math.abs(dx * e.s + dz * e.c) - e.hd; if (a < r && b < r && (a <= 0 || b <= 0 || a * a + b * b < r * r)) return true; } return false; },
+    // bot, top: metres above the ground it stands on
+    offer(grp, x, z, hw, hd, ry, bot, top) { if (bot > 1 || top < 0.38 || (hw < 0.03 && hd < 0.03) || Math.max(hw, hd) > 60) return; me.add(grp, x, z, hw, hd, ry); } };
+  return me;
+}
 export class Merge {
   constructor() { this.groups = new Map(); }
+  offer9(x, y, z, rx, rz, h) { if (HARD.on) { const b0 = y - (this.base || 0); (this.hard = this.hard || []).push([x, z, rx * 0.8, rz * 0.8, 0, b0, b0 + h]); } } // a heap: hay, rock, a sack
   // kind: unit shape; m: material from art.mat (or any material with userData.size); position, size, yaw, extra x tilt, colour
   add(kind, m, x, y, z, sx, sy, sz, ry, col, rx, opts) {
     const g = unitGeo(kind).clone();
@@ -328,12 +341,14 @@ export class Merge {
     const c = new THREE.Color(col === undefined || col === null ? 0xffffff : col), ca = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; }
     g.setAttribute("color", new THREE.BufferAttribute(ca, 3));
+    if (HARD.on && !m.transparent && !rx && !(opts && (opts.slope || opts.soft || opts.rz)) && kind !== "cone") { const rd = kind === "cyl" || kind === "cyl6" || kind === "cyl24" || kind === "taper" || kind === "sph" ? 0.42 : 0.5, b0 = y - (this.base || 0) - sy / 2 * (kind === "prism" ? 0 : 1); (this.hard = this.hard || []).push([x, z, sx * rd, sz * rd, ry || 0, b0, b0 + sy]); }
     const key = m.uuid + ((opts && opts.noShadow) ? "|ns" : "");
     if (!this.groups.has(key)) this.groups.set(key, { m, list: [], ns: opts && opts.noShadow });
     this.groups.get(key).list.push(g);
   }
   box(m, x, y, z, sx, sy, sz, ry, col, opts) { this.add("box", m, x, y, z, sx, sy, sz, ry, col, 0, opts); }
   build(scene, track) {
+    if (HARD.on && this.hard) for (const q of this.hard) HARD.on.offer(scene, q[0], q[1], q[2], q[3], q[4], q[5], q[6]); this.hard = null;
     for (const gr of this.groups.values()) {
       const merged = mergeGeometries(gr.list, false); gr.list.forEach((g) => g.dispose());
       if (!merged) continue;

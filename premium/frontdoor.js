@@ -7,7 +7,7 @@
   var C = window.VH_CANON;
   var B = null;                       // the bridge into the game, set by attach()
   var PKEY = "vh-fd-prefs-v1";
-  var prefs = { sfx: true, motion: "auto" };
+  var prefs = { fx: true, motion: "auto" }; // fx is new (1 Jan 2027): the old "Interface sounds" switch only ever covered menu clicks, so it mustn't silence the world
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PKEY) || "{}")); } catch (e) {}
   function savePrefs() { try { localStorage.setItem(PKEY, JSON.stringify(prefs)); } catch (e) {} applyMotion(); }
   function applyMotion() { document.documentElement.classList.toggle("fd-rm", prefs.motion === "reduce"); }
@@ -119,53 +119,16 @@
       if (glim) { glim.t += dt; var gk = glim.t / glim.T; pool(glim.x, glim.y, glim.r, "150,120,255", 0.3 * Math.sin(Math.min(1, gk) * 3.14) * (0.65 + 0.35 * Math.sin(glim.t * 31))); if (gk >= 1) { glim = null; nextG = t + 1.6 + R() * 3.4; } }
       if (!bolt) return; var b = bolt; b.t += dt; var L = lum(b) * b.k, hit = b.t >= b.lead, dn = Math.min(1, b.t / b.lead);
       g.save(); if (!hit) { g.beginPath(); g.rect(0, 0, W, b.y + (b.gy - b.y) * dn); g.clip(); } if (hit) { g.globalAlpha = Math.min(1, L * 1.15); g.drawImage(halo, 0, 0, W, H); } g.globalAlpha = Math.min(1, hit ? L * 1.3 : 0.4); g.drawImage(core, 0, 0); g.restore();
-      if (hit) { pool(b.x, b.y, m * 0.42, "168,134,255", 0.5 * L); pool(b.x1, b.gy, m * 0.15, "214,196,255", 0.42 * L); g.fillStyle = "rgba(120,92,200," + (0.1 * L).toFixed(3) + ")"; g.fillRect(0, 0, W, H); if (!b.thr) { b.thr = 1; if (prefs.sfx && window.VHMAGIC) window.VHMAGIC.play("storm_boom", 0.62 * b.k, 0.92); } }
+      if (hit) { pool(b.x, b.y, m * 0.42, "168,134,255", 0.5 * L); pool(b.x1, b.gy, m * 0.15, "214,196,255", 0.42 * L); g.fillStyle = "rgba(120,92,200," + (0.1 * L).toFixed(3) + ")"; g.fillRect(0, 0, W, H); if (!b.thr) { b.thr = 1; if (prefs.fx && window.VHMAGIC) window.VHMAGIC.play("storm_boom", 0.62 * b.k, 0.92); } }
       if (b.t > b.lead + 1.7) { bolt = null; next = t + 3.6 + R() * 4.2; }
     }
     return { start: function () { if (on) return; on = true; last = performance.now(); raf = requestAnimationFrame(step); }, stop: function () { on = false; cancelAnimationFrame(raf); }, strike: strike };
   }
 
-  // =========================================================== SOUND: synthesised UI cues (no files), own context
-  var AU = { ctx: null, out: null, nb: null };
-  function au() {
-    if (!prefs.sfx) return null;
-    try {
-      if (!AU.ctx) { var Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return null; AU.ctx = new Ctx(); AU.out = AU.ctx.createGain(); AU.out.gain.value = 0.42; AU.out.connect(AU.ctx.destination); }
-      if (AU.ctx.state === "suspended") AU.ctx.resume();
-    } catch (e) { return null; }
-    return AU.ctx;
-  }
-  function tone(t, f0, f1, dur, vol, type) {
-    var c = AU.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type || "sine"; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(AU.out); o.start(t); o.stop(t + dur + 0.05);
-  }
-  function hiss(t, dur, vol, fc, type, fc2) {
-    var c = AU.ctx; if (!AU.nb) { var n = c.sampleRate, b = c.createBuffer(1, n, n), d = b.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; AU.nb = b; }
-    var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = AU.nb; s.loop = true; f.type = type || "bandpass"; f.frequency.setValueAtTime(fc, t); if (fc2) f.frequency.exponentialRampToValueAtTime(fc2, t + dur); f.Q.value = 0.9;
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(AU.out); s.start(t, Math.random()); s.stop(t + dur + 0.05);
-  }
-  var SFX = {
-    tick: function (t) { tone(t, 2400, 1900, 0.03, 0.035, "triangle"); },
-    press: function (t) { tone(t, 1180, 1180, 0.22, 0.09, "sine"); tone(t, 1770, 1760, 0.16, 0.05, "sine"); tone(t, 140, 70, 0.12, 0.16, "sine"); hiss(t, 0.05, 0.05, 4200, "highpass"); },
-    back: function (t) { tone(t, 760, 740, 0.18, 0.08, "sine"); tone(t, 110, 60, 0.12, 0.12, "sine"); },
-    select: function (t, i) { var f = 392 * Math.pow(2, ((i || 0) % 8) / 12 * 2); tone(t, f, f, 0.5, 0.06, "sine"); tone(t + 0.04, f * 1.5, f * 1.5, 0.45, 0.035, "sine"); hiss(t, 0.35, 0.05, 900, "bandpass", 3200); },
-    whoosh: function (t) { hiss(t, 0.55, 0.12, 300, "bandpass", 2400); },
-    boom: function (t) { tone(t, 90, 38, 1.6, 0.32, "sine"); tone(t, 180, 60, 0.6, 0.12, "triangle"); hiss(t, 1.4, 0.08, 1800, "lowpass", 200); tone(t + 0.12, 1568, 1560, 1.8, 0.025, "sine"); tone(t + 0.2, 2349, 2340, 1.6, 0.018, "sine"); },
-    forge: function (t) { tone(t, 1320, 1310, 0.9, 0.11, "sine"); tone(t, 1980, 1975, 0.7, 0.06, "sine"); tone(t, 2640, 2630, 0.5, 0.03, "sine"); tone(t, 110, 48, 0.5, 0.25, "sine"); hiss(t, 0.08, 0.12, 5000, "highpass"); hiss(t + 0.05, 1.2, 0.05, 2600, "bandpass", 400); },
-    card: function (t) { hiss(t, 0.9, 0.035, 500, "bandpass", 1600); tone(t, 196, 196, 1.2, 0.03, "sine"); },
-    // premium P2 (map, sheets, battle): the same struck-metal family
-    confirm: function (t) { tone(t, 1180, 1180, 0.2, 0.08, "sine"); tone(t + 0.07, 1770, 1765, 0.26, 0.06, "sine"); tone(t, 150, 72, 0.12, 0.14, "sine"); hiss(t, 0.05, 0.05, 4200, "highpass"); },
-    open: function (t) { hiss(t, 0.32, 0.05, 260, "bandpass", 1500); tone(t, 330, 330, 0.3, 0.025, "sine"); },
-    close: function (t) { hiss(t, 0.24, 0.04, 1400, "bandpass", 300); tone(t, 520, 500, 0.12, 0.04, "sine"); },
-    focus: function (t) { tone(t, 1568, 1560, 0.4, 0.035, "sine"); tone(t + 0.05, 2093, 2090, 0.35, 0.02, "sine"); hiss(t, 0.3, 0.03, 900, "bandpass", 2600); },
-    clang: function (t) { tone(t, 2210, 2150, 0.32, 0.07, "triangle"); tone(t, 3310, 3260, 0.22, 0.04, "sine"); tone(t, 180, 90, 0.08, 0.12, "sine"); hiss(t, 0.09, 0.12, 5200, "highpass"); },
-    victory: function (t) { [392, 494, 587, 784].forEach(function (f, i) { tone(t + i * 0.11, f, f, 1.5 - i * 0.2, 0.07, "triangle"); tone(t + i * 0.11, f * 2, f * 2, 0.9, 0.025, "sine"); }); tone(t, 98, 49, 1.4, 0.24, "sine"); hiss(t, 0.9, 0.05, 1800, "lowpass", 300); },
-    defeat: function (t) { [330, 262, 196].forEach(function (f, i) { tone(t + i * 0.22, f, f * 0.98, 1.4, 0.06, "triangle"); }); tone(t, 82, 41, 2, 0.24, "sine"); hiss(t, 1.6, 0.05, 600, "lowpass", 120); }
-  };
-  function cue(n, arg) { if (window.VHSND && window.VHSND.ui) { if (prefs.sfx) window.VHSND.ui(n); return; } var c = au(); if (!c || c.state !== "running") return; try { SFX[n](c.currentTime + 0.005, arg); } catch (e) {} }
+  // =========================================================== SOUND: recordings, through g3d/worldsound.js
+  function cue(n) { if (prefs.fx && window.VHSND) window.VHSND.ui(n); }
   // unlock on the first touch (iOS needs this inside a gesture), for our cues and for the game's music
   function unlock() {
-    var c = au(); if (c) { try { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {} }
     if (B && B.audioUnlock) try { B.audioUnlock(); } catch (e) {}
   }
   ["pointerdown", "touchend", "keydown"].forEach(function (ev) { document.addEventListener(ev, function once() { unlock(); }, { capture: true, passive: true }); });
@@ -309,14 +272,16 @@
     var mus = true; try { mus = B.music(); } catch (e) {}
     modal('<h3>Settings</h3><div class="fd-orn"><i></i></div>' +
       '<div class="fd-row"><div>Music<small>The score on the title, the map and in battle</small></div>' + sw(mus, "music") + '</div>' +
-      '<div class="fd-row"><div>Sound effects<small>Steps, blows, magic, weather and voices in the street</small></div>' + sw(prefs.sfx, "sfx") + '</div>' +
+      '<div class="fd-row"><div>Sound effects<small>Steps, blows, magic, weather and voices in the street</small></div>' + sw(prefs.fx, "fx") + '</div>' +
+      '<div class="fd-row"><div>Test sound<small id="fd-snd">Plays a step, a blow and thunder</small></div><button class="fd-btn fd-btn--ghost" data-snd style="min-width:5.5rem;width:auto;flex:none">Play</button></div>' +
       '<div class="fd-row"><div>Reduce motion<small>Stills the drifting light, embers and wipes</small></div>' + sw(prefs.motion === "reduce", "motion") + '</div>' +
       '<div class="fd-actions"><button class="fd-btn" data-go="tsaves">Save slots and backup</button><button class="fd-btn" data-go="ttut">How to play</button><button class="fd-btn fd-btn--ghost" data-close>Close</button></div>',
       function (e, close) {
+        if (e.target.closest && e.target.closest("[data-snd]")) { unlock(); var ln = document.getElementById("fd-snd"); if (window.VHSND) window.VHSND.test(function (x) { if (ln) ln.textContent = x; }); return; }
         var t = e.target.closest && e.target.closest(".fd-switch");
         if (t) {
           var v = t.getAttribute("aria-checked") !== "true", k = t.getAttribute("data-k"); t.setAttribute("aria-checked", v ? "true" : "false");
-          if (k === "music") { try { B.music(v); } catch (er) {} } else if (k === "sfx") { prefs.sfx = v; savePrefs(); } else if (k === "motion") { prefs.motion = v ? "reduce" : "auto"; savePrefs(); }
+          if (k === "music") { try { B.music(v); } catch (er) {} } else if (k === "fx") { prefs.fx = v; savePrefs(); } else if (k === "motion") { prefs.motion = v ? "reduce" : "auto"; savePrefs(); }
           cue("tick"); return;
         }
         var g = e.target.closest && e.target.closest("[data-go]");
@@ -695,7 +660,7 @@
   window.VHFD = {
     attach: attach, onAct: onAct, onTitle: onTitle, onIntro: onIntro, onOrigin: onOrigin, migrate: migrate,
     idLabel: idLabel, openCreator: openCreator, toast: toast, crest: crest, badgeUrl: badgeUrl,
-    cue: cue, still: still, settings: openSettings, sfxOn: function () { return !!prefs.sfx; },
+    cue: cue, still: still, settings: openSettings, sfxOn: function () { return !!prefs.fx; },
     _cc: function () { return CC; }, _in: function () { return IN; }, _skip: function () { endIntro(); }, _tap: function () { tapBegin(innerWidth / 2, innerHeight / 2); }
   };
 })();

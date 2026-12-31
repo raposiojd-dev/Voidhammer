@@ -46,9 +46,14 @@
   function work(k) { const w = WORK[k]; if (!w) return false; if (w[2]) { const a = play(w[2], 0.95); return play(w[0], w[1], { wait: 0.09 }) || a; } return play(w[0], w[1]); }
   // ---------- the game's own effects, by the names it has always called them ----------
   const GAME = { hit: ["hit", 0.85, "clash", 0.28], hurt: ["hurt", 0.95], thud: ["thud", 0.6], swing: ["swing", 0.3], kill: ["kill", 0.9], shoot: ["shoot", 0.6], arrow: ["shoot", 0.6], coin: ["coin", 0.5], item: ["item", 0.6], pickup: ["item", 0.6], rare: ["rare", 0.7], click: ["click", 0.3], blip: ["click", 0.16], level: ["level", 0.7], win: ["win", 0.8], door: ["door", 0.7], gate: ["gate", 0.7], horn: ["horn", 0.6], sting: ["sting", 0.75], wind: ["ui_whoosh", 0.3], crowd: ["cheer", 0.75], step: ["step_dirt", 0.3], cast: ["ui_whoosh", 0.4], clang: ["clash", 0.6] }, GT = {};
-  function game(n) { const g = GAME[n]; if (!g) return false; const t = performance.now(); if (GT[n] && t - GT[n] < (n === "horn" || n === "crowd" ? 1200 : 55)) return true; GT[n] = t; play(g[0], g[1]); if (g[2]) play(g[2], g[3]); return true; }
+  function game(n) { const g = GAME[n]; if (!g) return false; if (n === "click" && window.__uiClicks) return true; const t = performance.now(); if (GT[n] && t - GT[n] < (n === "horn" || n === "crowd" ? 1200 : 55)) return true; GT[n] = t; play(g[0], g[1]); if (g[2]) play(g[2], g[3]); return true; }
   const UI = { tick: 0.14, press: 0.42, back: 0.4, select: 0.4, whoosh: 0.34, boom: 0.75, forge: 0.7, card: 0.4, confirm: 0.42, open: 0.4, close: 0.36, focus: 0.3, clang: 0.5, victory: 0.8, defeat: 0.8 }, UN = { confirm: "ui_press", focus: "ui_select", clang: "clash", victory: "win" };
-  const ui = (n) => (UI[n] ? play(UN[n] || "ui_" + n, UI[n]) : false);
+  const ui = (n) => { const h = hush; hush = 1; const r = UI[n] ? play(UN[n] || "ui_" + n, UI[n]) : false; hush = h; return r; }; // menus sound over the title as well
+  // Settings, Test sound: plays three things and says, in plain words, what the phone is doing
+  function test(say) {
+    let n = 0; const go = () => { n++; const ac = AC(), sw = !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn()); if (!sw) return say("Sound effects are switched off. Turn them on above."); if (!ac) { if (n < 12) return setTimeout(go, 200); return say("The phone hasn't started sound yet (" + ((window.__mus && window.__mus().state) || "no sound engine") + "). Tap once more."); }
+      const L = ["step_stone1", "hit1", "thunder1"]; L.forEach(get); if (!L.every((k) => BUF[k] && BUF[k].b)) { if (n < 40) { say("Loading the sounds..."); return setTimeout(go, 200); } return say("The sound files won't load (" + L.filter((k) => !(BUF[k] && BUF[k].b)).join(", ") + ")."); }
+      const h = hush; hush = 1; play("step_stone", 1); play("step_stone", 1, { wait: 0.4 }); play("hit", 1, { wait: 0.9 }); play("thunder", 1, { wait: 1.5 }); hush = h; say("Playing now. Engine " + ac.state + ", " + Math.round(ac.sampleRate / 1000) + " kHz, " + V.have() + " sounds ready."); }; go(); }
   // the short ones everybody hears are fetched as soon as sound is allowed, so the first one isn't lost
   const first = setInterval(() => { if (!AC()) return; clearInterval(first); ["ui_boom", "ui_press", "ui_back", "ui_open", "ui_close", "ui_select", "ui_whoosh", "ui_card", "ui_tick", "ui_forge"].forEach(want); setTimeout(() => ["hit", "hurt", "swing", "clash", "kill", "thud", "coin", "door", "item", "click", "shoot", "step_dirt"].forEach(want), 1500); }, 60);
   const warm = () => { for (const k in WORK) { want(WORK[k][0]); if (WORK[k][2]) want(WORK[k][2]); } };
@@ -77,5 +82,5 @@
   setInterval(() => { // a film or the title over the top of the scene
     let on = false; try { for (const v of document.querySelectorAll("video")) if (!v.paused && !v.muted && v.offsetParent !== null) on = true; const t = document.getElementById("title"); if (t && !t.hidden) on = true; } catch (e) {} const h = on ? 0 : 1; if (h === hush) return; hush = h; const ac = AC(); if (ac && !h && bus) for (const s of SETS) for (const k in s.vols()) s.set(k, s.vols()[k]);
   }, 400);
-  const V = (window.VHSND = { game, ui, play, at, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
+  const V = (window.VHSND = { game, ui, test, play, at, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
 })();
