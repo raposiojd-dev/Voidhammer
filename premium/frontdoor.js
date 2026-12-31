@@ -74,21 +74,55 @@
       '<linearGradient id="' + g + 'w" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgba(255,255,255,0)"/><stop offset=".5" stop-color="rgba(255,250,235,.85)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></linearGradient>' +
       '<filter id="' + g + 'b" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="14"/></filter>' +
       '<filter id="' + g + 'v" x="-50%" y="-10%" width="200%" height="120%"><feGaussianBlur stdDeviation="4"/></filter>' +
-      '<mask id="' + g + 'k"><rect width="1000" height="200" fill="#fff"/><path d="M505 8 L494 52 L510 84 L492 120 L508 150 L498 196" stroke="#000" stroke-width="7" fill="none"/></mask>' +
+      '<mask id="' + g + 'k"><rect width="1000" height="200" fill="#fff"/><path d="M505.0 8.0 L503.8 14.8 L502.3 21.5 L501.5 28.3 L500.7 35.1 L497.2 41.3 L494.4 47.8 L496.2 54.9 L495.0 62.0 L498.0 68.0 L497.4 74.8 L500.5 80.6 L501.8 87.0 L504.4 93.4 L503.2 100.2 L504.8 106.7 L509.0 112.0 L506.0 123.2 L509.8 134.1 L503.6 143.2 L499.3 153.4 L495.1 163.7 L492.5 174.5 L497.7 184.6 L498.0 196.0" stroke="#000" stroke-width="7" fill="none"/></mask>' +
       '<clipPath id="' + g + 'c"><text x="500" y="150" text-anchor="middle" font-family="Cinzel,serif" font-weight="900" font-size="148" textLength="960" lengthAdjust="spacingAndGlyphs">VOIDHAMMER</text></clipPath></defs>' +
       '<text x="500" y="150" text-anchor="middle" font-family="Cinzel,serif" font-weight="900" font-size="148" textLength="960" lengthAdjust="spacingAndGlyphs" fill="#ff6a13" opacity=".55" filter="url(#' + g + 'b)">VOIDHAMMER</text>' +
       '<g mask="url(#' + g + 'k)">' +
       '<text x="500" y="157" text-anchor="middle" font-family="Cinzel,serif" font-weight="900" font-size="148" textLength="960" lengthAdjust="spacingAndGlyphs" fill="#1a0d04">VOIDHAMMER</text>' +
       '<text x="500" y="150" text-anchor="middle" font-family="Cinzel,serif" font-weight="900" font-size="148" textLength="960" lengthAdjust="spacingAndGlyphs" fill="url(#' + g + 'm)" stroke="#2a1606" stroke-width="2.5" paint-order="stroke">VOIDHAMMER</text>' +
       '<g clip-path="url(#' + g + 'c)"><rect class="fd-sweep" x="0" y="0" width="260" height="200" fill="url(#' + g + 'w)" transform="translate(-420 0)" style="mix-blend-mode:overlay"/></g></g>' +
-      '<g class="fd-crackline"><path d="M505 8 L494 52 L510 84 L492 120 L508 150 L498 196" stroke="#8e5cff" stroke-width="10" fill="none" filter="url(#' + g + 'v)"/>' +
-      '<path d="M505 8 L494 52 L510 84 L492 120 L508 150 L498 196" stroke="#f1eaff" stroke-width="2" fill="none" stroke-linecap="round"/></g></svg>';
+      '<g class="fd-crackline"><path d="M505.0 8.0 L503.8 14.8 L502.3 21.5 L501.5 28.3 L500.7 35.1 L497.2 41.3 L494.4 47.8 L496.2 54.9 L495.0 62.0 L498.0 68.0 L497.4 74.8 L500.5 80.6 L501.8 87.0 L504.4 93.4 L503.2 100.2 L504.8 106.7 L509.0 112.0 L506.0 123.2 L509.8 134.1 L503.6 143.2 L499.3 153.4 L495.1 163.7 L492.5 174.5 L497.7 184.6 L498.0 196.0" stroke="#8e5cff" stroke-width="9" fill="none" stroke-linejoin="round" filter="url(#' + g + 'v)"/>' +
+      '<path d="M494.4 47.8 L495.3 54.1 L493.3 60.1 L494.2 66.2 L492.6 72.3 L492.5 79.1 L488.2 84.3 L483.2 88.3 L478.0 92.0 M501.8 87.0 L503.4 94.5 L506.6 101.4 L512.0 106.7 L517.3 112.0 L519.8 119.0 L524.0 125.1 L527.7 131.4 L531.0 138.0 M509.8 134.1 L503.9 137.6 L500.4 143.6 L498.5 150.1 L498.7 156.9 L493.4 161.0 L487.1 163.6 L485.8 170.3 L482.0 176.0 M501.5 28.3 L508.0 30.5 L512.4 35.9 L515.8 41.8 L521.0 46.0" stroke="#c9adff" stroke-width=".9" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>' +
+      '<path d="M505.0 8.0 L503.8 14.8 L502.3 21.5 L501.5 28.3 L500.7 35.1 L497.2 41.3 L494.4 47.8 L496.2 54.9 L495.0 62.0 L498.0 68.0 L497.4 74.8 L500.5 80.6 L501.8 87.0 L504.4 93.4 L503.2 100.2 L504.8 106.7 L509.0 112.0 L506.0 123.2 L509.8 134.1 L503.6 143.2 L499.3 153.4 L495.1 163.7 L492.5 174.5 L497.7 184.6 L498.0 196.0" stroke="#f6f0ff" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
   }
-  function skyCrack() {
-    return '<svg class="fd-crack" viewBox="0 0 600 400" aria-hidden="true">' +
-      '<path class="glow" d="M590 10 L520 70 L540 110 L470 160 L490 200 L420 250 L440 290 L380 330 L395 360 L350 395"/>' +
-      '<path class="glow2" d="M590 10 L520 70 L540 110 L470 160 L490 200 L420 250 L440 290 L380 330 L395 360 L350 395 M470 160 L430 150 L400 170 M420 250 L470 270"/>' +
-      '<path class="core" d="M590 10 L520 70 L540 110 L470 160 L490 200 L420 250 L440 290 L380 330 L395 360 L350 395 M470 160 L430 150 L400 170 M420 250 L470 270"/></svg>';
+  // the storm over the rift: a new bolt every few seconds, never the same twice. Each is worked out once (a jagged trunk that forks,
+  // and forks that fork), painted to a hidden canvas, then lit: the leader feels its way down, the strike flares, it fires once more
+  // down the same road and fades. Between bolts the cloud flickers from inside.
+  function makeStorm(cv) {
+    var g = cv.getContext("2d"), W = 0, H = 0, D = 1, on = false, raf = 0, last = 0, t = 0, next = 0.9, bolt = null, glim = null, nextG = 2.4, R = Math.random;
+    var core = document.createElement("canvas"), halo = document.createElement("canvas");
+    function still() { return document.documentElement.classList.contains("fd-rm") || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    function size() { D = Math.min(window.devicePixelRatio || 1, 2); var w = Math.round(cv.clientWidth * D), h = Math.round(cv.clientHeight * D); if (w === W && h === H) return; W = cv.width = core.width = w; H = cv.height = core.height = h; halo.width = Math.max(1, w >> 2); halo.height = Math.max(1, h >> 2); bolt = null; }
+    // where the rift is in the painting, and the skyline under it
+    function frame() { var land = W > H; return land ? { x: W * 0.785, y: H * 0.05, gy: H * 0.68, sp: W * 0.13 } : { x: W * 0.78, y: H * 0.09, gy: H * 0.47, sp: W * 0.14 }; }
+    function crooked(x0, y0, x1, y1, rough, n) { var P = [[x0, y0], [x1, y1]], amp = Math.hypot(x1 - x0, y1 - y0) * rough; while (P.length < n) { var Q = [P[0]]; for (var k = 1; k < P.length; k++) { var a = P[k - 1], b = P[k], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, o = (R() - 0.5) * amp, f = 0.4 + R() * 0.2; Q.push([a[0] + dx * f - dy / l * o, a[1] + dy * f + dx / l * o], b); } P = Q; amp *= 0.56; } return P; }
+    function strand(out, P, w, a, depth) {
+      out.push({ P: P, w: w, a: a, d: depth }); if (depth > 2) return; var n = P.length, kids = depth === 0 ? 7 + Math.floor(R() * 4) : depth === 1 ? 2 + Math.floor(R() * 2) : 1, x = P[n - 1][0] - P[0][0], y = P[n - 1][1] - P[0][1], L = Math.hypot(x, y), base = Math.atan2(y, x);
+      for (var k = 0; k < kids; k++) { var f = 0.08 + 0.8 * (k + R()) / kids, q = P[Math.floor(f * (n - 1))], side = R() < 0.5 ? -1 : 1, an = base + side * (0.35 + R() * 0.65), len = L * (depth === 0 ? 0.16 + R() * 0.3 * (1.1 - f) : 0.3 + R() * 0.3); strand(out, crooked(q[0], q[1], q[0] + Math.cos(an) * len, q[1] + Math.sin(an) * len, 0.22, depth ? 14 : 30), w * (depth ? 0.55 : 0.42), a * (0.5 + R() * 0.3), depth + 1); }
+    }
+    function paint(c, S, k, rgb, al, taper) { c.lineCap = c.lineJoin = "round"; S.forEach(function (s) { var P = s.P, n = P.length, i, e = 4; for (i = 0; i < n - 1; i += e) { var f = i / n, w = s.w * (s.d ? 1 - f * 0.85 : (1 - f * 0.45) * Math.min(1, 0.25 + f * 9)); c.strokeStyle = "rgba(" + rgb + "," + (al * s.a * (s.d ? 1 - f * f * taper : Math.min(1, 0.1 + f * 11))).toFixed(3) + ")"; c.lineWidth = Math.max(0.6, w * k); c.beginPath(); c.moveTo(P[i][0], P[i][1]); for (var j = i + 1; j <= Math.min(n - 1, i + e); j++) c.lineTo(P[j][0], P[j][1]); c.stroke(); } }); }
+    function strike() {
+      var f = frame(), S = [], x1 = f.x + (R() - 0.5) * f.sp * 2, far = R() < 0.3; if (far) { f = { x: f.x - f.sp * (0.6 + R()), y: 0, gy: f.gy * 0.98, sp: f.sp }; x1 = f.x + (R() - 0.5) * f.sp; }
+      strand(S, crooked(f.x + (R() - 0.5) * f.sp * 0.3, f.y, x1, f.gy, 0.2, 130), (far ? 1.3 : 2.5) * D, 1, 0);
+      var c = core.getContext("2d"), h = halo.getContext("2d"); c.clearRect(0, 0, W, H); h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, halo.width, halo.height); h.setTransform(0.25, 0, 0, 0.25, 0, 0); h.globalCompositeOperation = "lighter";
+      paint(c, S, 2.1, "176,140,255", 0.55, 1); paint(c, S, 1, "250,246,255", 1, 1); [[26, 0.05], [13, 0.09], [6, 0.17]].forEach(function (q) { paint(h, S.filter(function (s) { return s.d < 2; }), q[0], "138,92,255", q[1], 1); });
+      bolt = { t: 0, k: far ? 0.55 : 1, x: f.x, y: f.y, x1: x1, gy: f.gy, lead: 0.1 + R() * 0.05, again: 0.24 + R() * 0.1, thr: 0 };
+    }
+    // how bright, t seconds after the leader lets go: a hard flare, a dip, one more flare, then the long fade
+    function lum(b) { var u = b.t - b.lead; if (u < 0) return 0.34; var a = Math.exp(-u / 0.075), v = u - b.again, c = v > 0 ? 0.85 * Math.exp(-v / 0.16) + 0.3 * Math.exp(-v / 0.5) : 0; return Math.min(1, 0.22 * Math.exp(-u / 0.4) + a + c); }
+    function pool(x, y, r, rgb, a) { if (a < 0.004) return; var q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, "rgba(" + rgb + "," + a.toFixed(3) + ")"); q.addColorStop(0.45, "rgba(" + rgb + "," + (a * 0.35).toFixed(3) + ")"); q.addColorStop(1, "rgba(" + rgb + ",0)"); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    function step(now) {
+      if (!on) return; raf = requestAnimationFrame(step); var dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; t += dt; size(); if (!W) return; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter"; var f = frame(), m = Math.max(W, H);
+      pool(f.x, f.y, m * 0.24, "128,84,240", 0.2 + 0.07 * Math.sin(t * 0.9)); if (still()) return; // the rift breathes; nothing flashes if you've asked for less motion
+      if (!bolt && t > next) strike();
+      if (!glim && t > nextG) glim = { t: 0, x: f.x + (R() - 0.7) * W * 0.5, y: H * (0.03 + R() * 0.16), r: m * (0.12 + R() * 0.12), T: 0.5 + R() * 0.5 };
+      if (glim) { glim.t += dt; var gk = glim.t / glim.T; pool(glim.x, glim.y, glim.r, "150,120,255", 0.3 * Math.sin(Math.min(1, gk) * 3.14) * (0.65 + 0.35 * Math.sin(glim.t * 31))); if (gk >= 1) { glim = null; nextG = t + 1.6 + R() * 3.4; } }
+      if (!bolt) return; var b = bolt; b.t += dt; var L = lum(b) * b.k, hit = b.t >= b.lead, dn = Math.min(1, b.t / b.lead);
+      g.save(); if (!hit) { g.beginPath(); g.rect(0, 0, W, b.y + (b.gy - b.y) * dn); g.clip(); } if (hit) { g.globalAlpha = Math.min(1, L * 1.15); g.drawImage(halo, 0, 0, W, H); } g.globalAlpha = Math.min(1, hit ? L * 1.3 : 0.4); g.drawImage(core, 0, 0); g.restore();
+      if (hit) { pool(b.x, b.y, m * 0.42, "168,134,255", 0.5 * L); pool(b.x1, b.gy, m * 0.15, "214,196,255", 0.42 * L); g.fillStyle = "rgba(120,92,200," + (0.1 * L).toFixed(3) + ")"; g.fillRect(0, 0, W, H); if (!b.thr) { b.thr = 1; if (prefs.sfx && T.tapped && window.VHMAGIC) setTimeout(function () { if (on) window.VHMAGIC.play("storm_boom", 0.2 * b.k, 0.8); }, 420); } }
+      if (b.t > b.lead + 1.7) { bolt = null; next = t + 3.6 + R() * 4.2; }
+    }
+    return { start: function () { if (on) return; on = true; last = performance.now(); raf = requestAnimationFrame(step); }, stop: function () { on = false; cancelAnimationFrame(raf); }, strike: strike };
   }
 
   // =========================================================== SOUND: synthesised UI cues (no files), own context
@@ -210,7 +244,7 @@
     t.classList.add("fd-on");
     ["tcont", "tnew"].forEach(function (id) { var o = t.querySelector(".tcol #" + id); if (o) o.id = id + "-old"; });
     var w = el("div", "fd-title"); w.id = "fd-title";
-    w.innerHTML = '<div class="fd-rays"></div><div class="fd-fog"></div><canvas class="fd-fx"></canvas>' + skyCrack() +
+    w.innerHTML = '<div class="fd-rays"></div><div class="fd-fog"></div><canvas class="fd-storm" aria-hidden="true"></canvas><canvas class="fd-fx"></canvas>' +
       '<div class="fd-logo-wrap fd-reveal d1">' + sigil("fd-sigil") + logoSvg() + '<div class="fd-subtitle">The Shattered Realms</div>' +
       '<p class="fd-tagline fd-reveal d2">Nine Realms. One fractured world.<br>And the Void that hungers for all of it.</p></div>' +
       '<nav class="fd-menu" aria-label="Main menu">' +
@@ -225,7 +259,7 @@
       '<div class="fd-grain"></div>' +
       '<button class="fd-tap" id="fd-tap" aria-label="Tap to begin"><div><span>Tap to begin</span><small>Best with sound</small></div></button>';
     t.appendChild(w);
-    T.fx = makeFx(w.querySelector(".fd-fx"), { n: 95, voidK: 0.08 });
+    T.fx = makeFx(w.querySelector(".fd-fx"), { n: 95, voidK: 0.08 }); T.storm = makeStorm(w.querySelector(".fd-storm"));
     w.querySelector("#fd-tap").addEventListener("click", function (e) { tapBegin(e.clientX, e.clientY); });
     w.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-fd]"); if (!b) return;
@@ -254,10 +288,10 @@
     cont.hidden = !has; cont.className = "fd-btn fd-btn--primary fd-reveal d3"; nw.className = "fd-btn fd-reveal d4" + (has ? "" : " fd-btn--primary");
     var sub = $("#fd-cont-sub"); if (sub) { var l = ""; try { l = (B.slotLabel() || "").split(" · ").slice(0, 2).join(" · "); } catch (e) {} sub.textContent = l; }
     if (T.tapped) { w.classList.add("go"); var tp = $("#fd-tap"); if (tp) tp.hidden = true; }
-    T.fx.start();
+    T.fx.start(); T.storm.start();
     watchTitle();
   }
-  function watchTitle() { var t = $("#title"); if (!t || T.mo) return; T.mo = new MutationObserver(function () { if (t.hidden) T.fx.stop(); else T.fx.start(); }); T.mo.observe(t, { attributes: true, attributeFilter: ["hidden"] }); }
+  function watchTitle() { var t = $("#title"); if (!t || T.mo) return; T.mo = new MutationObserver(function () { if (t.hidden) { T.fx.stop(); T.storm.stop(); } else { T.fx.start(); T.storm.start(); } }); T.mo.observe(t, { attributes: true, attributeFilter: ["hidden"] }); }
 
   // =========================================================== MODALS: settings, credits
   function modal(html, onClick) {

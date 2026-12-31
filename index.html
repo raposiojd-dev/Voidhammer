@@ -9866,7 +9866,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     var hint = document.createElement("div"); hint.id = "sndhint"; hint.textContent = (window.vhDesktop || matchMedia("(pointer:fine)").matches) ? "Click for sound" : "Tap for sound";
     hint.style.cssText = "position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:90;background:rgba(12,11,9,.88);border:1px solid #c8873a;color:#f2c37a;font:0.72rem monospace;letter-spacing:.12em;text-transform:uppercase;padding:.45rem .8rem;display:none;pointer-events:none";
     document.body.appendChild(hint);
-    setInterval(function () { var need = mOn && (!mac || mac.state !== "running"); if ((hint.style.display === "block") !== need) hint.style.display = need ? "block" : "none"; }, 700);
+    setInterval(function () { var tt9 = document.getElementById("title"), need = mOn && (!mac || mac.state !== "running") && !(tt9 && !tt9.hidden); /* the title opens with "Tap to begin", and that tap starts the sound */ if ((hint.style.display === "block") !== need) hint.style.display = need ? "block" : "none"; }, 700);
   })();
 
   // ---- v68: smooth rendering (sharp-bilinear), bloom, grading, ambient motes ----
@@ -15790,8 +15790,7 @@ function WMR() { return wmRdy(); }
     "#title .tbtns #tcont,#title .tbtns #tnew{grid-column:1/-1}" +
     "#title .tbtns #tcont,#title .tbtns button.solid{padding:1rem .6rem;font-size:.98rem;letter-spacing:.18em;font-weight:700;color:#1d1208;background:linear-gradient(180deg,#f4cf86 0%,#d99a45 55%,#bd7a2c 100%);border:1px solid #ffe2a6;box-shadow:0 6px 22px rgba(217,154,69,.38),inset 0 1px 0 rgba(255,255,255,.55)}" +
     "#title .tbtns #tnew:not(.solid){padding:.92rem .6rem;font-size:.9rem}" +
-    "body:has(#title:not([hidden])) #hkg{display:none!important}" +
-    "body:has(#title:not([hidden])) #sndhint{top:calc(.9rem + env(safe-area-inset-top,0px))!important;font:600 .62rem 'IBM Plex Mono',monospace!important;letter-spacing:.18em!important;border:1px solid rgba(240,195,122,.45)!important;border-radius:99px!important;background:rgba(10,8,12,.6)!important;backdrop-filter:blur(6px);padding:.4rem .85rem!important}";
+    "body:has(#title:not([hidden])) #hkg{display:none!important}";
   document.head.appendChild(st);
 })();
 function titleFrame() {
