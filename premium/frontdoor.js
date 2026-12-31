@@ -309,7 +309,7 @@
     var mus = true; try { mus = B.music(); } catch (e) {}
     modal('<h3>Settings</h3><div class="fd-orn"><i></i></div>' +
       '<div class="fd-row"><div>Music<small>The score on the title, the map and in battle</small></div>' + sw(mus, "music") + '</div>' +
-      '<div class="fd-row"><div>Interface sounds<small>Forge strikes, ticks and the ember wipe</small></div>' + sw(prefs.sfx, "sfx") + '</div>' +
+      '<div class="fd-row"><div>Sound effects<small>Steps, blows, magic, weather and voices in the street</small></div>' + sw(prefs.sfx, "sfx") + '</div>' +
       '<div class="fd-row"><div>Reduce motion<small>Stills the drifting light, embers and wipes</small></div>' + sw(prefs.motion === "reduce", "motion") + '</div>' +
       '<div class="fd-actions"><button class="fd-btn" data-go="tsaves">Save slots and backup</button><button class="fd-btn" data-go="ttut">How to play</button><button class="fd-btn fd-btn--ghost" data-close>Close</button></div>',
       function (e, close) {

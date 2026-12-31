@@ -9814,11 +9814,14 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     node.connect(mac.destination);
   }
   function audioUnlock() {
-    if (!mOn) return;
-    try { if (!mac) mInit(); else if (mac.state !== "running") { mac.resume(); } if (MOUT.au && MOUT.au.paused) { var p = MOUT.au.play(); if (p && p.catch) p.catch(function () {}); } } catch (e) {}
+    if (!mOn && !fxOn()) return;
+    try { try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e2) {} if (!mac) mInit(); else if (mac.state !== "running") { mac.resume(); } if (MOUT.au && MOUT.au.paused) { var p = MOUT.au.play(); if (p && p.catch) p.catch(function () {}); } } catch (e) {}
   }
   ["pointerup", "touchend", "click", "keyup"].forEach(function (ev) { document.addEventListener(ev, audioUnlock, { passive: true }); });
-  function sGet() { if (!sbus && mac && mdry) { sbus = mac.createGain(); sbus.gain.value = 1; sbus.connect(mdry); var rg = mac.createGain(); rg.gain.value = 0.25; sbus.connect(rg); rg.connect(mrev); } return sbus; }
+  // the effects have a line of their own, straight to the speaker beside the music. They used to run through the old synth music's master, and
+  // when that music was retired (13 Nov) its master was turned to nothing and took every effect in the game with it
+  function fxOn() { try { return !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn()); } catch (e) { return true; } }
+  function sGet() { if (!sbus && mac && mdry) { sbus = mac.createGain(); sbus.gain.value = 1; var lim = mac.createDynamicsCompressor(), fg = mac.createGain(), cv = mac.createConvolver(), rg = mac.createGain(); lim.threshold.value = -9; lim.ratio.value = 9; lim.attack.value = 0.002; lim.release.value = 0.12; fg.gain.value = 0.62; cv.buffer = mrev.buffer; rg.gain.value = 0.07; sbus.connect(fg); sbus.connect(cv); cv.connect(rg); rg.connect(fg); var og = mac.createGain(); og.gain.value = 0.58; fg.connect(lim); lim.connect(og); og.connect(mac.destination); } return sbus; }
   function sT(t, f0, f1, dur, vol, type) {
     var o = mac.createOscillator(), g = mac.createGain(); o.type = type || "square"; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(sbus); o.start(t); o.stop(t + dur + 0.03);
@@ -9854,12 +9857,13 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   }, SFXMIN = { hit: 0.05, thud: 0.13, hurt: 0.12, swing: 0.1, click: 0.05, blip: 0.06, step: 0.2, wind: 4, coin: 0.05 };
   function sfx(n) {
     try {
-      if (!mOn || !mac || mac.state !== "running" || !sGet()) return; var t = mac.currentTime;
+      if (!fxOn() || !mac || mac.state !== "running" || !sGet()) return; var t = mac.currentTime;
       if (SFXT[n] && t - SFXT[n] < (SFXMIN[n] || 0.04)) return; SFXT[n] = t; SFXS[n](t + 0.005);
     } catch (e) {}
   }
   window.__vhSfxBus = function () { return sGet(); };
-  window.__vhAC = function () { return mOn && mac && mac.state === "running" ? mac : null; }; window.__vhSfxVol = function () { return mOn && sGet() ? 1 : 0; }; window.__vhDay = function () { return S.day; };
+  setInterval(function () { if (sbus) { var g = fxOn() ? 1 : 0; if (sbus.gain.value !== g) sbus.gain.value = g; } }, 300); // the switch in Settings also stills whatever is already sounding
+  window.__vhAC = function () { return fxOn() && mac && mac.state === "running" ? mac : null; }; window.__vhSfxVol = function () { return fxOn() && sGet() ? 1 : 0; }; window.__vhDay = function () { return S.day; };
   function stepSfx(dt) { if (window.VHSND && window.VHSND.walking()) return; stepT -= dt; if (stepT <= 0) { stepT = 0.3; sfx("step"); } }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);
   // visible hint until the browser lets sound play
@@ -22932,12 +22936,12 @@ setInterval(function () {
     }
   }
   function mApply() { if (mac && mst) mst.gain.setTargetAtTime(0, mac.currentTime, 0.3); if (mBtn) { mBtn.textContent = mOn ? "♪" : "×"; mBtn.style.opacity = mOn ? "1" : "0.55"; mBtn.setAttribute("aria-label", mOn ? "Music on" : "Music off"); } }
-  function mFirst() { if (mOn) mInit(); }
+  function mFirst() { if (mOn || fxOn()) mInit(); }
   ["pointerdown", "touchstart", "keydown"].forEach(function (ev) { document.addEventListener(ev, mFirst, { passive: true }); });
   mBtn = document.createElement("button"); mBtn.id = "musbtn"; mBtn.style.cssText = "position:fixed;right:8px;top:calc(46% - 90px);z-index:60;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:rgba(12,11,9,.7);border:1px solid #8f8672;color:#e8d8a8;font-size:16px;letter-spacing:0;line-height:1;text-transform:none";
   mBtn.addEventListener("click", function (e) { e.stopPropagation(); mOn = !mOn; try { localStorage.setItem(MUSK, mOn ? "on" : "off"); } catch (er) {} if (mOn) mInit(); mApply(); });
   document.body.appendChild(mBtn); mApply();
-  document.addEventListener("visibilitychange", function () { if (!mac) return; if (document.hidden) mac.suspend(); else if (mOn) mac.resume(); });
+  document.addEventListener("visibilitychange", function () { if (!mac) return; if (document.hidden) mac.suspend(); else if (mOn || fxOn()) mac.resume(); });
   window.__mus = function () { if (!man) return { init: false, on: mOn }; var a = new Float32Array(man.fftSize), r = 0, i; man.getFloatTimeDomainData(a); for (i = 0; i < a.length; i++) r += a[i] * a[i]; return { init: true, state: mac.state, mood: mMood, rms: Math.sqrt(r / a.length), on: mOn }; };
 
   document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });

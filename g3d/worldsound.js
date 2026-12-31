@@ -14,7 +14,7 @@
   const want = (k) => { const c = TAKES[k]; if (!c) get(k); else for (let i = 1; i <= c; i++) get(k + i); };
   // hush: a film is playing over the scene, so the scene goes quiet under it
   let bus = null, busAc = null, hush = 1, hT = 0;
-  function out() { const ac = AC(); if (!ac) return null; if (bus && busAc === ac) return bus; const d = window.__vhSfxBus && window.__vhSfxBus(); if (!d) return null; const c = ac.createDynamicsCompressor(), g = ac.createGain(); c.threshold.value = -12; c.ratio.value = 4; c.attack.value = 0.004; c.release.value = 0.15; g.gain.value = 1.5; c.connect(g); g.connect(d); busAc = ac; return (bus = c); }
+  function out() { const ac = AC(); if (!ac) return null; if (bus && busAc === ac) return bus; const d = window.__vhSfxBus && window.__vhSfxBus(); if (!d) return null; const c = ac.createDynamicsCompressor(), g = ac.createGain(); c.threshold.value = -12; c.ratio.value = 4; c.attack.value = 0.004; c.release.value = 0.15; g.gain.value = 1.9; c.connect(g); g.connect(d); busAc = ac; return (bus = c); }
   // one sound. o: { rate, pan, wait, cut } (cut takes the top off it, for something far away)
   function play(k, vol, o) {
     try {
@@ -29,7 +29,7 @@
   function loops() {
     const L = {}, me = { dead: false,
       set(k, v, rate) { if (me.dead) return; try { const ac = AC(); if (!ac) return; let q = L[k]; v = v < 0.004 ? 0 : v; if (!q) { if (!v) return; const b = get(k), d = out(); if (!b || !d) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.12; s.loopEnd = 0.12 + LOOP[k]; g.gain.value = 0; s.connect(g); g.connect(d); s.start(ac.currentTime, 0.12 + R() * (LOOP[k] - 1)); q = L[k] = { s, g, off: 0 }; }
-        q.g.gain.setTargetAtTime(v * 2.3 * hush, ac.currentTime, hush < 0.5 ? 0.15 : 0.7); if (rate) q.s.playbackRate.setTargetAtTime(rate, ac.currentTime, 1); q.v = v; if (v) q.off = 0; else if (++q.off > 60) { q.s.stop(); delete L[k]; } } catch (e) {} },
+        q.g.gain.setTargetAtTime(v * 3.4 * hush, ac.currentTime, hush < 0.5 ? 0.15 : 0.7); if (rate) q.s.playbackRate.setTargetAtTime(rate, ac.currentTime, 1); q.v = v; if (v) q.off = 0; else if (++q.off > 60) { q.s.stop(); delete L[k]; } } catch (e) {} },
       vols: () => { const r = {}; for (const k in L) r[k] = +(L[k].v || 0).toFixed(3); return r; },
       stop() { if (me.dead) return; me.dead = true; SETS.splice(SETS.indexOf(me), 1); const ac = AC(); for (const k in L) try { if (ac) L[k].g.gain.setTargetAtTime(0, ac.currentTime, 0.2); L[k].s.stop(ac ? ac.currentTime + 1 : 0); } catch (e) {} } };
     SETS.push(me); return me;
