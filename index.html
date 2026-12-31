@@ -1442,18 +1442,18 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   // The iron lists are harder and pay better. Now and then a city hangs a purple prize (John, 29 Dec): rare, and the hardest of the three ----------
   var TCHMP = [["Jory Latch", "Tilda Crane", "Todd Cobb", "The Cooper's Child", "Benn Sedge", "Agnes Pell", "Robin Finch", "Nell Tully"], ["Sage Pike", "Osgood Flint", "Three-Bout Dobbin", "Rafe Cotter", "Left-Hand Purl", "Isbel Slade", "Bartle Drum", "Maudie Broad"], ["The Miller's Regret", "Mother of Nine", "The Tall One", "Bad News", "Six Toes", "The Ferryman's Daughter", "Good Evening", "The Quieter Twin"], ["The Anvil of the East Gate", "Gerrold Stane", "The Widow Harke", "Long Aldous", "Quiet Perrow", "Old Undefeated", "Iron Bess", "Nobody's Champion"]];
   var TFS = ["ember", "stone", "light", "storm", "frost", "spirit", "shadow", "metal"], TPAY = [[40, 4], [90, 6], [150, 10], [300, 18]], TREST = 6, TPL = 15;
-  var TRK = [{ n: "The open lists", c: "#ffd84a", lv: [-2, 0, 5, 10], k: 1, h: 0, say: "“Four champions, one after another, and each one's worse than the last.”" }, { n: "The iron lists", c: "#ff9a5a", lv: [5, 8, 12, 16], k: 1.6, h: 0.04, say: "“These four don't do it for the money. Better prizes. You'll earn them.”" }, { n: "The purple lists", c: "#c07bff", lv: [10, 14, 18, 22], k: 2.5, h: 0.08, say: "“There's a purple prize on the hook. I see one of those every few years. So do they, and they've all come.”" }], LPICK = 0;
+  var TRK = [{ n: "The open lists", c: "#ffd84a", lv: [-2, 0, 5, 10], k: 1, h: 0, say: "“Four champions, one after another, and each one's worse than the last.”" }, { n: "The iron lists", c: "#ff9a5a", lv: [5, 8, 12, 16], k: 1.6, h: 0.04, say: "“These four don't do it for the money. Better prizes. You'll earn them.”" }, { n: "The purple lists", c: "#c07bff", lv: [10, 14, 18, 22], k: 2.5, h: 0.08, say: "“There's a purple prize on the hook. I see one of those every few years. So do they, and they've all come.”" }, { n: "The straw lists", c: "#cfd8b0", lv: [-7, -6, -4, -3], k: 0.4, h: -0.06, say: "“Farm hands, mostly. Straw in their boots. It's where you learn, and there's a bit of kit in it if you win.”" }], LPICK = 0;
   function lvK(n) { n = Math.max(1, n) - 1; return 1 + 0.05 * n + 0.008 * n * n; } // the same curve as lvScale, for any level
   function tourLv(i) { var t = AR && AR.tour; return Math.max(1, ((t && t.L) || lvl()) + TRK[t ? t.k : LPICK].lv[i]); }
   function purpleOn(sid) { return lvl() >= TPL && arng(nhash(sid) * 3 + Math.floor(S.day / TREST) * 97)() < 0.12; } // settled by the week and the city, so looking again doesn't change it
   function tourDue(sid) { var q = (S.tour || {})[sid]; return !(q && q.day && S.day < q.day); }
   function tourMk(sid) { var v = site(sid); return !v || AR && AR.tour || !tourDue(sid) || shutOut(v) ? 0 : purpleOn(sid) ? 4 : 3; }
   function tourOf(sid) { // what's on in this city, and what's on the hook. It changes every six days whether you fight or not
-    var A = S.tour = S.tour || {}, q = A[sid]; if (q && q.day && S.day < q.day || q && AR && AR.tour && AR.tour.sid === sid) return q; if (q && !q.day && q.sets && S.day < q.till) return q;
+    var A = S.tour = S.tour || {}, q = A[sid]; if (q && q.sets && !q.sets[3]) q.sets[3] = [genItem(1, null, 0, 1), genItem(1, null, 0, 1), genItem(lvl() < 6 ? 1 : 2, null, 0, 1)]; if (q && q.day && S.day < q.day || q && AR && AR.tour && AR.tour.sid === sid) return q; if (q && !q.day && q.sets && S.day < q.till) return q;
     var L = lvl(), T = tier(), r = arng(nhash(sid) + Math.floor(S.day * 7)), g = function (rar, up) { return genItem(rar, null, T + up, 1); };
     q = A[sid] = { w: q ? q.w : 0, f: [0, 1, 2, 3].map(function () { return { n: Math.floor(r() * 8), f: Math.floor(r() * 8) }; }), day: 0, till: (Math.floor(S.day / TREST) + 1) * TREST };
     q.sets = [[g(1, 1), g(L < 10 ? 1 : 2, 1), g(L < 10 ? 2 : L < 20 ? (r() < 0.25 ? 3 : 2) : 3, 2)], [g(L < 10 ? 1 : 2, 2), g(2, 2), g(L < 10 ? 2 : L < 25 ? 3 : r() < 0.5 ? 4 : 3, 3)]];
-    if (purpleOn(sid)) q.sets.push([g(2, 2), g(3, 2), g(5, 3)]); return q;
+    if (purpleOn(sid)) q.sets.push([g(2, 2), g(3, 2), g(5, 3)]); q.sets[3] = [g(1, 0), g(1, 0), g(L < 6 ? 1 : 2, 0)]; return q;
   }
   function champ(sid, i) { var q = tourOf(sid), v = site(sid), f = i === 3 ? siteF(v) : TFS[q.f[i].f]; if (!FAC[f] || f === "player") f = cellFac(curCell()) || "ember"; return { n: TCHMP[i][q.f[i].n], f: f, i: i }; }
   function prizeRow(it, big) { return '<span class="tpz' + (big ? " big" : "") + '">' + invImg(it, big ? 58 : 34) + "<span>" + rname(it) + "<small>" + RAR[it.rar].n + (big ? " · " + itemTxt(it).replace(/· +·/g, "·") : "") + "</small></span></span>"; }
@@ -1461,9 +1461,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var q = tourOf(sid), k = AR && AR.tour ? AR.tour.k : LPICK, P = q.sets && q.sets[k]; if (!P) return ""; return '<span class="tls">' + [0, 1, 2, 3].map(function (i) { var c = champ(sid, i); return '<span class="tl"><span><b>' + c.n + "</b><small>Level " + tourLv(i) + ", fights like " + FAC[c.f].name + '</small></span><span class="tcr">' + tpay(i) + " crowns</span>" + (i ? prizeRow(P[i - 1]) : '<span class="tpz"></span>') + "</span>"; }).join("") + '</span><small class="tnt">' + itemTxt(P[2]).replace(/· +·/g, "·") + "</small>";
   }
   function tpay(i) { var t = AR && AR.tour; return Math.round(TPAY[i][0] * TRK[t ? t.k : LPICK].k * (1 + 0.6 * tier())); }
-  function tfame(i, k) { return Math.round(TPAY[i][1] * [1, 1.4, 2][k]); }
-  function listsMenu(sid, base, nm, say, out) { // open, iron, or purple if it's up
-    var q = tourOf(sid); return { n: nm, t: say + (q.sets[2] ? "<br><b style=\"color:" + TRK[2].c + '">A purple prize is up.</b> It comes down in ' + dys(q.till - S.day) + "." : ""), c: q.sets.map(function (P, k) { return { t: '<span class="tmn"><span><b style="color:' + TRK[k].c + '">' + TRK[k].n + "</b><small>Levels " + Math.max(1, lvl() + TRK[k].lv[0]) + " to " + (lvl() + TRK[k].lv[3]) + "</small></span>" + prizeRow(P[2]) + "</span>", go: base + ":pick" + k + ":" + sid }; }).reverse().concat([{ t: out }]) };
+  function tfame(i, k) { return Math.round(TPAY[i][1] * [1, 1.4, 2, 0.2][k]); }
+  function listsMenu(sid, base, nm, say, out) { // the long stand and the straw lists first, for learning; then open, iron, and purple if it's up
+    var q = tourOf(sid), L9 = q.sets.map(function (P, k) { return !P ? null : { t: '<span class="tmn"><span><b style="color:' + TRK[k].c + '">' + TRK[k].n + "</b><small>" + (function (x, y) { return x === y ? "Level " + x : "Levels " + x + " to " + y; })(Math.max(1, lvl() + TRK[k].lv[0]), Math.max(1, lvl() + TRK[k].lv[3])) + "</small></span>" + prizeRow(P[2]) + "</span>", go: base + ":pick" + k + ":" + sid }; }).filter(Boolean); L9.splice(0, 0, L9.pop()); L9.unshift(longOpt(sid, base)); return { n: nm, t: say + (q.sets[2] ? "<br><b style=\"color:" + TRK[2].c + '">A purple prize is up.</b> It comes down in ' + dys(q.till - S.day) + "." : ""), c: L9.concat([{ t: out }]) };
   }
   function dys(d) { d = Math.max(1, Math.ceil(d)); return d === 1 ? "a day" : d + " days"; }
   function shutOut(v) { var f = siteF(v); if (!canBuild(v)) return warWhy(v); return f && f !== "player" && wanted(f) >= 20 ? "“Your face is on a board by the gate. Pay what you owe " + FAC[f].name + " and come back.”" : ""; }
@@ -1471,12 +1471,16 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var IN9 = null;
   function outOf(sp) { sp.exits.forEach(function (e) { Object.defineProperty(e, "to", { get: function () { return OVR.on || !IN9 ? "world" : IN9.id; }, enumerable: true }); e.tx = IN9 ? IN9.x : undefined; e.ty = IN9 ? IN9.y : undefined; }); return sp; }
   function arenNode(sid) { // the man at the gate
+    if (sid.indexOf("long:") === 0) return longNode(sid.slice(5), 0);
     var pk = /^pick(\d):(.+)$/.exec(sid); if (pk) sid = pk[2]; var v = site(sid), nm = "The master of the lists", q, w; if (!v) return null; w = shutOut(v); if (w) return { n: nm, t: w, c: [{ t: "Leave it." }] }; q = tourOf(sid);
     if (q.day) return { n: nm, t: (q.won ? "“They're still sweeping up after you. " : "“You've had your turn. ") + "Next tournament in " + dys(q.day - S.day) + ".”", c: [{ t: "Look at the sand anyway.", fn: function () { setTimeout(function () { goIn("arena:" + sid); }, 40); } }, { t: "I'll be back." }] };
     if (pk && q.sets[+pk[1]]) { var kk = LPICK = +pk[1]; return { n: TRK[LPICK].n, t: TRK[LPICK].say + champTxt(sid), c: [{ t: "Let me in.", fn: function () { setTimeout(function () { LPICK = kk; goIn("arena:" + sid); }, 40); } }, { t: "Show me the others.", go: "aren:" + sid }, { t: "Not today." }] }; }
     return listsMenu(sid, "aren", nm, "“Best of three rounds. Blunted steel, so nobody dies. It only feels like it.”", "Not today.");
   }
   function tourNode(sid) {
+    if (sid.indexOf("long:") === 0) return longNode(sid.slice(5), 1);
+    if (sid.indexOf("held:") === 0) { var hs = sid.slice(5); return { n: "The long stand", t: wonCard(TWON) + (stS().lv === 1 ? "“That's yours. It's not much, and it's better than what you had. There's a ring like this in every city, and tournaments with better prizes. Come back whenever a fight's gone badly.”" : "“Still up. Good. The next lot are worse.”"), c: wearIt(TWON, "tour:held:" + hs).concat(stLeft() ? [{ t: "Again. Stand " + (stS().lv + 1) + ".", fn: function () { longStart(hs, stS().lv + 1); } }] : [], [{ t: "That'll do." }]) }; }
+    if (site(sid) && site(sid).type === "village" && !AR.tour) return longNode(sid, 1);
     var pk = /^pick(\d):(.+)$/.exec(sid); if (pk) sid = pk[2]; var a = AR, t = a.tour, q = tourOf(sid), nm = "The master of the lists";
     if (t && t.ph === "rest") { var c = champ(sid, t.i), P = q.sets[t.k][t.i - 1]; return { n: nm, t: wonCard(t.last) + "“" + (t.i === 3 ? "Only the champion left. I'd have a sit-down first.”" : t.i === 2 ? "This is where most people go home.”" : "Hear them? That's for you. Get your breath.”") + "<br><b>" + c.n + "</b> next, level " + tourLv(t.i) + ". Fights like " + FAC[c.f].name + ". For " + tpay(t.i) + " crowns and " + rname(P) + ".", c: [{ t: "Bring out " + c.n + ".", fn: function () { tourSet(1, 0, 0); } }].concat(wearIt(t.last, "tour:" + sid), [{ t: "I'll take what I've won and go.", fn: function () { tourOver(0); } }]) }; }
     if (t) return { n: nm, t: "“Eyes front!”", c: [{ t: "Right." }] };
@@ -1489,7 +1493,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var ACX = 20, ACY = 15, ARX = 12, ARY = 9;
   function tourFoe(t) {
     var c = champ(t.sid, t.i), i = t.i, K9 = TRK[t.k], q = tourOf(t.sid), k = lvK(tourLv(i)) / lvK(t.L || lvl()), hp = Math.max([10, 16, 20, 22][i] * lvK(tourLv(i)) * (1 + 0.8 * tier()), atkDmg() * [10, 14, 17, 19][i] * Math.min(4, k)) * (1 + 0.08 * Math.min(6, q.w));
-    var d = { hp: 8, sp: [33, 36, 41, 46][i] + 2 * t.k, dmg: 1 + 0.5 * i, hit9: [0.13, 0.19, 0.27, 0.34][i] + K9.h, cd9: [0.7, 0.65, 0.58, 0.5][i], col: FAC[c.f].col, band: FAC[c.f].col, name: c.n, big: i === 3 ? 1 : 0, boss: 1, kit: c.f, art: c.f === "spirit" ? "veil" : c.f, artx: i > 1 || t.k ? 1 : 0 };
+    var d = { hp: 8, sp: [33, 36, 41, 46][i] + (t.k === 3 ? -4 : 2 * t.k), dmg: 1 + 0.5 * i, hit9: [0.13, 0.19, 0.27, 0.34][i] + K9.h, cd9: [0.7, 0.65, 0.58, 0.5][i], col: FAC[c.f].col, band: FAC[c.f].col, name: c.n, big: i === 3 ? 1 : 0, boss: 1, kit: c.f, art: c.f === "spirit" ? "veil" : c.f, artx: t.k !== 3 && (i > 1 || t.k) ? 1 : 0 }; if (t.k === 3) { d.cd9 += 0.25; hp *= 0.62; }
     return { type: "tourney" + i, d: d, x: (ACX + 6) * ATS, y: ACY * ATS, hx: (ACX + 6) * ATS, hy: ACY * ATS, hp: hp, hpm: hp, cd: 1, kx: 0, ky: 0, flash: 0, dead: false, aggro: false, shot: 1, tour: 1, s1: 99, s2: 1e9 };
   }
   function tourSet(rd, w, l) { // both of them back to their marks, whole again
@@ -1497,18 +1501,19 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   function crowd9(s) { if (AR) AR.cheer = AR.t + s; try { sfx("crowd"); } catch (e) {} }
   function tourRound(won) {
+    if (AR && AR.tour && AR.tour.long) { longEnd(0); return; }
     var a = AR, t = a && a.tour; if (!t || t.ph !== "fight") return; a.proj = []; a.baZ = []; a.en = a.en.filter(function (e) { return e === t.e; }); if (won) t.w++; else { t.l++; a.p.hp = Math.max(0.5, a.p.hp); t.e.aggro = false; } t.ph = "over"; t.t = 0; a.p.inv = 9; crowd9(won ? 3.2 : 1.6); tourHud();
     aToast(won ? (t.w === 2 ? t.e.d.name + " is beaten!" : "Your round.") : (t.l === 2 ? t.e.d.name + " has you beaten." : "Their round. Get up."), won ? "#ffd84a" : "#ff8a6a");
   }
-  function tourDown(e) { if (e.dead) return; e.dead = true; e.hp = 0; try { sfx("kill"); } catch (x) {} tourRound(1); }
+  function tourDown(e) { if (AR.tour && AR.tour.long) { longDown(e); return; } if (e.dead) return; e.dead = true; e.hp = 0; try { sfx("kill"); } catch (x) {} tourRound(1); }
   var TWON = null;
   function tourPrize(i) {
-    var t = AR.tour, q = tourOf(t.sid), pay = tpay(i), out = pay + " crowns", fm = tfame(i, t.k), w = t.last = { pay: pay, fame: fm }; S.crowns += pay; ecoLog("i", "Tournaments", pay); fameAdd(fm); addXp(Math.round(7 * (i + 1) * (1 + tier()) * [1, 1.3, 1.6][t.k])); if (i) { var it = w.it = q.sets[t.k][i - 1]; if (giveItem(it, true)) out += " and " + it.name; else { w.full = 1; dropAtP(it); out += " and " + it.name; } try { sfx(it.rar > 2 ? "rare" : "item"); } catch (x) {} }
-    if (i === 3) good9(siteF(site(t.sid)), 12, "You won the tournament at " + site(t.sid).name + "."); t.got = i + 1; TWON = w; return out;
+    var t = AR.tour, q = tourOf(t.sid), pay = tpay(i), out = pay + " crowns", fm = tfame(i, t.k), w = t.last = { pay: pay, fame: fm }; S.crowns += pay; ecoLog("i", "Tournaments", pay); fameAdd(fm); addXp(Math.round(7 * (i + 1) * (1 + tier()) * [1, 1.3, 1.6, 0.5][t.k])); if (i) { var it = w.it = q.sets[t.k][i - 1]; if (giveItem(it, true)) out += " and " + it.name; else { w.full = 1; dropAtP(it); out += " and " + it.name; } try { sfx(it.rar > 2 ? "rare" : "item"); } catch (x) {} }
+    if (i === 3 && t.k !== 3) good9(siteF(site(t.sid)), 12, "You won the tournament at " + site(t.sid).name + "."); t.got = i + 1; TWON = w; return out;
   }
-  function tourOver(won) { var a = AR, t = a.tour; if (!t) return; var q = tourOf(t.sid), v = site(t.sid); q.day = S.day + TREST; q.won = won ? 1 : 0; if (won) q.w++; delete q.sets; delete q.prize; var k9 = t.k; a.tour = null; a.en = []; a.proj = []; a.p.hp = a.p.max; a.p.inv = 1; tourHud(); if (won) { log("Won " + TRK[k9].n.toLowerCase() + " at " + v.name + ".", "e"); news("The tournament at " + v.name + " is yours. They're saying your name in the street."); } save(); }
+  function tourOver(won) { var a = AR, t = a.tour; if (!t) return; var q = tourOf(t.sid), v = site(t.sid); q.day = S.day + (t.k === 3 ? 1 : TREST); q.won = won ? 1 : 0; if (won && t.k !== 3) q.w++; delete q.sets; delete q.prize; var k9 = t.k; a.tour = null; a.en = []; a.proj = []; a.p.hp = a.p.max; a.p.inv = 1; tourHud(); if (won) { log("Won " + TRK[k9].n.toLowerCase() + " at " + v.name + ".", "e"); news("The tournament at " + v.name + " is yours. They're saying your name in the street."); } save(); }
   function tourTick(dt) {
-    var a = AR, t = a.tour, e = t.e; t.t += dt; if (t.ph === "ready") { a.p.inv = 1; e.aggro = false; var n = Math.floor(t.t / 0.8); if (n !== t.say) { t.say = n; if (n === 1) aToast((t.rd === 1 ? e.d.name + ". " : "") + "Round " + t.rd + "."); } if (t.t > 2.4) { t.ph = "fight"; t.t = 0; e.aggro = true; a.p.inv = 0; aToast("Begin!"); try { sfx("horn"); } catch (x) {} } }
+    if (AR.tour.long) { longTick(dt); return; } var a = AR, t = a.tour, e = t.e; t.t += dt; if (t.ph === "ready") { a.p.inv = 1; e.aggro = false; var n = Math.floor(t.t / 0.8); if (n !== t.say) { t.say = n; if (n === 1) aToast((t.rd === 1 ? e.d.name + ". " : "") + "Round " + t.rd + "."); } if (t.t > 2.4) { t.ph = "fight"; t.t = 0; e.aggro = true; a.p.inv = 0; aToast("Begin!"); try { sfx("horn"); } catch (x) {} } }
     else if (t.ph === "fight") { if (t.t > 240) tourRound(e.hp / e.hpm < a.p.hp / a.p.max ? 1 : 0); if (a.t - (t.hd || 0) > 0.12) { t.hd = a.t; tourHud(); } if (!(a.cheer > a.t) && Math.random() < dt * 0.12) a.cheer = a.t + 1; }
     else if (t.ph === "over" && t.t > 2.6) {
       if (t.l >= 2) { tourOver(0); setTimeout(function () { aToast(t.got ? "Out in the " + ["first", "second", "third", "last"][t.i] + " bout, with your winnings. Not a bad day." : "Out in the first bout. The crowd's already looking for the next one."); }, 60); return; }
@@ -1517,13 +1522,48 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     }
   }
   function tourHud() {
-    var a = AR, t = a && a.tour, el = document.getElementById("tourh"); if (!t || t.ph === "rest" || !t.e) { if (el) el.remove(); return; } if (!el) { el = document.createElement("div"); el.id = "tourh"; $("area").appendChild(el); }
+    var a = AR, t = a && a.tour, el = document.getElementById("tourh"); if (t && t.long) { longHud(); return; } if (!t || t.ph === "rest" || !t.e) { if (el) el.remove(); return; } if (!el) { el = document.createElement("div"); el.id = "tourh"; $("area").appendChild(el); }
     var pip = function (n) { return "<i" + (n > 0 ? ' class="on"' : "") + "></i><i" + (n > 1 ? ' class="on"' : "") + "></i>"; }, key = t.w + "|" + t.l + "|" + t.e.d.name; if (el._k !== key) { el._k = key; el.innerHTML = '<span class="pp">' + pip(t.w) + '</span><div><b></b><u><s></s></u></div><span class="pp">' + pip(t.l) + "</span>"; el.querySelector("b").textContent = t.e.d.name + " · level " + tourLv(t.i); }
     el.querySelector("s").style.width = Math.max(0, t.e.hp / t.e.hpm * 100).toFixed(1) + "%";
   }
+  // ---------- the long stand (John, 1 Jan 2027): hold the sand until the horn. They come easy, and they keep coming, and more of them as it goes on.
+  // Hold out and there's a bit of gear in it. Each time you do, the next one is longer and the men are better. It never asks more than a step up from you ----------
+  function stS() { return S.stand || (S.stand = { lv: 0, day: 0, n: 0 }); }
+  function stT(n) { return Math.min(120, 30 + 6 * n); }
+  function stFoe(n) { return Math.max(1, Math.min(lvl() + 3, lvl() - 6 + Math.floor(n * 0.7))); } // how good they are
+  function stRar(n) { return n < 3 ? 1 : n < 8 ? (n % 2 ? 1 : 2) : n >= 14 && n % 4 === 0 ? 3 : 2; }
+  function stPay(n) { return Math.round((8 + 4 * Math.min(20, n)) * (1 + 0.4 * tier())); }
+  function stLeft() { var q = stS(); return q.day === Math.floor(S.day) ? Math.max(0, 5 - q.n) : 5; }
+  function longOpt(sid, base) { var n = stS().lv + 1; return { t: '<span class="tmn"><span><b style="color:#9fd8c0">The long stand, ' + n + "</b><small>Hold out " + stT(n) + " seconds. They're level " + stFoe(n) + ".</small></span></span>", go: base + ":long:" + sid }; }
+  function longNode(sid, inside) {
+    var q = stS(), n = q.lv + 1, a = AR, nm = "The long stand", go = function (k) { return function () { if (inside) longStart(sid, k); else { LONG9 = k; setTimeout(function () { goIn("arena:" + sid); }, 40); } }; }; if (stLeft() < 1) return { n: nm, t: "“They're flat on their backs, the lot of them. Come back tomorrow.”", c: [{ t: "I will." }] };
+    var c = [{ t: "Stand " + n + ". " + stT(n) + " seconds, level " + stFoe(n) + ". For " + stPay(n) + " crowns and " + ["", "something plain", "something decent", "something good"][stRar(n)] + ".", fn: go(n) }]; if (q.lv > 0) c.push({ t: "The last one again, stand " + q.lv + ".", fn: go(q.lv) }); c.push({ t: "Not now." });
+    return { n: nm, t: "“You stand there. They come at you. When I blow the horn, you can stop.” " + (q.lv ? "“Best so far, " + q.lv + ".”" : "“First few are only lads with sticks. They don't stay lads with sticks.”"), c: c };
+  }
+  var LONG9 = 0;
+  function longStart(sid, n) { var a = AR, p = a.p; a.tour = { sid: sid, long: n, k: 0, L: lvl(), ph: "fight", t: 0, T: stT(n), nx: 0.8, made: 0, dn: 0 }; var q = stS(), d = Math.floor(S.day); if (q.day !== d) { q.day = d; q.n = 0; } q.n++; a.en = []; a.proj = []; a.baZ = []; p.hp = p.max = maxHp(); p.x = ACX * ATS; p.y = (ACY + 1) * ATS; p.inv = 1.5; aToast("Hold the sand for " + a.tour.T + " seconds."); try { sfx("horn"); } catch (e) {} longHud(); }
+  function longFoe(t) {
+    var a = AR, u = t.t / t.T, n = t.long, an = Math.floor(Math.random() * 4) * 1.5708 + (Math.random() - 0.5) * 0.5, x = (ACX + Math.cos(an) * (ARX - 1)) * ATS, y = (ACY + Math.sin(an) * (ARY - 1)) * ATS, big = n > 4 && t.made % 9 === 8, bow = n > 3 && !big && t.made % 6 === 4, quick = n > 7 && t.made % 5 === 2, F = Object.keys(FOLK), f = F[(nhash(t.sid) + t.made) % F.length], k = Math.sqrt(lvK(stFoe(n)) / lvK(lvl()));
+    var hp = atkDmg() * (big ? 5 : 1.7 + 0.35 * u + Math.min(0.8, n * 0.05)) * k, d = { hp: 3, sp: big ? 25 : quick ? 40 : 30 + 4 * u, dmg: 1, hit9: Math.min(0.12, (big ? 0.07 : 0.024) + 0.003 * n) * k, cd9: big ? 1.4 : 1.15, col: FAC[f].col, band: FAC[f].col, name: big ? "A big one" : bow ? "A slinger" : "One of the lads", big: big ? 1 : 0, ranged: bow ? 1 : 0, kit: n > 2 ? f : undefined }; t.made++;
+    a.en.push({ type: bow ? "slinger" : "bandit", d: d, x: x, y: y, hx: x, hy: y, hp: hp, hpm: hp, cd: 0.8, kx: 0, ky: 0, flash: 0, dead: false, aggro: true, shot: 1.4, tour: 1, s1: 99, s2: 1e9 });
+  }
+  function longDown(e) { if (e.dead) return; e.dead = true; e.hp = 0; var a = AR, t = a.tour; t.dn++; try { sfx("kill"); } catch (x) {} if (affSum("life") > 0) a.p.hp = Math.min(a.p.max, a.p.hp + affSum("life")); if (Math.random() < 0.16) a.items.push({ x: e.x, y: e.y, t: "heart" }); }
+  function longEnd(won) {
+    var a = AR, t = a.tour, n = t.long, q = stS(), sid = t.sid; a.tour = null; a.en = []; a.proj = []; a.baZ = []; a.p.hp = a.p.max; a.p.inv = 1.5; longHud(); try { sfx("horn"); } catch (e) {} crowd9(won ? 5 : 1.5); cp().f.ring = 1;
+    if (!won) { save(); aToast("They've put you down after " + Math.floor(t.t) + " seconds. " + t.dn + " of them went first. Go again.", "#ff8a6a"); return; }
+    var pay = stPay(n), it = genItem(stRar(n), n === 1 ? "w" : null, Math.floor(lvl() / 4) + Math.floor(n / 5)), w = { pay: pay, fame: 1, it: it }; S.crowns += pay; ecoLog("i", "The long stand", pay); fameAdd(1); addXp(6 + 2 * Math.min(12, n)); if (!giveItem(it, true)) { w.full = 1; dropAtP(it); } if (n > q.lv) q.lv = n; TWON = w; try { sfx(it.rar > 2 ? "rare" : "item"); } catch (e) {} log("Held the sand at stand " + n + ".", "e"); save(); setTimeout(function () { if (AR === a) dlgOpen("tour:held:" + sid); }, 1200);
+  }
+  function longTick(dt) {
+    var a = AR, t = a.tour, u, alive; t.t += dt; u = t.t / t.T; if (t.t >= t.T) { longEnd(1); return; } alive = a.en.filter(function (e) { return !e.dead && !e.gone; }).length; if (a.en.length > 30) a.en = a.en.filter(function (e) { return !e.dead; });
+    if (t.t > t.nx && t.t < t.T - 1.5) { var cap = Math.min(9, 2 + Math.floor(t.long / 4) + Math.round(u * 3)), m = u > 0.6 && t.long > 5 ? 2 : 1; while (m-- && alive++ < cap) longFoe(t); t.nx = t.t + Math.max(1.3, (4.4 - 0.12 * Math.min(14, t.long)) * (1 - 0.5 * u)); }
+    if (!(a.cheer > a.t) && Math.random() < dt * 0.12) a.cheer = a.t + 1; if (a.t - (t.hd || 0) > 0.2) { t.hd = a.t; longHud(); }
+  }
+  function longHud() { var a = AR, t = a && a.tour, el = document.getElementById("tourh"); if (!t || !t.long) { if (el) el.remove(); return; } if (!el) { el = document.createElement("div"); el.id = "tourh"; $("area").appendChild(el); } if (el._k !== "long") { el._k = "long"; el.innerHTML = "<div><b></b><u><s></s></u></div>"; } el.querySelector("b").textContent = "Stand " + t.long + " · " + Math.max(0, Math.ceil(t.T - t.t)) + " seconds · " + t.dn + " down"; el.querySelector("s").style.width = Math.min(100, t.t / t.T * 100).toFixed(1) + "%"; }
+  function ringGo() { var f = cp().f; return !!(cp().on && f.q1 && !f.q1clear && !f.ring); } // the first mission stops at the ring first
+  window.__stand = { start: longStart, S: stS, end: longEnd, step: function (dt, n) { while (n-- > 0 && AR) aUpdate(dt); }, hit: function () { aAttack(); }, foe: stFoe };
   function arenaSpec(sid) {
-    var v = site(sid), W = 41, H = 33, f = siteF(v), sp = { name: "The lists of " + v.name, th: "stone", w: W, h: H, seed: nhash(sid) % 999, safe: 1, room9: "arena", sid9: sid, rl9: f === "player" ? cellFac(curCell()) : f, spawn: [ACX, 18], paths: [], houses: [], water: [], trees: 0, rocks: 0, exits: [{ x: ACX - 2, y: H - 1, w: 4, h: 1 }],
-      npcs: [{ id: "lists", name: "The master of the lists", x: ACX + 3, y: ACY + 7, fix: 1, r: 40, col: "#7a2f2a", hair: "#b8b0a0", d: function () { return AR && AR.tour ? "tour:" + sid : "tour:pick" + LPICK + ":" + sid; }, mk: function () { return tourMk(sid); } }] };
+    var v = site(sid), W = 41, H = 33, f = siteF(v), sp = { name: (v.type === "village" ? "The practice ring at " : "The lists of ") + v.name, th: "stone", w: W, h: H, seed: nhash(sid) % 999, safe: 1, room9: "arena", sid9: sid, rl9: f === "player" ? cellFac(curCell()) : f, spawn: [ACX, 18], paths: [], houses: [], water: [], trees: 0, rocks: 0, exits: [{ x: ACX - 2, y: H - 1, w: 4, h: 1 }],
+      npcs: [{ id: "lists", name: "The master of the lists", x: ACX + 3, y: ACY + 7, fix: 1, r: 40, col: "#7a2f2a", hair: "#b8b0a0", d: function () { if (AR && !AR.tour && LONG9) { var k9 = LONG9; LONG9 = 0; return "tour:long:" + sid; } return AR && AR.tour ? "tour:" + sid : v.type === "village" ? "tour:long:" + sid : "tour:pick" + LPICK + ":" + sid; }, mk: function () { return v.type === "village" ? 1 : tourMk(sid); } }] };
     sp.pre = function (g) { for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) g[y][x] = 1; };
     sp.solidf = function (px, py) { var x = px / ATS, y = py / ATS, dx = (x - ACX) / ARX, dy = (y - ACY) / ARY, el = dx * dx + dy * dy < 1; if (el) return false; return !(Math.abs(x - ACX) < 1.9 && y > ACY && y < H) || !!(AR && AR.tour && AR.tour.ph !== "rest"); };
     return outOf(sp);
@@ -5376,7 +5416,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       houses: [[3, 4, 6, 5], [23, 4, 6, 5], [3, 17, 6, 5], [21, 17, 6, 5], [9, 4, 4, 4]], trees: 46,
       exits: [{ x: 31, y: 13, w: 1, h: 2, to: "millroad", tx: 2, ty: 10, lock: function () { return !cfl("q1") ? "Elder Mara should hear you out before you walk the road." : ""; } },
         { x: 0, y: 13, w: 1, h: 2, to: "world" }],
-      npcs: [{ id: "mara", name: "Elder Mara", x: 15, y: 12, col: "#6a4a8a", hair: "#d8d8d8", mk: function () { return !cfl("q1") ? 1 : (cfl("q1clear") && !cfl("q1done")) ? 2 : marMk(); }, d: function () { var f = cp().f; return f.q1done ? marDlg(f) : f.q1clear ? "mara_back" : f.q1 ? "mara_wait" : "mara_1"; } },
+      npcs: [{ id: "ring", name: "The ring sergeant", x: 19, y: 14, col: "#7a2f2a", hair: "#b8b0a0", mk: function () { return ringGo() ? 1 : 0; }, d: function () { return "ringsg"; } }, { id: "mara", name: "Elder Mara", x: 15, y: 12, col: "#6a4a8a", hair: "#d8d8d8", mk: function () { return !cfl("q1") ? 1 : (cfl("q1clear") && !cfl("q1done")) ? 2 : marMk(); }, d: function () { var f = cp().f; return f.q1done ? marDlg(f) : f.q1clear ? "mara_back" : f.q1 ? "mara_wait" : "mara_1"; } },
         { id: "tobb", name: "Tobb", x: 18, y: 15, col: "#8a6a3a", hair: "#7a4a22", d: function () { return "tobb"; } },
         { id: "pip", name: "Bodkin", x: 12, y: 14, col: "#4a8a6a", hair: "#3a2a18", small: 1, d: function () { return "pip"; } },
         { id: "wen", name: "Old Wen", x: 20, y: 11, col: "#7a7a7a", hair: "#efefef", d: function () { return "wen"; } },
@@ -5494,7 +5534,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     mara_pay: { n: "Elder Mara", t: "Eighty crowns, a hot meal, and the thanks of a village that has little else. I will not lie to you about it.", c: [
       { t: "Done.", go: "mara_acc", set: { q1: 1 }, toast: "New quest: The Millbrook Road." }, { t: "Not for that.", go: "mara_no" }] },
     mara_no: { n: "Elder Mara", t: "Then you are free to walk on. The road will still be there, and so will they. Come back when you have changed your mind." },
-    mara_acc: { n: "Elder Mara", t: "Take the east road, past the edge of the village. Eight or so of them, led by a man called Dregg. He'll let his lads do the work first, so don't go looking for him until you've seen to them. Be careful. Frightened men are the ones who kill." },
+    mara_acc: { n: "Elder Mara", t: "Take the east road, past the edge of the village. Eight or so of them, led by a man called Dregg. He'll let his lads do the work first, so don't go looking for him until you've seen to them. Be careful. Frightened men are the ones who kill. And see the ring sergeant before you go. She'll have something to say about that blade." },
     mara_wait: { n: "Elder Mara", t: "The road, child. East of the village. Come back when it is quiet." },
     mara_back: { n: "Elder Mara", t: function () { var r = cp().f.rusk; return r === "spared" ? "You let Dregg walk. I heard. Some here will call that foolish. I call it a choice, made with your eyes open." : r === "killed" ? "It is done, then. I will not ask how. The carts are moving. Ashford will remember this, and it will remember how you did it too." : "The carts are moving. Thank you."; }, c: [
       { t: "Take the reward.", go: "mara_done2", give: { crowns: 80, xp: 40 }, set: { q1done: 1 }, toast: "+80 crowns. Hearthmount is open." }] },
@@ -6572,11 +6612,11 @@ Q = function (o) {
   var STRK9 = false;
   function foeFit(e) { // once, when the fight starts
     if (e.fit9) return; e.fit9 = 1; if (e.tour || e.spar || e.raid || e.ally || COOP.guest() || !(e.hpm > 0)) return;
-    var K = foeKind(e), b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, foePow(0.92, 0.85)) * (1 + 0.55 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, foePow(K.x)) * (1 + K.up * upTo(20)), m = Math.max(1, want / had) * kindHp(e, K);
+    var K = foeKind(e), b = !!e.d.boss, ls = lvScale(), had = b ? 1 + 0.55 * (ls - 1) : ls, want = b ? Math.max(ls, foePow(0.92, 0.85)) * (1 + 0.55 * upTo(16) + 0.015 * Math.max(0, lvl() - 17)) : Math.max(ls, foePow(K.x)) * (1 + K.up * upTo(20)), m = Math.max(1, want / had * (b ? 0.95 : 0.9)) * kindHp(e, K);
     e.hp *= m; e.hpm *= m; e.fitK = m;
   }
   function foeBite(n, big) { // your guard still helps, but not until nothing hurts: a blow is matched to the armour someone of your level would wear
-    var lim = Math.pow(1 / Math.max(0.3, 0.94 - 0.055 * (lvl() - 1)), 0.58); return n * Math.max(1, Math.min(lim, Math.pow(Math.max(0.08, guardK()), -0.54)));
+    var lim = Math.pow(1 / Math.max(0.3, 0.94 - 0.055 * (lvl() - 1)), 0.58); return 0.88 * n * Math.max(1, Math.min(lim, Math.pow(Math.max(0.08, guardK()), -0.54)));
   }
   function bossSoak(e, dmg) { // nothing big goes down in three blows: past a steady rate of harm, the rest lands at under half
     if (!e.d.boss || e.tour || !AR) return dmg; var T = (10 + 18 * upTo(16) + 0.4 * Math.max(0, lvl() - 17)) * (foeKind(e).soak || 1), rate = e.hpm / T, cap = e.hpm * 0.09, dt = Math.max(0, AR.t - (e.skT || 0)); e.skT = AR.t; e.sk9 = Math.max(0, (e.sk9 || 0) - rate * dt);
@@ -6593,7 +6633,7 @@ Q = function (o) {
     if (!(e.hp > 0)) { e.hp = 0; killEn(e); } else if (e.flk9) flicker(e); return true;
   }
   function aAttack() {
-    var p = AR.p; if (p.cd > 0) return; sfx("swing"); p.atk = 0.2; p.cd = 0.36 * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.08 * sk("tempo")); var dmg = atkDmg(), hits = []; COOP.pvSwing(); STRK9 = true;
+    var p = AR.p; if (p.cd > 0) return; sfx("swing"); p.atk = 0.2; p.cd = 0.36 * (1 - Math.min(0.5, affSum("cdr"))) * (1 - skfx("aspd")) * (1 - 0.08 * sk("tempo")); var dmg = atkDmg(), hits = []; COOP.pvSwing(); STRK9 = true;
     try { AR.en.forEach(function (e) {
       if (e.dead || e.gone) return; var dx = e.x - p.x, dy = e.y - 5 - (p.y - 5), d = Math.hypot(dx, dy);
       if (d < 24 && (d < 9 || (dx * p.face.x + dy * p.face.y) / (d || 1) > 0.25)) { if (e.yield) { if (e.bh) { if (!e.tied && AR.t - (e.yT || 0) > 1.2) dlgOpen("bh:end"); return; } campRusk("killed"); return; } dmgEn(e, dmg, dx, dy, 130); hits.push(e); }
@@ -6605,9 +6645,9 @@ Q = function (o) {
     sfx("shoot");
     var p = AR.p, bw = curBow(); if (!bw || p.cd > 0) return;
     var hq = AR.drive && wk().haul && wk().haul.arr > 0 ? wk().haul : null; if (!hq && (cp().arrows || 0) < 1) { aToast(AR.drive ? "The quiver's empty. Outrun them." : "No arrows left. Buy more from a smith."); return; }
-    if (hq) hq.arr--; else if (Math.random() >= Math.min(0.7, affSum("free") + pf("pfree"))) cp().arrows--; else AR.floats.push({ x: p.x, y: p.y - 16, t: 0.8, s: "free shot", col: "#e8d8a8" }); p.cd = bw.cd * (1 - pf("pcd")) * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.1 * sk("quickdraw")); p.atk2 = 0.18;
+    if (hq) hq.arr--; else if (Math.random() >= Math.min(0.7, affSum("free") + pf("pfree"))) cp().arrows--; else AR.floats.push({ x: p.x, y: p.y - 16, t: 0.8, s: "free shot", col: "#e8d8a8" }); p.cd = bw.cd * (1 - skfx("aspd")) * (1 - pf("pcd")) * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.1 * sk("quickdraw")); p.atk2 = 0.18;
     var aim = raidAim(p, bw.sp) || ovAim(p, bw);
-    AR.proj.push({ x: p.x + aim.x * 6, y: p.y - 6 + aim.y * 6, vx: aim.x * bw.sp, vy: aim.y * bw.sp, life: bw.life, own: 1, dmg: (bw.dmg + 0.3 * sk("fletcher") + 0.3 * upLv("r") + (eIt("r") ? eIt("r").bd : 0)) * (0.55 + 0.45 * gearEff()) * (1 + pf("pbow")) });
+    AR.proj.push({ x: p.x + aim.x * 6, y: p.y - 6 + aim.y * 6, vx: aim.x * bw.sp, vy: aim.y * bw.sp, life: bw.life, own: 1, dmg: (bw.dmg + 0.3 * sk("fletcher") + 0.3 * upLv("r") + (eIt("r") ? eIt("r").bd : 0)) * (0.55 + 0.45 * gearEff()) * (1 + affSum("dmg") + skfx("dmg")) * (1 + pf("pbow")) });
     ovVolley(aim);
   }
   function castBolt() {
@@ -6703,7 +6743,7 @@ Q = function (o) {
     if (p.hp < p.max && a.t - (p.hurtT || -9) > 3) p.hp = Math.min(p.max, p.hp + skfx("regen") * dt);
     if (aShootP) { aShootP = false; aShoot(); }
     if (aCastP) { aCastP = false; dlgOpen("cast"); return; }
-    var v = aInput(), sp = 54 * (1 + affSum("spd") + skfx("aspd") + pf("pspd")) * ((p.adrT || 0) > a.t ? 1.25 : 1) * (rideOn() ? HORSES[S.horse.k].k : silSpd()) * (a.sp.over ? 1.35 : 1) * (S.bh && S.bh.cur && S.bh.cur.s === "tied" && (bhE() || {}).up9 && !jt("hunter", rideOn() ? "c2" : "b3") ? 0.82 : 1) * (a.drive && jt("trader", "a1") ? 1.15 : 1);
+    var v = aInput(), sp = 54 * (1 + affSum("spd") + skfx("speed") + pf("pspd")) * ((p.adrT || 0) > a.t ? 1.25 : 1) * (rideOn() ? HORSES[S.horse.k].k : silSpd()) * (a.sp.over ? 1.35 : 1) * (S.bh && S.bh.cur && S.bh.cur.s === "tied" && (bhE() || {}).up9 && !jt("hunter", rideOn() ? "c2" : "b3") ? 0.82 : 1) * (a.drive && jt("trader", "a1") ? 1.15 : 1);
     if (p.climb) ovClimbTick(a, p, v, dt); else if (v[0] || v[1]) {
       p.face = Math.abs(v[0]) > Math.abs(v[1]) ? { x: Math.sign(v[0]), y: 0 } : { x: 0, y: Math.sign(v[1]) }; p.anim += dt * 9; stepSfx(dt);
       var nx = p.x + v[0] * sp * dt, ny = p.y + v[1] * sp * dt;
@@ -6865,6 +6905,7 @@ Q = function (o) {
   function mainObjective() {
     var f = cp().f;
     if (!f.q1) return { text: "Speak to Elder Mara in Ashford.", site: "ashford", area: "ashford", npc: "mara" };
+    if (ringGo()) return { text: "Hold out in the practice ring, then take the Millbrook Road.", site: "ashford", area: "ashford", npc: "ring" };
     if (!f.q1clear) return { text: roadTxt() || "Clear the bandits on the Millbrook Road.", site: "millbrook", area: "millroad", en: "*" };
     if (!f.q1done) return { text: "Return to Elder Mara in Ashford.", site: "ashford", area: "ashford", npc: "mara" };
     if (!f.q2) { var fo = fmObj(f); if (fo) return fo; }
@@ -8953,6 +8994,9 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if (bhRp) bhEl.querySelector(".mt s").style.width = Math.round(100 * Math.min(1, bhRp.k)) + "%";
   }
   window.__bhRp = function () { return bhRp; };
+  var rgGd = getDlg; getDlg = function (id) {
+    if (id !== "ringsg") return rgGd.apply(this, arguments); var f = cp().f, first = !f.ring, c = [{ t: first ? "Show me." : "Put me in the ring.", fn: function () { setTimeout(function () { goIn("arena:ashford"); }, 40); } }]; if (first && f.q1 && !f.q1clear) c.push({ t: "I'll go as I am.", fn: function () { f.ring = 1; save(); aToast("“Suit yourself. It'll still be here.”"); } }); c.push({ t: "Not now." });
+    return { n: "The ring sergeant", t: first ? "“Mara says you're off up the road. With that?” She looks at what you're carrying. “Half a minute in my ring first. Lads come at you, you stay on your feet, and there's a better blade in it. Every city has a ring like it, and real tournaments with real prizes. When a fight's too hard, that's where you go.”" : "“Back again. They get up quicker than you'd think.” Best stand so far: " + stS().lv + ".", c: c }; };
   var bhGd = getDlg; getDlg = function (id) { return id && String(id).indexOf("bh:") === 0 ? bhDlg(String(id)) : bhGd.apply(this, arguments); };
   var bhAu = aUpdate; aUpdate = function (dt) {
     var a = AR; if (a && !a.dlg && window.aUsePress) { var t = nearTalk(), e = t && t.en; if (!e || !e.bh) { var c = bhE(); if (c && c.up9 && !t) e = c; } if (e && e.bh) { window.aUsePress = false; if (e.tied) bhLift(e); else if (hasTool("hunter")) dlgOpen("bh:end"); } }
@@ -9107,10 +9151,10 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   document.addEventListener("input", function (e) { if (e.target && e.target.id === "bname" && NG) { NG.bname = e.target.value.slice(0, 22); var d = e.target.parentNode.querySelector(".dim-t"); if (d) d.textContent = "When you take a town, the news says “" + (NG.bname.trim() || "Your banner") + " took Ashford.”"; var f = e.target.parentNode.parentNode.querySelector(".bflag"); if (f) f.outerHTML = flagSvg(NG.bcol || "#c8873a", NG.bname); } });
   // ---- set items (green) and mythic items (purple, hero drops only) ----
   var SETS = {
-    ashen: { n: "Ashen Vanguard", p: { w: "Ashen Vanguard Blade", a: "Ashen Vanguard Plate", r: "Ashen Vanguard Bow", k: "Ashen Vanguard Cloak" }, b: { 2: { blk: 0.08 }, 4: { blk: 0.2, hp: 2, army: 0.1 } }, d: { 2: "blocks +8%", 4: "blocks +20%, +2 hearts, +10% army strength in map battles" } },
-    wraith: { n: "Wraithhunter", p: { w: "Wraithhunter Fang", a: "Wraithhunter Coat", r: "Wraithhunter Longbow", k: "Wraithhunter Hood" }, b: { 2: { spd: 0.06 }, 4: { spd: 0.15, cdr: 0.2, free: 0.25, dmg: 0.15 } }, d: { 2: "+6% speed", 4: "+15% speed, −20% attack time, 25% free arrows, +15% strike" } },
-    lantern: { n: "Lanternkeeper", p: { w: "Lanternkeeper Staff-blade", a: "Lanternkeeper Robe", r: "Lanternkeeper Sling-bow", k: "Lanternkeeper Mantle" }, b: { 2: { life: 0.25 }, 4: { life: 0.75, gold: 0.25, hp: 1, blk: 0.1 } }, d: { 2: "heal 0.25 on a kill", 4: "heal 0.75 on a kill, +25% crowns, +1 heart, blocks +10%" } },
-    dawn: { n: "Dawnforged", p: { w: "Dawnforged Brand", a: "Dawnforged Harness", r: "Dawnforged Arc", k: "Dawnforged Greaves" }, b: { 2: { dmg: 0.1 }, 4: { dmg: 0.45, army: 0.15, cdr: 0.1 } }, d: { 2: "+10% strike", 4: "+45% strike, −10% attack time, +15% army strength in map battles" } }
+    ashen: { n: "Ashen Vanguard", p: { w: "Ashen Vanguard Blade", a: "Ashen Vanguard Plate", r: "Ashen Vanguard Bow", k: "Ashen Vanguard Cloak" }, b: { 2: { blk: 0.08 }, 4: { blk: 0.2, hp: 2, army: 0.1 } }, d: { 2: "blocks +16%", 4: "blocks +40%, +2 hearts, +10% army strength in map battles" } },
+    wraith: { n: "Wraithhunter", p: { w: "Wraithhunter Fang", a: "Wraithhunter Coat", r: "Wraithhunter Longbow", k: "Wraithhunter Hood" }, b: { 2: { spd: 0.06 }, 4: { spd: 0.15, cdr: 0.2, free: 0.25, dmg: 0.15 } }, d: { 2: "+6% speed", 4: "+15% speed, −20% attack time, 25% free arrows, +30% strike" } },
+    lantern: { n: "Lanternkeeper", p: { w: "Lanternkeeper Staff-blade", a: "Lanternkeeper Robe", r: "Lanternkeeper Sling-bow", k: "Lanternkeeper Mantle" }, b: { 2: { life: 0.25 }, 4: { life: 0.75, gold: 0.25, hp: 1, blk: 0.1 } }, d: { 2: "heal 0.25 on a kill", 4: "heal 0.75 on a kill, +25% crowns, +1 heart, blocks +20%" } },
+    dawn: { n: "Dawnforged", p: { w: "Dawnforged Brand", a: "Dawnforged Harness", r: "Dawnforged Arc", k: "Dawnforged Greaves" }, b: { 2: { dmg: 0.1 }, 4: { dmg: 0.45, army: 0.15, cdr: 0.1 } }, d: { 2: "+20% strike", 4: "+90% strike, −10% attack time, +15% army strength in map battles" } }
   }, SETK = Object.keys(SETS);
   var MYTH = { w: ["Shardmaul", "Worldsplitter", "The Verdict of Nine"], a: ["Aegis of the Shattered Realms", "Nine-Realm Bulwark"], r: ["Lastlight", "The Unmaking Arc"], k: ["Mantle of Broken Stillness", "Shroud of Nine Names"] };
   var HEROB = { dravik: 0.16, sable: 0.1, quill: 0.1, hollowknife: 0.08, unwritten: 0.08 };
@@ -12304,7 +12348,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     if ((cp().arrows || 0) < 1) { if (!F.noarr) { F.noarr = 1; fieldMsg("No arrows left. Buy more from a smith."); } return; }
     if (Math.random() >= Math.min(0.7, affSum("free") + pf("pfree"))) cp().arrows--; else fieldMsg("Free shot.");
     u.cd = bw.cd * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.1 * sk("quickdraw")) * 1.5; u.atk = 0.2;
-    var m = (bw.dmg + 0.3 * sk("fletcher") + 0.3 * upLv("r") + (eIt("r") ? eIt("r").bd : 0)) * (0.55 + 0.45 * gearEff()) * (1 + 0.12 * sk("heavydraw")) * (1 + pf("pbow")) / 1.6;
+    var m = (bw.dmg + 0.3 * sk("fletcher") + 0.3 * upLv("r") + (eIt("r") ? eIt("r").bd : 0)) * (0.55 + 0.45 * gearEff()) * (1 + 0.12 * sk("heavydraw")) * (1 + affSum("dmg") + skfx("dmg")) * (1 + pf("pbow")) / 1.6;
     var rad = 16 + 3 * sk("steadyaim");
     F.arrows.push({ sx: u.x, sy: u.y - 6, ex: tg.x, ey: tg.y, t: 0, dur: Math.max(0.15, td / 280), a: u, d: tg, s: "p", mul: m, rad: rad });
     var r = sk("multishot"); if (r < 1) return;
@@ -15310,8 +15354,8 @@ var POW = {
   "Voidcutter": { fx: { dmg: 0.22, loot: -0.1 }, t: "+22% damage; the Void eats some of your loot" },
   "The Last Verdict": { fx: { bossdmg: 0.4, dodge: -0.05 }, t: "+40% boss damage, -5% dodge" },
   "Mantle of the First Forge": { fx: { tough: 0.14, speed: -0.05 }, t: "+14% toughness, a little slower" },
-  "Cinderfall Harness": { fx: { tough: 0.1, regen: 0.5 }, t: "Ash seals wounds: tougher and mending, but no dodging" },
-  "Ashfall Harness": { fx: { tough: 0.1, regen: 0.5 }, t: "Ash seals wounds: tougher and mending, but no dodging" },
+  "Cinderfall Harness": { fx: { tough: 0.1, regen: 0.5, dodge: -1 }, t: "Ash seals wounds: tougher and mending, but no dodging" },
+  "Ashfall Harness": { fx: { tough: 0.1, regen: 0.5, dodge: -1 }, t: "Ash seals wounds: tougher and mending, but no dodging" },
   "The Unbroken Coat": { fx: { tough: 0.18, aspd: -0.05 }, t: "+18% toughness, -5% attack speed" },
   "Plate of the Nine": { fx: { tough: 0.24, speed: -0.09 }, t: "+24% toughness, heavy to move in" },
   "Stormreach Wail": { fx: { aspd: 0.12, tough: -0.06 }, t: "+12% attack speed, thinner defence" },
@@ -17098,7 +17142,7 @@ function skUseArea() {
   else if (id === "cmd_cry") { p.buffT = AR.t + 5 + r; ring(); near(60).forEach(function (e) { stun(e, 0.6); }); aToast("The horn sounds.", G); }
   else if (id === "wr_whirl") { ring(); near(30 + 3 * r).forEach(function (e) { dmgEn(e, dm * (1.5 + 0.4 * r), e.x - p.x, e.y - p.y, 170); }); aToast("Whirlwind!", G); }
   else if (id === "ar_volley") {
-    var bw = curBow(), aim = ovAim(p, bw), n = 5 + r, base = { life: bw.life, own: 1, dmg: (bw.dmg + 0.3 * sk("fletcher")) * (0.8 + 0.1 * r) * (0.55 + 0.45 * gearEff()) * (1 + pf("pbow")) };
+    var bw = curBow(), aim = ovAim(p, bw), n = 5 + r, base = { life: bw.life, own: 1, dmg: (bw.dmg + 0.3 * sk("fletcher")) * (0.8 + 0.1 * r) * (0.55 + 0.45 * gearEff()) * (1 + affSum("dmg") + skfx("dmg")) * (1 + pf("pbow")) };
     for (var i = 0; i < n; i++) { var a = (i - (n - 1) / 2) * 0.16, c = Math.cos(a), s = Math.sin(a), vx = aim.x * c - aim.y * s, vy = aim.x * s + aim.y * c; AR.proj.push(Object.assign({}, base, { x: p.x + vx * 6 / bw.sp, y: p.y - 6 + vy * 6 / bw.sp, vx: vx * bw.sp, vy: vy * bw.sp })); }
     p.atk2 = 0.2; try { sfx("shoot"); } catch (e) {} aToast("Volley!", G);
   }
