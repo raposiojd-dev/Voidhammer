@@ -1984,7 +1984,7 @@ function buildArea(st, api, A) {
   let K2v = null, work = null, near0 = 0;
   try { if (window.VHTOWNS && VHTOWNS.JOBS) { work = makeWork({ T, PX, st, kit, art, scene, me, A, api, root, hgt: HC ? hgt : null, wagon, stalks: () => kit.g.sheaf || (kit.g.sheaf = st.track(stalks())), stalkMat: (col) => kit.mat(col || 0xffffff, { roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }), soft: st.track(radialTex("rgba(255,255,255,.9)", "rgba(255,255,255,0)")),
     prop: (k, h) => { if (!mm || !kit.g["m:" + k]) return null; const g = new THREE.Group(), B9 = new Batch(kit); modelProp(B9, k, mm.sway, 0, 0, 0, h, 0.6, 0xc8d8a0); B9.build(g); return g; } }); st.track({ dispose: () => work.dispose() }); } } catch (e) { console.warn("work", e); }
-  try { if (api.sk2Fx) { K2v = api.sk2Fx({ THREE, strike: steel.userData, scene, camera, root: st.root, glowTex: kit.glowTex, gfx: () => st.gfx, PX }); st.track({ dispose: () => K2v && K2v.dispose() }); } } catch (e) { K2v = null; }
+  try { if (api.sk2Fx) { K2v = api.sk2Fx({ THREE, Lamp, gh: hgt, still: still9, strike: steel.userData, scene, camera, root: st.root, glowTex: kit.glowTex, gfx: () => st.gfx, PX }); st.track({ dispose: () => K2v && K2v.dispose() }); } } catch (e) { K2v = null; }
   const hillSkip = new Set(), hillOn = new Map();
   st.start((dt, t) => {
     if (HC) { for (const [o, off] of hillOn) o.position.y -= off; hillOn.clear(); }

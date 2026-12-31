@@ -9,6 +9,7 @@
 import { makeDaylight } from "./daylight.js";
 import { makeVitals } from "./vitals.js";
 import { K3 } from "./scene3d.js";
+import { Lamp } from "./lamps.js";
 import { KIT_LOOK } from "./outfit.js";
 import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
@@ -645,7 +646,7 @@ function buildBattle(st, api, info, done) {
 
   // ---------- the Realm Arts (g3d/skills2.js): three ability buttons behind Cast, the price meter, pooled VFX ----------
   try {
-    if (api.sk2) K2 = api.sk2.battle({ THREE, strike: steel.userData, scene, camera, root: st.root, kit, hero, units, H: (x, z) => H(x, z), hurt, spark, giveOrder, addUnit, look: () => ownLook(rand() < 0.5 ? "inf" : "spear"), info, arrows,
+    if (api.sk2) K2 = api.sk2.battle({ THREE, Lamp, still: () => !!(window.VHP2 && window.VHP2.still && window.VHP2.still()), strike: steel.userData, scene, camera, root: st.root, kit, hero, units, H: (x, z) => H(x, z), hurt, spark, giveOrder, addUnit, look: () => ownLook(rand() < 0.5 ? "inf" : "spear"), info, arrows,
       msg: (t, s) => st.msg(t, s), sfx: (n) => api.sfx && api.sfx(n), gfx: () => st.gfx, castBtn: btns.querySelector("[data-b=cast]"), isVoid, fac: info.fac, heroDown: () => heroDown, over: () => !!over,
       canStand: (x, z, u) => !SG || SG.canStand(x, z, u) });
   } catch (e) { K2 = null; api.fail && api.fail(e); }

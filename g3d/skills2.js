@@ -1145,6 +1145,7 @@
         // the Overlay: Veil arts sometimes answer with the wrong memory
         if (art === "veil" && meter("veil") >= 75 && Math.random() < 0.3) { const opts = ["vw_lantern", "vw_guard", "vw_room"].filter((q) => q !== id); useId = opts[Math.floor(Math.random() * opts.length)]; C.msg("The wrong memory answers.", 1.2); }
         const r = R(id);
+        if (art) { const h9 = hp(); C.fx.cast(h9.x, h9.z, tree.col); if (window.__thump) window.__thump(2); }
         try { RUN[useId](Math.max(1, r)); } catch (e) { if (window.console) console.warn("k2 cast", useId, e); }
         // cooldown / charges
         const cd = cdOf(n), ch = charges(n);
@@ -1311,9 +1312,31 @@
         zone(zd) { const a = take(discs); a.zd = zd; a.m.material.color.set(zd.col); a.m.visible = true; a.t = a.T = zd.t; a.kind = "zone"; if (zd.kind === "line") { const cx = (zd.x1 + zd.x2) / 2, cz = (zd.z1 + zd.z2) / 2; a.m.position.set(cx, gy(cx, cz) + 0.14, cz); a.m.scale.set(Math.hypot(zd.x2 - zd.x1, zd.z2 - zd.z1) / 2, 1, zd.w * (o.Y || 1)); a.m.rotation.y = -Math.atan2(zd.z2 - zd.z1, zd.x2 - zd.x1); } else { a.m.rotation.y = 0; a.m.scale.setScalar(zd.r * (o.Y || 1)); a.m.position.set(zd.x, gy(zd.x, zd.z) + 0.14, zd.z); } api.ring(zd.kind === "line" ? (zd.x1 + zd.x2) / 2 : zd.x, zd.kind === "line" ? (zd.z1 + zd.z2) / 2 : zd.z, (zd.r || 5) * (o.Y || 1), zd.col, 0.5); }
       };
       let heroPos = { x: 0, z: 0 };
+      // ---------- the eight arts at full strength (g3d/magic.js), laid over the plain shapes above ----------
+      const MG = window.VHMAGIC, YD = o.Y || 1; let M = null; api.cast = () => {};
+      if (MG) try { M = MG.make({ THREE, scene, camera, gh: o.gh || gy, gfx: o.gfx, Lamp: o.Lamp, still: o.still, hero: () => heroPos, shake: (a, T) => api.shake(a, T), sparks: S9 ? (x, y, z, dx, dz, c, q, k) => S9.sparks(x, y, z, dx, dz, c, q, k) : null }); MG.bake(({ ember: "fire", spirit: "veil" })[realmId()] || realmId()); } catch (e) { if (window.console) console.warn("magic", e); }
+      if (M) { window.__vhM = M;
+        // the outermost call decides: a slam draws its own ring and burst, and those must not each go off as well
+        let deep = 0; const over = (k, colAt, f) => { const base = api[k]; api[k] = (...a) => { const el = deep ? null : MG.of(a[colAt]); deep++; try { if (!el || !f(el, a, base)) base(...a); } finally { deep--; } }; };
+        let rgT = 0; over("ring", 3, (el, a) => { if (a[2] <= 2.6) { const n = performance.now(); if (n - rgT < 120) return false; rgT = n; } if (a[2] > 2.6) M.strike(el, a[0], a[1], Math.min(9, a[2] * YD), 0.9); else M.bits[el](a[0], a[1], 0.8, a[2] * 0.6); return a[2] > 2.6; });
+        over("burst", 2, (el, a) => { M.bits[el](a[0], a[1], Math.min(1.8, 0.4 + a[3] * 0.05), 0.9); if (a[3] >= 14) { M.lamp(a[0], (o.gh || gy)(a[0], a[1]) + 1.6, a[1], el, 50, 0.4); M.mark(a[0], a[1], 1.9, el, 2); } return true; });
+        over("bolt", 4, (el, a) => { M.line(el, a[0], a[1], a[2], a[3], a[5] || 0.25, 1); if (el === "storm" && a[6]) { M.sky(a[2], a[3], el, 0.14, false); M.mark(a[2], a[3], 1.7, el, 2.4); M.snd("storm", "boom", a[2], a[3], 0.8, 1.15); } return true; });
+        over("trail", 4, (el, a) => { M.line(el, a[0], a[1], a[2], a[3], 0.4, 1.5); M.mark(a[2], a[3], 1.8, el, 2); return true; });
+        over("cone", 5, (el, a) => { M.cone(el, a[0], a[1], a[2], a[3], a[4] * YD); return true; });
+        over("slam", 3, (el, a) => { M.strike(el, a[0], a[1], Math.max(2, a[2] * YD), Math.min(1.5, 0.75 + a[2] * 0.12)); return true; });
+        over("pillar", 2, (el, a) => { M.strike(el, a[0], a[1], 3, 1.35); return true; });
+        over("gather", 2, (el, a) => { M.gather(el, a[0], a[1], a[3]); return true; });
+        const hit0 = api.impact; api.impact = (x, z, dx, dz, tree) => { const el = MG.EL[tree] ? tree : MG.of(tree); hit0(x, z, dx, dz, tree); if (el) M.hit(el, x, z, dx, dz); };
+        const em0 = api.ember; api.ember = (x, z) => { em0(x, z); M.burn(x, z); };
+        const zn0 = api.zone; api.zone = (zd) => { const el = MG.of(zd.col); deep++; try { zn0(zd); } finally { deep--; } if (el) { zd.el9 = el; zd.gone9 = 0; const x = zd.kind === "line" ? (zd.x1 + zd.x2) / 2 : zd.x, z = zd.kind === "line" ? (zd.z1 + zd.z2) / 2 : zd.z; if (zd.kind !== "line") M.mark(x, z, zd.r * YD, el, Math.max(1.2, zd.t), el === "light" ? 0.22 : el === "frost" ? 0.5 : 0.5); else for (let i = 0; i < 4; i++) M.mark(zd.x1 + (zd.x2 - zd.x1) * (i + 0.5) / 4, zd.z1 + (zd.z2 - zd.z1) * (i + 0.5) / 4, zd.w * YD * 1.6, el, Math.max(1.2, zd.t)); } };
+        api.echo = (x, z) => M.ghost(x, z, "frost");
+        api.cast = (x, z, c) => { const el = MG.of(c); if (el) M.cast(el, x, z); };
+        // the whole screen may flash at most twice in any second, whatever is being thrown: fast full-screen flicker can hurt people
+        const fl0 = api.flash, FT = []; api.flash = (c, a) => { const n = performance.now(); while (FT.length && n - FT[0] > 1000) FT.shift(); if (FT.length >= 2) return; FT.push(n); fl0(c, o.still && o.still() ? a * 0.3 : Math.min(0.62, a * 1.35)); };
+      }
       api.pre = () => { if (roll || nod) { camera.rotateZ(-roll); camera.rotateX(-nod); roll = nod = 0; } if (off.lengthSq()) { camera.position.sub(off); off.set(0, 0, 0); } };
       api.tick = (dt, hx, hz, hyaw) => {
-        heroPos = { x: hx, z: hz };
+        heroPos = { x: hx, z: hz }; if (M) M.tick(dt);
         for (const p of sps) if (p.s.visible) { p.t -= dt; if (p.t <= 0) { p.s.visible = false; continue; } p.vy -= p.g * dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; p.vx *= 0.94; p.vz *= 0.94; const f = p.t / p.T; p.s.material.opacity = Math.min(1, f * 1.6); p.s.scale.setScalar(p.sz * (0.6 + 0.6 * f)); }
         for (const a of rings) if (a.m.visible) { a.t -= dt; if (a.t <= 0) { a.m.visible = false; continue; } const f = 1 - a.t / a.T; if (a.kind === "target") { a.m.scale.setScalar(a.r * (1.4 - 0.6 * f)); a.m.material.opacity = 0.9; a.m.rotation.y += dt * 3; } else { a.m.scale.setScalar(Math.max(0.1, a.r * (0.25 + 0.75 * Math.sqrt(f)))); a.m.material.opacity = 0.95 * (1 - f); } }
         for (const a of beams) if (a.m.visible) { a.t -= dt; if (a.t <= 0) { a.m.visible = false; continue; } a.m.material.opacity = Math.min(1, a.t / a.T * 1.6); }
@@ -1321,12 +1344,12 @@
         for (const a of pillars) if (a.m.visible) { a.t -= dt; if (a.t <= 0) { a.m.visible = false; continue; } const f = a.t / a.T; a.m.material.opacity = Math.min(1, f * 1.8); a.m.scale.x = a.m.scale.z = 1.3 * (0.4 + f); }
         for (const a of shields) if (a.m.visible) { a.t -= dt; if (a.t <= 0) { a.m.visible = false; continue; } a.m.position.set(hx, gy(hx, hz) + 1.1, hz); a.m.rotation.y = hyaw + Math.PI / 2; a.m.scale.setScalar(1.3); a.m.material.opacity = 0.35 + 0.15 * Math.sin(a.t * 18); }
         for (const a of discs) if (a.m.visible) { a.t -= dt; if (a.t <= 0) { a.m.visible = false; a.zd = null; continue; }
-          if (a.kind === "zone") { const zd = a.zd; if (zd && zd.follow) { a.m.position.set(hx, gy(hx, hz) + 0.14, hz); } const pul = 0.5 + 0.12 * Math.sin((a.T - a.t) * 6); a.m.material.opacity = Math.min(1, a.t * 2) * (zd && zd.kind === "line" ? 0.95 : zd && zd.silence ? 0.55 : pul); if (zd && zd.kind === "well") a.m.rotation.y += dt * 4; if (zd && (zd.burn || zd.kind === "line")) for (let q = 0, nq = zd.kind === "line" ? (low() ? 1 : 3) : (low() ? 0 : 1); q < nq; q++) { const px = zd.kind === "line" ? zd.x1 + (zd.x2 - zd.x1) * Math.random() : a.m.position.x + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4, pz = zd.kind === "line" ? zd.z1 + (zd.z2 - zd.z1) * Math.random() : a.m.position.z + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4; if (S9 && Math.random() < 0.6) S9.flames(px, gy(px, pz) + 0.05, pz, 1, 0.75, 0.2); else sprite(px, gy(px, pz) + 0.3, pz, Math.random() < 0.5 ? 0xff7a2a : 0xffc86a, 0.7 + Math.random() * 0.6, 0.6, 0, 2.4 + Math.random() * 1.5, 0, 0); } if (zd && zd.kind === "well" && Math.random() < 0.5) { const an = Math.random() * 6.283, rr = zd.r * (o.Y || 1); sprite(zd.x + Math.cos(an) * rr, gy(zd.x, zd.z) + 0.3, zd.z + Math.sin(an) * rr, zd.col, 0.5, 0.7, -Math.cos(an) * rr / 0.7, 0.4, -Math.sin(an) * rr / 0.7, 0); } }
+          if (a.kind === "zone") { const zd = a.zd; if (M && zd && zd.el9 && a.t > 0.15) { M.zone(zd, zd.el9, zd.follow ? hx : zd.x, zd.follow ? hz : zd.z, (zd.r || 1) * YD, dt, a.t); } if (zd && zd.follow) { a.m.position.set(hx, gy(hx, hz) + 0.14, hz); } const pul = 0.5 + 0.12 * Math.sin((a.T - a.t) * 6); a.m.material.opacity = Math.min(1, a.t * 2) * (zd && zd.kind === "line" ? 0.95 : zd && zd.silence ? 0.55 : pul) * (zd && zd.el9 ? 0.3 : 1); if (zd && zd.kind === "well") a.m.rotation.y += dt * 4; if (zd && (zd.burn || zd.kind === "line")) for (let q = 0, nq = zd.kind === "line" ? (low() ? 1 : 3) : (low() ? 0 : 1); q < nq; q++) { const px = zd.kind === "line" ? zd.x1 + (zd.x2 - zd.x1) * Math.random() : a.m.position.x + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4, pz = zd.kind === "line" ? zd.z1 + (zd.z2 - zd.z1) * Math.random() : a.m.position.z + (Math.random() - 0.5) * zd.r * (o.Y || 1) * 1.4; if (S9 && Math.random() < 0.6) S9.flames(px, gy(px, pz) + 0.05, pz, 1, 0.75, 0.2); else sprite(px, gy(px, pz) + 0.3, pz, Math.random() < 0.5 ? 0xff7a2a : 0xffc86a, 0.7 + Math.random() * 0.6, 0.6, 0, 2.4 + Math.random() * 1.5, 0, 0); } if (zd && zd.kind === "well" && Math.random() < 0.5) { const an = Math.random() * 6.283, rr = zd.r * (o.Y || 1); sprite(zd.x + Math.cos(an) * rr, gy(zd.x, zd.z) + 0.3, zd.z + Math.sin(an) * rr, zd.col, 0.5, 0.7, -Math.cos(an) * rr / 0.7, 0.4, -Math.sin(an) * rr / 0.7, 0); } }
           else { a.m.material.opacity = 0.8 * a.t / a.T; } }
         if (lightT > 0) { lightT -= dt; glowS.material.opacity = Math.max(0, lightI * lightT / 0.45); if (lightT <= 0) glowS.visible = false; }
         if (shakeT > 0) { shakeT -= dt; const q = shakeT0 - shakeT, a = shakeA * 0.42 * Math.exp(-3.2 * q / shakeT0) * Math.max(0, shakeT / shakeT0); off.set(a * 0.55 * Math.sin(q * 104), -a * Math.cos(q * 82), a * 0.3 * Math.sin(q * 67)); camera.position.add(off); roll = a * 0.13 * Math.sin(q * 73 + 0.9); nod = a * 0.09 * Math.cos(q * 82); camera.rotateX(nod); camera.rotateZ(roll); } // the ground jumps: down first, then a rattle that dies away
       };
-      api.dispose = () => { geos.forEach((g) => g.dispose()); try { flashEl.remove(); } catch (e) {} };
+      api.dispose = () => { if (M) M.dispose(); geos.forEach((g) => g.dispose()); try { flashEl.remove(); } catch (e) {} };
       return api;
     }
 
@@ -1334,7 +1357,7 @@
     function battle(ctx) {
       // ctx from battle3d.js: { THREE, scene, camera, root, kit, hero, units, H, hurt, spark, giveOrder, addUnit, look, info, arrows, order, msg, sfx, gfx, resetStrike, castBtn, isVoid, fac, heroDown, kael }
       const units = ctx.units, hero = ctx.hero;
-      const vfx = makeVfx({ THREE: ctx.THREE, strike: ctx.strike, scene: ctx.scene, camera: ctx.camera, root: ctx.root, glowTex: ctx.kit.glowTex, gy: (x, z) => ctx.H(x, z), gfx: ctx.gfx, Y: 1 });
+      const vfx = makeVfx({ THREE: ctx.THREE, Lamp: ctx.Lamp, still: ctx.still, strike: ctx.strike, scene: ctx.scene, camera: ctx.camera, root: ctx.root, glowTex: ctx.kit.glowTex, gy: (x, z) => ctx.H(x, z), gfx: ctx.gfx, Y: 1 });
       const summons = [];
       const C = {
         kind: "battle", Y: 1, fx: vfx,
@@ -1413,7 +1436,7 @@
     // ================================================================= town/road fights (the area sim) =================================================================
     // index.html builds the adapter (it owns the sim); here we wrap it in a core and keep the VFX in step with area3d.js.
     let areaCore = null, areaVfx = null, areaC = null;
-    const FXK = ["ring", "burst", "ember", "bolt", "trail", "cone", "slam", "flash", "shake", "light", "pillar", "target", "gather", "shield", "echo", "zone", "impact"];
+    const FXK = ["ring", "burst", "ember", "bolt", "trail", "cone", "slam", "flash", "shake", "light", "pillar", "target", "gather", "shield", "echo", "zone", "impact", "cast"];
     function area(Cimpl) {
       const fx = {}; FXK.forEach((k) => { fx[k] = (...a) => { if (areaVfx) return areaVfx[k](...a); if (Cimpl.fx2d && Cimpl.fx2d[k]) return Cimpl.fx2d[k](...a); }; });
       areaC = Object.assign({ kind: "area", fx }, Cimpl);
@@ -1424,7 +1447,7 @@
     // and one yard is one world unit, so only positions need converting on the way into the 3D effects.
     function areaFx(o) {
       const PX = o.PX, c = (n) => n * PX;
-      const v = makeVfx({ THREE: o.THREE, strike: o.strike, scene: o.scene, camera: o.camera, root: o.root, glowTex: o.glowTex, gy: () => 0, gfx: o.gfx, Y: 1 });
+      const v = makeVfx({ THREE: o.THREE, Lamp: o.Lamp, still: o.still, gh: o.gh, strike: o.strike, scene: o.scene, camera: o.camera, root: o.root, glowTex: o.glowTex, gy: () => 0, gfx: o.gfx, Y: 1 });
       const wrap = {
         ring: (x, z, r, col, T) => v.ring(c(x), c(z), r, col, T),
         burst: (x, z, col, n, h) => v.burst(c(x), c(z), col, n, h),
@@ -1434,6 +1457,7 @@
         cone: (x, z, fx, fz, r, col) => v.cone(c(x), c(z), fx, fz, r, col),
         slam: (x, z, r, col) => v.slam(c(x), c(z), r, col),
         impact: (x, z, dx, dz, tree) => v.impact(c(x), c(z), dx, dz, tree),
+        cast: (x, z, col) => v.cast(c(x), c(z), col),
         flash: (col, a) => v.flash(col, a), shake: (a, T) => v.shake(a, T),
         light: (x, z, col, i) => v.light(c(x), c(z), col, i),
         pillar: (x, z, col, T) => v.pillar(c(x), c(z), col, T),

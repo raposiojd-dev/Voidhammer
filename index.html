@@ -290,6 +290,7 @@ button, [data-act], [data-sg], [data-w] { touch-action: manipulation; -webkit-to
   </section>
   <div class="toast" id="toast" hidden></div>
 </div>
+<script src="g3d/magic.js"></script>
 <script src="g3d/skills2.js"></script>
 <script src="g3d/starchart.js"></script>
 <script src="g3d/landscape.js"></script>
@@ -9856,6 +9857,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       if (SFXT[n] && t - SFXT[n] < (SFXMIN[n] || 0.04)) return; SFXT[n] = t; SFXS[n](t + 0.005);
     } catch (e) {}
   }
+  window.__vhSfxBus = function () { return sGet(); };
   window.__vhAC = function () { return mOn && mac && mac.state === "running" ? mac : null; }; window.__vhSfxVol = function () { return mOn && sGet() ? 1 : 0; }; window.__vhDay = function () { return S.day; };
   function stepSfx(dt) { stepT -= dt; if (stepT <= 0) { stepT = 0.3; sfx("step"); } }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);
@@ -23373,6 +23375,8 @@ setInterval(function () {
         SFXS.k2veil = function (t) { sT(t, 523, 784, 0.6, 0.1, "sine"); sT(t + 0.08, 659, 988, 0.55, 0.08, "sine"); };
         SFXS.k2shadow = function (t) { sN(t, 0.4, 0.25, 300, "lowpass", 90); sT(t, 220, 110, 0.3, 0.12, "sine"); };
         SFXS.k2metal = function (t) { sT(t, 880, 220, 0.12, 0.2, "square"); sN(t, 0.12, 0.35, 3200, "bandpass"); sT(t + 0.06, 660, 180, 0.1, 0.15, "square"); };
+        // the full voices live in g3d/magic.js; the short ones above stand in if it can't play
+        if (window.VHMAGIC) ["fire", "frost", "light", "storm", "stone", "veil", "shadow", "metal"].forEach(function (n) { var old = SFXS["k2" + n]; SFXS["k2" + n] = function (t) { if (!window.VHMAGIC.play(n + "_cast", 0.95)) old(t); }; });
       } catch (e) {}
       // ---- town and road fights: the area sim is the adapter ----
       var PXA = 1.35 / 16, YA = 1 / PXA;

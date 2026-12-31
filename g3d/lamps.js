@@ -17,7 +17,10 @@ export function lampPool(scene, max) {
   return { size: n, tick(camera, dt) {
     if (!n) return; camera.getWorldDirection(F).multiplyScalar(6).add(camera.position); const L = mine();
     for (const l of L) { l.updateWorldMatrix(true, false); P.setFromMatrixPosition(l.matrixWorld); l.px = P.x; l.py = P.y; l.pz = P.z; const d = P.distanceTo(F); l.sc = l.intensity / (1 + d * d * 0.02) * (l.distance && d > l.distance + 45 ? 0.01 : 1) * (l.held ? 1.35 : 1); l.held = 0; }
-    L.sort((a, b) => b.sc - a.sc); const want = new Set(L.slice(0, n)), first = slots.every((s) => !s.l);
+    L.sort((a, b) => (b.now ? 1e6 : 0) + b.sc - (a.now ? 1e6 : 0) - a.sc);
+    // a spell's flash can't wait for a torch to fade out: it takes the dimmest slot at once
+    for (const l of L) if (l.now) { l.now = 0; let s = slots.find((q) => q.l === l); if (!s) { s = slots.reduce((a, b) => ((b.l ? b.l.sc || 0 : -1) < (a.l ? a.l.sc || 0 : -1) ? b : a)); s.l = l; } s.k = 1; }
+    const want = new Set(L.slice(0, n)), first = slots.every((s) => !s.l);
     for (const s of slots) if (s.l && want.has(s.l)) { want.delete(s.l); s.keep = 1; } else s.keep = 0;
     const next = [...want];
     for (const s of slots) {
