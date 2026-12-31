@@ -57,13 +57,29 @@ class VHSound: NSObject, WKScriptMessageHandler {
     private var pool: [String: [AVAudioPlayer]] = [:]
     private var loops: [String: AVAudioPlayer] = [:]
     private var bad = 0, played = 0
+    // the songs and the narrator come through here too, so everything the game plays goes the same way
+    private var songs: [String: AVAudioPlayer] = [:]
+    private var want: Set<String> = []
+    private var voice: AVAudioPlayer?
+    private var talking = false
+
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] n in
+            if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue { self?.wake() }
+        }
+    }
+    private func open(_ path: String) -> AVAudioPlayer? {
+        guard let p = try? AVAudioPlayer(contentsOf: Bundle.main.bundleURL.appendingPathComponent("public/" + path + ".mp3")) else { bad += 1; return nil }
+        p.prepareToPlay(); return p
+    }
 
     private func session() {
         let s = AVAudioSession.sharedInstance()
         if s.category != .playback { try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
         try? s.setActive(true)
     }
-    func wake() { q.async { self.session(); for p in self.loops.values where !p.isPlaying { p.play() } } }
+    func wake() { q.async { self.session(); for p in self.loops.values where !p.isPlaying { p.play() }; for n in self.want { if let p = self.songs[n], !p.isPlaying, p.numberOfLoops != 0 || p.currentTime > 0 { p.play() } }; if self.talking, let v = self.voice, !v.isPlaying, v.currentTime > 0 { v.play() } } }
 
     private func make(_ f: String) -> AVAudioPlayer? {
         let u = Bundle.main.bundleURL.appendingPathComponent("public/g3d/assets/" + f + ".mp3")
@@ -102,20 +118,31 @@ class VHSound: NSObject, WKScriptMessageHandler {
                 for p in self.loops.values { p.stop() }; self.loops = [:]; for l in self.pool.values { for p in l { p.stop() } }
             case "warm":
                 for n in (b["l"] as? [String] ?? []) where self.pool[n] == nil { if let p = self.make(n) { self.pool[n] = [p] } }
+            case "songplay":
+                guard let p = self.songs[f] ?? self.open("mus/" + f) else { return }
+                if self.songs[f] == nil { self.songs[f] = p; p.volume = 0; self.tell(["k": "song", "f": f, "dur": p.duration]) }
+                p.numberOfLoops = (b["once"] as? Bool ?? false) ? 0 : -1; if b["s"] != nil { p.currentTime = at }
+                self.want.insert(f); self.start(p, wait)
+            case "songpause": self.want.remove(f); self.songs[f]?.pause()
+            case "songvol": self.songs[f]?.setVolume(v, fadeDuration: num("t", 0.5))
+            case "voice":
+                self.voice?.stop(); guard let p = self.open("vo/" + f) else { self.tell(["k": "voice", "n": num("n", 0), "dur": 0]); return }
+                self.voice = p; self.talking = true; p.volume = v; self.start(p, 0); self.tell(["k": "voice", "n": num("n", 0), "dur": p.duration])
+            case "hush": self.talking = false; self.voice?.stop(); self.voice = nil
             case "test":
                 self.session()
                 guard let p = self.spare("world/thunder1") else { self.tell(["ok": false, "why": "the sound files are missing"]); return }
                 p.isMeteringEnabled = true; p.volume = 1; p.pan = 0; self.start(p, 0)
                 var top: Float = -160
                 for i in 1...8 { self.q.asyncAfter(deadline: .now() + Double(i) * 0.1) { p.updateMeters(); top = max(top, p.peakPower(forChannel: 0))
-                    if i == 8 { let s = AVAudioSession.sharedInstance(); self.tell(["ok": p.isPlaying, "peak": Int(top), "volume": Int(s.outputVolume * 100), "route": s.currentRoute.outputs.map { $0.portName }.joined(separator: ", "), "cat": s.category.rawValue, "played": self.played, "bad": self.bad]) } } }
+                    if i == 8 { let s = AVAudioSession.sharedInstance(); self.tell(["ok": p.isPlaying, "peak": Int(top), "volume": Int(s.outputVolume * 100), "route": s.currentRoute.outputs.map { $0.portName }.joined(separator: ", "), "cat": s.category.rawValue, "played": self.played, "bad": self.bad, "songs": self.songs.filter { $0.value.isPlaying }.map { $0.key + " " + String(Int($0.value.volume * 100)) + "% at " + String(Int($0.value.currentTime)) + "s" }.joined(separator: ", ")]) } } }
             default: break
             }
         }
     }
     private func tell(_ d: [String: Any]) {
         guard let j = try? JSONSerialization.data(withJSONObject: d), let t = String(data: j, encoding: .utf8) else { return }
-        DispatchQueue.main.async { self.web?.evaluateJavaScript("window.__vhNatTold && window.__vhNatTold(" + t + ")", completionHandler: nil) }
+        DispatchQueue.main.async { self.web?.evaluateJavaScript("(function(d){ if (d.k) { window.__vhNatMsg && window.__vhNatMsg(d); } else { window.__vhNatTold && window.__vhNatTold(d); } })(" + t + ")", completionHandler: nil) }
     }
 }
 
@@ -133,7 +160,7 @@ class VHViewController: CAPBridgeViewController {
               var ac=window.__vhAC&&window.__vhAC(); o.t=ac?ac.currentTime:-1; window.__vhO=o; return JSON.stringify(o); })()
             """
             DispatchQueue.main.asyncAfter(deadline: .now() + 45) { self.webView?.evaluateJavaScript(js) { r, e in print("VHSOUND start", r ?? "nil", e.map { String(describing: $0) } ?? "") } }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 52) { self.webView?.evaluateJavaScript("JSON.stringify({said:window.__vhT0,mus:window.__mus&&window.__mus(),t:window.__vhAC&&window.__vhAC()?window.__vhAC().currentTime:-1,log:window.VHSND.log})") { r, e in print("VHSOUND end", r ?? "nil", e.map { String(describing: $0) } ?? "") } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 52) { self.webView?.evaluateJavaScript("JSON.stringify({said:window.__vhT0,mood:window.__mus&&window.__mus().mood,mus:window.__mus&&window.__mus(),t:window.__vhAC&&window.__vhAC()?window.__vhAC().currentTime:-1,log:window.VHSND.log})") { r, e in print("VHSOUND end", r ?? "nil", e.map { String(describing: $0) } ?? "") } }
         }
         #endif
     }

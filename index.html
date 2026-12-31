@@ -9985,7 +9985,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   // ---- v67: sound effects, iOS audio unlock, silent-switch bypass ----
   var sbus = null, stepT = 0;
   function audioUnlock() {
-    if (!mOn && !fxOn()) return;
+    if (!mOn && !fxOn()) return; if (window.VHNAT) { if (!mac) mInit(); return; }
     try { try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e2) {} if (!mac) mInit(); else if (mac.state !== "running") { mac.resume(); } if (typeof STDE !== "undefined") Object.keys(STDE).forEach(function (f) { var q = STDE[f]; if (q.on && q.a.paused) { var p2 = q.a.play(); if (p2 && p2.catch) p2.catch(function () {}); } }); } catch (e) {}
   }
   ["pointerup", "touchend", "click", "keyup"].forEach(function (ev) { document.addEventListener(ev, audioUnlock, { passive: true }); });
@@ -16848,11 +16848,12 @@ var VO = (function () {
   fetch("vo/index.json").then(function (r) { return r.json(); }).then(function (j) { N = j || {}; }).catch(function () {});
   function ctx() { if (ac) return ac; try { ac = (typeof mac !== "undefined" && mac) ? mac : new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} return ac; }
   function load(name) {
-    if (bufs[name]) return Promise.resolve(bufs[name]); if (loading[name]) return loading[name];
+    if (window.VHNAT) return Promise.reject(); if (bufs[name]) return Promise.resolve(bufs[name]); if (loading[name]) return loading[name];
     var c = ctx(); if (!c) return Promise.reject();
     return (loading[name] = fetch("vo/" + name + ".mp3").then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (ab) { return new Promise(function (res, rej) { c.decodeAudioData(ab, res, rej); }); }).then(function (b) { bufs[name] = b; return b; }));
   }
   function setDuck(d) {
+    if (window.VHNAT) { VHNAT.master(typeof mOn !== "undefined" && !mOn ? 0 : d ? 0.2 : 0.55); return; }
     try { if (typeof FMG !== "undefined" && FMG && FMG.gain) { var t = ctx().currentTime; FMG.gain.cancelScheduledValues(t); FMG.gain.setTargetAtTime(d ? 0.2 : 0.5, t, 0.2); } } catch (e) {}
   }
   function stop() { if (cur) { try { cur.src.stop(); } catch (e) {} cur = null; } setDuck(false); }
@@ -16863,6 +16864,10 @@ var VO = (function () {
     return VA;
   }
   function playEl(name, who, opt) {
+    if (window.VHNAT) { // the phone speaks the line and says when it's finished
+      if (cur) { try { cur.src.stop(); } catch (e) {} } var mn = { who: who, src: { stop: function () {} } }; cur = mn; setDuck(true);
+      mn.src.stop = VHNAT.say(name, who === "narrator" ? 1 : 0.95, function () { if (cur === mn) { cur = null; setDuck(false); if (opt && opt.done) opt.done(); } }); return;
+    }
     var a = vEl(), me = { who: who, src: { stop: function () { try { a.pause(); } catch (e) {} } } };
     if (cur) { try { cur.src.stop(); } catch (e) {} }
     cur = me; setDuck(true);
@@ -16905,7 +16910,7 @@ var VO = (function () {
     if (play(who + "_" + key + "_" + i, who)) { last[who + key] = { t: now, i: i }; return true; } return false;
   }
   function prime() {
-    var c = ctx(); if (c && c.state === "suspended") { try { c.resume(); } catch (e) {} }
+    if (window.VHNAT) return; var c = ctx(); if (c && c.state === "suspended") { try { c.resume(); } catch (e) {} }
     // iPhone: the voice player must be started once inside a tap before it may speak on its own later
     if (!vUnlocked && c) { vUnlocked = true; try { var a = vEl(); if (!cur) { if (VG) VG.gain.value = 0; else a.volume = 0; a.src = "vo/folk_hello_6.mp3"; var pr = a.play(); var back = function () { if (!cur) { try { a.pause(); } catch (e) {} } if (VG) VG.gain.value = 1; else a.volume = 1; }; if (pr && pr.then) pr.then(back, back); else back(); } } catch (e) {} }
   }
@@ -22495,7 +22500,7 @@ setInterval(function () {
   function mInit() {
     if (mac) { if (mac.state === "suspended") mac.resume(); return; }
     var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    try { mac = new C(); } catch (e) { mac = null; return; }
+    try { mac = new C(); } catch (e) { mac = null; return; } if (window.VHNAT) { mac.suspend(); mac.resume = function () { return Promise.resolve(); }; } // in the iPhone app the phone plays everything; this one stays asleep so the two never fight over the speaker
     // the synth that used to play here is gone (John, 1 Jan 2027): every note of music is a recorded song now, and every effect a recorded sound
     var len = Math.floor(mac.sampleRate * 1.1), i, ch; mRoom = mac.createBuffer(2, len, mac.sampleRate); for (ch = 0; ch < 2; ch++) { var d = mRoom.getChannelData(ch); for (i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); } // the shape of a stone room, for the echo on effects
     mMood = "";
@@ -22746,7 +22751,7 @@ setInterval(function () {
     try { fetch("mus/rv_charts.json").then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(done).catch(function () { done(null); }); } catch (e) { done(null); }
   }
   function rvAudio(key, cb) {
-    if (!mac) return cb(null); if (CAB[key]) return cb(CAB[key]);
+    if (!mac || window.VHNAT) return cb(null); if (CAB[key]) return cb(CAB[key]);
     try { fetch("mus/" + key + ".mp3").then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (ab) { return mac.decodeAudioData(ab); }).then(function (b) { Object.keys(CAB).forEach(function (k) { delete CAB[k]; }); CAB[key] = b; cb(b); }).catch(function () { cb(null); }); } catch (e) { cb(null); }
   }
   function hh(n) { return ((Math.imul(n + 1, 2654435761) >>> 0) % 1000) / 1000; }
@@ -22805,6 +22810,7 @@ setInterval(function () {
       if (buf && mac) {
         try { if (!FMG) mLoadFiles(); var src = mac.createBufferSource(), gn = mac.createGain(); src.buffer = buf; gn.gain.value = 1; src.connect(gn); gn.connect(FMG); C.t0 = mac.currentTime + 0.4; src.start(C.t0); C.src = src; C.gain = gn; } catch (e) { C.src = null; }
       }
+      if (window.VHNAT && mOn) { var ns = C.nat = VHNAT.song(key); stdSet(""); clearTimeout(ns.t); ns.a.currentTime = 0; ns.g.gain.setTargetAtTime(1.3, 0, 0.1); ns.a.play({ w: 0.4, once: true }); }
       if (!C.src) C.p0 = performance.now() + 400;
       C.started = true; C.ready = true; C.last = 0; C.raf = requestAnimationFrame(frame);
     }
@@ -22924,6 +22930,7 @@ setInterval(function () {
     }
     function leave() {
       if (CN !== C) return; CN = null; cancelAnimationFrame(C.raf); window.removeEventListener("keydown", kd, true); window.removeEventListener("keyup", ku, true); window.removeEventListener("resize", size);
+      if (C.nat) { var n0 = C.nat; n0.g.gain.setTargetAtTime(0, 0, 0.2); setTimeout(function () { if (!n0.on) n0.a.pause(); }, 700); }
       try { if (C.gain && mac) { C.gain.gain.setTargetAtTime(0.0001, mac.currentTime, 0.15); var s0 = C.src; setTimeout(function () { try { s0.stop(); } catch (e) {} }, 700); } } catch (e) {}
       try { document.body.removeChild(root); } catch (e) {}
       setTimeout(function () { RVHOLD = false; }, 150); if (AR && AR.dlg === "rvconcert") { AR.dlg = null; AR.dch = []; }
@@ -22965,7 +22972,7 @@ setInterval(function () {
   // ===== STANDARD MUSIC: John's own songs, streamed (no big decode, easy on phones) =====
   var STD = { title: "std_title", world: "std_frost", town: "std_frost", dungeon: "std_frost", combat: "std_frost", boss: "std_frost" }, STDE = {}, stdLastM = "", STDLV = { title: "full", world: "calm", town: "calm", dungeon: "mid", combat: "fight", boss: "boss" }, STDP = { calm: { f: 2200, sh: 0, g: 0.8 }, mid: { f: 3800, sh: 1, g: 0.9 }, fight: { f: 20000, sh: 1.5, g: 1.1 }, boss: { f: 20000, sh: 4, g: 1.3 }, full: { f: 20000, sh: 0, g: 1 } };
   function stdEl(f) {
-    var e = STDE[f]; if (e) return e;
+    var e = STDE[f]; if (e) return e; if (window.VHNAT) return (STDE[f] = VHNAT.song(f));
     var a = new Audio(); a.src = "mus/" + f + ".mp3"; a.loop = true; a.preload = "auto"; a.setAttribute("playsinline", "");
     var g = mac.createGain(); g.gain.value = 0.0001;
     var lp = mac.createBiquadFilter(), ls = mac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2200; lp.Q.value = 0.5; ls.type = "lowshelf"; ls.frequency.value = 140; ls.gain.value = 0;
@@ -23001,10 +23008,11 @@ setInterval(function () {
       if (on) S.g.gain.setTargetAtTime(1, now, 0.5);
       else if (S.on) { S.on = false; S.g.gain.setTargetAtTime(0.0001, now, 0.4); S.t = setTimeout(function () { try { S.src.stop(); } catch (e) {} if (FS[k] === S) FS[k] = null; }, 2500); }
     });
+    if (window.VHNAT) VHNAT.master(mOn ? (VO.cur() ? 0.2 : 0.55) : 0);
     if (FMG) FMG.gain.setTargetAtTime(mOn ? ((typeof VO !== "undefined" && VO.cur && VO.cur()) ? 0.2 : 0.5) : 0, now, 0.3);
   }
   function mSched() {
-    if (!mac || mac.state !== "running") return;
+    if (!mac || (mac.state !== "running" && !window.VHNAT)) return;
     var m = mDetect(); mMood = m;
     mFile(m);
   }
@@ -23014,6 +23022,7 @@ setInterval(function () {
   // the door first: if the phone won't let it run, nothing is built and the first tap starts the sound as before
   (function () {
     var Cp = window.Capacitor; if (!(Cp && Cp.isNativePlatform && Cp.isNativePlatform()) && !window.__soundNow) return; var AC9 = window.AudioContext || window.webkitAudioContext, n = 0; if (!AC9) return;
+    if (window.VHNAT) { mInit(); return; } // the phone needs no tap
     function tryIt() { if (mac || (!mOn && !fxOn())) return; try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} var c; try { c = new AC9(); } catch (e) { return; } try { var pr = c.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
       setTimeout(function () { var ok = c.state === "running" && c.currentTime > 0.05; try { c.close(); } catch (e) {} if (mac) return; if (ok) { mInit(); audioUnlock(); } else if (++n < 3) setTimeout(tryIt, 700); }, 450); }
     tryIt();
