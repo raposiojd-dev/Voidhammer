@@ -133,6 +133,18 @@
     { id: "metal", name: "Synthetic Spark", sub: "Metalcrown · the Fitting", col: "#c4ccd4", col2: "#ff9a3a", glyph: "gear", art: "metal",
       fantasy: "A fitted core: bolts from the arm, an engine that does not tire, no fear at all.", price: "Humanity. The core takes the part you named, then slowly, more." }
   ];
+  // ---- one law for each Realm's art (John, 1 Jan 2027: "make them all unique"): the thing only that people's magic does, and the reason to fight their way ----
+  const LAWS = {
+    ember: { n: "Cinders", max: 5, line: "Each blow of Embercraft leaves a cinder in a foe, up to five. The Refusal, Open the Kiln, or a Strike on a foe with all five sets them off." },
+    frost: { n: "Kept blows", max: 5, line: "What you do to a slowed or frozen foe is kept. When the cold lets go, a third of it lands again, all at once." },
+    light: { n: "Named", max: 5, line: "Radiance names whoever it touches for 8 s. When a named foe hurts you, the light answers. Judgment falls on every one of them." },
+    storm: { n: "The run", max: 5, line: "Ground you cover becomes charge. At five, your next Tempest ability hits half as hard again and leaps to another foe. Stand still and it drains away." },
+    stone: { n: "Weight", max: 5, line: "Blows you take, and time spent standing your ground, become weight. Your next Gravem ability spends it all: 12% harder and a longer daze for each." },
+    veil: { n: "Lamps", max: 5, line: "Each foe who falls near you lights a lamp. Your next Veil ability calls them, and they fight for you. Every Veil ability leaves one lamp lit." },
+    shadow: { n: "Unseen", max: 1, line: "After a Shadow ability nobody can find you for a breath. Your first Strike out of the dark hits 80% harder, and a kill hides you again." },
+    metal: { n: "Third turn", max: 3, line: "The core keeps count. Every third Synthetic Spark ability runs twice, the second time by itself." }
+  };
+  TREES.forEach((t) => { if (LAWS[t.id]) t.law = LAWS[t.id]; });
   TREES.unshift(
     { id: "hp", body: 1, name: "Health", sub: "Stay on your feet", col: "#e2574c", col2: "#ffc4b4", glyph: "heart", art: null, fantasy: "Take more, heal faster, and be the last one standing in the yard.", price: "No price but the work." },
     { id: "str", body: 1, name: "Strength", sub: "Hit harder", col: "#e98a3c", col2: "#ffdca8", glyph: "lance", art: null, fantasy: "Heavier blows, and what to do with the ones still standing.", price: "No price but the work." },
@@ -207,7 +219,7 @@
   P({ id: "li_warm", tree: "light", tier: 2, name: "Warm Hands", glyph: "heart", line: "Radiance mends what it understands.", what: (r) => ["Heal " + 2 * r + "% each time you blind or daze a foe"] });
   P({ id: "li_pale", tree: "light", tier: 2, name: "A Paling Shadow", glyph: "sun", line: "You learn to let a little dark back in.", what: (r) => ["Clarity fades " + 35 * r + "% faster"] });
   A({ id: "li_judgment", tree: "light", tier: 3, name: "Judgment", glyph: "pillar", cd: 20, cost: 20, line: "Name the strongest foe in front of you. The light comes down on it.",
-    what: (r) => ["Marks the strongest foe ahead; 1.2 s later a pillar of light hits for " + pc(4 * rk(r)), "Foes beside it take " + pc(1.5 * rk(r)) + " and are dazed"] });
+    what: (r) => ["Marks the strongest foe ahead; 1.2 s later a pillar of light hits for " + pc(4 * rk(r)), "Foes beside it take " + pc(1.5 * rk(r)) + " and are dazed", "Every other named foe within 16 yards takes " + pc(1.2 * rk(r))] });
   P({ id: "li_noon", tree: "light", tier: 3, name: "Noon", glyph: "sun", line: "Your light reaches further.", what: (r) => ["Radiance areas +" + 10 * r + "% wider"] });
   K({ id: "li_ks_certain", tree: "light", name: "The Certain", glyph: "pillar", line: "Judgment hits 60% harder and readies your Radiant Shield. At the Debt or worse you cannot Block.", what: () => ["Judgment ×1.6 and resets Radiant Shield", "While Clarity is 50 or more, you cannot Block"] });
   K({ id: "li_ks_sworn", tree: "light", name: "Sworn in Light", glyph: "scale", line: "Your Truth-field walks with you for 10 s, and anyone who strikes you inside it is blinded.", what: () => ["Truth-field follows you and lasts 10 s", "Foes who strike you inside it are blinded for 1 s"] });
@@ -363,9 +375,10 @@
   // ---- Chrona ----
   PM("frost", 1, "fr_slow", "Slow Blood", "hourglass", "The cold takes its time with them.", { hold: 0.12 });
   PM("frost", 2, "fr_read", "Cold Read", "eye", "You have already seen where the blade lands.", { edge: 0.12 });
-  AM("frost", 3, "fr_shards", "Glass Wind", "snow", 14, 16, "Every shard was always going to hit.",
-    (r) => [str(1.5, r) + " in a 9-yard cone", "Slowed by half for " + (2 + r) + " s"],
-    (k, r) => { k.C.sfx("k2frost"); k.cone(9, 0.45, 1.5 * rk(r), { tree: "frost", slow: 2 + r, slowK: 0.5, knock: 1 }, k.col); const h = k.hp(); k.C.fx.burst(h.x + h.fx * 4 * k.Y, h.z + h.fz * 4 * k.Y, k.col2, 26, 2); });
+  AM("frost", 3, "fr_shards", "Glass Wind", "snow", 14, 16, "Every shard was always going to hit. So was every one coming back.",
+    (r) => ["Shards fly out 9 yards for " + str(0.8, r), "A second later they come back the same way for " + str(1, r), "Slowed by half for " + (2 + r) + " s"],
+    (k, r) => { const h = k.hp(), x2 = h.x + h.fx * 9 * k.Y, z2 = h.z + h.fz * 9 * k.Y, go = (m) => { k.segHits(h.x, h.z, x2, z2, 2.6).forEach((f) => k.hit(f, m * rk(r), { tree: "frost", slow: 2 + r, slowK: 0.5 })); }; k.C.sfx("k2frost"); go(0.8); k.C.fx.cone(h.x, h.z, h.fx, h.fz, 9, k.col); k.C.fx.ring(x2, z2, 2.4, k.col2, 1);
+      k.later(1, () => { k.C.sfx("k2frost"); const e = k.hp(); k.C.fx.bolt(x2, z2, e.x, e.z, k.col, 0.35); k.C.fx.trail(x2, z2, e.x, e.z, k.col2); go(1); }); });
   AM("frost", 5, "fr_ground", "Black Ice", "well", 22, 20, "Nobody runs on it. Nobody stands on it for long.",
     (r) => ["A 6-yard sheet of ice, 6 yards ahead, for " + (5 + r) + " s", "Foes on it are slowed by 60% and take " + pc(0.4 * rk(r)) + " a second"],
     (k, r) => { const h = k.hp(); k.C.sfx("k2frost"); k.zone({ kind: "disc", x: h.x + h.fx * 6 * k.Y, z: h.z + h.fz * 6 * k.Y, r: 6, t: 5 + r, slow: 0.6, dps: 0.4 * rk(r), tree: "frost", col: k.col }); });
@@ -401,9 +414,11 @@
   // ---- Tempest ----
   PM("storm", 1, "st_tail", "Tailwind", "gust", "One gust carries you into the next.", { haste: 0.06 });
   P({ id: "st_road", tree: "storm", tier: 2, name: "Restless", glyph: "boot", line: "You sleep badly under a roof.", what: (r) => ["+" + 5 * r + "% map speed, −" + 3 * r + "% grain eaten"], leg: { pathfinder: 1 } });
-  AM("storm", 3, "st_updraft", "Updraft", "gust", 15, 17, "The ground lets go of them.",
-    (r) => [str(1.3, r) + " to every foe within 5 yards", "They are thrown off their feet for " + secs(1 + 0.25 * r)],
-    (k, r) => { const h = k.hp(); k.C.sfx("k2storm"); k.nova(5, 1.3 * rk(r), { tree: "storm", stun: 1 + 0.25 * r, knock: 2 }, k.col); k.C.fx.burst(h.x, h.z, k.col2, 28, 3); k.C.fx.shake(0.25, 0.4); });
+  AM("storm", 3, "st_updraft", "Updraft", "gust", 15, 17, "The ground lets go of them. You do not.",
+    (r) => ["Foes within 5 yards are lifted off their feet for " + secs(1.2 + 0.2 * r), "While they are up they go where you go", "Then you drop them: " + str(1.6, r) + " each, and to anyone underneath"],
+    (k, r) => { const h = k.hp(), T = 1.2 + 0.2 * r, L = k.C.foes(k.wide("storm", 5), null, h); k.C.sfx("k2storm"); L.forEach((f) => k.hit(f, 0, { tree: "storm", stun: T + 0.3, nocombo: 1 })); k.C.fx.burst(h.x, h.z, k.col2, 28, 3); k.C.fx.ring(h.x, h.z, 5, k.col, 0.6); let px = h.x, pz = h.z;
+      for (let t = 0.05; t < T; t += 0.05) k.later(t, () => { const q = k.hp(), dx = q.x - px, dz = q.z - pz; px = q.x; pz = q.z; if (dx || dz) L.forEach((f) => { if (k.C.alive(f) && !k.C.boss(f)) k.C.drag(f, dx, dz); }); });
+      k.later(T, () => { const up = new Set(L); L.forEach((f) => { if (!k.C.alive(f)) return; const x = k.C.x(f), z = k.C.z(f); k.hit(f, 1.6 * rk(r), { tree: "storm", stun: 0.5 }); k.C.fx.slam(x, z, 1.6, k.col); k.C.foes(1.8, null, { x, z }).forEach((q) => { if (!up.has(q)) k.hit(q, 1.6 * rk(r), { tree: "storm", stun: 0.5, nocombo: 1 }); }); }); k.C.fx.shake(0.35, 0.4); }); });
   AM("storm", 5, "st_head", "Thunderhead", "bolt", 28, 25, "It follows you. You asked it to.",
     (r) => ["For " + (5 + r) + " s, lightning strikes a foe within 9 yards twice a second", "Each strike hits for " + str(0.8, r) + " and stuns for 0.3 s"],
     (k, r) => { k.C.sfx("k2storm"); const n = (5 + r) * 2; for (let i = 0; i < n; i++) k.later(0.3 + i * 0.5, () => { const h = k.hp(), L = k.C.foes(k.wide("storm", 9), null, h); if (!L.length) return; const t = L[Math.floor(Math.random() * L.length)]; k.C.fx.pillar(k.C.x(t), k.C.z(t), k.col, 0.25); k.C.fx.bolt(h.x, h.z, k.C.x(t), k.C.z(t), k.col, 0.2, true); k.hit(t, 0.8 * rk(r), { tree: "storm", stun: 0.3, nocombo: 1 }); }); k.C.msg("The sky comes with you.", 1.4); });
@@ -420,9 +435,10 @@
   // ---- Gravem ----
   PM("stone", 1, "sg_rooted", "Rooted", "anchor", "Try to move you. Go on.", { guard: 0.06 });
   PM("stone", 2, "sg_quarry", "Quarry Shoulders", "press", "Ten years of carrying before anyone handed you a sword.", { strike: 0.06 });
-  AM("stone", 3, "sg_tremor", "Tremor", "mountain", 15, 17, "The crack runs out from your heel.",
-    (r) => ["The ground splits 12 yards ahead for " + str(1.8, r), "Foes on the crack are knocked down for " + secs(0.8 + 0.25 * r)],
-    (k, r) => { const h = k.hp(), x2 = h.x + h.fx * 12 * k.Y, z2 = h.z + h.fz * 12 * k.Y; k.C.sfx("k2stone"); k.segHits(h.x, h.z, x2, z2, 1.8).forEach((f) => k.hit(f, 1.8 * rk(r), { tree: "stone", stun: 0.8 + 0.25 * r, from: h, knock: 1 })); [3, 6, 9, 12].forEach((d, i) => k.later(i * 0.08, () => k.C.fx.slam(h.x + h.fx * d * k.Y, h.z + h.fz * d * k.Y, 1.8, k.col))); k.C.fx.shake(0.45, 0.5); });
+  AM("stone", 3, "sg_tremor", "Tremor", "mountain", 15, 17, "The crack runs out from your heel. Then it shuts.",
+    (r) => ["The ground splits 12 yards ahead for " + str(1.1, r), "Foes on the crack are caught by the feet for " + secs(0.9 + 0.2 * r), "Then it closes on them for " + str(1.3, r)],
+    (k, r) => { const h = k.hp(), Y = k.Y, x2 = h.x + h.fx * 12 * Y, z2 = h.z + h.fz * 12 * Y, T = 0.9 + 0.2 * r, L = k.segHits(h.x, h.z, x2, z2, 1.8); k.C.sfx("k2stone"); L.forEach((f) => k.hit(f, 1.1 * rk(r), { tree: "stone", stun: T })); [3, 6, 9, 12].forEach((d, i) => k.later(i * 0.08, () => k.C.fx.slam(h.x + h.fx * d * Y, h.z + h.fz * d * Y, 1.8, k.col))); k.C.fx.shake(0.4, 0.4);
+      k.later(T, () => { k.C.sfx("k2stone"); L.forEach((f) => { if (k.C.alive(f)) { k.hit(f, 1.3 * rk(r), { tree: "stone", stun: 0.4, nocombo: 1 }); k.C.fx.slam(k.C.x(f), k.C.z(f), 1.4, k.col); } }); k.C.fx.shake(0.5, 0.4); }); });
   AM("stone", 5, "sg_ring", "Standing Stones", "drill", 30, 22, "You put them up one at a time. This is all of them.",
     (r) => ["Foes within 6 yards are thrown out and slowed", "For " + (5 + r) + " s the ring slows anyone who enters it by half", "You take " + pc(0.25 + 0.05 * r) + " less damage while it stands"],
     (k, r) => { const h = k.hp(), T = 5 + r; k.C.sfx("k2stone"); k.nova(6, 0.6, { tree: "stone", knock: 5, slow: 2, slowK: 0.5 }, k.col); k.zone({ kind: "disc", x: h.x, z: h.z, r: 6, t: T, slow: 0.5, tree: "stone", col: k.col }); k.buff("red", 0.25 + 0.05 * r, T); for (let i = 0; i < 6; i++) k.C.fx.slam(h.x + Math.cos(i * 1.047) * 5 * k.Y, h.z + Math.sin(i * 1.047) * 5 * k.Y, 1.2, k.col); k.C.fx.shake(0.4, 0.4); });
@@ -439,12 +455,18 @@
   // ---- Veilweave ----
   PM("veil", 1, "vw_oil", "Lamp Oil", "lantern", "Every light you put out feeds yours a little.", { leech: 0.015 });
   PM("veil", 2, "vw_ground", "Familiar Ground", "door", "Someone you carry has fought here before.", { guard: 0.06 });
-  AM("veil", 3, "vw_names", "Say Their Names", "book", 15, 17, "The one they would rather you had not read out.",
-    (r) => [str(1.3, r) + " in an 8-yard cone", "They stop to listen for " + secs(1 + 0.2 * r) + " and are marked for 5 s", "Marked foes take +20% from everything you do"],
-    (k, r) => { k.C.sfx("k2veil"); k.cone(8, 0.35, 1.3 * rk(r), { tree: "veil", stun: 1 + 0.2 * r, mark: 5 }, k.col); k.habit(); });
-  AM("veil", 5, "vw_lamps", "A Row of Lamps", "lantern", 24, 20, "A street that is not there any more. They still will not cross it.",
-    (r) => ["A 12-yard row of lamps, 5 yards ahead, for " + (6 + r) + " s", "Foes who touch it take " + pc(0.6 * rk(r)) + " a second and stagger"],
-    (k, r) => { const h = k.hp(), Y = k.Y, cx = h.x + h.fx * 5 * Y, cz = h.z + h.fz * 5 * Y; k.C.sfx("k2veil"); k.zone({ kind: "line", x1: cx + h.fz * 6 * Y, z1: cz - h.fx * 6 * Y, x2: cx - h.fz * 6 * Y, z2: cz + h.fx * 6 * Y, w: 1.3, t: 6 + r, dps: 0.6 * rk(r), tree: "veil", stag: true, col: k.col }); k.habit(); });
+  AM("veil", 3, "vw_names", "Say Their Names", "book", 18, 18, "You read out the name he had before all this. He remembers which side he was on.",
+    (r) => ["The strongest foe ahead turns on his own for " + secs(3 + r), "He strikes the nearest of them for " + pc(0.9 * rk(r)) + " of a strike, over and over", "A boss only stops to listen: dazed for 1 s, and marked for 6 s"],
+    (k, r) => { const h = k.hp(), T = 3 + r, L = k.C.foes(11, 0.2, h); k.C.sfx("k2veil"); k.habit(); let t = null; for (const f of L) if (!t || k.C.hpOf(f) > k.C.hpOf(t)) t = f; if (!t) { k.C.msg("Nobody there to call.", 1); return; }
+      k.C.fx.target(k.C.x(t), k.C.z(t), k.col, 1.2); k.C.fx.bolt(h.x, h.z, k.C.x(t), k.C.z(t), k.col, 0.4);
+      if (k.C.boss(t)) { k.hit(t, 0, { tree: "veil", stun: 2.9, mark: 6, nocombo: 1 }); return; }
+      k.hit(t, 0, { tree: "veil", stun: T, nocombo: 1 }); k.C.msg("He knows that name.", 1);
+      for (let q = 0.5; q < T; q += 0.7) k.later(q, () => { if (!k.C.alive(t)) return; const x = k.C.x(t), z = k.C.z(t), e = k.C.foes(9, null, { x, z }).find((f) => f !== t); if (!e) return; const dx = k.C.x(e) - x, dz = k.C.z(e) - z, d = Math.hypot(dx, dz) || 1, go = Math.max(0, d - 1.3 * k.Y); k.C.drag(t, dx / d * go, dz / d * go); k.C.fx.trail(x, z, k.C.x(t), k.C.z(t), k.col); k.hit(e, 0.9 * rk(r), { tree: "veil", stun: 0.3, knock: 1, from: { x, z }, nocombo: 1 }); }); });
+  AM("veil", 5, "vw_lamps", "A Row of Lamps", "lantern", 24, 20, "A street that is not there any more. They walk down it and come out where they began.",
+    (r) => ["A 12-yard row of lamps, 5 yards ahead, for " + (6 + r) + " s", "A foe who reaches it is turned round: put back 6 yards, and dazed for 0.8 s", "Each turn costs them " + str(0.7, r)],
+    (k, r) => { const h = k.hp(), Y = k.Y, cx = h.x + h.fx * 5 * Y, cz = h.z + h.fz * 5 * Y, x1 = cx + h.fz * 6 * Y, z1 = cz - h.fx * 6 * Y, x2 = cx - h.fz * 6 * Y, z2 = cz + h.fx * 6 * Y, T = 6 + r, seen = new Map(); k.C.sfx("k2veil"); k.habit();
+      k.zone({ kind: "line", x1, z1, x2, z2, w: 1.3, t: T, dps: 0, tree: "veil", col: k.col });
+      for (let q = 0.1, i = 0; q < T; q += 0.15, i++) { const n = i; k.later(q, () => k.segHits(x1, z1, x2, z2, 1.3).forEach((f) => { if ((seen.get(f) || -99) > n - 8) return; seen.set(f, n); const x = k.C.x(f), z = k.C.z(f); if (!k.C.boss(f)) for (let j = 0; j < 12; j++) k.C.drag(f, h.fx * 0.5 * Y, h.fz * 0.5 * Y); k.C.fx.trail(x, z, k.C.x(f), k.C.z(f), k.col); k.hit(f, 0.7 * rk(r), { tree: "veil", stun: 0.8, nocombo: 1 }); })); } });
   PM("veil", 5, "vw_long", "Long Memory", "eye", "You have seen this fight before, from the other side.", { edge: 0.14 });
   PM("veil", 5, "vw_shared", "Shared Memory", "helms", "For a breath, your men remember being braver.", { ally: 0.04 });
   AM("veil", 6, "vw_regiment", "The Whole Company", "helms", 55, 36, "You read the entire roll. They all answer.",
@@ -461,9 +483,10 @@
   AM("shadow", 3, "sh_thrown", "Thrown Dark", "dagger", 12, 15, "Three pieces of the night, a little heavier than they look.",
     (r) => ["Three knives at the 3 nearest foes within 14 yards", "Each hits for " + str(1.2, r) + " and slows for " + (1 + r) + " s"],
     (k, r) => { const h = k.hp(); k.C.sfx("k2shadow"); const L = k.C.foes(14, null, h).slice(0, 3); if (!L.length) k.C.fx.bolt(h.x, h.z, h.x + h.fx * 8 * k.Y, h.z + h.fz * 8 * k.Y, k.col, 0.2); L.forEach((f, i) => k.later(0.08 * i, () => { if (!k.C.alive(f)) return; k.C.fx.bolt(h.x, h.z, k.C.x(f), k.C.z(f), k.col, 0.2); k.hit(f, 1.2 * rk(r), { tree: "shadow", slow: 1 + r, slowK: 0.5 }); })); });
-  AM("shadow", 5, "sh_water", "Black Water", "well", 24, 20, "Ankle deep. Then it is not.",
-    (r) => ["A 6-yard pool, 6 yards ahead, for " + (4 + r) + " s", "It drags foes to the middle, slows them by half and takes " + pc(0.45 * rk(r)) + " a second"],
-    (k, r) => { const h = k.hp(); k.C.sfx("k2shadow"); k.zone({ kind: "well", x: h.x + h.fx * 6 * k.Y, z: h.z + h.fz * 6 * k.Y, r: 6, t: 4 + r, pull: 1.6, slow: 0.5, dps: 0.45 * rk(r), tree: "shadow", col: k.col }); });
+  AM("shadow", 5, "sh_water", "Black Water", "well", 24, 20, "Ankle deep. Then, one at a time, it is not.",
+    (r) => ["A 6-yard pool, 6 yards ahead, for " + (4 + r) + " s; foes in it are slowed by half", "Every 0.7 s it takes one of them under: " + str(1.3, r) + ", and stunned for 0.9 s", "The others do not see where he went"],
+    (k, r) => { const h = k.hp(), x = h.x + h.fx * 6 * k.Y, z = h.z + h.fz * 6 * k.Y, T = 4 + r, had = new Map(); k.C.sfx("k2shadow"); k.zone({ kind: "disc", x, z, r: 6, t: T, slow: 0.5, tree: "shadow", col: k.col });
+      for (let q = 0.4, i = 0; q < T; q += 0.7, i++) { const n = i; k.later(q, () => { const f = k.C.foes(6, null, { x, z }).find((e) => !(had.get(e) > n - 4)); if (!f) return; had.set(f, n); k.C.sfx("k2shadow"); k.C.fx.burst(k.C.x(f), k.C.z(f), k.col, 12, 1.1); k.C.fx.ring(k.C.x(f), k.C.z(f), 1.4, k.col, 0.5); k.hit(f, 1.3 * rk(r), { tree: "shadow", stun: 0.9, nocombo: 1 }); }); } });
   PM("shadow", 5, "sh_close", "Close Work", "dagger", "The last inch is the easy one.", { low: 0.1 });
   PM("shadow", 5, "sh_nobody", "No Witnesses", "mask", "One fewer to remember you.", { kcd: 0.6 });
   AM("shadow", 6, "sh_five", "Five Cuts", "dagger", 48, 34, "Ask any of them who did it. You will get five answers.",
@@ -477,9 +500,10 @@
   // ---- Synthetic Spark ----
   PM("metal", 1, "mt_grip", "Iron Grip", "cog2", "The new hand does not know its own strength.", { strike: 0.06 });
   PM("metal", 2, "mt_sink", "Heat Sink", "gear", "Copper fins, sewn in under the shoulder blade.", { cost: 0.07 });
-  AM("metal", 3, "mt_arc", "Open Arc", "bolt", 14, 16, "Two wires that were never meant to touch.",
-    (r) => [str(1.7, r) + " in a 7-yard cone", "Stunned for " + secs(0.6 + 0.2 * r)],
-    (k, r) => { const h = k.hp(); k.C.sfx("k2metal"); k.cone(7, 0.35, 1.7 * rk(r), { tree: "metal", stun: 0.6 + 0.2 * r, knock: 1 }, k.col2); k.C.foes(7, 0.35, h).slice(0, 4).forEach((f) => k.C.fx.bolt(h.x, h.z, k.C.x(f), k.C.z(f), k.col2, 0.25, true)); });
+  AM("metal", 3, "mt_arc", "Open Arc", "bolt", 14, 16, "Two wires that were never meant to touch. You leave them touching, and walk away.",
+    (r) => ["Drive a live coil into the ground 4 yards ahead, for " + (5 + r) + " s", "Every 0.7 s it arcs to the 3 nearest foes within 6 yards: " + str(0.45, r) + ", stunned for 0.25 s", "It works without you"],
+    (k, r) => { const h = k.hp(), x = h.x + h.fx * 4 * k.Y, z = h.z + h.fz * 4 * k.Y, T = 5 + r; k.C.sfx("k2metal"); k.C.fx.slam(x, z, 1.4, k.col2); k.zone({ kind: "disc", x, z, r: 1.2, t: T, tree: "metal", col: k.col2 });
+      for (let q = 0.25; q < T; q += 0.7) k.later(q, () => { const L = k.C.foes(k.wide("metal", 6), null, { x, z }).slice(0, 3); L.forEach((f) => { k.C.fx.bolt(x, z, k.C.x(f), k.C.z(f), k.col2, 0.22, true); k.hit(f, 0.45 * rk(r), { tree: "metal", stun: 0.25, nocombo: 1 }); }); if (L.length) k.C.sfx("k2metal"); }); });
   AM("metal", 5, "mt_rivets", "Rivet Storm", "sparkbolt", 26, 24, "The arm keeps firing. You let it.",
     (r) => [(10 + 2 * r) + " rivets over 2.5 s at foes within 15 yards", "Each hits for " + str(0.6, r)],
     (k, r) => { const n = 10 + 2 * r; k.C.sfx("k2metal"); for (let i = 0; i < n; i++) k.later(0.1 + i * 2.4 / n, () => { const h = k.hp(), L = k.C.foes(15, null, h); if (!L.length) return; const f = L[Math.floor(Math.random() * Math.min(5, L.length))]; k.C.fx.bolt(h.x, h.z, k.C.x(f), k.C.z(f), k.col2, 0.12); k.hit(f, 0.6 * rk(r), { tree: "metal", knock: 0.4, nocombo: 1 }); }); });
@@ -744,6 +768,9 @@
       ver++;
       if (refunded > 0) setTimeout(() => { try { env.toast("The old skills are gone. Your " + refunded + " point" + (refunded === 1 ? " is" : "s are") + " back to spend on the Realm Arts."); } catch (e) {} }, 1200);
     }
+    // somebody else's skills for a while (Kaelren's squads): a finished set, nothing to spend. swap() is called whenever S.sk2 is changed over by hand
+    function lent(realm, ranks) { const a = REALM_ARTS[realm] || ["ember"], q = { v: 1, r: {}, ks: {}, eq: [], realm, spark: a[0], half: a[1] || null, m: {}, marks: {}, peak: {}, years: 0, seen: {}, refunded: 0, contra: 0, open: {}, chart: 1, br: 1, pr: 1, pv: 2, p: {}, fs: {}, free: 0, tip6: 1, lent: 1 }; ranks.forEach(([id, n]) => { if (NODE[id]) q.r[id] = Math.min(NODE[id].max, n); }); q.eq = Object.keys(q.r).filter((id) => NODE[id].kind === "a").slice(0, 6); while (q.eq.length < 6) q.eq.push(null); return q; }
+    function swap() { lastS = null; ver++; if (hud) { hud.set = 0; hud.btns.forEach((b) => { b._k = null; }); layout(); } }
     const R = (id) => { const s = st(); return (s && s.r[id]) || 0; };
     function spentIn(tree) { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) if (NODE[id] && NODE[id].tree === tree) n += s.r[id]; return n; }
     function spent() { const s = st(); let n = 0; if (!s) return 0; for (const id in s.r) n += s.r[id]; const sk = S().skills || {}; for (const k in sk) if (/^sil_/.test(k)) n += sk[k] || 0; return n; }
@@ -784,7 +811,8 @@
     function legacyMap() {
       const s = st();
       if (legVer === ver && legCache) return legCache;
-      const m = {}; if (s) for (const id in s.r) { const n = NODE[id]; if (n && n.leg) for (const k in n.leg) m[k] = (m[k] || 0) + n.leg[k] * s.r[id]; }
+      const own = (env.homeSk && env.homeSk()) || s; // your army at home still answers to you, whoever you are this evening
+      const m = {}; if (own) for (const id in own.r) { const n = NODE[id]; if (n && n.leg) for (const k in n.leg) m[k] = (m[k] || 0) + n.leg[k] * own.r[id]; }
       legVer = ver; return (legCache = m);
     }
     function fxStatic(k) {
@@ -928,7 +956,9 @@
       let h = "";
       arts.forEach((a) => {
         const v = meter(a), A = ARTS[a], sg = stageOf(v), t = TREE[TREE_OF_ART[a]], fl = floorOf(a), mx = cap(a);
-        h += '<div class="k2m s' + sg + (sealed[a] ? " seal" : "") + '" style="' + cv(t.col) + '"><span><b>' + A.meter + "</b>" + (sealed[a] ? "SEALED" : A.stages[sg]) + '</span><div class="k2bar"><i class="fl" style="width:' + fl + '%"></i><i class="v" style="width:' + v.toFixed(1) + '%"></i>' + (mx < 100 ? '<i class="cap" style="left:' + mx + '%"></i>' : "") + '<u style="left:50%"></u><u style="left:75%"></u></div></div>';
+        h += '<div class="k2m s' + sg + (sealed[a] ? " seal" : "") + '" style="' + cv(t.col) + '"><span><b>' + A.meter + "</b>" + (sealed[a] ? "SEALED" : A.stages[sg]) + '</span><div class="k2bar"><i class="fl" style="width:' + fl + '%"></i><i class="v" style="width:' + v.toFixed(1) + '%"></i>' + (mx < 100 ? '<i class="cap" style="left:' + mx + '%"></i>' : "") + '<u style="left:50%"></u><u style="left:75%"></u></div>';
+        const lo = t.law, lv = lo && lawNow ? Math.floor(lawNow[t.id] || 0) : 0; if (lo) { let p = ""; for (let i = 0; i < lo.max; i++) p += i < lv ? "<i class=on></i>" : "<i></i>"; h += '<div class="k2law' + (lv >= lo.max ? " full" : "") + '"><em>' + lo.n + "</em>" + p + "</div>"; }
+        h += "</div>";
       });
       if (h !== hud.last) { hud.last = h; hud.el.querySelector(".k2price").innerHTML = h; }
     }
@@ -959,6 +989,7 @@
     function equipped() { const s = st(); return s ? s.eq.map((id) => (id && R(id) ? id : null)) : [null, null, null, null, null, null]; }
     // six abilities on three buttons: the set in your hand, and the one Cast turns to
     const inSet = (k) => equipped().slice(k * 3, k * 3 + 3).some(Boolean), at = (i) => i + 3 * (hud ? hud.set : 0);
+    let lawNow = null; // what the HUD shows: how full each art's law is
     const pairOn = (name) => { const s = st(); if (!s) return false; const p = PAIRS.find((q) => q.name === name); return !!p && mine(p.a) && mine(p.b) && spentIn(p.a) > 0 && spentIn(p.b) > 0; };
     const hasArt = (t) => { const s = st(); return !!s && (s.spark === t || s.half === t); };
 
@@ -967,6 +998,7 @@
     function makeCore(C) {
       const core = { C, cds: {}, chg: {}, t: 0, buffs: [], zones: [], pend: [], echoes: [], striker: 0, lastHurtT: -9, lastCastT: -9, hitBy: new Map(), kills: 0, frontStacks: [], primed: { static: 0, dead: 0 }, ahead: 0, aheadT: 0, shieldT: 0, setT: 0, setHeart: false, overT: 0, overEnd: 0, crashT: 0, burnT: 0, sealedMsg: 0, combo: 0, comboT: 0 };
       const now = () => core.t;
+      const lw = core.law = { storm: 0, stone: 0, veil: 0, metal: 0, unseen: 0, ans: 0 }, near9 = { t: 0, n: 0, x: null, z: null }; // the laws' own counts
       const Y = C.Y;
       const fxw = (x, z) => C.w(x, z);
       const later = (s, fn) => core.pend.push({ t: core.t + s, fn });
@@ -996,7 +1028,8 @@
       // damage to a foe, relative to one Strike. o: {tree, knock, burn, burnD, stun, slow, slowK, mark, conf, fear, nocombo, from}
       function hit(f, mult, o) {
         o = Object.assign({}, o); const s = k2(f); if (!C.alive(f)) return false;
-        let m = mult * (o.tree ? artMul(o.tree) : 1);
+        let m = mult * (o.tree ? artMul(o.tree) : 1); const pw = core.pw && core.pw.tree === o.tree && core.pw.end > core.t ? core.pw : null, T9 = o.tree;
+        if (pw && !o.law) { if (mult > 0) m *= pw.v; if (pw.daze && o.stun) o.stun += pw.daze; }
         if (mult > 0) m *= foeMul(f, s);
         if (o.tree && (o.stun || o.slow)) { const hd = 1 + M("hold", o.tree); if (o.stun) o.stun *= hd; if (o.slow) o.slow *= hd; }
         if (s.markT > core.t) m *= 1.2;
@@ -1008,6 +1041,13 @@
         // combo: an ability landing on a foe already marked by a different status
         if (!o.nocombo && o.tree) { const st2 = (s.burnT > core.t ? 1 : 0) + (s.slowT > core.t ? 1 : 0) + (s.stunT > core.t ? 1 : 0) + (s.markT > core.t ? 1 : 0); if (st2 && s.lastTree && s.lastTree !== o.tree) { m *= 1.2; core.combo++; core.comboT = core.t + 2; } }
         if (o.tree) s.lastTree = o.tree;
+        // what each art's law makes of it
+        if (mult > 0 && o.kind !== "burn" && !o.law) {
+          if (mine("frost") && ((s.slowT || 0) > core.t || (s.stunT || 0) > core.t)) s.kept = Math.min(12, (s.kept || 0) + m);
+          if (T9 === "ember" && core.popT > core.t && s.cin) pop(f, s); else if (T9 === "ember" && !o.nocombo) { s.cin = Math.min(5, (s.cin || 0) + 1); s.cinT = core.t + 9; if (s.cin === 5) C.fx.target(C.x(f), C.z(f), TREE.ember.col2, 0.8); }
+          if (pw && pw.leap && !o.nocombo && pw.leap-- > 0) { const q = C.foes(7, null, { x: C.x(f), z: C.z(f) }).find((z) => z !== f); if (q) { C.fx.bolt(C.x(f), C.z(f), C.x(q), C.z(q), TREE.storm.col, 0.3, true); hit(q, mult * 0.5, { tree: "storm", stun: 0.3, nocombo: 1, law: 1 }); } }
+        }
+        if (T9 === "light" && !o.law) s.namT = core.t + 8;
         const kx = o.from ? C.x(f) - o.from.x : 0, kz = o.from ? C.z(f) - o.from.z : 0;
         if (mult > 0 && o.kind !== "burn") { const h9 = o.from || hp(), x9 = C.x(f), z9 = C.z(f); C.fx.impact(x9, z9, x9 - h9.x, z9 - h9.z, o.tree || "cmd"); }
         const killed = C.hit(f, m, { knock: (o.knock || 0) * Y, dx: kx, dz: kz, kind: o.kind });
@@ -1019,8 +1059,10 @@
         if (o.tree && mult > 0 && o.kind !== "burn") practise(o.tree, killed ? 3 : 1); if (killed) { practise("hp", 1); onKill(f, s); }
         return true;
       }
+      // a foe's cinders going off: on it, and on whoever is beside it
+      function pop(f, s) { const n = Math.floor(s.cin || 0); if (!n) return; s.cin = 0; later(0.1, () => { const x = C.x(f), z = C.z(f); C.sfx("k2fire"); C.fx.burst(x, z, TREE.ember.col, 10 + n * 4, 1.2 + n * 0.25); if (n >= 4) C.fx.shake(0.25, 0.3); if (C.alive(f)) hit(f, 0.3 * n, { tree: "ember", knock: 1, law: 1, nocombo: 1 }); C.foes(2.4, null, { x, z }).forEach((q) => { if (q !== f) hit(q, 0.15 * n, { tree: "ember", burn: 2, burnD: 0.2, law: 1, nocombo: 1 }); }); }); }
       function onKill(f, s) {
-        if (s.fell) return; s.fell = 1;
+        if (s.fell) return; s.fell = 1; if (mine("veil")) { const h9 = hp(); if (Math.hypot(C.x(f) - h9.x, C.z(f) - h9.z) < 14 * Y) { lw.veil = Math.min(5, lw.veil + 1); C.fx.burst(C.x(f), C.z(f), TREE.veil.col, 6, 0.8); } }
         const le = M("leech"), kc = M("kcd"); if (le) C.heal(le);
         if (kc) for (const id in core.cds) if (core.cds[id] > core.t) core.cds[id] = Math.max(core.t, core.cds[id] - kc);
         if (s.burnT > core.t && R("em_kindling")) { const near = C.foes(3, null, { x: C.x(f), z: C.z(f) }).filter((q) => q !== f).slice(0, 1 + R("em_kindling")); near.forEach((q) => { const qs = k2(q); qs.burnT = core.t + 3; qs.burnD = 0.25; C.fx.burst(C.x(q), C.z(q), TREE.ember.col, 6, 1.2); }); }
@@ -1072,7 +1114,7 @@
         li_judgment(r) { const h = hp(), L = C.foes(16, 0.35, h); let t = null; for (const f of L) if (!t || C.hpOf(f) > C.hpOf(t)) t = f; const col = TREE.light.col; C.sfx("k2light");
           const tx = t ? C.x(t) : h.x + h.fx * 8 * Y, tz = t ? C.z(t) : h.z + h.fz * 8 * Y; if (t) k2(t).markT = core.t + 3;
           C.fx.target(tx, tz, col, 1.2);
-          later(1.2, () => { const cx = t && C.alive(t) ? C.x(t) : tx, cz = t && C.alive(t) ? C.z(t) : tz, crt = R("li_ks_certain") ? 1.6 : 1; if (t && C.alive(t)) hit(t, 4 * rk(r) * crt, { tree: "light", stun: 1.5 }); C.foes(radius("light", 2.5), null, { x: cx, z: cz }).forEach((f) => { if (f !== t) hit(f, 1.5 * rk(r), { tree: "light", stun: 1, from: { x: cx, z: cz }, knock: 1.5 }); }); C.fx.pillar(cx, cz, col, 0.9); C.fx.flash(TREE.light.col2, 0.45); C.fx.shake(0.4, 0.4); C.fx.light(cx, cz, col, 3); if (R("li_ks_certain")) core.cds.li_shield = 0; }); },
+          later(1.2, () => { const cx = t && C.alive(t) ? C.x(t) : tx, cz = t && C.alive(t) ? C.z(t) : tz, crt = R("li_ks_certain") ? 1.6 : 1; if (t && C.alive(t)) hit(t, 4 * rk(r) * crt, { tree: "light", stun: 1.5 }); C.foes(radius("light", 2.5), null, { x: cx, z: cz }).forEach((f) => { if (f !== t) hit(f, 1.5 * rk(r), { tree: "light", stun: 1, from: { x: cx, z: cz }, knock: 1.5 }); }); let nj = 0; C.foes(16, null, hp()).forEach((f) => { if (f === t || !((k2(f).namT || 0) > core.t) || nj++ > 4) return; const x = C.x(f), z = C.z(f); later(0.1 * nj, () => { if (C.alive(f)) hit(f, 1.2 * rk(r), { tree: "light", stun: 0.5, nocombo: 1 }); C.fx.pillar(x, z, col, 0.5); }); }); C.fx.pillar(cx, cz, col, 0.9); C.fx.flash(TREE.light.col2, 0.45); C.fx.shake(0.4, 0.4); C.fx.light(cx, cz, col, 3); if (R("li_ks_certain")) core.cds.li_shield = 0; }); },
         st_step(r) { const h = hp(), col = TREE.storm.col, half = R("st_ks_anchor") ? 0.5 : 1; C.sfx("k2storm");
           dash(8 * half, { hit: 0.6 * rk(r), w: 1.5, col, opts: { tree: "storm", knock: 3, burn: pairOn("Firestorm") ? 2 : 0, burnD: 0.2 } }); C.resetStrike(); core.primed.static = R("st_static") ? core.t + 3 : 0; core.primed.dead = pairOn("Dead Air") ? core.t + 2 : 0; },
         st_squall(r) { const h = hp(), col = TREE.storm.col, n = 4 + R("st_gale") + (R("st_ks_anchor") ? 2 : 0); C.sfx("k2storm");
@@ -1135,6 +1177,15 @@
       // ---------- casting ----------
       function cdLeft(id) { const n = NODE[id]; if (!n) return 0; const c = core.cds[id] || 0; if (charges(n) > 1) { const ch = core.chg[id]; if (ch && ch.n > 0) return 0; } return Math.max(0, c - core.t); }
       core.cdLeft = cdLeft;
+      function lawCast(tree, id, r) {
+        core.pw = null; if (!LAWS[tree]) return; const h = hp();
+        if (tree === "ember" && (id === "em_refusal" || id === "em_kiln")) core.popT = core.t + 0.8;
+        if (tree === "storm" && lw.storm >= 5) { lw.storm = 0; core.pw = { tree, v: 1.5, leap: 4, end: core.t + 3 }; C.fx.ring(h.x, h.z, 3, TREE.storm.col2, 0.4); }
+        if (tree === "stone") { if (id === "sg_set") lw.stone = Math.min(5, lw.stone + 2); else { const w = Math.floor(lw.stone); if (w) { lw.stone = 0; core.pw = { tree, v: 1 + 0.12 * w, daze: 0.12 * w, end: core.t + 4 }; C.fx.slam(h.x, h.z, 1 + w * 0.3, TREE.stone.col); } } }
+        if (tree === "veil") { const n = Math.floor(lw.veil); lw.veil = 1; if (n) later(0.15, () => { const q = hp(); if (C.kind === "battle") C.summon(Math.min(3, n), 5 + n, q, TREE.veil.col); else C.blades(n, 4 + n, 0.35 * artMul("veil")); C.fx.burst(q.x, q.z, TREE.veil.col2, 8 + n * 3, 1.4); }); }
+        if (tree === "shadow") later(0.5, () => { lw.unseen = core.t + 2.5; if (C.kind === "area") C.foes(16, null, hp()).forEach((f) => { if (!C.boss(f)) C.loseAggro(f); }); });
+        if (tree === "metal") { lw.metal++; if (lw.metal >= 3) { lw.metal = 0; later(0.6, () => { C.msg("The core runs it again.", 1); if (id === "mt_over") { core.cds.mt_bolt = 0; core.cds.mt_vent = 0; return; } core.pw = { tree, v: 0.6, end: core.t + 3.5 }; try { RUN[id](r); } catch (e) {} }); } }
+      }
       function cast(slot) {
         const id = equipped()[at(slot)]; if (!id) { C.msg("Empty slot. Learn an active in Skills, then it sits here.", 1.8); return false; }
         if (!C.canAct()) return false;
@@ -1146,6 +1197,7 @@
         if (art === "veil" && meter("veil") >= 75 && Math.random() < 0.3) { const opts = ["vw_lantern", "vw_guard", "vw_room"].filter((q) => q !== id); useId = opts[Math.floor(Math.random() * opts.length)]; C.msg("The wrong memory answers.", 1.2); }
         const r = R(id);
         if (art) { const h9 = hp(); C.fx.cast(h9.x, h9.z, tree.col); if (window.__thump) window.__thump(2); }
+        lawCast(n.tree, useId, Math.max(1, r));
         try { RUN[useId](Math.max(1, r)); } catch (e) { if (window.console) console.warn("k2 cast", useId, e); }
         // cooldown / charges
         const cd = cdOf(n), ch = charges(n);
@@ -1170,6 +1222,7 @@
         if (R("mt_ks_hand")) m *= 0.85;
         if (f) {
           const s = k2(f);
+          if (lw.unseen > core.t) m *= 1.8;
           m *= foeMul(f, s); if (s.markT > core.t) m *= 1.2;
           if (s.slowT > core.t || (pairOn("The Rivalry") && s.burnT > core.t)) m *= 1 + 0.25 * R("fr_shatter");
           if (R("li_witness") && core.hitBy.get(f) > core.t - 4) m *= 1 + 0.08 * R("li_witness");
@@ -1181,6 +1234,8 @@
       core.onStrikeHit = (f) => {
         const dn9 = !C.alive(f); practise("str", dn9 ? 3.5 : 1); if (dn9) practise("hp", 1.5);
         if (M("edge")) core.buffs = core.buffs.filter((b) => b.k !== "edge");
+        { const s = k2(f); if (s.cin >= 5) pop(f, s); if (mine("frost") && ((s.slowT || 0) > core.t || (s.stunT || 0) > core.t)) s.kept = Math.min(12, (s.kept || 0) + 1);
+          if (lw.unseen > core.t) { lw.unseen = 0; C.fx.burst(C.x(f), C.z(f), TREE.shadow.col, 12, 1.4); if (dn9) { lw.unseen = core.t + 2.5; for (const id in core.cds) if (NODE[id] && NODE[id].tree === "shadow" && core.cds[id] > core.t) core.cds[id] = Math.max(core.t, core.cds[id] - 2); C.msg("Nobody saw.", 0.7); } } }
         if (R("em_cracks")) { const s = k2(f); s.burnT = Math.max(s.burnT || 0, core.t + 2); s.burnD = Math.max(s.burnD || 0, 0.15 * R("em_cracks")); }
         if (R("st_pressure")) { C.knock(f, 0.6 * R("st_pressure") * Y); }
         if (core.primed.static > core.t) { core.primed.static = 0; const o = C.foes(5, null, { x: C.x(f), z: C.z(f) }).find((q) => q !== f); if (o) { C.fx.bolt(C.x(f), C.z(f), C.x(o), C.z(o), TREE.storm.col, 0.25, true); hit(o, 0.6 + 0.2 * R("st_static"), { tree: "storm", nocombo: 1 }); } }
@@ -1191,6 +1246,8 @@
       core.heroHurt = (dmg, from, frontal) => {
         if (dmg > 0 && !(core.t - (core.hpT9 || -9) < 0.6)) { core.hpT9 = core.t; practise("hp", 2); }
         core.lastHurtT = core.t; if (from) core.hitBy.set(from, core.t);
+        if (dmg > 0 && mine("stone")) lw.stone = Math.min(5, lw.stone + 1);
+        if (from && C.alive(from) && lw.ans < core.t && (k2(from).namT || 0) > core.t) { lw.ans = core.t + 0.7; later(0.12, () => { if (!C.alive(from)) return; C.fx.pillar(C.x(from), C.z(from), TREE.light.col, 0.35); hit(from, 0.8, { tree: "light", stun: 0.5, nocombo: 1, law: 1 }); }); }
         if (core.ahead > 0 && core.aheadT > core.t) { core.ahead--; const h = hp(); C.fx.echo(h.x, h.z, 0.6); if (from && C.alive(from)) { hit(from, 1.2 * rk(core.aheadR || 1), { tree: "frost", knock: 1.5, from: h }); } C.msg("Foreseen.", 0.6); return 0; }
         if (core.shieldT > core.t && (frontal !== false)) { if (from && C.alive(from)) hit(from, 0, { stun: 1 + 0.25 * (core.shieldR || 1), tree: "light", nocombo: 1 }); const h = hp(); C.fx.burst(h.x + h.fx * 0.8 * Y, h.z + h.fz * 0.8 * Y, TREE.light.col2, 8, 1); return 0; }
         let m = 1 - Math.min(0.8, bsum("red") + bsum("mguard")); m *= 1 - Math.min(0.5, M("ward"));
@@ -1225,6 +1282,14 @@
         if (core.setT > core.t && R("sg_ks_heart")) { const h = hp(); if (core.setPos && Math.hypot(h.x - core.setPos.x, h.z - core.setPos.z) > 0.8 * Y) { core.setT = 0; C.msg("You move. The Set breaks.", 1); } else pay("stone", 4 * dt); }
         // zones
         const h = hp();
+        // the laws that run on time and ground
+        { const d = near9.x === null ? 0 : Math.hypot(h.x - near9.x, h.z - near9.z) / Y; near9.x = h.x; near9.z = h.z; near9.still = d > 0.4 * dt ? 0 : (near9.still || 0) + dt; near9.t -= dt;
+          if (near9.t <= 0) { near9.t = 0.3; near9.n = C.foes(16, null, h).length;
+            for (const f of C.allFoes()) { const s = k2(f); if (s.cin && s.cinT < core.t) s.cin = 0; if (s.kept && !((s.slowT || 0) > core.t) && !((s.stunT || 0) > core.t)) { const q = s.kept / 3; s.kept = 0; if (q > 0.15 && C.alive(f)) { hit(f, q, { tree: "frost", nocombo: 1, law: 1 }); C.fx.burst(C.x(f), C.z(f), TREE.frost.col2, Math.min(22, 6 + q * 5), 1.4); C.sfx("k2frost"); } } } }
+          if (mine("storm")) lw.storm = Math.max(0, Math.min(5, lw.storm + Math.min(3, d) / 4 - (near9.still > 1.2 ? dt * 1.2 : 0)));
+          if (mine("stone")) lw.stone = Math.max(0, Math.min(5, lw.stone + (near9.n ? (near9.still > 0.5 ? dt * 0.8 : 0) : -dt * 0.4)));
+          const lk = near9.t === 0.3 || !lawNow; lawNow = { ember: lk ? 0 : lawNow.ember, frost: lk ? 0 : lawNow.frost, light: lk ? 0 : lawNow.light, storm: lw.storm, stone: lw.stone, veil: lw.veil, metal: lw.metal, shadow: lw.unseen > core.t ? 1 : 0 };
+          if (lk && near9.n) { const t0 = C.nearest9 ? C.nearest9() : C.foes(16, null, h)[0], s = t0 && k2(t0); if (s) { lawNow.ember = s.cin || 0; lawNow.frost = Math.min(5, Math.ceil((s.kept || 0) / 1.2)); } lawNow.light = Math.min(5, C.foes(16, null, h).filter((f) => (k2(f).namT || 0) > core.t).length); } }
         for (const z of core.zones) {
           if (z.end <= core.t) { if (!z.done) { z.done = true; if (z.end2) z.end2(); } continue; }
           if (z.follow) { z.x = h.x; z.z = h.z; }
@@ -1511,7 +1576,7 @@
       h += '<div class="k2trees" style="grid-template-columns:repeat(' + own.length + ',1fr)">' + own.map((t) => { const n = spentIn(t.id), ready = P > 0 && treeNodes(t.id).some((q) => !why(q)); return '<button class="k2tr' + (UI.tree === t.id ? " on" : "") + (ready ? " ready" : "") + '" data-k2tree="' + t.id + '" style="' + cv(t.col, t.col2) + '"><i>' + svgGlyph(t.glyph, 26) + "</i><b>" + t.name + "</b><em>" + n + " spent</em></button>"; }).join("") + "</div>";
       if (seam()) h += '<p class="k2seam">You are seam-sparked: half hearth, half hold. Both arts answer, each a fifth weaker than a full Spark, and each at half the price.</p>';
       const t = TREE[UI.tree], nodes = treeNodes(t.id);
-      h += '<div class="k2th" style="' + cv(t.col, t.col2) + '"><i class="k2crest">' + svgGlyph(t.glyph, 40) + '</i><div><b>' + t.name + "</b><span>" + t.sub + "</span><p>" + t.fantasy + '</p><p class="k2price2">' + t.price + "</p></div></div>";
+      h += '<div class="k2th" style="' + cv(t.col, t.col2) + '"><i class="k2crest">' + svgGlyph(t.glyph, 40) + '</i><div><b>' + t.name + "</b><span>" + t.sub + "</span><p>" + t.fantasy + "</p>" + (t.law ? '<p class="k2law2"><b>' + t.law.n + ".</b> " + t.law.line + "</p>" : "") + '<p class="k2price2">' + t.price + "</p></div></div>";
       if (t.art && seam()) h += '<div class="k2pairs">' + PAIRS.filter((q) => pairOn(q.name)).map((q) => '<span class="on" style="' + cv(t.col) + '"><b>' + q.name + "</b> " + q.line + "</span>").join("") + "</div>";
       // tiers
       if (!UI.sel || !NODE[UI.sel] || NODE[UI.sel].tree !== t.id) { const f = nodes.find((q) => !why(q)) || nodes[0]; UI.sel = f.id; }
@@ -1592,7 +1657,7 @@
 
     // ---------- public ----------
     return {
-      st, R, points, spent, progress, practise, earned, legacyMap, fxStatic, meter, pay, sheet, click, lines, equipped, tickMap, battle, area, areaFx, makeVfx,
+      lent, swap, st, R, points, spent, progress, practise, earned, legacyMap, fxStatic, meter, pay, sheet, click, lines, equipped, tickMap, battle, area, areaFx, makeVfx,
       mine, bound, spentIn, unlockArt, costOf, cdOf, charges, UI, TREES, NODE, env, contra, equipSlot: (i) => { st().eq[i] = null; ver++; env.save(); },
       role, why, whyStar, lit, STAR, starId, learn, equip, respec, respecCost, mountHud, unmountHud, hudTick, toggleTray, layoutHud: layout, sealed, stageOf,
       areaCore: () => areaCore, setToast: (f) => { toastFn = f; }, setOnStage: (f) => { onStage = f; }, hudOpen: () => !!(hud && hud.open), hudMode: () => hud && hud.mode,
@@ -1651,6 +1716,8 @@
     ".k2bar{position:relative;height:7px;border-radius:4px;background:#1a140c;box-shadow:inset 0 1px 2px #000;overflow:hidden}.k2bar.big{height:11px;margin-top:.3rem}.k2bar i{position:absolute;left:0;top:0;bottom:0}.k2bar .v{background:linear-gradient(90deg,var(--k2d),var(--k2c));transition:width .25s}.k2bar .fl{background:repeating-linear-gradient(45deg,#5a2a1a 0 3px,#2a140c 3px 6px);z-index:1;opacity:.9}.k2bar .v{z-index:0}.k2bar .cap{width:2px;background:#e8e0c8;z-index:2}.k2bar u{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.7);z-index:3}",
     // HUD + tray
     ".k2hud{position:absolute;inset:0;pointer-events:none;z-index:30}.k2hud button{pointer-events:auto}",
+    ".k2law{display:flex;align-items:center;gap:3px;margin-top:3px}.k2law em{font-style:normal;font-size:.68rem;color:#e8dcc0;margin-right:3px}.k2law i{width:7px;height:7px;border:1px solid var(--k2c);transform:rotate(45deg);margin:0 1px;opacity:.55}.k2law i.on{background:var(--k2c2);opacity:1}.k2law.full em{color:var(--k2c2)}",
+    ".k2law2{color:#f0dfb4}.k2law2 b{display:inline!important;font-size:1em!important}",
     ".k2price{position:absolute;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none}",
     ".k2m{width:9.6rem;padding:3px 6px 4px;border-radius:5px;background:rgba(8,6,4,.72);border:1px solid var(--k2d)}.k2m span{display:flex;justify-content:space-between;gap:.3rem;font:500 .5rem 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:#d8c8a0;margin-bottom:2px}.k2m span b{color:var(--k2c);font-weight:600}",
     ".k2m.s1 .v{background:linear-gradient(90deg,var(--k2c),#e8a040)}.k2m.s2{border-color:#c0402a;animation:k2warn 1.2s ease-in-out infinite}.k2m.s2 .v,.k2m.s3 .v{background:linear-gradient(90deg,var(--k2c),#d8402a)}.k2m.seal{border-color:#ff5a3a}.k2m.seal span{color:#ff9a7a}",

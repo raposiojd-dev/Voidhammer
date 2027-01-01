@@ -21412,7 +21412,7 @@ var RUN9 = null, LOOK9 = null;
   var BACK9 = 0;
   function shut() { var f = F(), r = f.rp9; if (!r) return; var q = QMAP[r.id]; delete f.rp9; if (q) { f["z_" + q.zone] = 1; f["p_" + q.zone] = 1; (q.folk || []).forEach(function (x, i) { f["folk_" + r.id + i] = 1; }); } }
   var stP = qSt; qSt = function (q) { var r = S && S.camp && S.camp.f && S.camp.f.rp9; if (r && q && r.id === q.id && AR && AR.id === q.zone) return 2; return stP(q); };
-  var clk = document.createElement("div"); clk.id = "yclk9"; clk.hidden = true; clk.style.cssText = "position:fixed;left:50%;top:calc(.5rem + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;pointer-events:none;padding:.15rem .7rem;border:1px solid rgba(200,135,58,.55);border-radius:4px;background:rgba(10,7,4,.72);color:#f4e2b8;font:600 1rem 'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;text-align:center"; document.body.appendChild(clk);
+  var clk = document.createElement("div"); clk.id = "yclk9"; clk.hidden = true; clk.style.cssText = "position:fixed;left:50%;top:calc(3.6rem + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;pointer-events:none;padding:.15rem .7rem;border:1px solid rgba(200,135,58,.55);border-radius:4px;background:rgba(10,7,4,.72);color:#f4e2b8;font:600 1rem 'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;text-align:center"; document.body.appendChild(clk);
   var RUDE = ["The kettle's gone cold. They're all very sorry for you.", "Somebody's asked if you stopped for lunch.", "Mags has started without you.", "The ox went past.", "Corvin's just made a lot of money.", "There's a snail on the page. It isn't squashed. It's <i>ahead</i>."];
   function pick(L) { return L[Math.floor(Math.random() * L.length)]; }
   function done(R, q) {
@@ -21431,8 +21431,68 @@ var RUN9 = null, LOOK9 = null;
   // ---------- the clock, the banter, the way home ----------
   var LAST = 0, INZ = null, HP = null, ERR = 0;
   LOOK9 = window.__eraLook = function () { var q = eraHere(); if (!q) return null; var w = who(q.id); return w ? Object.assign({ helm: false, shieldKind: null }, w[1]) : null; };
+
+  // ---------- being somebody else, all the way down (John, 1 Jan 2027: "is it suppose to be that like all gear and skills carry over") ----------
+  // Inside a page you have that person's kit and their skills, at your own level. Yours are put away whole in S.kit9.home and come back exactly as they
+  // were. What you find in there stays there; experience, crowns and the keepsake come home. Each of them fights the way of one Realm, so it's also a taste of it.
+  // rl: whose art. g: weapon, coat, boots or cloak, bow [name, kind to look for, its gift]. k: skills in the order they'd have learned them
+  var KIT9 = {
+    y9: { rl: "ember", g: [["Tavish's wood axe", /Axe/, "dmg"], ["A coat with a burnt sleeve", 0, "blk"], ["Boots, older than the boy", 0, "vig"]], k: [["em_brand", 2], ["em_refusal", 1], ["em_rush", 1], ["em_cracks", 1], ["hp_hardy", 2], ["em_kindling", 1], ["em_kiln", 1], ["em_hot", 2], ["hp_skin", 2], ["em_flint", 2]] },
+    s2: { rl: "stone", g: [["Ossory's pit pick", /Pick|Hammer/, "dmg"], ["A coal-black jack", 0, "vig"], ["Tunnel boots", 0, "blk"]], k: [["sg_press", 2], ["sg_tremor", 1], ["sg_well", 1], ["sg_rooted", 1], ["sr_arm", 2], ["sg_dead", 1], ["sg_bring", 1], ["sg_shoulder", 2], ["hp_skin", 2], ["sg_burden", 1]] },
+    s3: { rl: "march", g: [["The ladle, and a knife", /Seax|Cinquedea|Tuck|Sword/, "cdr"], ["An apron over mail", 0, "vig"], ["Scout's boots, borrowed", 0, "spd"]], k: [["em_brand", 1], ["sg_press", 1], ["ag_dash", 1], ["em_rush", 1], ["ag_feet", 2], ["sg_tremor", 1], ["sg_ring", 1], ["em_rain", 1], ["ag_sway", 2], ["hp_meals", 2]] },
+    s5: { rl: "ember", g: [["Teo's forge hammer", /Hammer|Mace|Maul/, "dmg"], ["A smith's leather", 0, "blk"], ["Road boots", 0, "spd"]], k: [["em_firebreak", 1], ["em_brand", 1], ["sr_whirl", 1], ["em_kiln", 1], ["sr_arm", 2], ["em_cracks", 2], ["em_rain", 1], ["sr_weight", 2], ["em_bank", 1], ["hp_hardy", 2]] },
+    s6: { rl: "storm", g: [["Odo's short sword", /Hanger|Backsword|Riding|Sword/, "cdr"], ["A runner's jerkin", 0, "spd"], ["Chalky boots", 0, "spd"]], k: [["st_step", 2], ["st_squall", 1], ["st_updraft", 1], ["st_feet", 2], ["ag_feet", 2], ["st_head", 1], ["st_fall", 1], ["st_tail", 2], ["st_static", 1], ["ag_roll", 2]] },
+    s7: { rl: "ember", g: [["A spear with a turnip on it", /Pick|Bill|Tuck|Sword/, "life"], ["Parade mail, darned", 0, "blk"], ["Snow cloak", 0, "vig"]], k: [["em_refusal", 2], ["em_rain", 1], ["em_brand", 1], ["em_kindling", 2], ["hp_hardy", 2], ["hp_wind", 1], ["em_kiln", 1], ["em_ash", 2], ["em_wild", 1], ["hp_mend", 2]] },
+    s15: { rl: "light", g: [["Davin's first sword", /Hanger|Backsword|Broadsword|Sword/, "dmg"], ["A coat with biscuit in the pockets", 0, "vig"], ["New boots", 0, "blk"]], k: [["li_lance", 2], ["li_shield", 1], ["li_judgment", 1], ["li_glare", 1], ["hp_hardy", 2], ["li_court", 1], ["li_fullnoon", 1], ["li_edge", 2], ["li_noon", 1], ["li_warm", 2]] },
+    s15_goat: { rl: null, g: [["Horns", 0, "dmg"], ["A good thick coat", 0, "blk"], ["Hooves", 0, "spd"]], k: [["sr_whirl", 1], ["ag_dash", 1], ["hp_stand", 1], ["hp_hardy", 2], ["ag_feet", 2]] },
+    y10: { rl: "shadow", g: [["Sparrow's knife", /Seax|Cinquedea|Tuck|Sword/, "cdr"], ["A yellow coat, pockets inside", 0, "spd"], ["Roof shoes", 0, "spd"]], k: [["sh_step", 2], ["sh_thrown", 1], ["sh_water", 1], ["sh_knife", 2], ["sh_soft", 1], ["sh_fear", 1], ["sh_five", 1], ["sh_patient", 2], ["ag_sway", 2], ["sh_close", 1]] },
+    y11: { rl: "frost", g: [["Tolan's rearguard sword", /Backsword|Broadsword|Sword/, "life"], ["Three coats at once", 0, "vig"], ["Boots off the quartermaster", 0, "blk"]], k: [["fr_echo", 1], ["fr_shards", 2], ["fr_ground", 1], ["fr_shatter", 2], ["fr_hold", 1], ["fr_cold", 1], ["fr_moment", 1], ["fr_mirror", 1], ["fr_slow", 1], ["hp_hardy", 2]] },
+    y12: { rl: "march", g: [["Corrie's trench axe", /Axe/, "dmg"], ["A digger's jack", 0, "blk"], ["Slag boots", 0, "vig"]], k: [["sg_tremor", 1], ["em_refusal", 1], ["sg_well", 1], ["em_brand", 1], ["sr_arm", 2], ["sg_bring", 1], ["em_kiln", 1], ["hp_hardy", 2], ["sg_rooted", 1], ["em_kindling", 1]] },
+    y13_names: { rl: "shadow", g: [["Pip's bread knife", /Seax|Cinquedea|Tuck|Sword/, "cdr"], ["A big dark coat", 0, "vig"], ["Soft shoes", 0, "spd"]], k: [["sh_silence", 1], ["sh_step", 1], ["sh_fear", 1], ["sh_soft", 2], ["ag_sway", 2], ["sh_thrown", 1], ["sh_water", 1], ["sh_keeper", 1], ["hp_hardy", 2], ["ag_roll", 2]] },
+    y13_door: { rl: "stone", g: [["Bett's Oath-Keeper axe", /Axe/, "dmg"], ["Forty years of plate", 0, "blk"], ["Greaves somebody else did up", 0, "vig"]], k: [["sg_set", 2], ["sg_press", 1], ["sg_ring", 1], ["sg_line", 1], ["hp_skin", 2], ["sg_well", 1], ["sg_bring", 1], ["sg_rooted", 2], ["hp_hardy", 2], ["sg_hill", 1]] },
+    y13: { rl: "metal", g: [["Issue spear, 4417", /Pick|Bill|Tuck|Sword/, "dmg"], ["Riveted plate, 4417", 0, "blk"], ["Issue boots, one blister", 0, "vig"]], k: [["mt_bolt", 2], ["mt_arc", 1], ["mt_vent", 1], ["mt_grip", 1], ["mt_rivets", 1], ["mt_over", 1], ["mt_breach", 1], ["mt_heat", 1], ["mt_plate", 1], ["hp_hardy", 2]] },
+    y14_tide: { rl: "march", g: [["The big wooden spoon", /Mace|Hammer|Maul/, "life"], ["A soup-kitchen apron", 0, "vig"], ["Clogs", 0, "blk"]], k: [["sg_press", 2], ["em_refusal", 1], ["hp_wind", 1], ["sg_ring", 1], ["hp_hardy", 2], ["em_brand", 1], ["sg_bring", 1], ["hp_mend", 2], ["sg_line", 1], ["em_bank", 1]] },
+    y14: { rl: "veil", g: [["Tobin's trimming knife", /Seax|Cinquedea|Tuck|Sword/, "life"], ["A lamp-watch coat", 0, "blk"], ["Ladder shoes", 0, "spd"]], k: [["vw_names", 1], ["vw_lantern", 2], ["vw_guard", 1], ["vw_oil", 1], ["vw_lamps", 1], ["vw_room", 1], ["vw_regiment", 1], ["vw_ground", 1], ["hp_hardy", 2], ["vw_habit", 1]] }
+  };
+  KIT9.y14.rl = "spirit";
+  var RNAME = { ember: "Flameborne", light: "Lightforge", shadow: "Shadowdeep", storm: "Stormreach", frost: "Frostgrave", stone: "Stonehold", spirit: "Spiritveil", metal: "Metalcrown", march: "Hearthward" }, RTREE = { spirit: ["veil"], march: ["ember", "stone"] }, HOLD9 = ["eq", "items", "arrows", "up", "bread", "packup"];
+  function kitOf(id) { return KIT9[id] || KIT9[id.split("_")[0]] || null; }
+  function artsOf(rl) { return (RTREE[rl] || [rl]).map(function (t) { return window.VHSK2.TREE[t]; }); }
+  function eraZone(z) { return QS.filter(function (q) { return q.era && q.zone === z; })[0] || null; }
+  function kitItem(sl, g, i) {
+    var t = Math.max(1, Math.min(5, 1 + Math.floor((lvl() - 1) / 4))), L = WT[sl].filter(function (b) { return b.t <= t && (!g[1] || g[1].test(b.n)); }).sort(function (a, b) { return b.t - a.t || b.v - a.v; }), b = L[0] || WT[sl][0], m = RAR[1].m * lvItem();
+    var it = { uid: "lent" + sl + i, slot: sl, base: sl === "w" ? (b.t >= 3 ? "steel" : "blades") : sl === "a" ? (b.t >= 3 ? "plate" : "mail") : "kit", bn: b.n, t: b.t, rar: 1, wb: 0, ar: 0, bd: 0, aff: {}, name: g[0], lent: 1 };
+    if (sl === "w") it.wb = b.v * 2; else it.ar = Math.min(0.6, b.v * m); it.aff[g[2]] = affVal(g[2], 1.5); lvlScale(it); return it;
+  }
+  function lend(q) {
+    var K2 = window.__K2, K = kitOf(q.id), c = cp(); if (!K || !K2 || S.kit9) return; eqq(); K2.points(); var h = { sk2: S.sk2, loot: S.loot, salvage: S.salvage, c: {} }; HOLD9.forEach(function (k) { h.c[k] = c[k]; });
+    S.kit9 = { id: q.id, rl: K.rl, home: h }; c.items = ["w", "a", "k"].map(function (sl, i) { return kitItem(sl, K.g[i], i); }); c.eq = { w: "#" + c.items[0].uid, a: "#" + c.items[1].uid, r: "", k: "#" + c.items[2].uid }; c.up = { w: 0, a: 0, r: 0 }; c.arrows = 0; c.bread = 3; c.packup = 0; S.loot = {}; S.salvage = 0;
+    S.sk2 = K2.lent(K.rl || S.opt && S.opt.people || "ember", K.k.slice(0, Math.max(5, Math.min(K.k.length, 4 + Math.floor(lvl() / 2))))); K2.swap(); window.__k2quiet && window.__k2quiet(); save();
+  }
+  function unlend() {
+    var k = S && S.kit9, K2 = window.__K2; if (!k) return; var c = cp(), was = S.sk2; delete S.kit9; S.sk2 = k.home.sk2; S.loot = k.home.loot || {}; S.salvage = k.home.salvage || 0; HOLD9.forEach(function (x) { if (k.home.c[x] === undefined) delete c[x]; else c[x] = k.home.c[x]; });
+    // what your own body learned in there, it keeps
+    if (was && S.sk2) { S.sk2.p = S.sk2.p || {}; ["hp", "str", "bow", "agi", "cmd"].forEach(function (t) { var n = was.p && was.p[t]; if (n) S.sk2.p[t] = (S.sk2.p[t] || 0) + n; }); }
+    if (K2) K2.swap(); window.__k2quiet && window.__k2quiet(); if (AR && AR.p) { AR.p.max = maxHp(); AR.p.hp = Math.min(AR.p.hp, AR.p.max); } save();
+  }
+  window.__kit9 = { lend: lend, unlend: unlend, KIT: KIT9 };
+  function kitFor(z) { var q = eraZone(z); if (S.kit9 && (!q || S.kit9.id !== q.id)) unlend(); if (q && !S.kit9 && (qSt(q) === 2 || F().rp9 && F().rp9.id === q.id)) lend(q); }
+  var saK = startArea; startArea = function (id) { try { kitFor(id); } catch (e) { setTimeout(function () { throw e; }, 0); } return saK.apply(this, arguments); };
+  var obK = overBack; overBack = function () { unlend(); return obK.apply(this, arguments); };
+  var laK = leaveArea; leaveArea = function () { unlend(); return laK.apply(this, arguments); };
+  setTimeout(function () { var ivK = invSheet; invSheet = function () { var h = ivK.apply(this, arguments); return S.kit9 ? kitNote("gear") + h : h; }; }, 0);
+  window.__lentLine = function () { var n = who(S.kit9.id)[0].split(",")[0]; return "You're " + n + " for now, with " + n + "'s skills. Yours are put away safe."; };
+  function kitNote(w) { var n = who(S.kit9.id)[0].split(",")[0]; return '<p class="dim-t" style="margin:0 0 .6rem;padding:.5rem .7rem;border-left:2px solid #c8873a">You\'re ' + n + " for now, with " + n + "\'s " + w + ". Yours " + (w === "gear" ? "is" : "are") + " put away safe, and you\'ll have " + (w === "gear" ? "it" : "them") + " back when you leave.</p>"; }
+  // home again: a word about the Realm you've just tried, once for each
+  function taste(rl) {
+    if (!rl) return; var f = F(); f.tst = f.tst || {}; if (f.tst[rl] || S.opt && S.opt.people === rl) return; f.tst[rl] = 1; var A = artsOf(rl), nm = RNAME[rl];
+    DLG.taste9 = { n: "The Year Song", t: "You've been fighting the way they do in <b>" + nm + "</b>. They call it " + A.map(function (t) { return t.name; }).join(", and ") + ".<br><br>" + A.map(function (t) { return t.law ? "<b>" + t.law.n + ".</b> " + t.law.line : ""; }).join("<br><br>"), c: [{ t: "I liked that.", go: "taste9b" }, { t: "I'll stick with my own way." }] };
+    DLG.taste9b = { n: "The Year Song", t: "Then there's a life of it going, if you want one. Start a new character from <b>" + nm + "</b> and it's yours from the first day.<br><br>This one will keep. Menu, then Save game, has slots that put it somewhere safe before you begin.", c: [{ t: "Good to know." }] };
+    dlgOpen("taste9");
+  }
   setInterval(function () {
     try {
+      if (S && S.kit9 && (!AR || (eraZone(AR.id) || {}).id !== S.kit9.id)) unlend();
       var now = performance.now(), dt = Math.min(0.5, (now - LAST) / 1000); LAST = now; if (!S || !S.camp) return; var f = F(), q = eraHere();
       if (f.rp9 && now - BACK9 > 5000 && (!AR || AR.id !== (QMAP[f.rp9.id] || {}).zone)) shut();
       if (!q) {
@@ -21447,18 +21507,18 @@ var RUN9 = null, LOOK9 = null;
         if (f["z_" + q.zone]) { clk.hidden = true; return; }
         R = RUN9 = { a: a, id: q.id, t: 0, rp: !!f.rp9, tall: !!(f.rp9 && f.rp9.tall), par: 60, hurt: 0, say: 9 + Math.random() * 6, said: [] }; HP = a.p.hp; try { R.par = par(q, a); } catch (e) {}
         if (R.tall) a.en.forEach(function (e) { TALL(e); });
-        var w = who(q.id); if (w) setTimeout(function () { if (AR === a) aToast(R.tall ? "They tell it taller every year. There were <b>hundreds</b> of them.".replace(/<[^>]*>/g, "") : "You're " + w[0] + "."); }, 700);
+        var w = who(q.id); if (w) setTimeout(function () { if (AR === a) aToast(R.tall ? "They tell it taller every year. There were hundreds of them." : "You're " + w[0] + "." + (S.kit9 && S.kit9.rl ? " " + RNAME[S.kit9.rl] + " skills. Tap Cast." : "")); }, 700);
       }
       var open = a.dlg || !$("adlg").hidden || sheet || (window.__vhAct && window.__vhAct.on()); if (a.p.hp < HP - 0.01) R.hurt = 1; HP = a.p.hp;
       if (R.over) { clk.hidden = true; return; } if (!open && !a.fall) R.t += dt;
       if (R.tall) a.en.forEach(function (e) { if (!e.tall9) TALL(e); });
-      if (R.rp && !NORACE[q.id]) { var b = rec(q.id)[R.tall ? "tt" : "t"]; clk.hidden = !!open; var ab = document.querySelector(".abtns"), ar = ab && ab.offsetParent ? ab.getBoundingClientRect() : null; clk.style.top = ar && ar.width > 300 && ar.top < 60 ? Math.round(ar.bottom + 6) + "px" : ""; clk.innerHTML = mmss(R.t) + '<small style="display:block;font-size:.62rem;font-weight:500;opacity:.8">' + (b !== undefined ? "best " + mmss(b) + " · " : "") + "boiling " + mmss(R.par) + "</small>"; clk.style.color = R.t > R.par ? "#e8a07a" : "#f4e2b8"; if (!R.rude && R.t > R.par * 1.5 + 4) { R.rude = 1; aToast(pick(RUDE).replace(/<[^>]*>/g, "")); } }
+      if (R.rp && !NORACE[q.id]) { var b = rec(q.id)[R.tall ? "tt" : "t"]; clk.hidden = !!open; var ab = document.querySelector(".abtns"), ar = ab && ab.offsetParent ? ab.getBoundingClientRect() : null; clk.style.top = ar && ar.width > 300 && ar.top < 60 ? Math.round(ar.bottom + 6) + "px" : "calc(4rem + env(safe-area-inset-top,0px))"; clk.innerHTML = mmss(R.t) + '<small style="display:block;font-size:.62rem;font-weight:500;opacity:.8">' + (b !== undefined ? "best " + mmss(b) + " · " : "") + "boiling " + mmss(R.par) + "</small>"; clk.style.color = R.t > R.par ? "#e8a07a" : "#f4e2b8"; if (!R.rude && R.t > R.par * 1.5 + 4) { R.rude = 1; aToast(pick(RUDE).replace(/<[^>]*>/g, "")); } }
       if (f["z_" + q.zone]) { R.over = 1; clk.hidden = true; done(R, q); return; }
       if (!open && !q.calm && !NORACE[q.id]) { R.say -= dt; if (R.say <= 0) { var hot = a.en.some(function (e) { return e.aggro && !e.dead && !e.gone && Math.hypot(e.x - a.p.x, e.y - a.p.y) < 170; }); if (hot) { var L = (SAY[q.id.split("_")[0]] || []).filter(function (x) { return R.said.indexOf(x) < 0; }); if (L.length) { var s = pick(L); R.said.push(s); aToast(s.replace(/<[^>]*>/g, "")); } R.say = 15 + Math.random() * 11; } else R.say = 2; } }
     } catch (e) { if (!ERR) { ERR = 1; setTimeout(function () { throw e; }, 0); } }
   }, 200);
   function TALL(e) { e.tall9 = 1; e.hp *= 1.6; e.hpm = (e.hpm || e.hp / 1.6) * 1.6; e.d = Object.assign({}, e.d, { sp: Math.round((e.d.sp || 36) * 1.22) }); }
-  var fiP = qFinish; qFinish = function (q, o, i) { fiP(q, o, i); if (q && q.era) { var g = GIFT.filter(function (x) { return x[0] === q.id; })[0]; setTimeout(function () { aToast(g ? "They've left you something: " + g[1] + ". It's with the Year Song, under Quest." : "The book shuts itself. The next page can wait as long as you like."); }, 4200); } };
+  var fiP = qFinish; qFinish = function (q, o, i) { fiP(q, o, i); if (q && q.era) { var g = GIFT.filter(function (x) { return x[0] === q.id; })[0]; setTimeout(function () { aToast(g ? "They've left you something: " + g[1] + ". It's with the Year Song, under Quest." : "The book shuts itself. The next page can wait as long as you like."); }, 4200); var kt = kitOf(q.id); if (kt) { var n9 = 0, tv = setInterval(function () { if (++n9 > 60) { clearInterval(tv); return; } if (!AR || AR.dlg || sheet || eraHere() || n9 < 9) return; clearInterval(tv); taste(kt.rl); }, 1000); } } };
 
   // ---------- the book's own page, under Quest ----------
   var MARA = ["You came about a job.", "Somebody crossed a name out. You wrote it back in.", "Seven clever people had a vote.", "They built a door with the lock on the outside.", "It was only going to be a short war.", "It got very quiet.", "You went up the stairs.", "Nobody won. We had a goose."];
@@ -21473,8 +21533,8 @@ var RUN9 = null, LOOK9 = null;
   function yearSheet() {
     var f = F(), q = nextQ(), w = why(), st = q ? qSt(q) : 0, h = "<h2>The Year Song</h2><p class=\"sub\">One page at a time. It'll keep.</p>";
     if (w) h += '<p class="dim-t">' + w + "</p>";
-    if (q) h += row("<b>" + q.name + "</b>" + (who(q.id) ? " · you're " + who(q.id)[0] : ""), st === 3 ? "You've been. Read how it ended." : st === 2 ? "You left in the middle. They're holding the page for you." : "The next page. It isn't going anywhere.", st === 3 ? "Read the end" : st === 2 ? "Go back in" : "Turn the page", "y9open", q.id, "", !!w, "amber"); else { var nx = Object.keys(OPEN9).filter(function (g) { return OPEN9[g] > mine(); })[0]; h += nx ? '<p class="dim-t">You\'ve read all there is for now. More of it fills in when you finish Act ' + ROMAN[OPEN9[nx]] + " of your own war. Next up: " + SQN[nx] + ".</p>" : "<p>That's every page there is, so far. The pencil's yours.</p>"; }
-    if (test9()) { var gl = ""; h += '<div class="sec">Testing: play any of them</div>'; QS.filter(function (x) { return x.era && !f["qd_" + x.id]; }).sort(function (a, b) { return Object.keys(OPEN9).indexOf(grp(a.id)) - Object.keys(OPEN9).indexOf(grp(b.id)); }).forEach(function (x) { var g = grp(x.id); if (g !== gl) { gl = g; h += '<p class="dim-t" style="margin:.7rem 0 .2rem"><b>' + SQN[g] + "</b> · after Act " + ROMAN[OPEN9[g]] + "</p>"; } h += row(x.name, "You're " + (who(x.id) || [""])[0] + ".", "Play", "y9open", x.id, "", !!w); }); }
+    if (q) h += row("<b>" + q.name + "</b>" + (who(q.id) ? " · you're " + who(q.id)[0] + (kitOf(q.id) && kitOf(q.id).rl ? ", " + RNAME[kitOf(q.id).rl] : "") : ""), st === 3 ? "You've been. Read how it ended." : st === 2 ? "You left in the middle. They're holding the page for you." : "The next page. It isn't going anywhere.", st === 3 ? "Read the end" : st === 2 ? "Go back in" : "Turn the page", "y9open", q.id, "", !!w, "amber"); else { var nx = Object.keys(OPEN9).filter(function (g) { return OPEN9[g] > mine(); })[0]; h += nx ? '<p class="dim-t">You\'ve read all there is for now. More of it fills in when you finish Act ' + ROMAN[OPEN9[nx]] + " of your own war. Next up: " + SQN[nx] + ".</p>" : "<p>That's every page there is, so far. The pencil's yours.</p>"; }
+    if (test9()) { var gl = ""; h += '<div class="sec">Testing: play any of them</div>'; QS.filter(function (x) { return x.era && !f["qd_" + x.id]; }).sort(function (a, b) { return Object.keys(OPEN9).indexOf(grp(a.id)) - Object.keys(OPEN9).indexOf(grp(b.id)); }).forEach(function (x) { var g = grp(x.id); if (g !== gl) { gl = g; h += '<p class="dim-t" style="margin:.7rem 0 .2rem"><b>' + SQN[g] + "</b> · after Act " + ROMAN[OPEN9[g]] + "</p>"; } h += row(x.name, "You're " + (who(x.id) || [""])[0] + "." + (kitOf(x.id) && kitOf(x.id).rl ? " " + RNAME[kitOf(x.id).rl] + " skills." : ""), "Play", "y9open", x.id, "", !!w); }); }
     var G = GIFT.filter(function (g) { return f["qd_" + g[0]]; }); if (G.length) { h += '<div class="sec">What they left you (' + G.length + " of " + GIFT.length + ")</div>"; G.forEach(function (g) { h += '<p style="margin:.3rem 0"><b>' + g[1] + ".</b> " + g[2] + "</p>"; }); }
     var D = (NPCQ["ashford:yearsong"] || []).filter(function (x) { return x.era && f["qd_" + x.id]; }); if (D.length) {
       var bo = D.filter(function (x) { return rec(x.id).m === 3; }).length; h += '<div class="sec">Play one again · ' + bo + ' boiling</div><p class="dim-t">Beat your own time. <i>Taller</i> is the way they tell it in the tavern: everyone you meet is quicker and a good deal harder to knock down.</p>';
@@ -23439,8 +23499,8 @@ setInterval(function () {
           toast: function (t) { try { if (AR && $("area") && !$("area").hidden) aToast(t); else toast(t); } catch (e) {} },
           log: function (t, k) { try { log(t, k); } catch (e) {} }, sfx: function (n) { try { sfx(n); } catch (e) {} },
           lvl: function () { return lvl(); }, lockX: function () { return S.lkx || 0; }, grew: function (n) { grewL.push(n); },
-          realm: function () { return (S && S.opt && S.opt.people) || OPT.people || null; },
-          bonusPts: function () { return ((S.camp && S.camp.qpts) || 0) + 3 * Math.min(3, (S.camp && S.camp.beat) || 0); },
+          homeSk: function () { return S && S.kit9 && S.kit9.home.sk2; }, realm: function () { return (S && S.kit9 && S.kit9.rl) || (S && S.opt && S.opt.people) || OPT.people || null; },
+          bonusPts: function () { return S.kit9 ? 0 : ((S.camp && S.camp.qpts) || 0) + 3 * Math.min(3, (S.camp && S.camp.beat) || 0); },
           legacyIds: function () { if (!k2leg) { k2leg = new Set(); SKILLS.forEach(function (b) { b.items.forEach(function (i) { k2leg.add(i.id); }); }); } return k2leg; },
           kaelAlive: function () { return !!S && S.kael === "alive"; },
           flag: function (f) { try { return !!cp().f[f]; } catch (e) { return false; } },
@@ -23452,6 +23512,7 @@ setInterval(function () {
         });
       }
     } catch (e) { K2 = null; api.fail(e); }
+    window.__K2 = K2; window.__k2quiet = function () { k2blades = null; };
     if (K2) {
       // the economy keeps reading the same numbers
       sk = function (id) { var L = K2.legacyMap(); return ((S && S.skills && S.skills[id]) || 0) + (L[id] || 0); };
@@ -23497,7 +23558,7 @@ setInterval(function () {
         face: function (fx, fy) { AR.p.face = { x: fx, y: fy }; },
         resetStrike: function () { AR.p.cd = 0; },
         decoy: function () {}, summon: function (n, t) { this.blades(1, t, 0.4); },
-        blades: function (n, t, mult) { k2blades = { n: n, end: AR.t + t, mult: mult, acc: 0, a: 0 }; },
+        blades: function (n, t, mult) { var b9 = k2blades && AR.t < k2blades.end ? k2blades : null; k2blades = { n: Math.min(7, n + (b9 ? b9.n : 0)), end: Math.max(AR.t + t, b9 ? b9.end : 0), mult: Math.max(mult, b9 ? b9.mult : 0), acc: 0, a: b9 ? b9.a : 0 }; },
         selfBurn: function () { AR.p.hp = Math.max(0.5, AR.p.hp - 0.25); aToast("The Flare: your own fire bites.", "#ff8a5a"); },
         unrout: function () { return 0; }, morale: function () {}, allyBuff: function () {}, order: function () { return false; },
         freezeArrows: function (r) { AR.proj = AR.proj.filter(function (q) { return q.own || Math.hypot(q.x - AR.p.x, q.y - AR.p.y) > r * YA; }); },
@@ -23685,7 +23746,7 @@ setInterval(function () {
     // ---- the star chart on the Skills page ----
     window.__k2fx = function (k) { return K2 ? K2.fxStatic(k) : 0; };
     if (K2 && window.VHCHART) {
-      var SC = window.VHCHART.install(K2, { lvl: function () { return lvl(); }, xp: function () { var L = lvl(), lo = xpAt(L - 1), hi = xpAt(L), x = S.xp || 0; return { k: Math.max(0, Math.min(1, (x - lo) / (hi - lo))), left: hi - x }; }, crowns: function () { return S.crowns; }, toast: function (t) { if (AR) aToast(t); else toast(t); }, close: function () { closeSheet(); }, changed: function () { pkRefresh(); }, binding: bdInfo, track: function (t) { cp().f.track = "rt:bd_" + BDF[t]; toastOr("Your marker now leads to " + BD[BDF[t]].n + "."); save(); } });
+      var SC = window.VHCHART.install(K2, { lent: function () { return S.kit9 ? window.__lentLine() : ""; }, lvl: function () { return lvl(); }, xp: function () { var L = lvl(), lo = xpAt(L - 1), hi = xpAt(L), x = S.xp || 0; return { k: Math.max(0, Math.min(1, (x - lo) / (hi - lo))), left: hi - x }; }, crowns: function () { return S.crowns; }, toast: function (t) { if (AR) aToast(t); else toast(t); }, close: function () { closeSheet(); }, changed: function () { pkRefresh(); }, binding: bdInfo, track: function (t) { cp().f.track = "rt:bd_" + BDF[t]; toastOr("Your marker now leads to " + BD[BDF[t]].n + "."); save(); } });
       var toastOr = function (t) { if (AR) aToast(t); else toast(t); };
       skillsSheet = function () { return SC.html(); }; window.__sc = SC; window.__scGo = function (id) { SC.select(id); };
     }

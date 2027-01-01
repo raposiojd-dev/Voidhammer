@@ -460,7 +460,7 @@
   function qualHtml(r) { var L = function (t, c, a) { return '<div class="fd-q ' + c + '"><h2>' + t + "</h2><ul>" + a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>"; }; return '<div class="fd-quals">' + L("Good", "good", r.good) + L("Bad", "bad", r.bad) + "</div>"; }
   function artsHtml(r) {
     var A = firstArts(r.id); if (!A.arts.length) return "";
-    return '<div class="fd-arts"><h2>What you can do</h2>' + A.tree.map(function (t) { return "<p>" + esc(t.fantasy) + "</p>"; }).join("") + "<ul>" + A.arts.map(function (n) { var g = ""; try { g = window.VHSK2.svgGlyph(n.glyph, 22); } catch (e) {} var c = window.VHSK2.TREE[n.tree]; return '<li style="--c:' + c.col + '"><i>' + g + "</i><div><b>" + esc(n.name) + "</b><span>" + esc(n.line || n.desc || n.txt || "") + "</span></div></li>"; }).join("") + '</ul><p class="fd-diffnote">You learn these on the Skills page as you level up.</p></div>';
+    return '<div class="fd-arts"><h2>What you can do</h2>' + A.tree.map(function (t) { return "<p>" + esc(t.fantasy) + "</p>" + (t.law ? "<p><b>" + esc(t.law.n) + ".</b> " + esc(t.law.line) + "</p>" : ""); }).join("") + "<ul>" + A.arts.map(function (n) { var g = ""; try { g = window.VHSK2.svgGlyph(n.glyph, 22); } catch (e) {} var c = window.VHSK2.TREE[n.tree]; return '<li style="--c:' + c.col + '"><i>' + g + "</i><div><b>" + esc(n.name) + "</b><span>" + esc(n.line || n.desc || n.txt || "") + "</span></div></li>"; }).join("") + '</ul><p class="fd-diffnote">You learn these on the Skills page as you level up.</p></div>';
   }
   function sumName() { return (CC.pname.trim() || "Unnamed") + " of " + C.realm(CC.people).home; }
   function bannerSvg() {
