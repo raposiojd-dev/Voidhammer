@@ -30,7 +30,7 @@ export const NOISE = (() => { const N = 256, d = new Uint16Array(N * N); let a =
 // strands, and faces have colour in the cheeks and lips. VH_BODY: the shared bodies, by palette cell. VH_KIT: armour, cloaks,
 // aprons and hats (2 cloth, 4 metal). Detail fades out by about fourteen metres.
 const BODY = `
-float vhH9 = 0.0;
+float vhH9 = 0.0, sm9 = 1.0;
 #if defined(VH_BODY) || defined(VH_KIT)
 { float nd = length(vViewPosition), nk = 1.0 - smoothstep(6.0, 15.0, nd), T = 0.0; vec3 b = vBP; vec2 p;
   #ifdef VH_KIT
@@ -43,6 +43,7 @@ float vhH9 = 0.0;
       T = cl < 0.5 ? 0.0 : cl == 1.0 ? 1.0 : cl < 3.5 ? 9.0 : cl == 9.0 || cl == 10.0 || cl == 12.0 ? 4.0 : cl == 8.0 || cl == 11.0 || cl == 14.0 ? 3.0 : 2.0;
     #endif
     p = abs(b.x) > 0.24 && b.z > 0.08 ? vec2(b.z * 1.2 + b.y, b.x) : vec2(b.x + b.y * 0.9, b.z);
+    sm9 = max(smoothstep(0.003, 0.016, abs(abs(b.x) - 0.24)) , 1.0 - smoothstep(0.07, 0.08, b.z)) * max(smoothstep(0.003, 0.016, abs(b.z - 0.08)), 1.0 - smoothstep(0.23, 0.24, abs(b.x))); // the weave turns a corner here: no relief on the join, or it draws a dotted line
   #endif
   if (T == 2.0) {
     float f = vhN(vec2(p.x * 12.0 + vhN(p * 5.0) * 1.6, p.y * 3.3)) * 0.65 + vhN(vec2(p.x * 27.0, p.y * 7.0 + 3.0)) * 0.35, wk = 1.0 - smoothstep(0.35, 0.9, fwidth(p.x * 150.0)), wv = vhN(p * vec2(150.0, 46.0)) * 0.5 + vhN(p.yx * vec2(150.0, 46.0) + 9.0) * 0.5;
@@ -54,7 +55,7 @@ float vhH9 = 0.0;
   } else if (T == 4.0) { float g = vhN(p * 21.0), sc = smoothstep(0.7, 0.92, vhN(vec2(p.x * 190.0 + p.y * 90.0, p.y * 13.0 - p.x * 9.0))) + smoothstep(0.74, 0.94, vhN(vec2(p.x * 11.0 + p.y * 14.0, p.y * 170.0 - p.x * 120.0))); diffuseColor.rgb *= mix(1.0, 0.76 + 0.4 * g, nk); diffuseColor.rgb += sc * 0.022 * nk; vhH9 = g * 0.004 * nk;
   } else if (T == 1.0) { float a = atan(b.x, -b.y) * 9.0, s = vhN(vec2(a * 4.0 + b.z * 3.0, b.z * 7.0)) * 0.55 + vhN(vec2(a * 7.0, b.z * 9.0)) * 0.45, hk = nk * (1.0 - smoothstep(0.5, 1.4, fwidth(a * 7.0))); diffuseColor.rgb *= mix(1.0, 0.64 + 0.7 * s, hk); vhH9 = s * 0.0025 * hk;
   } else if (T == 0.0) { vec3 q = vec3(abs(b.x), b.y, b.z); float ck = exp(-dot(q - vec3(0.062, -0.1, 0.45), q - vec3(0.062, -0.1, 0.45)) * 900.0) + 0.7 * exp(-dot(b - vec3(0.0, -0.15, 0.46), b - vec3(0.0, -0.15, 0.46)) * 2200.0); vec3 l = (b - vec3(0.0, -0.125, 0.413)) * vec3(26.0, 22.0, 90.0); float lp = exp(-dot(l, l));
-    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.1, 0.8, 0.76), min(1.0, ck) * 0.55 * nk) * mix(vec3(1.0), vec3(0.98, 0.66, 0.64), lp * 0.7 * nk) * (0.94 + 0.12 * vhN(p * 42.0)) * vec3(0.72, 0.62, 0.56); vhH9 = vhN(p * 70.0) * 0.0007 * nk; }
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(1.1, 0.8, 0.76), min(1.0, ck) * 0.55 * nk) * mix(vec3(1.0), vec3(0.98, 0.66, 0.64), lp * 0.7 * nk) * (0.94 + 0.12 * vhN(p * 42.0)) * vec3(0.95, 0.93, 0.92); vhH9 = vhN(p * 70.0) * 0.0007 * nk; }
 }
 #endif`;
 // soft shadows (28 Dec): sharp where a thing touches the ground, softer the further its shadow falls. Six reads look for what
@@ -104,7 +105,7 @@ export function patchShaders() {
     const sh = L[k]; if (!sh || sh.vertexShader.indexOf("vVhW") >= 0) continue;
     sh.vertexShader = "varying vec3 vVhW;\n#if defined(VH_BODY) || defined(VH_KIT)\nvarying vec3 vBP;\n#endif\n" + sh.vertexShader.replace("#include <fog_vertex>", vcode);
     const std = k === "standard" || k === "physical"; let f = noise + sh.fragmentShader.replace("#include <fog_fragment>", std ? sfog : hfog).replace("#include <map_fragment>", macro);
-    if (k === "standard" || k === "physical") f = f.replace("#include <map_fragment>", "#include <map_fragment>\n" + BODY).replace("#include <roughnessmap_fragment>", rough).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n#if defined(VH_BODY) || defined(VH_KIT)\n  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (dFdx(vhH9) * r1 + dFdy(vhH9) * r2); normal = normalize(abs(dt) * normal - clamp(gr, -abs(dt) * 0.8, abs(dt) * 0.8)); }\n#endif").replace("#include <opaque_fragment>", through + sheen + rim);
+    if (k === "standard" || k === "physical") f = f.replace("#include <map_fragment>", "#include <map_fragment>\n" + BODY).replace("#include <roughnessmap_fragment>", rough).replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n#if defined(VH_BODY) || defined(VH_KIT)\n  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sm9 * sign(dt) * (dFdx(vhH9) * r1 + dFdy(vhH9) * r2); normal = normalize(abs(dt) * normal - clamp(gr, -abs(dt) * 0.8, abs(dt) * 0.8)); }\n#endif").replace("#include <opaque_fragment>", through + sheen + rim);
     sh.fragmentShader = f; sh.uniforms.vhNT = { value: NOISE };
   }
 }

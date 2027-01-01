@@ -34,7 +34,7 @@ export function skinMat(o) { // o: skin, hair, beard 0..1, bald 0..1
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = "varying float vHy;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vHy = position.y;");
     s.fragmentShader = "uniform mat3 normalMatrix;\nuniform vec3 skC, haC; uniform vec2 hk; vec3 mk; float skK; varying float vHy;\n" + s.fragmentShader
       .replace("#include <map_fragment>", `vec4 sampledDiffuseColor = texture2D(map, vMapUv); vec3 tn = pow(sampledDiffuseColor.rgb, vec3(2.2)); mk = texture2D(map, vMapUv + vec2(0.66667, 0.0)).rgb; mk.r *= 1.0 - hk.y * smoothstep(0.142, 0.178, vHy + (mk.b - 0.5) * 0.004 + (tn.g - 0.4) * 0.05);
-        float bd = clamp(mk.b * hk.x, 0.0, 1.0), hh = clamp(max(mk.r, bd), 0.0, 1.0) * (1.0 - mk.g); skK = 1.0 - max(hh, mk.g); vec3 sk = tn / 0.62 * skC; sampledDiffuseColor.rgb = mix(mix(sk, haC * 0.34 * (0.5 + tn.r), hh), tn * 1.1, mk.g); diffuseColor.rgb *= sampledDiffuseColor.rgb;`)
+        float bd = clamp(mk.b * hk.x, 0.0, 1.0), hh = clamp(max(mk.r, bd), 0.0, 1.0) * (1.0 - mk.g); skK = 1.0 - max(hh, mk.g); vec3 sk = tn / 0.62 * skC; sampledDiffuseColor.rgb = mix(mix(sk, haC * 0.34 * (0.5 + tn.r), hh), tn * vec3(0.66, 0.63, 0.6), mk.g); diffuseColor.rgb *= sampledDiffuseColor.rgb;`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(0.85, 0.6, skK), 0.09, mk.g);")
       .replace("#include <normal_fragment_maps>", "normal = normalize(normalMatrix * (texture2D(map, vMapUv + vec2(0.33333, 0.0)).xyz * 2.0 - 1.0));")
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
@@ -51,7 +51,7 @@ export function strandTex() {
   STR = new THREE.CanvasTexture(c); STR.flipY = false; STR.colorSpace = THREE.SRGBColorSpace; STR.anisotropy = 4; return STR;
 }
 export function hairMat(hex) { const m = new THREE.MeshStandardMaterial({ color: hex, map: strandTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.62, vertexColors: true });
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;")).replace("#include <normal_fragment_maps>", "{ float q9 = fract(vMapUv.x * 9.0) - 0.5; vec3 sd = normalize(dFdx(-vViewPosition) * dFdy(vMapUv.y) - dFdy(-vViewPosition) * dFdx(vMapUv.y) + 1e-6); normal = normalize(normal + sd * q9 * 0.5); float nv = dot(normal, normalize(vViewPosition)); if (nv < 0.12) normal = normalize(normal + normalize(vViewPosition) * (0.12 - nv)); }"); };
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;")).replace("#include <normal_fragment_maps>", "{ float q9 = fract(vMapUv.x * 9.0) - 0.5; vec3 sd = normalize(dFdx(-vViewPosition) * dFdy(vMapUv.y) - dFdy(-vViewPosition) * dFdx(vMapUv.y) + 1e-6); normal = normalize(normal + sd * q9 * 0.5); float nv = dot(normal, normalize(vViewPosition)); if (nv < 0.4) normal = normalize(normal + normalize(vViewPosition) * (0.4 - nv)); }"); };
   m.customProgramCacheKey = () => "vh-hair"; return m; }
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), HG = {};
@@ -65,12 +65,13 @@ export const STYLES = { m: ["crop", "back", "side", "shaggy", "mane", "fringe"],
 export function hairGeo(f, style, beard, lod) {
   const key = [f, style, beard, lod].join("|"); if (HG[key]) return HG[key]; const P = [], N = [], C = [], U = [], I = []; let sd = 7 + f * 31; const r = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; }, rr = (a, b) => a + r() * (b - a), O = V(0, CY, 0), q = V(0, 0, 0), segs = lod === 2 ? 2 : lod ? 3 : 5, dens = lod === 2 ? 0.34 : lod ? 0.62 : 1, fat = lod === 2 ? 1.9 : lod ? 1.22 : 1.06;
   const at = (a, e) => { const d = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); return d.multiplyScalar(radius(f, d.x, d.y, d.z)).add(O); };
+  let trim = !!STYLE[style] && STYLE[style].fall < 0.6; const sm01 = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }; // short hair ends at the nape: no loose strips under the jaw
   const strip = (p, d, len, lift, w, fall, tone, free) => { // follow the skull, then hang
     const b = P.length / 3, st = len / segs; d = d.clone().normalize(); p = p.clone();
     for (let i = 0; i <= segs; i++) {
       const t = i / segs; q.copy(p).sub(O); const R = q.length(), k = radius(f, q.x, q.y, q.z), up = q.clone().multiplyScalar(1 / R), want = k + lift * (0.25 + 0.75 * Math.min(1, t * 2.4)); if (!free || R < want) { if (R < want || p.y > 0.02 && fall < 0.5) p.copy(O).addScaledVector(up, R < want ? want : Math.min(R, want + lift * t)); }
-      const n = up.clone(); if (p.y < 0.03) { n.y *= 0.3; n.normalize(); } const s = d.clone().cross(n).normalize(), W = w * fat * (0.28 + 0.72 * Math.min(1, t * 3)) * (1 - t * t * 0.25) * 0.5;
-      for (const m of [-1, 1]) { P.push(p.x + s.x * W * m, p.y + s.y * W * m, p.z + s.z * W * m); const nn = n.clone().addScaledVector(s, m * 0.35).normalize(); N.push(nn.x, nn.y, nn.z); const c = tone * (0.52 + 0.48 * Math.min(1, t * 2.2 + 0.1)); C.push(c, c, c); U.push(m > 0 ? 1 : 0, t); }
+      const n = up.clone(); if (p.y < 0.03) { n.y *= 0.3; n.normalize(); } const s = d.clone().cross(n).normalize(), W = w * fat * (0.28 + 0.72 * Math.min(1, t * 3)) * (1 - t * t * 0.25) * 0.5 * (trim ? sm01((p.y - 0.002) / 0.07) : 1);
+      for (const m of [-1, 1]) { P.push(p.x + s.x * W * m, p.y + s.y * W * m, p.z + s.z * W * m); const nn = n.clone().addScaledVector(s, m * 0.35).normalize(); N.push(nn.x, nn.y, nn.z); const c = tone * (0.62 + 0.38 * Math.min(1, t * 2.2 + 0.1)); C.push(c, c, c); U.push(m > 0 ? 1 : 0, t); }
       if (i < segs) { const v = b + i * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); }
       d.addScaledVector(up, -d.dot(up) * 0.9); d.y -= fall * st * 16; if (p.y < 0.06 && fall > 0.5) { d.x *= 0.75; d.z = d.z * 0.7 - (p.z < -0.02 ? 0.0 : 0.05); d.y -= 0.6; } d.normalize(); p.addScaledVector(d, st);
     } };
@@ -88,6 +89,7 @@ export function hairGeo(f, style, beard, lod) {
     if (S.bun) lump(V(0, 0.142, -0.128), 0.041, 0.036, 1, lod === 2 ? 7 : 14, 1.6);
     if (S.tail) for (let i = 0; i < Math.round(16 * dens); i++) strip(V(rr(-0.012, 0.012), 0.137, -0.115), V(rr(-0.25, 0.25), -0.2, -1), rr(0.24, 0.31), 0.02, 0.022, 0.75, rr(0.8, 1.1), true);
     if (S.braid) { let p = V(0.012, 0.118, -0.118); const n9 = 13; for (let i = 0; i < n9; i++) { const t = i / (n9 - 1); lump(p.clone().add(V((i % 2 ? 1 : -1) * 0.0045, 0, 0)), 0.021 * (1 - t * 0.42), 0.0245, i % 2 ? 0.86 : 1.02, lod === 2 ? 4 : 7, i % 2 ? 0.9 : -0.9); p.y -= 0.022; p.x += 0.0045 * Math.min(1, t * 2); p.z += t < 0.3 ? 0.002 : 0.0005; } } }
+  trim = false;
   if (beard > 1) { // 2 trimmed, 3 full, 4 long, 5 moustache alone
     const n = Math.round([0, 0, 96, 120, 120, 0][beard] * Math.max(dens, lod === 1 ? 0.85 : 0.3)), L = [0, 0, 0.026, 0.05, 0.105, 0][beard]; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, a = (i % 2 ? 1 : -1) * (0.05 + 1.42 * Math.pow(r(), 0.9)), aa = Math.abs(a), e = rr(-0.83, aa > 0.75 ? 0.0 + (aa - 0.75) * 0.25 : -0.5 - (aa < 0.3 ? 0.08 : 0)); const p = at(a, e); if (p.y > 0.107 || p.y > 0.05 && Math.abs(p.x) < 0.03) continue; strip(p, V(p.x * 3, -1, p.z > 0.05 ? 0.42 : 0.1), L * rr(0.7, 1.15) * (aa > 0.9 ? 0.62 : 1), 0.006, lod === 1 ? 0.0095 : 0.0115, 0.35, rr(0.75, 1.08), beard === 4); }
     for (let i = 0; i < Math.round(12 * Math.max(0.6, dens)); i++) { const s = i % 2 ? 1 : -1, x = s * rr(0.001, 0.013); const p = V(x, 0.0755, 0.105); const d = p.clone().sub(O); p.copy(O).addScaledVector(d.normalize(), radius(f, d.x, d.y, d.z)); strip(p, V(s, -0.42, -0.12), beard > 2 ? 0.038 : 0.03, 0.0048, 0.0105, 0.32, rr(0.8, 1.05)); } }

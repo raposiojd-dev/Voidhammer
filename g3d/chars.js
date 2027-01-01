@@ -128,12 +128,12 @@ export function makeCharKit(track) {
     else if (kind === "helm") g = mergeGeometries([vc(skull({ r: 0.122, h: 0.142, point: 0.6, ridge: 0.014 }).translate(0, 0.024, 0.004), 0xffffff), vc(band(0.125, 0.02, 0, Math.PI * 2).translate(0, 0.032, 0.004), 0xb8b8b8), vc(band(0.121, 0.115, 1.6, Math.PI * 2 - 1.6, { flare: 0.012 }).translate(0, 0.016, 0.004), 0x8a8a8a), vc(new THREE.BoxGeometry(0.018, 0.075, 0.012).translate(0, -0.008, 0.153), 0xb8b8b8)]);
     else if (kind === "spike") g = mergeGeometries([geo("helm").clone(), vc(new THREE.ConeGeometry(0.05, 0.14, 6).translate(0, 0.21, 0), 0xffffff)]);
     else if (kind === "hammer") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.018, 0.022, 0.5, 6).rotateZ(-Math.PI / 2).translate(0.2, 0, 0), 0x6a4a28), vc(new THREE.BoxGeometry(0.12, 0.24, 0.12).translate(0.45, 0, 0), 0x8a8e94)]);
-    else if (kind === "straw") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.1, 0.34, 0.07, 14), 0xe2c56a), vc(new THREE.CylinderGeometry(0.1, 0.145, 0.15, 12).translate(0, 0.09, 0), 0xe8cf7c), vc(new THREE.CylinderGeometry(0.148, 0.15, 0.035, 12).translate(0, 0.045, 0), 0x2f6a3a)]);
-    else if (kind === "flat") g = mergeGeometries([vc(new THREE.CylinderGeometry(0.19, 0.155, 0.07, 12).translate(0, 0.05, 0), 0xffffff), vc(new THREE.BoxGeometry(0.17, 0.015, 0.1).translate(0, 0.02, 0.17), 0xcccccc)]);
+    else if (kind === "straw") g = mergeGeometries([vc(new THREE.LatheGeometry([[0.112, 0.006], [0.16, -0.004], [0.22, -0.018], [0.275, -0.02], [0.305, -0.008], [0.3, -0.016], [0.22, -0.026], [0.112, -0.004]].map((q) => new THREE.Vector2(q[0], q[1])), 32).scale(1, 1, 1.1).translate(0, -0.052, 0.004), 0xd9bd68), vc(skull({ r: 0.129, h: 0.108 }).translate(0, -0.056, 0.006), 0xe2c878), vc(band(0.1315, 0.024, 0, Math.PI * 2).translate(0, -0.028, 0.006), 0x2f6a3a)]);
+    else if (kind === "flat") g = mergeGeometries([vc(puff(), 0xffffff), vc(band(0.108, 0.034, 0, Math.PI * 2, { flare: -0.006 }).scale(1, 1, 0.95).translate(0, -0.03, 0.004), 0xd6d0c6)]); // a soft cap, gathered into a band and pulled a little to one side
     else if (kind === "apron") { // cloth: a bib and a skirt that wrap round the body and hang in folds, a tied waistband, neck straps and a pocket
       const sheet = (w0, w1, y0, y1, bend, out, rip, z, x) => { const N = 14, M = 8, P = [], I = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1, v = j / M, w = w0 + (w1 - w0) * v; P.push((x || 0) + u * w * (1 - bend * 0.35 * u * u), y0 + (y1 - y0) * v - (v > 0.98 ? Math.abs(u) * -0.012 : 0), (z || 0) - bend * u * u * 0.2 + out * v + rip * v * Math.sin(u * 8.5 + 0.6)); if (j < M && i < N) { const q = j * (N + 1) + i; I.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } } const s = new THREE.BufferGeometry(); s.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); s.setIndex(I); s.computeVertexNormals(); return s; };
-      const strap = (s) => sheet(0.013, 0.013, 0.0, 0.085, 0, -0.085, 0, 0).rotateZ(0.42 * s).translate(0.1 * s, 0.19, -0.034);
-      g = mergeGeometries([vc(sheet(0.115, 0.155, 0.2, -0.1, 0.42, 0.0, 0.002, 0), 0xffffff), vc(sheet(0.19, 0.235, -0.09, -0.56, 0.75, 0.035, 0.013, 0.004), 0xf4f4f4), vc(sheet(0.2, 0.2, -0.07, -0.115, 0.8, 0, 0, 0.012), 0xb4a894), vc(sheet(0.055, 0.05, -0.2, -0.3, 0.05, 0, 0, 0.022, 0.07), 0xd8d8d8), vc(strap(1), 0xe0e0e0), vc(strap(-1), 0xe0e0e0)]); }
+      const strap = (s) => sheet(0.013, 0.012, 0.0, 0.06, 0, -0.07, 0, 0).rotateZ(0.42 * s).translate(0.098 * s, 0.108, -0.03);
+      g = mergeGeometries([vc(sheet(0.112, 0.155, 0.118, -0.1, 0.42, 0.0, 0.002, 0), 0xffffff), vc(sheet(0.19, 0.235, -0.09, -0.56, 0.75, 0.035, 0.013, 0.004), 0xf4f4f4), vc(sheet(0.2, 0.2, -0.07, -0.115, 0.8, 0, 0, 0.012), 0xb4a894), vc(sheet(0.055, 0.05, -0.2, -0.3, 0.05, 0, 0, 0.022, 0.07), 0xd8d8d8), vc(strap(1), 0xe0e0e0), vc(strap(-1), 0xe0e0e0)]); }
     else if (kind === "lantern") g = vc(new THREE.BoxGeometry(0.1, 0.14, 0.1), 0xffffff);
     else if (kind === "bow") g = mergeGeometries([vc(new THREE.TorusGeometry(0.62, 0.018, 4, 14, Math.PI * 0.62).rotateZ(-Math.PI * 0.31 - Math.PI / 2).translate(0.62, 0.42, 0).scale(1, 0.5, 1), 0x6a4a28), vc(new THREE.BoxGeometry(0.008, 0.008, 0.008).translate(0.4, 0, 0), 0xe8e0c8)]);
     geos[kind] = track(g); return g;
@@ -145,6 +145,10 @@ export function makeCharKit(track) {
   return { matFor, geo, vcMat, clothMat, track };
 }
 
+function puff() { // the crown of a cloth cap: fuller than the head, folded into its band
+  const n = 30, m = 9, P = [], I = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const v = j / m, t = i / n * Math.PI * 2, r = j === m ? 0 : (0.108 + 0.026 * Math.sin(Math.min(1, v * 1.7) * Math.PI * 0.62)) * Math.pow(Math.cos(Math.max(0, v - 0.28) / 0.72 * Math.PI / 2), 0.6), f = 1 + 0.028 * Math.sin(t * 11) * (1 - v) * (j ? 1 : 0), cz = Math.cos(t); P.push(Math.sin(t) * r * f + 0.014 * v, -0.032 + 0.1 * Math.sin(v * Math.PI / 2) - 0.02 * v * v * Math.sin(t + 0.6) * (j === m ? 0 : 1), cz * r * f * 1.14 * (cz < 0 ? 1.06 : 1) + 0.004 - 0.01 * v); if (j < m && i < n) { const q = j * (n + 1) + i; I.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
 // attach a prop to a bone; offsets are metres along the bone's own axes, whatever the rig's unit scale
 function attach(bone, mesh, pos, rot) {
   bone.updateWorldMatrix(true, false);
@@ -179,6 +183,7 @@ export function makeChar(ck, look) {
   o.scale.multiplyScalar((look.scale || 1) * (base === "woman" ? 0.98 : 1.03)); wrap.add(o);
   o.updateMatrixWorld(true);
   const hand = o.getObjectByName(BONE.hand), handL = o.getObjectByName(BONE.handL), head = o.getObjectByName(BONE.head);
+  if (face && look.hat) face.style = face.style && STYLES.f.includes(face.style) ? "bun" : "fringe"; // hair lies flat under a hat
   if (made && head) topKnot(ck, head, look, face, helmed);
   const rest = []; if (look.gear) o.traverse((b) => { if (b.isBone) rest.push([b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]); }); const full = {}; if (look.gear) src.traverse((m) => { if (m.isSkinnedMesh) full[m.name] = made || m.geometry; });
   let kit = null; if (look.kit) { try { kit = dress(ck, o, look.kit, look); } catch (e) { console.warn("outfit", e); } }
