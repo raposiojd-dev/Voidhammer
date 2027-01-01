@@ -675,7 +675,8 @@ function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcT
 function canonLook() { try { const o = window.__vh && window.__vh.S() && window.__vh.S().opt, C = window.VH_CANON; if (!o || !o.people || !C) return null; const r = C.realm(o.people); return r && r.id === o.people ? r.look : null; } catch (e) { return null; } }
 // premium P2: the chosen people's full palette (accent, second, third, glow as hex numbers) for troops and standards
 function canonPal() { try { const o = window.__vh && window.__vh.S() && window.__vh.S().opt, C = window.VH_CANON; if (!o || !o.people || !C) return null; const r = C.realm(o.people); if (!r || r.id !== o.people) return null; const h = (x) => parseInt(String(x).replace("#", ""), 16); return { id: r.id, a: h(r.pal.a), b: h(r.pal.b), c: h(r.pal.c), glow: h(r.pal.glow), look: r.look }; } catch (e) { return null; } }
-function heroLook(banner, armed) { // your Realm's soldier, as on the character select (outfit.js): armour, helm, cloak and weapon
+function heroLook(banner, armed) { const q = heroLook1(banner, armed); window.__vhFem = q.base === "woman"; return q; }
+function heroLook1(banner, armed) { // your Realm's soldier, as on the character select (outfit.js): armour, helm, cloak and weapon
   const c = canonLook(), h = heroLook0(banner, armed); if (!c) return h; const id = window.__vh.S().opt.people, k = KIT_LOOK[id]; if (k) return wearing(Object.assign(h, k, { kit: id, helm: false, shieldKind: armed && k.shield ? "round" : null }), window.__gearLook && window.__gearLook());
   return Object.assign(h, { cloth: c.cloth, cloth2: c.cloth2, legs: c.legs, boots: c.boots, metal: c.metal, dark: c.dark, leather: c.leather, trim: c.trim, skin: c.skin, hair: c.hair, lantern: c.lantern, helm: false }); }
 // the body under the gear takes its colour from it: cloth, hide, or steel
@@ -1424,7 +1425,7 @@ function buildBattle(st, api, info, done) {
   const setOrder = (o) => {
     order = o; elO.textContent = o === "charge" ? "Charge!" : "Hold the line";
     st.root.querySelectorAll(".v3-act [data-v=charge],.v3-act [data-v=hold]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-v") === o));
-    if (o === "charge") { api.sfx && api.sfx("horn"); st.msg("Charge!", 1.4); }
+    if (o === "charge") { api.sfx && api.sfx("horn"); api.sfx && api.sfx("warcry"); st.msg("Charge!", 1.4); }
     else st.msg("Hold!", 1.2);
   };
   st.listen(st.root, "click", (e) => {
@@ -1461,7 +1462,7 @@ function buildBattle(st, api, info, done) {
       if (v.hero) { v.hp = 0; heroDown = true; v.dead = true; v.deadT = 0; if (v.f.userData.ring) v.f.userData.ring.visible = false; st.msg("You are struck down. Your sergeants drag you behind the line. The men fight on.", 4); speedK = 2; return; }
       v.dead = true; v.deadT = 0;
       if (v.kael) { kdead = true; st.msg("Kaelren is down. Four men carry him back on a shield.", 3.5); }
-      if (from && from.hero && api.sfx) api.sfx("kill");
+      if (from && from.hero && api.sfx) { api.sfx("kill"); if (!isVoid) api.sfx("down"); }
     } else if (!v.hero && !v.kael && v.hp < v.hpm * 0.3 && Math.random() < 0.25) v.rout = true;
   }
   function strike() {
@@ -1483,7 +1484,7 @@ function buildBattle(st, api, info, done) {
     if (over) return; over = how; overT = 0;
     const end = st.$(".v3-end");
     end.innerHTML = how === "win" ? "They break!<small>the field is yours</small>" : how === "lose" ? "Your line breaks<small>fall back, fall back</small>" : "You pull back<small>the men follow your banner off the field</small>";
-    end.classList.add("on"); if (how === "win" && api.sfx) api.sfx("horn");
+    end.classList.add("on"); if (how === "win" && api.sfx) { api.sfx("horn"); api.sfx("huzzah"); }
   }
   function report() {
     if (ended) return; ended = true;

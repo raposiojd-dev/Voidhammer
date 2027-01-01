@@ -388,7 +388,7 @@ function buildBattle(st, api, info, done) {
     mark();
     layoutAll();
     elO.textContent = (g === "all" ? "" : grpName[g] + ": ") + ORD[o]; elOG.textContent = grpName[g] + " · " + ORD[o].toLowerCase().replace("!", "");
-    if (order.p[g === "all" ? "inf" : g] === "charge") { api.sfx && api.sfx("horn"); st.msg(ORD[o], 1.4); } else st.msg(ORD[o] + (g === "all" ? "" : " (" + grpName[g] + ")"), 1.3);
+    if (order.p[g === "all" ? "inf" : g] === "charge") { api.sfx && api.sfx("horn"); api.sfx && api.sfx("warcry"); st.msg(ORD[o], 1.4); } else st.msg(ORD[o] + (g === "all" ? "" : " (" + grpName[g] + ")"), 1.3);
     fan.classList.remove("on");
   }
   function setSel(g) { sel = g; fan.querySelectorAll("[data-g]").forEach((b) => b.classList.toggle("on", b.getAttribute("data-g") === g)); elOG.textContent = grpName[g] + " · " + ORD[shown[g === "all" ? "inf" : g]].toLowerCase().replace("!", ""); mark(); for (const u of units) if (u.side === "p" && !u.hero && !u.kael) u.ring.material = (g !== "all" && u.cls === g) ? ringSel : ringP; }
@@ -479,6 +479,7 @@ function buildBattle(st, api, info, done) {
       if (v.lord) { st.msg(LD.name + " is down. Their line wavers.", 3.5); LA.fell = 1; if (K2) K2.vfx.slam(v.x, v.z, 5, LD.col); for (const u of units) if (u.side === "e" && fighting(u) && !u.climb && Math.hypot(u.x - v.x, u.z - v.z) < 12 && Math.random() < 0.3) u.rout = true; }
       if (v.kael) { kdead = true; st.msg("Kaelren is down. Four men carry him back on a shield.", 3.5); }
       if (from && from.hero && api.sfx) api.sfx("kill");
+      if (!(isVoid && v.side === "e") && window.VHSND && Math.random() < 0.6) { const m9 = camera.matrixWorld.elements, d9 = Math.hypot(v.x - hero.x, v.z - hero.z); VHSND.cry("dying", d9, ((v.x - camera.position.x) * m9[0] + (v.z - camera.position.z) * m9[2]) / (d9 + 3)); }
     }
   }
   function strike() {
@@ -517,7 +518,7 @@ function buildBattle(st, api, info, done) {
     end.innerHTML = how === "win" ? (siegeOn ? (defendP ? "The walls hold!<small>they fall back from the gate</small>" : SG.breached ? "The gate is down!<small>the hold is yours</small>" : "The wall is taken!<small>the hold is yours</small>") : "They break!<small>the field is yours</small>")
       : how === "lose" ? (siegeOn && defendP ? "The walls are lost<small>fall back to the keep</small>" : "Your line breaks<small>fall back, fall back</small>") : "You pull back<small>the men follow your banner off the field</small>";
     if (P2) { const parts = end.innerHTML.split("<small>"); P2.stinger(end, how, parts[0], (parts[1] || "").replace("</small>", "")); }
-    end.classList.add("on"); if (how === "win" && api.sfx) api.sfx("horn"); fan.classList.remove("on");
+    end.classList.add("on"); if (how === "win" && api.sfx) { api.sfx("horn"); api.sfx("huzzah"); } fan.classList.remove("on");
     // "They break!": the field slows for a heartbeat, the camera kicks, and a flash of gold rolls over the line
     if (how === "win" && P2 && st.substeps === 1) { if (!calm()) slowT = 0.9; shake(0.28); hitStop(0.06); const fl = document.createElement("i"); fl.className = "p2-break"; st.root.appendChild(fl); setTimeout(() => fl.remove(), 1200); }
   }
@@ -660,7 +661,7 @@ function buildBattle(st, api, info, done) {
     if (K2) K2.pre();
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar((k.big ? 1.2 : 0.5) + ((k.big ? 0.45 : 0.25) - k.t) * 3); k.s.material.opacity = k.t * 4; if (k.t <= 0) k.s.visible = false; }
     burst.userData.tick(dt); steel.userData.tick(dt); arc.userData.tick(dt, hero.x, hero.y, hero.z, hero.yaw); range.userData.tick(camera.position.x, camera.position.z);
-    din *= Math.exp(-dt / 2.2); if (dinL && (dinT -= dt) <= 0) { dinT = 0.25; dinL.set("lp_battle", paused || over ? 0 : Math.min(0.3, din * 0.011)); } // the roar of it, as loud as there are men at it
+    din *= Math.exp(-dt / 2.2); if (dinL && (dinT -= dt) <= 0) { dinT = 0.25; dinL.set("lp_battle", paused || over ? 0 : Math.min(0.3, din * 0.011)); dinL.set("lp_shout", paused || over ? 0 : Math.min(0.34, din * 0.013)); } // the roar of it, as loud as there are men at it
     { const S9 = window.VHSND; if (S9) { if (hero.sx9 !== undefined && !paused) { const d9 = Math.hypot(hero.x - hero.sx9, hero.z - hero.sz9); if (d9 < 2) S9.walk(d9, wx && wx.amt.snow > 0.45 ? "snow" : wx && wx.amt.wet > 0.6 ? "dirt" : "grass", { ride: !!hero.mounted, run: d9 > dt * 4.6 }); } hero.sx9 = hero.x; hero.sz9 = hero.z; } }
     if (dl) dl.tick(); if (wx) wx.tick(dt); fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
     if (paused) return;

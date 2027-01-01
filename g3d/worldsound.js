@@ -5,7 +5,7 @@
   "use strict";
   const R = Math.random, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), BUF = {}, LAST = {}, SETS = [];
   // how many takes there are of each sound, and how long each loop runs before it repeats
-  const TAKES = { step_dirt: 5, step_grass: 5, step_stone: 5, step_wood: 5, step_snow: 5, step_water: 4, hoof: 4, chop: 3, pick: 4, sickle: 2, anvil: 4, knead: 3, loom: 3, crate: 3, thunder: 3, bird: 5, crow: 2, owl: 2, wolf: 2, hen: 3, rooster: 2, pig: 3, sheep: 2, dog: 3, cat: 2, laugh: 2, cups: 3, hit: 4, hurt: 4, thud: 4, clash: 8, clank: 5, swing: 3, kill: 2, shoot: 2, coin: 2, door: 2, click: 2, titan_groan: 3, titan_step: 2 }, LOOP = { lp_crowd: 13, lp_wind: 13, lp_leaves: 12, lp_rain: 13, lp_stream: 5.8, lp_fire: 13, lp_night: 13, lp_battle: 13 };
+  const TAKES = { step_dirt: 5, step_grass: 5, step_stone: 5, step_wood: 5, step_snow: 5, step_water: 4, hoof: 4, chop: 3, pick: 4, sickle: 2, anvil: 4, knead: 3, loom: 3, crate: 3, thunder: 3, bird: 5, crow: 2, owl: 2, wolf: 2, hen: 3, rooster: 2, pig: 3, sheep: 2, dog: 3, cat: 2, laugh: 2, cups: 3, hit: 4, hurt: 4, thud: 4, clash: 8, clank: 5, swing: 3, kill: 2, shoot: 2, coin: 2, door: 2, click: 2, titan_groan: 3, titan_step: 2, grunt: 8, oof: 6, yell: 8, dying: 5, fgrunt: 3, foof: 4, warcry: 2 }, LOOP = { lp_crowd: 13, lp_wind: 13, lp_leaves: 12, lp_rain: 13, lp_stream: 5.8, lp_fire: 13, lp_night: 13, lp_battle: 13, lp_shout: 13, lp_brawl: 13 };
   // In the iPhone app the phone plays the effects itself (app/ios/App/App/AppDelegate.swift, VHSound). A web page's sound engine on an iPhone can say it is
   // running and still be silent; the music gets through because it is an ordinary player. On the web this is null and everything goes through the page as before
   const NH = (() => { try { return (window.webkit && webkit.messageHandlers && webkit.messageHandlers.vhsnd) || null; } catch (e) { return null; } })(), fxOn = () => !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn());
@@ -39,7 +39,8 @@
   function play(k, vol, o) {
     try {
       if (NAT) { if (!fxOn() || vol < 0.012 || hush < 0.5) return false; o = o || {}; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); LAST[k] = i; NAT.post({ a: "play", f: "world/" + k + i, v: Math.min(1, vol * (o.cut ? 0.8 : 1.15) * (NEAR[/^step_/.test(k) ? "step" : k] || 1)), p: o.pan || 0, w: o.wait || 0 }); V.log.push(k + i); if (V.log.length > 60) V.log.shift(); return true; }
-      const ac = AC(), d = out(); if (!ac || !d || vol < 0.012 || hush < 0.5) return false; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); const b = get(k + i); if (!b) { want(k); const t9 = (o && o.t9) || 0; if (t9 < 3 && !/^step_|^hoof/.test(k)) setTimeout(() => play(k, vol, Object.assign({}, o, { t9: t9 + 1 })), 160); return false; } // still on its way: a moment late beats never LAST[k] = i; o = o || {};
+      const ac = AC(), d = out(); if (!ac || !d || vol < 0.012 || hush < 0.5) return false; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); const b = get(k + i); if (!b) { want(k); const t9 = (o && o.t9) || 0; if (t9 < 3 && !/^step_|^hoof/.test(k)) setTimeout(() => play(k, vol, Object.assign({}, o, { t9: t9 + 1 })), 160); return false; } // still on its way: a moment late beats never
+      LAST[k] = i; o = o || {};
       const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (0.94 + R() * 0.12); g.gain.value = clamp(vol, 0, 1.3); let e = s; if (o.cut) { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.cut; e.connect(f); e = f; } e.connect(g); e = g; if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -0.85, 0.85); e.connect(p); e = p; } e.connect(d); s.start(ac.currentTime + (o.wait || 0)); const L = V.log; L.push(k); if (L.length > 80) L.shift(); return true;
     } catch (e) { return false; }
   }
@@ -67,10 +68,17 @@
   function work(k) { const w = WORK[k]; if (!w) return false; if (w[2]) { const a = play(w[2], 0.95); return play(w[0], w[1], { wait: 0.09 }) || a; } return play(w[0], w[1]); }
   // ---------- the game's own effects, by the names it has always called them ----------
   const GAME = { hit: ["hit", 0.85], steel: ["clash", 0.72, "hit", 0.5], block: ["clank", 0.85, "clash", 0.34], hurt: ["hurt", 0.95], thud: ["thud", 0.6], swing: ["swing", 0.3], kill: ["kill", 0.9], shoot: ["shoot", 0.6], arrow: ["shoot", 0.6], coin: ["coin", 0.5], item: ["item", 0.6], pickup: ["item", 0.6], rare: ["rare", 0.7], click: ["click", 0.3], blip: ["click", 0.16], level: ["level", 0.7], win: ["win", 0.8], door: ["door", 0.7], gate: ["gate", 0.7], horn: ["horn", 0.6], sting: ["sting", 0.75], wind: ["ui_whoosh", 0.3], crowd: ["cheer", 0.75], step: ["step_dirt", 0.3], cast: ["ui_whoosh", 0.4], clang: ["clash", 0.6] }, GT = {};
-  function game(n) { const g = GAME[n]; if (!g) return false; if (n === "click" && window.__uiClicks) return true; const t = performance.now(); if (GT[n] && t - GT[n] < (n === "horn" || n === "crowd" ? 1200 : 55)) return true; GT[n] = t; play(g[0], g[1]); if (g[2]) play(g[2], g[3]); return true; }
+  // people in a fight: a grunt with the swing, the breath knocked out of somebody, a yell, a man going down. me: it's you, man or woman
+  const VOX = { grunt: 0.42, oof: 0.5, yell: 0.5, dying: 0.55 }, HER = { grunt: "fgrunt", oof: "foof", yell: "fgrunt", dying: "foof" }, VT = {};
+  function voice(n, vol, o) { o = o || {}; const t = performance.now(), w = o.me ? "me" : n === "dying" ? "d" : "o"; if (!VOX[n] || t - (VT[w] || -1e4) < (o.me ? 420 : 190)) return false; VT[w] = t; return play((o.me ? window.__vhFem : o.fem) ? HER[n] : n, VOX[n] * (vol || 1), { pan: clamp(o.pan || 0, -0.8, 0.8), cut: o.cut || 0, wait: o.wait || 0, rate: 0.95 + R() * 0.1 }); }
+  const SAY = { down: () => voice("dying", 1), yield: () => voice("oof", 1.1), foe: () => R() < 0.45 && voice("grunt", 0.75), oof: () => R() < 0.55 && voice("oof", 0.9), warcry: () => play("warcry", 0.62, { wait: 0.35 }), huzzah: () => play("huzzah", 0.7, { wait: 0.25 }) };
+  function game(n) { if (SAY[n]) { SAY[n](); return true; } if (n === "swing") { if (R() < 0.38) voice("grunt", 0.9, { me: 1, wait: 0.04 }); } else if (n === "steel") { if (R() < 0.3) voice("oof", 0.8, { wait: 0.05 }); } else if (n === "block") { if (R() < 0.3) voice("grunt", 0.7); } else if (n === "hurt" && R() < 0.65) voice("oof", 1, { me: 1, wait: 0.03 }); return game0(n); }
+  function game0(n) { const g = GAME[n]; if (!g) return false; if (n === "click" && window.__uiClicks) return true; const t = performance.now(); if (GT[n] && t - GT[n] < (n === "horn" || n === "crowd" ? 1200 : 55)) return true; GT[n] = t; play(g[0], g[1]); if (g[2]) play(g[2], g[3]); return true; }
   // soldiers fighting round you: d metres away, pan -1 to 1. Blade on blade more often than not, then a shield, then a man
   let mT = 0;
-  function melee(d, pan) { const t = performance.now(); if (t - mT < 75 || d > 34) return false; mT = t; const r = R(), k = r < 0.58 ? "clash" : r < 0.86 ? "clank" : "hit"; return play(k, 0.62 / (1 + (d / 7) * (d / 7)), { pan: clamp(pan || 0, -0.8, 0.8), cut: d > 12 ? Math.max(1800, 10000 - d * 240) : 0, rate: 0.92 + R() * 0.14 }); }
+  function melee(d, pan) { const t = performance.now(); if (t - mT < 75 || d > 34) return false; mT = t; if (R() < 0.16) cry(R() < 0.45 ? "yell" : R() < 0.6 ? "grunt" : "oof", d, pan); const r = R(), k = r < 0.58 ? "clash" : r < 0.86 ? "clank" : "hit"; return play(k, 0.62 / (1 + (d / 7) * (d / 7)), { pan: clamp(pan || 0, -0.8, 0.8), cut: d > 12 ? Math.max(1800, 10000 - d * 240) : 0, rate: 0.92 + R() * 0.14 }); }
+  // a voice out on the field, d metres off
+  function cry(n, d, pan) { return d < 45 && voice(n, 1 / (1 + (d / 9) * (d / 9)), { pan, cut: d > 12 ? Math.max(1600, 9000 - d * 200) : 0 }); }
   const UI = { tick: 0.14, press: 0.42, back: 0.4, select: 0.4, whoosh: 0.34, boom: 0.75, forge: 0.7, card: 0.4, confirm: 0.42, open: 0.4, close: 0.36, focus: 0.3, clang: 0.5, victory: 0.8, defeat: 0.8 }, UN = { confirm: "ui_press", focus: "ui_select", clang: "clash", victory: "win" };
   const ui = (n) => { const h = hush; hush = 1; const r = UI[n] ? play(UN[n] || "ui_" + n, UI[n]) : false; hush = h; return r; }; // menus sound over the title as well
   // Settings, Test sound: plays three things and says, in plain words, what the phone is doing
@@ -90,7 +98,7 @@
     return { L, tick(dt, s) {
       ear.x = s.x; ear.z = s.z; ear.yaw = s.yaw || 0; k -= dt; const day = 1 - clamp(s.night, 0, 1), still = 1 - clamp((s.rain || 0) * 1.4 + Math.max(0, (s.wind || 0) - 0.45) * 1.2, 0, 1), P = s.people || [];
       if (k <= 0) { k = 0.25; let c = 0; for (const p of P) { const d = Math.hypot(p.x - s.x, p.z - s.z); c += 1 / (1 + (d / 9) * (d / 9)); } crowd += ((s.room ? (s.room === "inn" ? (s.asleep ? 0 : 1) : 0) : P.length < 3 ? 0 : clamp((c - 0.8) / 6, 0, 1)) - crowd) * 0.3;
-        const tk = s.talk ? 0.35 : 1; L.set("lp_crowd", crowd * (s.room === "inn" ? 0.5 : 0.42) * tk * (s.realm === "shadow" ? 0.6 : 1), 1);
+        const tk = s.talk ? 0.35 : 1; const br9 = s.room && window.__vhBrl && window.__vhBrl(); L.set("lp_brawl", br9 ? 0.42 : 0, 0.5); L.set("lp_crowd", (br9 ? 0.4 : 1) * crowd * (s.room === "inn" ? 0.5 : 0.42) * tk * (s.realm === "shadow" ? 0.6 : 1), 1);
         L.set("lp_stream", s.out && s.water < 14 ? 0.34 / (1 + (s.water / 3.6) * (s.water / 3.6)) : 0); L.set("lp_fire", s.fire < 14 ? (s.room ? 0.42 : 0.4) / (1 + (s.fire / 2.6) * (s.fire / 2.6)) : 0);
         L.set("lp_leaves", s.out ? (s.trees || 0) * (0.09 + 0.34 * (s.wind || 0)) : 0); L.set("lp_night", s.out ? clamp(s.night * 1.6 - 0.7, 0, 1) * still * (LOUD.night[s.realm] || 0) * 0.13 * (1 - crowd * 0.6) : 0); if (s.cave) L.set("lp_wind", 0.1, 0.8); }
       if (s.out) {
@@ -110,5 +118,5 @@
   // the sliders: what's already sounding follows them straight away
   window.addEventListener("load", () => { if (window.VHVOL) VHVOL.on((k) => { if (k === "fx") { fxRev++; if (NAT) for (const s of SETS) { const q = s.vols(); for (const n in q) s.set(n, q[n]); } } else if (NAT) NAT.remix(); }); });
   const taste = () => { const h = hush; hush = 1; play("step_stone", 1); play("hit", 0.85, { wait: 0.45 }); hush = h; };
-  const V = (window.VHSND = { taste, game, ui, test, play, at, melee, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
+  const V = (window.VHSND = { taste, game, ui, test, play, at, melee, voice, cry, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
 })();

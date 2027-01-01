@@ -37,3 +37,6 @@ and Freesound (through the FSD50K dataset, only clips marked CC0). No credit is 
 
 The steel (`clash`, `clank`, `lp_battle`, and the edge in `hit`, `hurt` and `kill`, 2 Jan 2027) is real weapons struck together: "Medieval sound effects - Weapon impacts"
 by Ben Jaszczak and Brian Nelson, CC0, opengameart.org/node/146863.
+
+The voices (`grunt`, `oof`, `yell`, `dying`, `fgrunt`, `foof`, `warcry`, `huzzah`, `lp_shout`, `lp_brawl`, 2 Jan 2027) are real people, all CC0 from OpenGameArt:
+"Male Grunt/Yelling sounds" by HaelDB, "Crowd Shouting/Speaking Ambience", and "Female Hurt Grunts & Groans" by AuraVoice.

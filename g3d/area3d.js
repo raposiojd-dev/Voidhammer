@@ -1497,7 +1497,7 @@ function buildArea(st, api, A) {
   }
 
   // ---------- the hero ----------
-  const era9 = window.__eraLook ? window.__eraLook() : null; const me = figure(kit, { ch: era9 || heroLook(info.banner, true) }); let gk9 = window.__gearKey ? window.__gearKey() : "", gn9 = 0;
+  const era9 = window.__eraLook ? window.__eraLook() : null; const me = figure(kit, { ch: era9 || heroLook(info.banner, true) }); if (era9) window.__vhFem = era9.base === "woman"; let gk9 = window.__gearKey ? window.__gearKey() : "", gn9 = 0;
   function wearTick() { if (era9 || ++gn9 % 12 || !window.__gearKey) return; const k = window.__gearKey(); if (k === gk9) return; gk9 = k; const ch = me.userData.ch; if (ch && ch.redress && !ch.dead) ch.redress(heroLook(info.banner, true)); }
   // your likeness for the pack screen: the same figure in the same clothes, stood in front of a dark wall and drawn once each time the clothes change
   let like = null; const heroPic = () => {

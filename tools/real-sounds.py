@@ -2,6 +2,8 @@
 # Builds every sound in g3d/assets/world and g3d/assets/magic from recordings (John, 1 Jan 2027: real ones, nothing synthesised).
 #   npm pack game-sound-effects@0.2.6 && tar xzf game-sound-effects-0.2.6.tgz
 #   SWORDS=folder python3 tools/real-sounds.py package/public/sounds [name pattern]
+# VOICES is where four recordings of people are, all CC0 from opengameart.org (John, 2 Jan 2027: "battle cries and shouts... needs to be realistic"):
+# "Male Grunt/Yelling sounds" by HaelDB, unpacked into y/; "Crowd Shouting/Speaking Ambience"; "Female Hurt Grunts & Groans" by AuraVoice.
 # SWORDS is where the two parts of "Medieval sound effects - Weapon impacts" (Ben Jaszczak and Brian Nelson, CC0, opengameart.org/node/146863) are unpacked:
 # real swords, axes, spears and maces struck together (John, 2 Jan 2027: "steel on steel... the ringing of steel clashing").
 # The recordings are CC0 (Kenney, OpenGameArt and Freesound authors; see g3d/assets/CREDITS.md). All this does is cut, layer, slow down or
@@ -12,7 +14,8 @@ SR = 44100; SRC = sys.argv[1]; ONLY = sys.argv[2] if len(sys.argv) > 2 else ''; 
 K = {'o': 'opengameart/', 'f': 'freesound/', 'i': 'impact-sounds/', 'r': 'rpg-audio/', 's': 'sci-fi-sounds/'}
 def raw(n):
     if n not in C:
-        if n[0] == 'w': p = next((os.path.join(d, f) for d, _, q in os.walk(os.environ.get('SWORDS', '')) for f in q if f == n[2:] + '.wav'), 'missing')
+        if n[0] == 'v': p = os.path.join(os.environ.get('VOICES', ''), 'y/yelling sounds/' + n[2:] + '.wav' if '.' not in n else n[2:])
+        elif n[0] == 'w': p = next((os.path.join(d, f) for d, _, q in os.walk(os.environ.get('SWORDS', '')) for f in q if f == n[2:] + '.wav'), 'missing')
         else: p = os.path.join(SRC, K[n[0]] + n[2:] + '.mp3')
         r = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True).stdout
         if not r: raise SystemExit('missing ' + p)
@@ -125,7 +128,7 @@ MACE = [('Mace Spear Blade', 2.571, 0.6), ('Mace Norse Sword Blade', 1.716, 0.6)
 takes(W, 'clank', 5, lambda i: mix(B(*HAFT[i], 1), B(*MACE[i], 0.5, 0.004, 1, 0, 0.8), L(F('i:impactWood_heavy', i), 0.6, 0.002, r=0.85, lo=110, tilt=1.5), L(F('i:impactSoft_heavy', i), 0.5, 0.004, lo=100, tilt=2)))
 # a blade finding a man: cloth, weight, and the edge of it
 takes(W, 'hit', 4, lambda i: mix(L(F('i:impactPunch_heavy', i), 1, lo=110, tilt=2), L(F('i:impactSoft_heavy', i), 0.7, lo=100, tilt=2), L(f'r:cloth{1 + i % 4}', 0.25, 0.015, lo=300), B(*MACE[i], 0.22, 0.002, 1, 0, 0.6, decay=0.05)))
-takes(W, 'hurt', 4, lambda i: mix(L(F('i:impactPunch_heavy', i), 1, r=0.8, lo=90, tilt=2.5), L(F('i:impactPunch_medium', i), 0.8, 0.012, lo=120, tilt=2), B(*HAFT[i], 0.3, 0.003, 1, 0, 0.6, decay=0.07), L(f'f:gasp-{1 + i % 2}', 0.35, 0.09, lo=250)))
+takes(W, 'hurt', 4, lambda i: mix(L(F('i:impactPunch_heavy', i), 1, r=0.8, lo=90, tilt=2.5), L(F('i:impactPunch_medium', i), 0.8, 0.012, lo=120, tilt=2), B(*HAFT[i], 0.3, 0.003, 1, 0, 0.6, decay=0.07)))
 takes(W, 'thud', 4, lambda i: mix(L(F('i:impactSoft_heavy', i), 1, lo=100, tilt=3)))
 def melee(D): # a battle a little way off: many blades, no two together, with a shield in every few
     o = np.zeros(int(D * SR)); P = [norm(B(a + BB, b, c)[0]) for a, b, c in STEEL + UNDER] + [norm(B(*h)[0]) * 0.9 for h in HAFT]
@@ -139,6 +142,36 @@ W['shoot1'] = lambda: mix(L('o:whip-1', 0.55, r=1.5), L('o:whoosh-4', 0.6, 0.03,
 takes(W, 'coin', 2, lambda i: mix(L(['r:handleCoins', 'r:handleCoins2'][i], 1))); W['item'] = lambda: mix(L('r:handleSmallLeather', 0.9), L('r:metalClick', 0.5, 0.12), L('r:clothBelt2', 0.5, 0.1)); W['rare'] = lambda: mix(L('r:drawKnife1', 0.7), L('i:impactBell_heavy_002', 0.8, 0.12, r=1.2), L('o:chime-2', 0.6, 0.2))
 takes(W, 'door', 2, lambda i: mix(L(f'r:doorOpen_{i + 1}', 1, lo=120), L('r:creak1', 0.3, 0.15))); takes(W, 'click', 2, lambda i: mix(L(['r:metalClick', 'i:impactWood_light_002'][i], 0.8, r=1.2)))
 W['level'] = lambda: mix(L('i:impactBell_heavy_000', 0.9, r=1.0), L('i:impactBell_heavy_000', 0.8, 0.16, r=1.26), L('i:impactBell_heavy_000', 0.9, 0.32, r=1.5), L('o:drum-1', 0.6), L('o:drum-1', 0.7, 0.32)); W['win'] = lambda: mix(L('o:drum-2', 0.8), L('i:impactBell_heavy_001', 0.9, 0.02, r=1.2), L('o:applause-1', 0.7, 0.1, t0=2, t1=5, decay=1.6, hi=7000))
+# ---------- voices ----------
+MEN = [f'{k}yell{i}' for k, n in ((1, 16), (2, 11), (3, 16), ('', 13)) for i in range(1, n + 1)]
+def says(n, t0=0, t1=None, r=1): # one voice, cut to where it starts and stops
+    x = raw('v:' + n)[int(t0 * SR):None if t1 is None else int(t1 * SR)]; h = 256; m = len(x) // h; e = np.sqrt((x[:m * h].reshape(m, h) ** 2).mean(1)); on = np.flatnonzero(e > e.max() * 0.028); x = x[max(0, on[0] * h - 300):on[-1] * h + 1800]
+    return eq(rate(fade(norm(x), 0.004, 0.06), r), lo=90)
+def near(n, r=1, **k): return mix((says(n, r=r, **k), 0))
+AIR = None
+def far(x, d): # the same voice d metres off across open ground: softer, duller, and more of the field round it
+    global AIR
+    if AIR is None: t = np.arange(int(0.9 * SR)) / SR; AIR = eq(np.random.default_rng(3).normal(size=len(t)) * np.exp(-t * 6) * (t > 0.02), lo=300, hi=3200); AIR /= np.sqrt((AIR ** 2).sum())
+    L9 = len(x) + len(AIR); w = np.fft.irfft(np.fft.rfft(x, L9) * np.fft.rfft(AIR, L9), L9); y = np.concatenate([x, np.zeros(len(AIR))]); return eq(y / (1 + d / 8) + w * (0.1 + d / 90) / (1 + d / 30), hi=max(1700, 9000 - 120 * d))
+takes(W, 'grunt', 8, lambda i: near(['1yell9', '1yell16', '3yell3', '3grunt4', '1yell15', '3grunt5', '1yell7', '3yell4'][i], 0.93))
+takes(W, 'oof', 6, lambda i: near(['3grunt1', '1yell12', '3grunt3', '1yell10', '3grunt2', '1yell13'][i], 0.94))
+takes(W, 'yell', 8, lambda i: mix((far(says(['3yell2', 'yell5', '3yell14', 'yell2', '3yell9', 'yell4', '3yell15', 'yell8'][i], r=0.94), 5), 0)))
+takes(W, 'dying', 5, lambda i: near(['yell10', '3yell10', 'yell11', '3grunt6', 'yell3'][i], 0.92))
+FEM = [(0.4, 1.15), (2.05, 2.75), (3.68, 4.15), (4.88, 6.15), (7.3, 8.15), (9.35, 10.35), (11.65, 12.6)]
+takes(W, 'fgrunt', 3, lambda i: near('female_hurt_grunts_groans_1.ogg', t0=FEM[[1, 2, 0][i]][0], t1=FEM[[1, 2, 0][i]][1]))
+takes(W, 'foof', 4, lambda i: near('female_hurt_grunts_groans_1.ogg', t0=FEM[3 + i][0], t1=FEM[3 + i][1]))
+LONG = [n for n in MEN if n not in ('2yell6', '3yell13', 'yell9')]
+def host(D, n, when, close=6, deep=(0.8, 0.98)): # n voices, each a man of his own size somewhere in the line
+    o = np.zeros(int((D + 2.5) * SR))
+    for k in range(n):
+        x = far(says(random.choice(LONG), r=R(*deep)), R(close, 60)); a = int(when() * SR); m = min(len(x), len(o) - a); o[a:a + m] += x[:m] * R(0.6, 1)
+    return o
+takes(W, 'warcry', 2, lambda i: fade(host(4.2, 130, lambda: 4 * random.betavariate(1.7, 2.3), 8)[:int(5.6 * SR)], 0.05, 1.4))
+W['huzzah'] = lambda: fade(np.concatenate([host(2.6, 80, lambda: random.choice([0.05, 1.35]) + abs(random.gauss(0, 0.13)), 6, (0.84, 1.04)), np.zeros(1)])[:int(4.2 * SR)], 0.02, 1.1)
+def ring9(x, D): n = int(D * SR); o = np.zeros(n); [np.add.at(o, np.arange(a, min(a + n, len(x))) - a, x[a:a + n]) for a in range(0, len(x), n)]; return np.concatenate([o, o[:int(0.4 * SR)]])
+lp('lp_shout', lambda: ring9(host(13, 75, lambda: R(0, 13), 14) + 0, 13))
+def brawl9(): x = raw('v:crowd_shouting_0.ogg'); x = eq(rate(x, 0.9), lo=180, hi=4200); return x
+lp('lp_brawl', lambda: loop(norm(brawl9()) * 0.8 + np.resize(norm(host(13, 16, lambda: R(0, 13), 5, (0.86, 1.05))), len(brawl9())) * 0.6, 13))
 W['sting'] = lambda: mix(L('o:drum-3', 1, r=0.6, lo=70, tilt=2), L('o:clang-1', 0.6, r=0.6), L('o:roar-4', 0.35, 0.03, r=0.6)); W['horn'] = lambda: mix(L('f:trumpet-1', 1, r=0.62, lo=140, hi=2600, t1=2.2)); W['cheer'] = lambda: mix(L('o:applause-1', 0.8, t0=6, t1=9.5, hi=7000, swell=0.3), L('o:crowd-1', 0.9, t0=3, t1=6, r=1.15, swell=0.3)); W['gate'] = lambda: mix(L('f:gate-2', 1, lo=110))
 # ---------- Titans: old ice under load, and a footfall ----------
 takes(W, 'titan_groan', 3, lambda i: mix(L(f'f:gate-{[3, 2, 3][i]}', 0.9, r=[0.42, 0.4, 0.34][i], lo=90, tilt=1.5), L(f'o:roar-{[2, 3, 1][i]}', 0.7, 0.3, r=0.45, lo=80, tilt=2.5), L(f'o:ice-{[1, 2, 1][i]}', 0.4, 0.8, r=0.5, lo=120), D=6))
