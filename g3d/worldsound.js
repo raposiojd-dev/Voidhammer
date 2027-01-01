@@ -9,13 +9,14 @@
   // In the iPhone app the phone plays the effects itself (app/ios/App/App/AppDelegate.swift, VHSound). A web page's sound engine on an iPhone can say it is
   // running and still be silent; the music gets through because it is an ordinary player. On the web this is null and everything goes through the page as before
   const NH = (() => { try { return (window.webkit && webkit.messageHandlers && webkit.messageHandlers.vhsnd) || null; } catch (e) { return null; } })(), fxOn = () => !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn());
-  const FXV = 0.5; // how loud every effect is against the music (John, 1 Jan 2027: "half the sound of the sound fx")
-  const NAT = NH && { on: fxOn, post: (m) => { try { if (m.a === "play" || m.a === "loop") m.v *= FXV; NH.postMessage(m); } catch (e) {} } }; window.VHNAT = NAT;
+  const FXV = () => (window.VHVOL ? VHVOL.fx() : 0.16); let fxRev = 0; // the effects slider, g3d/display.js
+  const NAT = NH && { on: fxOn, post: (m) => { try { if (m.a === "play" || m.a === "loop") m.v *= FXV(); NH.postMessage(m); } catch (e) {} } }; window.VHNAT = NAT;
   // a song the phone plays, wearing the few parts of a web audio element and its volume line that the music code uses
   if (NAT) {
     let mast = 0.5, vn = 0, vd = null; const SONG = {};
-    const push = (q, t) => { const v = Math.min(1, q.v * mast); if (Math.abs(v - q.sent) < 0.004) return; q.sent = v; NAT.post({ a: "songvol", f: q.f, v, t }); };
+    const push = (q, t) => { const v = Math.min(1, q.v * mast * (window.VHVOL ? VHVOL.mus() : 1)); if (Math.abs(v - q.sent) < 0.004) return; q.sent = v; NAT.post({ a: "songvol", f: q.f, v, t }); };
     NAT.master = (v) => { if (Math.abs(v - mast) < 0.004) return; mast = v; for (const k in SONG) push(SONG[k], 0.5); };
+    NAT.remix = () => { for (const k in SONG) push(SONG[k], 0.15); };
     NAT.song = (f) => { if (SONG[f]) return SONG[f].o; const q = SONG[f] = { f, v: 0, sent: 0, on: false, at: 0, t0: 0, dur: 0, seek: null }, param = { setTargetAtTime() {}, value: 0 }, pos = () => { const p = q.on ? q.at + (performance.now() - q.t0) / 1000 : q.at; return q.dur ? p % q.dur : p; };
       const a = { get paused() { return !q.on; }, get currentTime() { return pos(); }, set currentTime(v) { q.at = q.seek = v; q.t0 = performance.now(); }, play(o) { q.t0 = performance.now() + ((o && o.w) || 0) * 1000; q.on = true; const m = { a: "songplay", f, w: (o && o.w) || 0, once: !!(o && o.once) }; if (q.seek !== null) m.s = q.seek; q.seek = null; NAT.post(m); q.sent = -1; push(q, 0.4); return Promise.resolve(); }, pause() { q.at = pos(); q.on = false; NAT.post({ a: "songpause", f }); } };
       return (q.o = { a, g: { gain: { setTargetAtTime(v, n, tc) { q.v = v < 0.001 ? 0 : v; push(q, Math.max(0.15, tc * 2.5)); } } }, lp: { frequency: param }, ls: { gain: param }, on: false, t: 0, base: 0.8 }); };
@@ -47,7 +48,7 @@
   // a set of loops that belong to one scene and stop with it
   function loops() {
     const L = {}, me = { dead: false,
-      set(k, v, rate) { if (me.dead) return; if (NAT) { v = v < 0.004 || !fxOn() ? 0 : v; let q = L[k]; if (!q) { if (!v) return; q = L[k] = { id: "l" + ++loopN, v: -1, off: 0 }; } const w = Math.min(1, v * 2.6 * hush); if (Math.abs(w - q.v) > 0.004 || (w > 0) !== (q.v > 0)) { q.v = w; q.r = v; NAT.post({ a: "loop", id: q.id, f: "world/" + k, v: w, s: 0.12 + R() * 3, t: hush < 0.5 ? 0.2 : 0.8 }); } if (v) q.off = 0; else if (++q.off > 60) { NAT.post({ a: "stop", id: q.id }); delete L[k]; } return; } try { const ac = AC(); if (!ac) return; let q = L[k]; v = v < 0.004 ? 0 : v; if (!q) { if (!v) return; const b = get(k), d = out(); if (!b || !d) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.12; s.loopEnd = 0.12 + LOOP[k]; g.gain.value = 0; s.connect(g); g.connect(d); s.start(ac.currentTime, 0.12 + R() * (LOOP[k] - 1)); q = L[k] = { s, g, off: 0 }; }
+      set(k, v, rate) { if (me.dead) return; if (NAT) { v = v < 0.004 || !fxOn() ? 0 : v; let q = L[k]; if (!q) { if (!v) return; q = L[k] = { id: "l" + ++loopN, v: -1, off: 0 }; } const w = Math.min(1, v * 2.6 * hush); if (Math.abs(w - q.v) > 0.004 || (w > 0) !== (q.v > 0) || q.rv !== fxRev) { q.rv = fxRev; q.v = w; q.r = v; NAT.post({ a: "loop", id: q.id, f: "world/" + k, v: w, s: 0.12 + R() * 3, t: hush < 0.5 ? 0.2 : 0.8 }); } if (v) q.off = 0; else if (++q.off > 60) { NAT.post({ a: "stop", id: q.id }); delete L[k]; } return; } try { const ac = AC(); if (!ac) return; let q = L[k]; v = v < 0.004 ? 0 : v; if (!q) { if (!v) return; const b = get(k), d = out(); if (!b || !d) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = 0.12; s.loopEnd = 0.12 + LOOP[k]; g.gain.value = 0; s.connect(g); g.connect(d); s.start(ac.currentTime, 0.12 + R() * (LOOP[k] - 1)); q = L[k] = { s, g, off: 0 }; }
         q.g.gain.setTargetAtTime(v * 3.4 * hush, ac.currentTime, hush < 0.5 ? 0.15 : 0.7); if (rate) q.s.playbackRate.setTargetAtTime(rate, ac.currentTime, 1); q.v = v; if (v) q.off = 0; else if (++q.off > 60) { q.s.stop(); delete L[k]; } } catch (e) {} },
       vols: () => { const r = {}; for (const k in L) r[k] = +((NAT ? L[k].r : L[k].v) || 0).toFixed(3); return r; },
       stop() { if (me.dead) return; me.dead = true; SETS.splice(SETS.indexOf(me), 1); if (NAT) { for (const k in L) NAT.post({ a: "stop", id: L[k].id }); return; } const ac = AC(); for (const k in L) try { if (ac) L[k].g.gain.setTargetAtTime(0, ac.currentTime, 0.2); L[k].s.stop(ac ? ac.currentTime + 1 : 0); } catch (e) {} } };
@@ -102,5 +103,8 @@
   setInterval(() => { // a film or the title over the top of the scene
     let on = false; try { for (const v of document.querySelectorAll("video")) if (!v.paused && !v.muted && v.offsetParent !== null) on = true; const t = document.getElementById("title"); if (t && !t.hidden) on = true; } catch (e) {} const h = on ? 0 : 1; if (h === hush) return; hush = h; const ac = AC(); if (NAT) { for (const s of SETS) { const q = s.vols(); for (const k in q) s.set(k, q[k]); } return; } if (ac && !h && bus) for (const s of SETS) for (const k in s.vols()) s.set(k, s.vols()[k]);
   }, 400);
-  const V = (window.VHSND = { game, ui, test, play, at, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
+  // the sliders: what's already sounding follows them straight away
+  window.addEventListener("load", () => { if (window.VHVOL) VHVOL.on((k) => { if (k === "fx") { fxRev++; if (NAT) for (const s of SETS) { const q = s.vols(); for (const n in q) s.set(n, q[n]); } } else if (NAT) NAT.remix(); }); });
+  const taste = () => { const h = hush; hush = 1; play("step_stone", 1); play("hit", 0.85, { wait: 0.45 }); hush = h; };
+  const V = (window.VHSND = { taste, game, ui, test, play, at, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
 })();

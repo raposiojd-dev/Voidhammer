@@ -9992,11 +9992,11 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   // the effects have a line of their own, straight to the speaker beside the music. They used to run through the old synth music's master, and
   // when that music was retired (13 Nov) its master was turned to nothing and took every effect in the game with it
   function fxOn() { try { return !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn()); } catch (e) { return true; } }
-  function sGet() { if (!sbus && mac && mRoom) { sbus = mac.createGain(); sbus.gain.value = 1; var lim = mac.createDynamicsCompressor(), fg = mac.createGain(), cv = mac.createConvolver(), rg = mac.createGain(); lim.threshold.value = -9; lim.ratio.value = 9; lim.attack.value = 0.002; lim.release.value = 0.12; fg.gain.value = 0.62; cv.buffer = mRoom; rg.gain.value = 0.07; sbus.connect(fg); sbus.connect(cv); cv.connect(rg); rg.connect(fg); var og = mac.createGain(); og.gain.value = 0.29; fg.connect(lim); lim.connect(og); og.connect(mac.destination); } return sbus; }
+  function sGet() { if (!sbus && mac && mRoom) { sbus = mac.createGain(); sbus.gain.value = 1; var lim = mac.createDynamicsCompressor(), fg = mac.createGain(), cv = mac.createConvolver(), rg = mac.createGain(); lim.threshold.value = -9; lim.ratio.value = 9; lim.attack.value = 0.002; lim.release.value = 0.12; fg.gain.value = 0.62; cv.buffer = mRoom; rg.gain.value = 0.07; sbus.connect(fg); sbus.connect(cv); cv.connect(rg); rg.connect(fg); var og = mac.createGain(); og.gain.value = 0.58; fg.connect(lim); lim.connect(og); og.connect(mac.destination); } return sbus; }
   // every effect is a recording, played by g3d/worldsound.js and g3d/magic.js
   function sfx(n) { try { if (/^k2/.test(n)) { if (window.VHMAGIC) window.VHMAGIC.play(n.slice(2) + "_cast", 0.95); } else if (window.VHSND) window.VHSND.game(n); } catch (e) {} }
   window.__vhSfxBus = function () { return sGet(); };
-  setInterval(function () { if (sbus) { var g = fxOn() ? 1 : 0; if (sbus.gain.value !== g) sbus.gain.value = g; } }, 300); // the switch in Settings also stills whatever is already sounding
+  setInterval(function () { if (sbus) { var g = fxOn() ? (window.VHVOL ? VHVOL.fx() : 0.16) : 0; if (sbus.gain.value !== g) sbus.gain.value = g; } }, 300); // the switch in Settings also stills whatever is already sounding
   window.__vhAC = function () { return fxOn() && mac && mac.state === "running" ? mac : null; }; window.__vhSfxVol = function () { return fxOn() && sGet() ? 1 : 0; }; window.__vhDay = function () { return S.day; };
   function stepSfx(dt) { if (window.VHSND && window.VHSND.walking()) return; stepT -= dt; if (stepT <= 0) { stepT = 0.3; sfx("step"); } }
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("button")) sfx("click"); }, true);
@@ -23009,7 +23009,7 @@ setInterval(function () {
       else if (S.on) { S.on = false; S.g.gain.setTargetAtTime(0.0001, now, 0.4); S.t = setTimeout(function () { try { S.src.stop(); } catch (e) {} if (FS[k] === S) FS[k] = null; }, 2500); }
     });
     if (window.VHNAT) VHNAT.master(mOn ? (VO.cur() ? 0.2 : 0.55) : 0);
-    if (FMG) FMG.gain.setTargetAtTime(mOn ? ((typeof VO !== "undefined" && VO.cur && VO.cur()) ? 0.2 : 0.5) : 0, now, 0.3);
+    if (FMG) FMG.gain.setTargetAtTime(mOn ? ((typeof VO !== "undefined" && VO.cur && VO.cur()) ? 0.2 : 0.5) * (window.VHVOL ? VHVOL.mus() : 1) : 0, now, 0.3);
   }
   function mSched() {
     if (!mac || (mac.state !== "running" && !window.VHNAT)) return;

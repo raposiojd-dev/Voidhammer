@@ -271,8 +271,8 @@
   function openSettings() {
     var mus = true; try { mus = B.music(); } catch (e) {}
     modal('<h3>Settings</h3><div class="fd-orn"><i></i></div>' +
-      '<div class="fd-row"><div>Music<small>The score on the title, the map and in battle</small></div>' + sw(mus, "music") + '</div>' +
-      '<div class="fd-row"><div>Sound effects<small>Steps, blows, magic, weather and voices in the street</small></div>' + sw(prefs.fx, "fx") + '</div>' +
+      '<div class="fd-row"><div>Music<small>The score on the title, the map and in battle</small></div>' + sw(mus, "music") + '</div>' + (window.VHVOL ? VHVOL.html("mus") : "") +
+      '<div class="fd-row"><div>Sound effects<small>Steps, blows, magic, weather and voices in the street</small></div>' + sw(prefs.fx, "fx") + '</div>' + (window.VHVOL ? VHVOL.html("fx") : "") +
       '<div class="fd-row"><div>Test sound<small id="fd-snd">Plays a step, a blow and thunder</small></div><button class="fd-btn fd-btn--ghost" data-snd style="min-width:5.5rem;width:auto;flex:none">Play</button></div>' +
       '<div class="fd-row"><div>Reduce motion<small>Stills the drifting light, embers and wipes</small></div>' + sw(prefs.motion === "reduce", "motion") + '</div>' +
       '<div class="fd-actions"><button class="fd-btn" data-go="tsaves">Save slots and backup</button><button class="fd-btn" data-go="ttut">How to play</button><button class="fd-btn fd-btn--ghost" data-close>Close</button></div>',
