@@ -1269,14 +1269,14 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var n = node || jobNodes(sid, t).filter(function (q) { return !jobDown(q); })[0], v = site(sid); if (!n || !v || AR.fall || AR.drive) return false; if (AR.dlg) dlgClose(); if (t !== "cart" && !kind && !jobTask(sid, t)) jobTake(sid, t, 0);
     var p = AR.p; p.x = n.px; p.y = n.py - 6; p.climb = null; p.atk = 0; if (window.VHSND) window.VHSND.warm(); AR.job = { t: t, sid: sid, id: n.id, kind: kind || "", k: 0, busy: 0.25, act: null, ev: 0, x: n.px, y: n.py - 6, done: 0 }; aPress = false; return true; }
   function jobSteps(j) { if (j.t !== "cart") return VHTOWNS.JOBS[j.t].steps; return j.kind === "unload" ? VHTOWNS.JOBS.cart.steps.map(function (q) { return ["Unload", "cart", q[2], "uncrate"]; }) : VHTOWNS.JOBS.cart.steps; }
-  function jobHit() { var j = AR && AR.job; if (!j || j.busy > 0 || AR.dlg || sheet) return false; var st = jobSteps(j)[j.k]; j.act = { k: j.k, s: st, t: 0, hit: 0 }; j.busy = (st[2] === "reach" ? 0.78 : 0.66) * (j.t !== "cart" && jt(j.t, "a1") ? 0.67 : 1); return true; }
+  function jobHit() { var j = AR && AR.job; if (!j || j.busy > 0 || AR.dlg || sheet) return false; var st = jobSteps(j)[j.k]; j.act = { k: j.k, s: st, t: 0, hit: 0 }; j.busy = (st[2] === "reach" ? 0.96 : 0.82) * (j.t !== "cart" && jt(j.t, "a1") ? 0.67 : 1); return true; }
   function jobStop() { if (!AR || !AR.job) return; AR.job = null; try { save(); } catch (e) {} }
   function jobTick(dt) {
     var j = AR.job, p = AR.p; j.busy = Math.max(0, j.busy - dt); aShootP = aCastP = false; window.aUsePress = false; p.x = j.x; p.y = j.y;
-    if (j.over) { j.over -= dt; if (j.act) j.act.t += dt; if (j.over <= 0) jobStop(); return; }
+    if (j.over) { j.over -= dt; if (j.act) j.act.t += dt * 0.8; if (j.over <= 0) jobStop(); return; }
     var v = aInput(); if (Math.hypot(v[0] || 0, v[1] || 0) > 0.45) { j.out = (j.out || 0) + dt; if (j.out > 0.16) { jobStop(); return; } } else j.out = 0;
     if (aPress) { aPress = false; jobHit(); }
-    if (j.act) { j.act.t += dt; if (!j.act.hit && j.act.t > (j.act.s[2] === "reach" ? 0.42 : 0.3)) { j.act.hit = 1; j.ev++; j.fx = j.act.s[3]; try { if (!(window.VHSND && window.VHSND.work(j.fx))) sfx({ dough: "step", loaf: "step", bake: "door", bread: "item", quench: "wind", heat: "wind", sheaf: "step", cut: "swing", weave: "blip", bolt: "swing", crate: "step", uncrate: "step" }[j.fx] || "hit"); if (navigator.vibrate) navigator.vibrate(18); } catch (e) {} j.k++; if (j.k >= jobSteps(j).length) jobPiece(j); } if (j.act && j.act.t > 0.8) j.act = null; }
+    if (j.act) { j.act.t += dt * 0.8; if (!j.act.hit && j.act.t > (j.act.s[2] === "reach" ? 0.42 : 0.3)) { j.act.hit = 1; j.ev++; j.fx = j.act.s[3]; try { if (!(window.VHSND && window.VHSND.work(j.fx))) sfx({ dough: "step", loaf: "step", bake: "door", bread: "item", quench: "wind", heat: "wind", sheaf: "step", cut: "swing", weave: "blip", bolt: "swing", crate: "step", uncrate: "step" }[j.fx] || "hit"); if (navigator.vibrate) navigator.vibrate(18); } catch (e) {} j.k++; if (j.k >= jobSteps(j).length) jobPiece(j); } if (j.act && j.act.t > 0.8) j.act = null; }
   }
   function jobPiece(j) { // one tree down, one row cut, one batch out of the oven
     var v = site(j.sid), t = j.t, W = wk(), J = VHTOWNS.JOBS[t]; j.done++; j.k = 0; j.busy = 0.9;

@@ -2085,7 +2085,7 @@ function buildArea(st, api, A) {
     if (Math.hypot(dx, dz) > 4) { me.position.set(hx, 0, hz); } // fell and was dragged back, or a new spawn
     px0 = p.x; py0 = p.y;
     if (spd > 0.25 && !A.job && !A.drive && Math.hypot(dx, dz) < 4) heroYaw = angLerp(heroYaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 14));
-    moveAmt = lerp(moveAmt, A.job || A.drive ? 0 : spd / 3.2, 0.3);
+    moveAmt = lerp(moveAmt, A.job || A.drive ? (work && A.job ? work.stepping() : 0) : spd / 3.2, 0.3);
     const cr9 = !!(api.sneaking && api.sneaking()); crouchK = lerp(crouchK, cr9 ? 1 : 0, 1 - Math.exp(-dt * 10)); if (cr9 !== !!rbC._on) { rbC._on = cr9; rbC.classList.toggle("on", cr9); }
     const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; const cl9 = p.climb, cy9 = cl9 ? cl9.y : 0; if (cl9) { heroYaw = Math.atan2(cl9.d[0], cl9.d[1]) + (cl9.ph === "back" ? Math.PI : 0); moveAmt = cl9.ph === "up" ? 0.8 : 0.2; } me.position.set(hx, dk * 0.22 + cy9, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
     const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(me.userData.ch ? me.userData.ch.sw : undefined); atkPrev = p.atk || 0;

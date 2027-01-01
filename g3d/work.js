@@ -2,6 +2,7 @@
 // your fist, the work card, and the horse and cart you drive between towns. The rules and pay live in index.html; this only shows them.
 import * as THREE from "./three.module.min.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
+import { PLAN, makeHands } from "./hands.js";
 const V = THREE.Vector3, UPX = new V(1, 0, 0), UPY = new V(0, 1, 0), FWD = new V(0, 0, 1), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), va = new V();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mixN = (a, b, k) => a + (b - a) * k, sm = (k) => (k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k));
 const paint = (g, c) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute("color", new THREE.BufferAttribute(a, 3)); g.deleteAttribute("uv"); return g; };
@@ -11,11 +12,11 @@ const TOOL = {
   axe: () => [rod(0.02, 0.95, 0.34, 0x6a4a28), box(0.13, 0.2, 0.035, 0.74, 0.1, 0, 0x7a8086), box(0.19, 0.05, 0.012, 0.74, 0.215, 0, 0xd4dade)],
   pick: () => [rod(0.022, 0.95, 0.34, 0x6a4a28), box(0.07, 0.62, 0.045, 0.77, 0, 0, 0x6a7076), box(0.045, 0.12, 0.03, 0.75, 0.34, 0, 0xb8bec4), box(0.045, 0.12, 0.03, 0.75, -0.34, 0, 0xb8bec4)],
   hammer: () => [rod(0.02, 0.55, 0.2, 0x6a4a28), box(0.11, 0.24, 0.11, 0.46, 0, 0, 0x5a6066)],
-  tongs: () => [rod(0.012, 0.8, 0.36, 0x4a4e54), box(0.3, 0.05, 0.05, 0.84, 0, 0, 0xffb050)],
+  tongs: () => [rod(0.015, 0.8, 0.36, 0x80868e), box(0.3, 0.05, 0.05, 0.84, 0, 0, 0xffb050)],
+  grips: () => [rod(0.014, 0.44, 0.18, 0x80868e), box(0.07, 0.05, 0.05, 0.38, 0, 0, 0x6a7076)],
   sickle: () => [rod(0.02, 0.2, 0.04, 0x6a4a28), paint(new THREE.TorusGeometry(0.2, 0.014, 4, 14, Math.PI * 1.15).scale(1, 1, 0.6).rotateZ(-1.2).translate(0.27, 0.16, 0), 0xc8ced4)],
   peel: () => [rod(0.018, 1.25, 0.5, 0x8a6a40), box(0.36, 0.025, 0.3, 1.26, 0, 0, 0xb08a58)]
 };
-const STEPTOOL = { bake: "peel", bread: "peel", cut: "sickle", chop: "axe", fell: "axe", dig: "pick", crack: "pick", heat: "tongs", quench: "tongs", forge: "hammer" };
 const CSS = `
 .v3-work{position:absolute;inset:0;z-index:7;pointer-events:none;font-family:'Cinzel',Georgia,serif;color:#f2e2bc}.v3-work[hidden]{display:none}
 .v3-work .hit{pointer-events:auto;position:absolute;right:calc(1.1rem + var(--vh-sr,env(safe-area-inset-right,0px)));bottom:calc(1rem + env(safe-area-inset-bottom,0px));width:116px;height:116px;border-radius:50%;border:2px solid #e3b45a!important;background:radial-gradient(circle at 50% 28%,#a85a20,#5a2a10 62%,#2a1208)!important;box-shadow:0 0 0 5px #1a0f08cc,0 0 0 6px #7a5a2c,0 6px 22px #000a;color:#fff0c8!important;font:700 .92rem/1.15 'Cinzel',Georgia,serif;padding:.5rem;touch-action:manipulation;transition:transform .08s}
@@ -67,7 +68,7 @@ export function makeWork(c) {
     else if (fx === "dig" || fx === "crack") { y.shake = 1; y.rs = Math.max(0.6, (y.rs || 1) - 0.12); p = y.at(F.rock); chips(wp(y, p[0], 0.7, p[1] + 0.3), [0x8a867e, 0x6a665e, 0xd8945a], fx === "crack" ? 18 : 9, 3, 0.1); puff(wp(y, p[0], 0.6, p[1] + 0.3), 0xb8b0a4, fx === "crack" ? 4 : 2, 0.8); if (fx === "crack") { y.rock.visible = false; y.rub.forEach((o) => { o.visible = true; }); } }
     else if (fx === "heat") { p = y.at(F.fire); chips(wp(y, p[0] + 0.6, 1.1, p[1]), 0xffb050, 8, 2, 0.04, 1); y.bar.visible = true; y.hot = 1; y.bar.scale.set(0.09, 0.08, 0.42); } else if (fx === "forge") { p = y.at(F.anvil); chips(wp(y, p[0], 1.05, p[1] + 0.1), 0xffc060, 12, 3.4, 0.035, 1); y.bar.scale.y = Math.max(0.03, y.bar.scale.y - 0.015); y.bar.scale.z += 0.09; } else if (fx === "quench") { y.bar.visible = false; p = y.at(F.tub); puff(wp(y, p[0], 1.1, p[1]), 0xf0f4f8, 6, 1.1, 1.3); }
     else if (fx === "weave") { y.cw = Math.min(0.8, (y.cw || 0.12) + 0.17); y.sh = 1; } else if (fx === "bolt") { y.cw = 0.12; M.cloth.color.set([0x3a5a7a, 0xe0c070, 0x5a7a4a, 0x7a4a6a, 0xb0402c][(y.bolts = (y.bolts || 0) + 1) % 5]); p = y.at(F.loom); puff(wp(y, p[0] - 0.3, 1.2, p[1]), 0xe8e0d0, 2, 0.5); }
-    else if (fx === "crate" || fx === "uncrate") { y.fly = 0.001; y.un = fx === "uncrate"; }
+    else if (fx === "crate" || fx === "uncrate") { y.fly = 0.001; y.un = fx === "uncrate"; y.hf = y.held ? y.crate.position.clone() : null; y.held = false; }
   }
   function tickYard(y, dt) {
     const d = down(y.n); if (d && !y.out) { y.out = true; y.late = y.tree ? 1.5 : 0.7; } else if (!d && y.out) back(y); if (y.late > 0) { y.late -= dt; if (y.late <= 0 && y.out) gone(y); }
@@ -80,31 +81,22 @@ export function makeWork(c) {
     if (y.grow) { const o = y.tree || y.rock, s = Math.min(1, o.scale.x + dt * 1.6); o.scale.setScalar(s); if (s >= 1) y.grow = 0; } else if (y.rock) y.rock.scale.setScalar(mixN(y.rock.scale.x, y.rs || 1, 1 - Math.exp(-dt * 9)));
     if (y.bar && y.bar.visible) { y.hot = Math.max(0.25, (y.hot || 0) - dt * 0.09); y.bar.material.emissive.set(0xff6a18); y.bar.material.emissiveIntensity = y.hot * 2.2; }
     if (y.cloth) { y.cloth.scale.x = mixN(y.cloth.scale.x, y.cw || 0.12, 1 - Math.exp(-dt * 8)); y.cloth.position.x = y.lp[0] - 0.62 + y.cloth.scale.x / 2; if (y.sh > 0) { y.sh = Math.max(0, y.sh - dt * 2.6); y.shut.position.z = y.lp[1] + Math.sin(y.sh * Math.PI * 2) * 0.45; } }
-    if (y.fly > 0) { y.fly += dt; const k = Math.min(1, y.fly / 0.55), a = y.at(y.J.f.pile), b = wag ? [wag.position.x - y.g.position.x, wag.position.z - y.g.position.z] : y.at(y.J.f.cart), f = y.un ? b : a, t = y.un ? a : b; y.crate.visible = true; y.crate.position.set(mixN(f[0], t[0], k), 1.2 + Math.sin(k * Math.PI) * 0.7, mixN(f[1], t[1], k)); y.crate.rotation.y = k * 0.8; if (k >= 1) { y.fly = 0; y.crate.visible = false; } }
+    if (y.fly > 0) { y.fly += dt; const k = Math.min(1, y.fly / 0.55), a = y.at(y.J.f.pile), b = wag ? [wag.position.x - y.g.position.x, wag.position.z - y.g.position.z] : y.at(y.J.f.cart), f = y.hf ? [y.hf.x, y.hf.z] : y.un ? b : a, t = y.un ? a : b, y0 = y.hf ? y.hf.y : 1.2; y.crate.visible = true; y.crate.position.set(mixN(f[0], t[0], k), mixN(y0, y.un ? 0.5 : 1.25, k) + Math.sin(k * Math.PI) * 0.35, mixN(f[1], t[1], k)); y.crate.rotation.y = k * 0.8; if (k >= 1) { y.fly = 0; y.crate.visible = false; } }
   }
 
   // ---- you at work ----
-  const bone = {}; for (const n of ["UpperArmL", "UpperArmR", "LowerArmL", "Torso", "WristR", "WristL", "UpperLegL", "UpperLegR", "LowerLegL", "LowerLegR"]) bone[n] = me.getObjectByName(n);
-  let cur = null, cy0 = null, yaw0 = 0, tool = null, toolK = "", hid = [], wasArmed = false, evN = 0; const P = { a: 0.35, l: 0.35, tw: 0, ln: 0.08 }, tools = {};
+  const bone = {}; for (const n of ["UpperArmL", "UpperArmR", "LowerArmL", "LowerArmR", "Torso", "WristR", "WristL", "UpperLegL", "UpperLegR", "LowerLegL", "LowerLegR"]) bone[n] = me.getObjectByName(n);
+  let cur = null, cy0 = null, yaw0 = 0, tool = null, aid = null, toolK = "", hid = [], wasArmed = false, evN = 0; const tools = {}; let hands, now = null, nowPl = null, off = [0, 0], walk9 = 0;
   function turn(b, axis, ang) { if (!b || !ang) return; b.parent.getWorldQuaternion(q1); me.getWorldQuaternion(q2); va.copy(axis).applyQuaternion(q2); q3.setFromAxisAngle(va, ang); b.quaternion.premultiply(q1.clone().invert().multiply(q3).multiply(q1)); b.updateMatrixWorld(true); }
   // the clips only write a bone when its own keys change, so a still bone would keep last frame's bend and gather it, frame on frame
   // (John, 25 Dec: "the whole body rotates weirdly"). Put each bone back to where the clip had it before bending it again
   const rest = new Map(); function reset() { for (const n in bone) { const b = bone[n]; if (!b) continue; let r = rest.get(b); if (!r) rest.set(b, r = { was: b.quaternion.clone(), left: null }); if (r.left && b.quaternion.equals(r.left)) b.quaternion.copy(r.was); else r.was.copy(b.quaternion); r.left = null; } }
   function posed() { for (const [b, r] of rest) r.left = b.quaternion.clone(); }
-  function hold(k) {
-    if (k === toolK) return; toolK = k; if (tool) tool.visible = false; tool = null; if (!k || !bone.WristR) return;
-    if (!tools[k]) { const o = new THREE.Mesh(track(mergeGeometries(TOOL[k]())), vc), s = new V(); o.castShadow = true; bone.WristR.updateWorldMatrix(true, false); bone.WristR.matrixWorld.decompose(new V(), new THREE.Quaternion(), s); const u = 1 / (s.x || 1); o.scale.setScalar(u); o.position.set(0, 0.085 * u, 0); o.rotation.set(0, Math.PI, 0); bone.WristR.add(o); tools[k] = o; } tool = tools[k]; tool.visible = true;
-  }
+  function mesh9(k) { if (!k) return null; if (!tools[k]) { const o = new THREE.Mesh(track(mergeGeometries(TOOL[k]())), vc); o.castShadow = true; o.frustumCulled = false; o.visible = false; me.add(o); tools[k] = o; } return tools[k]; }
+  function hold(k, k2) { const key = (k || "") + "+" + (k2 || ""); if (key === toolK) return; toolK = key; for (const n in tools) tools[n].visible = false; tool = mesh9(k); aid = mesh9(k2); if (tool) tool.visible = true; if (aid) aid.visible = true; }
   function bare(on) { // sword and shield stay out of the way while you work
-    const ch = me.userData.ch; if (on) { hid = []; for (const w of [bone.WristR, bone.WristL, bone.LowerArmL]) if (w) for (const o of w.children) if (!o.isBone && o.visible && !Object.values(tools).includes(o) && (o.isGroup || (o.isMesh && w !== bone.LowerArmL))) { o.visible = false; hid.push(o); } if (ch) { wasArmed = ch.armed; ch.armed = false; ch.state = ""; } } else { hid.forEach((o) => { o.visible = true; }); hid = []; hold(""); if (ch) { ch.armed = wasArmed; ch.state = ""; } } }
-  const KEY = { // time, right arm, left arm, twist, lean
-    over: [[0, 0.5, 0.5, 0, 0.05], [0.2, 2.7, 2.5, 0.1, -0.14], [0.3, 0.72, 0.8, -0.05, 0.42], [0.42, 0.72, 0.8, -0.05, 0.4], [0.66, 0.5, 0.5, 0, 0.08]],
-    chopside: [[0, 0.6, 0.6, 0, 0.05], [0.2, 2.1, 1.7, 0.75, -0.05], [0.3, 0.95, 1.0, -0.3, 0.26], [0.42, 0.95, 1.0, -0.3, 0.24], [0.66, 0.6, 0.6, 0, 0.08]],
-    sweep: [[0, 0.7, 0.4, 0, 0.26], [0.2, 0.9, 0.7, 0.5, 0.36], [0.36, 0.8, 0.5, -0.45, 0.46], [0.66, 0.7, 0.4, 0, 0.26]],
-    push: [[0, 0.8, 0.8, 0, 0.16], [0.18, 0.7, 0.95, 0.12, 0.08], [0.32, 1.12, 1.05, -0.1, 0.36], [0.46, 0.85, 1.1, 0.08, 0.24], [0.66, 0.8, 0.8, 0, 0.16]],
-    reach: [[0, 0.5, 0.5, 0, 0.06], [0.24, 0.75, 0.75, 0.2, 0.3], [0.44, 1.35, 1.3, -0.08, 0.38], [0.6, 1.1, 1.0, 0, 0.2], [0.78, 0.5, 0.5, 0, 0.06]]
-  };
-  function poseAt(k, t) { const L = KEY[k] || KEY.over; let i = 0; while (i < L.length - 2 && t > L[i + 1][0]) i++; const a = L[i], b = L[i + 1], u = sm((t - a[0]) / (b[0] - a[0])); return [1, 2, 3, 4].map((q) => mixN(a[q], b[q], u)); }
+    const ch = me.userData.ch; if (on) { hid = []; for (const w of [bone.WristR, bone.WristL, bone.LowerArmL]) if (w) for (const o of w.children) if (!o.isBone && o.visible && !Object.values(tools).includes(o) && (o.isGroup || (o.isMesh && w !== bone.LowerArmL))) { o.visible = false; hid.push(o); } if (ch) { wasArmed = ch.armed; ch.armed = false; ch.state = ""; } } else { hid.forEach((o) => { o.visible = true; }); hid = []; hold(""); now = nowPl = null; if (hands) hands.free(); if (ch) { ch.armed = wasArmed; ch.state = ""; } } }
+  let gap9 = 0; function stepTo(x, z, dt) { const dx = x - off[0], dz = z - off[1], d = Math.hypot(dx, dz), m = Math.min(d, 3.4 * dt); if (d < 0.004) { off[0] = x; off[1] = z; walk9 = 0; return; } off[0] += dx / d * m; off[1] += dz / d * m; walk9 = d > 0.06 ? 0.75 : 0; }
 
   // ---- the work card ----
   if (!document.getElementById("vhwork-css")) { const s = document.createElement("style"); s.id = "vhwork-css"; s.textContent = CSS; document.head.appendChild(s); }
@@ -124,6 +116,7 @@ export function makeWork(c) {
     if (!!A.drive !== driving) { driving = !!A.drive; document.body.classList.toggle("vhdrive", driving); bare(driving); }
   }
   return {
+    stepping: () => walk9, gap: () => gap9,
     // the stick steers: the cart swings round to where you point, and slows for a hard turn
     drive(mv, dt) { const d = A.drive; let tv = 0; if (mv.amt > 0.08) { const df = wrap(Math.atan2(mv.x, mv.z) - d.h); d.h = wrap(d.h + Math.max(-1, Math.min(1, df * 2)) * 1.7 * dt * (0.45 + d.v * 0.55)); tv = mv.amt * Math.max(0.34, Math.cos(df)); } d.v = mixN(d.v, tv, 1 - Math.exp(-dt * (tv > d.v ? 1.8 : 4))); if (d.v > 0.03) api.move(Math.sin(d.h), Math.cos(d.h), d.v * 2.3); else api.move(0, 0, 1); return d.h; },
     tick(dt, t, hx, hz, frame) {
@@ -139,11 +132,17 @@ export function makeWork(c) {
     pose(dt, yawNow) {
       reset();
       if (cur && cy0) {
-        const I = cur.act, J9 = api.job.info(), st9 = I ? I.s : J9 && J9.steps[cur.k], f = st9 && cy0.J.f[st9[1]]; let yw = yawNow; if (f) { const p = cy0.at(f); yw = Math.atan2(cy0.g.position.x + p[0] - me.position.x, cy0.g.position.z + p[1] - me.position.z); }
-        yaw0 = yawNow + wrap(yw - yawNow) * (1 - Math.exp(-dt * 12)); me.rotation.y = yaw0; hold(st9 ? STEPTOOL[st9[3]] || "" : "");
-        const g = I ? poseAt(st9[2], I.t) : [0.55, 0.5, 0, 0.1], k = 1 - Math.exp(-dt * (I ? 40 : 9)); P.a = mixN(P.a, g[0], k); P.l = mixN(P.l, g[1], k); P.tw = mixN(P.tw, g[2], k); P.ln = mixN(P.ln, g[3], k); me.updateMatrixWorld(true);
-        turn(bone.Torso, UPX, P.ln); turn(bone.Torso, UPY, -P.tw); turn(bone.UpperArmR, UPX, -P.a); turn(bone.UpperArmL, UPX, -P.l); turn(bone.UpperArmR, UPY, 0.24); turn(bone.UpperArmL, UPY, -0.34); posed(); return yaw0;
+        if (hands === undefined) hands = makeHands(me); const I = cur.act, J9 = api.job.info(), st9 = I ? I.s : J9 && J9.steps[cur.k], f = st9 && cy0.J.f[st9[1]], pl = st9 && PLAN[st9[3]], hx = me.position.x, hz = me.position.z; let yw = yawNow, tx = 0, tz = 0;
+        // step up to the work, or back from it, so the tool meets it
+        if (f) { const p = cy0.at(f), w = st9[3] === "cut" && cy0.row && cy0.row[Math.min(2, (cy0.cut || 0) - (I && I.hit ? 1 : 0))]; if (w) { p[0] = w.position.x; p[1] = w.position.z + 0.1; } const X9 = cy0.g.position.x + p[0], Z9 = cy0.g.position.z + p[1], a9 = w ? Math.PI + wrap(Math.atan2(cy0.g.position.x + cy0.at(f)[0] - hx, cy0.g.position.z + cy0.at(f)[1] - hz) - Math.PI) : Math.atan2(X9 - hx, Z9 - hz); if (pl) { tx = X9 - Math.sin(a9) * pl.far - hx; tz = Z9 - Math.cos(a9) * pl.far - hz; } yw = Math.atan2(X9 - hx - (pl ? tx : 0), Z9 - hz - (pl ? tz : 0)); }
+        if (cy0.crate && pl === PLAN.lift && I && I.t > 0.27) { const un = st9[3] === "uncrate", pp = cy0.at(cy0.J.f.pile), cc = wag ? [wag.position.x - cy0.g.position.x, wag.position.z - cy0.g.position.z] : cy0.at(cy0.J.f.cart), to = un ? pp : cc; yw = Math.atan2(cy0.g.position.x + to[0] - hx - off[0], cy0.g.position.z + to[1] - hz - off[1]); } // picked up: turn round with it
+        stepTo(tx, tz, dt); me.position.x += off[0]; me.position.z += off[1]; yaw0 = yawNow + wrap(yw - yawNow) * (1 - Math.exp(-dt * 12)); me.rotation.y = yaw0;
+        if (!hands || !pl) { hold(""); return yaw0; } hold(pl.tool, pl.aid); const g = hands.look(pl, I ? I.t : 0); if (!now || nowPl !== pl) { now = g; nowPl = pl; } else hands.toward(now, g, 1 - Math.exp(-dt * (I ? 45 : 12)));
+        me.updateMatrixWorld(true); turn(bone.Torso, UPX, now.ln); turn(bone.Torso, UPY, -now.tw); posed(); gap9 = hands.lay(pl, now, tool, aid); posed();
+        if (cy0.crate && pl === PLAN.lift) { const up = !!(I && !I.hit && I.t > 0.22 && I.t < 0.6); if (up) { va.set((now.p[0] + now.lp[0]) / 2, (now.p[1] + now.lp[1]) / 2, (now.p[2] + now.lp[2]) / 2 + 0.06).applyMatrix4(me.matrixWorld).sub(cy0.g.position); cy0.crate.position.copy(va); cy0.crate.rotation.y = yaw0; cy0.crate.visible = true; cy0.fly = 0; } else if (cy0.held && !cy0.fly) cy0.crate.visible = false; cy0.held = up; }
+        return yaw0;
       }
+      if (off[0] || off[1]) { stepTo(0, 0, dt); me.position.x += off[0]; me.position.z += off[1]; } else walk9 = 0;
       if (A.drive && wag) { const s = wag.userData.seat; va.set(s[0], s[1] - 0.5, s[2]).applyQuaternion(wag.quaternion); me.position.set(wag.position.x + va.x, va.y, wag.position.z + va.z); me.rotation.y = A.drive.h; me.updateMatrixWorld(true); for (const n of ["L", "R"]) { turn(bone["UpperLeg" + n], UPX, -1.45); turn(bone["LowerLeg" + n], UPX, 1.35); turn(bone["UpperArm" + n], UPX, -0.85); } posed(); return A.drive.h; }
       return null;
     },
