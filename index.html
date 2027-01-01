@@ -16920,6 +16920,7 @@ var VO = (function () {
 })();
 
 (function () {
+  window.__vhVoice = function (v) { if (v !== undefined) VO.set(!!v); return VO.on(); };
   window.vhMenuHtml = function () {
     return '<div class="sec">Voices</div><div class="optrow"><button data-act="vhvo" data-a="1"' + (VO.on() ? ' class="on"' : "") + '>Voices on</button><button data-act="vhvo" data-a="0"' + (!VO.on() ? ' class="on"' : "") + '>Off</button></div><p class="dim-t">A narrator reads the story, and your character and the people you meet speak short lines.</p>';
   };

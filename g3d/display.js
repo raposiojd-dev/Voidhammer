@@ -17,6 +17,8 @@
   function get() { try { var v = parseFloat(localStorage.getItem(KEY)); return v >= 0.6 && v <= 2 ? v : 1; } catch (e) { return 1; } }
   function set(v) { window.__vhBright = v; try { localStorage.setItem(KEY, String(v)); } catch (e) {} }
   window.__vhBright = get();
+  window.VHBR = { html: function () { return '<div class="vhvol"><label><span>Brightness</span><span>' + pct(get()) + '</span></label><input type="range" min="0.7" max="1.8" step="0.05" value="' + get() + '" data-vhbr aria-label="Brightness"></div>'; } };
+  document.addEventListener("input", function (e) { if (!e.target || !e.target.hasAttribute || !e.target.hasAttribute("data-vhbr")) return; var v = parseFloat(e.target.value); set(v); var l = e.target.parentNode.querySelector("label span:last-child"); if (l) l.textContent = pct(v); }, true);
   var css = document.createElement("style");
   css.textContent = ".vhvol{margin:.5rem 0}.vhvol label{display:flex;justify-content:space-between;font-size:.9rem}.vhvol input{width:100%;min-height:36px;accent-color:#c8863a;margin:0}.vhbr{margin:.6rem 0 .2rem}.vhbr label{display:flex;justify-content:space-between;font-size:.9rem}.vhbr input{width:100%;accent-color:#c8863a;margin:.4rem 0}.vhbr .dim-t{margin:0}.vhbr a{color:#e8b070}";
   document.head.appendChild(css);

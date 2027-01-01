@@ -273,15 +273,16 @@
     modal('<h3>Settings</h3><div class="fd-orn"><i></i></div>' +
       '<div class="fd-row"><div>Music<small>The score on the title, the map and in battle</small></div>' + sw(mus, "music") + '</div>' + (window.VHVOL ? VHVOL.html("mus") : "") +
       '<div class="fd-row"><div>Sound effects<small>Steps, blows, magic, weather and voices in the street</small></div>' + sw(prefs.fx, "fx") + '</div>' + (window.VHVOL ? VHVOL.html("fx") : "") +
+      (window.__vhVoice ? '<div class="fd-row"><div>Voices<small>The narrator, your character and the people you meet</small></div>' + sw(window.__vhVoice(), "voice") + '</div>' : "") +
       '<div class="fd-row"><div>Test sound<small id="fd-snd">Plays a step, a blow and thunder</small></div><button class="fd-btn fd-btn--ghost" data-snd style="min-width:5.5rem;width:auto;flex:none">Play</button></div>' +
-      '<div class="fd-row"><div>Reduce motion<small>Stills the drifting light, embers and wipes</small></div>' + sw(prefs.motion === "reduce", "motion") + '</div>' +
+      '<div class="fd-row"><div>Reduce motion<small>Stills the drifting light, embers and wipes</small></div>' + sw(prefs.motion === "reduce", "motion") + '</div>' + (window.VHBR ? VHBR.html() : "") +
       '<div class="fd-actions"><button class="fd-btn" data-go="tsaves">Save slots and backup</button><button class="fd-btn" data-go="ttut">How to play</button><button class="fd-btn fd-btn--ghost" data-close>Close</button></div>',
       function (e, close) {
         if (e.target.closest && e.target.closest("[data-snd]")) { unlock(); var ln = document.getElementById("fd-snd"); if (window.VHSND) window.VHSND.test(function (x) { if (ln) ln.textContent = x; }); return; }
         var t = e.target.closest && e.target.closest(".fd-switch");
         if (t) {
           var v = t.getAttribute("aria-checked") !== "true", k = t.getAttribute("data-k"); t.setAttribute("aria-checked", v ? "true" : "false");
-          if (k === "music") { try { B.music(v); } catch (er) {} } else if (k === "fx") { prefs.fx = v; savePrefs(); } else if (k === "motion") { prefs.motion = v ? "reduce" : "auto"; savePrefs(); }
+          if (k === "music") { try { B.music(v); } catch (er) {} } else if (k === "fx") { prefs.fx = v; savePrefs(); } else if (k === "voice") window.__vhVoice(v); else if (k === "motion") { prefs.motion = v ? "reduce" : "auto"; savePrefs(); }
           cue("tick"); return;
         }
         var g = e.target.closest && e.target.closest("[data-go]");
@@ -660,7 +661,7 @@
   window.VHFD = {
     attach: attach, onAct: onAct, onTitle: onTitle, onIntro: onIntro, onOrigin: onOrigin, migrate: migrate,
     idLabel: idLabel, openCreator: openCreator, toast: toast, crest: crest, badgeUrl: badgeUrl,
-    cue: cue, still: still, settings: openSettings, sfxOn: function () { return !!prefs.fx; },
+    cue: cue, still: still, settings: openSettings, sfxOn: function () { return !!prefs.fx; }, pref: function (k, v) { if (k === "fx") { if (v !== undefined) { prefs.fx = !!v; savePrefs(); } return !!prefs.fx; } if (v !== undefined) { prefs.motion = v ? "reduce" : "auto"; savePrefs(); } return prefs.motion === "reduce"; },
     _cc: function () { return CC; }, _in: function () { return IN; }, _skip: function () { endIntro(); }, _tap: function () { tapBegin(innerWidth / 2, innerHeight / 2); }
   };
 })();

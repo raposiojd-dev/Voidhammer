@@ -164,7 +164,11 @@ body.vh3d-stage #musbtn,body.vh3d-stage #savebtn{display:none!important}
 .v3-panel .v3p-sw{flex:none;position:relative;width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.18);transition:background .2s}.v3-panel .v3p-sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
 .v3-panel .v3p-r.on .v3p-sw{background:#d99a3c}.v3-panel .v3p-r.on .v3p-sw::after{transform:translateX(20px)}
 .v3-panel .v3p-seg{flex:1 1 auto;display:flex;padding:3px;border-radius:12px;background:rgba(0,0,0,.35)}.v3-panel .v3p-seg button{flex:1;min-width:3.2rem;min-height:40px;padding:0 6px;border:0;border-radius:9px;background:none;color:#cfc8ba;font:500 .8rem Inter,system-ui,sans-serif}.v3-panel .v3p-seg button.on{background:#f0b860;color:#1b1206}
+.v3-panel .v3p-sl{display:block;padding:4px 14px 8px}.v3-panel .v3p-sl .vhvol{margin:0}.v3-panel .v3p-sl .vhvol span{flex:none;min-width:0}.v3-panel .v3p-set .v3p-r+.v3p-sl{border-top:0}
+.v3-panel .v3p-go{flex:none;min-width:5rem;min-height:44px;border:1px solid #b8893f;border-radius:3px;background:linear-gradient(#5a4018,#2c1e0b);color:#ffe9b8;font:700 .78rem Cinzel,Georgia,serif;letter-spacing:.08em}
 .v3-panel .v3p-help{margin:0 4px;font:400 .86rem/1.5 Inter,system-ui,sans-serif;color:#d6cfc0}
+.v3-panel .v3p-sheet{border-radius:4px 0 0 4px;border-left:1px solid #6a4f22;background:linear-gradient(180deg,rgba(28,21,14,.96),rgba(13,10,7,.97))}.v3-panel .v3p-hd b{font:700 1.1rem/1.2 Cinzel,Georgia,serif;letter-spacing:.03em;color:#efd79a}.v3-panel .v3p-b{border:1px solid #4a3a22;border-radius:4px;background:linear-gradient(#2a2114,#1a140c);color:#f0e2c0;font:400 1.08rem/1.15 'IM Fell English',Georgia,serif}.v3-panel .v3p-b.all{border-color:#8a6a34;background:linear-gradient(#4a3517,#2a1d0c)}.v3-panel .v3p-x{border:1px solid #5a4424;background:linear-gradient(#3a2814,#17100a);color:#e8cf9a}.v3-panel .v3p-q{border-radius:4px}.v3-panel .v3p-set{border:1px solid #4a3a22;border-radius:4px;background:linear-gradient(#241c11,#17110a)}.v3-panel .v3p-r{font:400 1.05rem/1.2 'IM Fell English',Georgia,serif;color:#f0e2c0}.v3-panel .v3p-seg{border-radius:4px}.v3-panel .v3p-seg button{border-radius:3px}.v3-panel h4{font-family:Cinzel,Georgia,serif;color:#c8a86a}
+@media (orientation:landscape) and (max-height:430px){.v3-panel .v3p-b{min-height:52px;padding:5px 12px}.v3-panel .v3p-main{gap:6px}.v3-panel .v3p-sheet{gap:8px}.v3-panel .v3p-q{min-height:50px}}
 .v3-panel .v3p-ln{display:flex;gap:18px;flex-wrap:wrap;margin:2px 4px 0}.v3-panel .v3p-ln a{display:inline-flex;align-items:center;min-height:36px;font:500 .8rem Inter,system-ui,sans-serif;color:#f0b860;text-decoration:none}
 @media (orientation:landscape) and (max-height:520px){.v3-panel .v3p-sheet{width:min(27rem,66vw)}}
 @media (prefers-reduced-motion:reduce){.v3-panel .v3p-sheet,.v3-panel .v3p-scrim{transition:none}}`;
@@ -469,7 +473,16 @@ function makeMenu(root, listen, getStage) {
       h += '<div class="v3p-row">' + (area ? rest.map(tiny).join("") : "") + '<button type="button" class="v3p-q" data-mp="set">' + svgI("gear") + "<span>Settings</span></button></div>";
       h += '<div class="v3p-ln">' + LINKS + "</div>"; sheet.innerHTML = h; return; }
     let h = hd("Settings", "", 1); const seg = (nm, sub, at, L) => '<div class="v3p-r wide" role="group" aria-label="' + nm + '"><span>' + nm + (sub ? "<small>" + sub + "</small>" : "") + '</span><div class="v3p-seg">' + L.map((q) => '<button type="button" data-' + at + '="' + q[0] + '" class="' + (q[2] ? "on" : "") + '">' + q[1] + "</button>").join("") + "</div></div>", sw = (o, on, nm, sub) => '<button type="button" class="v3p-r' + (on ? " on" : "") + '" data-mi="' + act(o) + '" role="switch" aria-checked="' + !!on + '"><span>' + esc(nm) + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span><i class="v3p-sw"></i></button>';
-    h += '<div class="v3p-set">'; const mb = document.getElementById("musbtn"); if (mb) h += sw({ keep: true, run: () => mb.click() }, !/off/i.test(mb.getAttribute("aria-label") || ""), "Music");
+    h += '<h4>Sound</h4><div class="v3p-set">'; const mb = document.getElementById("musbtn"); if (mb) h += sw({ keep: true, run: () => mb.click() }, !/off/i.test(mb.getAttribute("aria-label") || ""), "Music");
+    // the same sound settings as the title screen, and the same controls: change one and the other has changed
+    const W = window, FD = W.VHFD, row = (x) => '<div class="v3p-r v3p-sl">' + x + "</div>";
+    if (W.VHVOL) h += row(W.VHVOL.html("mus"));
+    if (FD && FD.pref) h += sw({ keep: true, run: () => FD.pref("fx", !FD.pref("fx")) }, FD.pref("fx"), "Sound effects", "Steps, blows, magic, weather and voices in the street");
+    if (W.VHVOL) h += row(W.VHVOL.html("fx"));
+    if (W.__vhVoice) h += sw({ keep: true, run: () => W.__vhVoice(!W.__vhVoice()) }, W.__vhVoice(), "Voices", "The narrator, your character and the people you meet");
+    if (W.VHSND && W.VHSND.test) h += '<div class="v3p-r"><span>Test sound<small id="v3snd">Plays a step, a blow and thunder</small></span><button type="button" class="v3p-go" data-snd9="1">Play</button></div>';
+    h += '</div><h4>Picture</h4><div class="v3p-set">'; if (W.VHBR) h += row(W.VHBR.html());
+    if (FD && FD.pref) h += sw({ keep: true, run: () => FD.pref("motion", !FD.pref("motion")) }, FD.pref("motion"), "Reduce motion", "Stills the drifting light, embers and wipes");
     if (stg.hasGfx) h += seg("Graphics", "Low saves battery. High adds glow. Ultra is for new phones and computers." + (stg.fps ? " Running at about " + Math.round(stg.fps) + " frames a second." : ""), "gq", ["low", "medium", "high", "ultra"].map((q) => [q, q[0].toUpperCase() + q.slice(1), stg.tier === q]));
     if (window.__vhGuide && area) { const g = window.__vhGuide(); h += seg("Quest guide", "How much help you get finding the next place", "gd", [["full", "Trail"], ["marker", "Marker"], ["map", "Map"], ["off", "Off"]].map((q) => [q[0], q[1], g === q[0]])); }
     h += '</div><h4>Camera and movement</h4><div class="v3p-set">'; it.toggles.forEach((t) => { h += sw(t, t.on(), t.label, t.sub); });
@@ -489,6 +502,7 @@ function makeMenu(root, listen, getStage) {
     e.stopPropagation();
     if (e.target === pn.querySelector(".v3p-scrim") || e.target.closest("[data-mx]")) { setOpen(false); return; }
     const mp = e.target.closest("[data-mp]"); if (mp) { page = mp.getAttribute("data-mp"); render(); sheet.scrollTop = 0; return; }
+    if (e.target.closest("[data-snd9]")) { window.VHSND.test((x) => { const q = document.getElementById("v3snd"); if (q) q.textContent = x; }); return; }
     const ls = e.target.closest("[data-ls]"); if (ls) { CTL.sens = +ls.getAttribute("data-ls"); ctlSave(); render(); return; }
     const gd = e.target.closest("[data-gd]"); if (gd) { window.__vhGuide(gd.getAttribute("data-gd")); render(); return; }
     const g = e.target.closest("[data-gq]"); if (g) { getStage().setGfx(g.getAttribute("data-gq")); render(); return; }
