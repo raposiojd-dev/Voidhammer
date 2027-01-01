@@ -1512,6 +1512,7 @@ function buildArea(st, api, A) {
       R.shadowMap.enabled = sh; R.setScissorTest(false); R.setViewport(0, 0, sz.x, sz.y); like.k = k; like.url = c.toDataURL("image/jpeg", 0.9); return like.url;
     } catch (e) { console.warn("likeness", e); return null; } };
   window.__heroPic = heroPic; st.track({ dispose() { if (window.__heroPic === heroPic) window.__heroPic = null; like = null; } });
+  let tallN = 0, tallD = 99;
   let goat9 = null; if (era9 && era9.goat) loadPack("deer").then((p) => { if (!p || !p.gltf || ctlGone()) return; const o = skClone(p.gltf.scene), wm = st.track(new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: 0.95 })); o.traverse((m) => { if (m.isMesh) { m.material = wm; m.castShadow = true; m.frustumCulled = false; } }); o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o), sc = 1.15 / Math.max(0.01, bb.max.y - bb.min.y), g2 = new THREE.Group(); o.scale.multiplyScalar(sc); o.scale.x *= 1.25; o.position.y = -bb.min.y * sc; g2.add(o); scene.add(g2); const mixer = new THREE.AnimationMixer(o), acts = {}; p.gltf.animations.forEach((c) => { acts[c.name] = mixer.clipAction(c); }); goat9 = { g: g2, mixer, acts, cur: "" }; }, () => {});
   me.position.set(A.p.x * PX, 0, A.p.y * PX); scene.add(me);
   let crouchK = 0, yaw = 0, pitch = cave ? 0.78 : 0.42, heroYaw = Math.PI, moveAmt = 0, atkPrev = 0, px0 = A.p.x, py0 = A.p.y;
@@ -2126,7 +2127,8 @@ function buildArea(st, api, A) {
     }
     if (CROWDN && TOWNS.length) tickCrowd(Math.min(dt, 0.1), t, hx, hz);
     // a passer-by speaks: era-checked barks per Realm, one at a time, never from a quest giver or mid-conversation
-    if (barkO) { barkT -= dt; if (barkT <= 0 || paused || barkO.d > 6) { barkEl.hidden = true; barkO = null; } else if (proj(barkO.x, barkO.n.small ? 2.1 : 2.6, barkO.z, barkEl)) barkEl.style.transform += " translate(-50%,-100%)"; }
+    if (barkO) { barkT -= dt; if (barkT <= 0 || paused || barkO.d > 6) { barkEl.hidden = true; barkO = null; } else if (proj(barkO.x, barkO.n.small ? 2.1 : 2.6, barkO.z, barkEl)) { // the words stay on the screen, and clear of the fighting buttons
+      const W9 = root.clientWidth, H9 = root.clientHeight; let bx = (v3.x * 0.5 + 0.5) * W9, by = (-v3.y * 0.5 + 0.5) * H9; bx = clamp(bx, 130, W9 - 130); if (by > H9 - 90) by = H9 - 90; if (bx > W9 - 320) by = Math.min(by, H9 - 125); by = Math.max(by, 120); barkEl.style.transform = "translate(" + bx.toFixed(1) + "px," + by.toFixed(1) + "px) translate(-50%,-100%)"; } }
     else if (!paused && barkPool.length && frameN % 12 === 0) {
       for (const o of npcs) { if (!o.fig || o.n.lie || o.n.down || A.rob || A.tres || o.mk > 0 || o.d > 3.6 || (o.barkCd || 0) > t) continue; o.barkCd = t + 40; barkO = o; barkT = 4.5; barkEl.textContent = "“" + barkPool[Math.floor(Math.random() * barkPool.length)] + "”"; break; }
     }
@@ -2204,7 +2206,8 @@ function buildArea(st, api, A) {
     if (talkTo) { dlgCamT = Math.min(1, dlgCamT + dt * 2); const ty = Math.atan2(talkTo.x - hx, talkTo.z - hz); yaw = angLerp(yaw, ty + Math.PI + 0.45, dt * 2); cx = lerp(hx, talkTo.x, 0.7); cz = lerp(hz, talkTo.z, 0.7); dist = lerp(dist, 3.4, dlgCamT); pt = lerp(pitch, 0.1, dlgCamT); side = 0.15; cy = -1.0 * dlgCamT; }
     // pull in when a building or cave wall sits between the hero and the camera
     { const bx = Math.sin(yaw) * Math.cos(pt), bz = Math.cos(yaw) * Math.cos(pt); let free = dist;
-      if (!A.job) for (let s = 0.8; s < dist; s += 0.45) { const h = Math.max(solidAtW(cx + bx * s, cz + bz * s), sp.over && s > 1.2 ? hard.tall(cx + bx * s, cz + bz * s) : 0); if (h > 0 && 1.2 + s * Math.sin(pt) < h) { free = Math.max(1.6, s - 0.4); break; } }
+      if (sp.over && !A.job && !(++tallN % 4)) { tallD = 99; for (let s = 1.4; s < dist; s += 0.45) { const h = hard.tall(cx + bx * s, cz + bz * s); if (h > 0 && 1.2 + s * Math.sin(pt) < h) { tallD = Math.max(1.6, s - 0.4); break; } } } if (tallD < free) free = tallD; // crates and the like: looked up every fourth frame
+      if (!A.job) for (let s = 0.8; s < dist; s += 0.45) { const h = solidAtW(cx + bx * s, cz + bz * s); if (h > 0 && 1.2 + s * Math.sin(pt) < h) { free = Math.min(free, Math.max(1.6, s - 0.4)); break; } }
       dist = Math.min(dist, free); if (indoor && indoor.room && !A.job) dist = indoor.room(cx, cz, bx, bz, dist); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
