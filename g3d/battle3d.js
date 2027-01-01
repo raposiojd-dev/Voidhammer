@@ -582,6 +582,8 @@ function buildBattle(st, api, info, done) {
   // Their commander looks again every couple of seconds: he reckons each plan he knows against what you're doing now, and against
   // you simply charging, and takes the one that leaves him best off (tactics.js). A lord reckons better than a bandit chief.
   const skill = info.lord || LD ? 0.95 : isVoid ? 0.7 : info.kind === "bandit" ? 0.55 : 0.85; let cmdT = 1.2, now = null, nowT = -9, eRally = 14, callT = -9;
+  // thrown off a ladder or killed on one: down to the ground, never left hanging in the air
+  function dropTo(u, sdt) { const gy = SG.yAt(u.x, u.z, null); if (u.y <= gy + 0.02) { u.fallV = 0; u.fallZ = 0; return; } u.fallV = (u.fallV || 0) + 20 * sdt; u.y = Math.max(gy, u.y - u.fallV * sdt); u.z += (u.fallZ || 0) * sdt; u.root.position.set(u.x, u.y, u.z); }
   function sides() { const G = []; for (const s of ["p", "e"]) for (const g of ["inf", "arch", "cav"]) { let W = 0, x = 0, z = 0, n = 0, sp = 0; for (const u of units) if (u.side === s && u.cls === g && fighting(u) && !u.climb) { W += u.w * (0.35 + 0.65 * u.hp / u.hpm); x += u.x; z += u.z; n++; if (u.spear) sp++; } if (!n) continue; if (s === "p" && g === "inf" && !heroDown) W += info.heroW * 1.5; if (s === "e" && g === "inf" && lord && fighting(lord)) W += we * 3; const w9 = way[s][g]; G.push({ s, g, W, W0: Math.max(W, W0[s + g] = Math.max(W0[s + g] || 0, W)), x: x / n, z: z / n, spear: sp / n, form: order[s][g] === "wall" ? "wall" : form[s][g], ord: order[s][g] === "wall" || order[s][g] === "follow" ? "hold" : order[s][g], side: w9 ? w9.side : 0, stage: w9 ? w9.stage : 0, focus: focus[s][g], fire: fire[s] }); } return G; }
   const W0 = {}; let forceP = null; // (test hook)
   function command() {
@@ -713,6 +715,9 @@ function buildBattle(st, api, info, done) {
       u.t += sdt;
       if (u.dead) {
         u.ring.visible = false;
+        // a man killed on a ladder falls to the foot of it
+        if (SG && u.climb) { u.fallZ = u.climb.L ? 1.6 : 0; u.climb = null; }
+        if (SG && !u.onWall && !u.hs) dropTo(u, sdt);
         if (u.f.userData.ch) { if (u.deadT === 0) { u.f.userData.ch.die(); u.deadT = 0.001; if (u.hs) horseDie(u.hs); } u.f.userData.ch.update(sdt, 0, 0, false); if (u.hs && u.hs.userData.mixer && u.deadT < 3) { u.deadT += sdt; u.hs.userData.mixer.update(sdt); } continue; }
         if (u.deadT < 1) { u.deadT += sdt * 2.2; u.root.rotation.x = -Math.PI / 2 * Math.min(1, u.deadT); } continue;
       }
@@ -721,7 +726,7 @@ function buildBattle(st, api, info, done) {
       const k2s = K2 ? K2.slowK(u) : 1;
       if (u.cd > 0) u.cd -= sdt * k2s; if (u.atk > 0) u.atk = Math.max(0, u.atk - sdt * 2.4);
       // knocked back and staggered
-      if (u.stag > 0) { u.stag -= sdt; u.x += u.kx * sdt; u.z += u.kz * sdt; u.kx *= 0.9; u.kz *= 0.9; u.mv = 0; continue; }
+      if (u.stag > 0) { if (SG && !u.onWall && !u.climb && !u.hs) dropTo(u, sdt); u.stag -= sdt; u.x += u.kx * sdt; u.z += u.kz * sdt; u.kx *= 0.9; u.kz *= 0.9; u.mv = 0; continue; }
       const sideRatio = u.side === "p" ? pW / p0w : eW / e0w;
       if (!u.rout && !u.kael && !u.k2echo && sideRatio < 0.3 && Math.random() < sdt * 0.6 && !(K2 && K2.noRout(u))) u.rout = true;
       if (u.decoy) { u.mv = 0; continue; }

@@ -102,7 +102,7 @@ export function buildSiege(st, kit, art, P, info, H0, defendP) {
   const ok = (u) => !u.dead && !u.gone && !u.rout, say = (t, s) => SG.msg && SG.msg(t, s || 1.8), snd = (n) => SG.sfx && SG.sfx(n), sparks = (x, y, z, c, b) => SG.spark && SG.spark(x, y, z, c, b);
   const hole = (x, z) => holes.find((h) => Math.abs(x - h.x) < h.w);
   const near = (list, x) => { let b = null; for (const v of list) if (!b || Math.abs((v.x === undefined ? v : v.x) - x) < Math.abs((b.x === undefined ? b : b.x) - x)) b = v; return b; };
-  const ladPos = (k) => [WH * k, FOOT + (TOP - FOOT) * k]; // height and z at a share of the way up
+  const ladPos = (k, push) => { const y = WH * k, z = FOOT + 0.34 - y * Math.tan(LEAN - (push || 0) * 0.3), e = Math.max(0, (k - 0.88) / 0.12); return [y, z + (TOP - z) * e * e]; }; // height and z at a share of the way up: on the rungs, then over the top
   function dropOff(L, why) { L.st = "fallen"; L.t = 0; L.push = 0; L.falls++; for (const u of L.on.slice()) { const k = u.climb ? u.climb.k || 0 : 0; u.climb = null; u.onWall = false; u.z = FOOT + 1.4 + Math.random(); u.x += (Math.random() - 0.5) * 2; u.stag = u.hero ? 0 : 0.9; u.kx = 0; u.kz = 2; if (SG.hurt) SG.hurt(u, u.hero ? 1 : (u.hpm || 1) * (0.25 + k * 0.75), u._pusher || null, "fall"); if (u.hero) { u.downT = -1; say("The ladder goes over!", 2.4); } } L.on.length = 0; snd("hit"); for (let i = 0; i < 4; i++) sparks(L.x + (Math.random() - 0.5) * 2, 0.6, FOOT + 3 + Math.random() * 4, 0xc8a878, true); }
 
   const SG = {
@@ -132,7 +132,7 @@ export function buildSiege(st, kit, art, P, info, H0, defendP) {
       const L = c.L; let v = u.hero ? (SG.heroIn ? SG.heroIn.fwd * (SG.heroIn.run ? 1.5 : 1.0) : 0)   : 0.86 * (u.climbK || (u.climbK = 0.85 + Math.random() * 0.3)); if (u.hero && SG.heroIn && SG.heroIn.block) v *= 0.45; if (c.slow > 0) { c.slow -= dt; v *= 0.2; }
       let cap = 1.02; for (const o of L.on) if (o !== u && o.climb && o.climb.k > c.k) cap = Math.min(cap, o.climb.k - 0.15);
       const guard = topGuard(L, u); if (guard) cap = Math.min(cap, 0.87); c.k = Math.max(0, Math.min(Math.max(c.k, 0) + (v / WH) * dt, Math.max(cap, 0.02))); if (v > 0 && cap < c.k) c.k = Math.max(0, cap);
-      const p = ladPos(c.k); u.x += (L.x - u.x) * Math.min(1, dt * 8); u.y = p[0]; u.z = p[1]; u.yaw = Math.PI;
+      const p = ladPos(c.k, L.push); u.x += (L.x - u.x) * Math.min(1, dt * 8); u.y = p[0]; u.z = p[1]; u.yaw = Math.PI;
       if (guard && c.k > 0.8 && !u.hero) { c.f = (c.f || 0.6) - dt; if (c.f <= 0) { c.f = 0.9 + Math.random() * 0.4; u.atk = 1; if (Math.random() < 0.5) SG.hurt(guard, (u.w || 1) * 0.8, u); else { guard.atk = 1; SG.hurt(u, (guard.w || 1) * 0.8, guard); } } }
       if (guard && u.hero && c.k > 0.8) { c.f = (c.f === undefined ? 1.1 : c.f) - dt; if (!c.told) { c.told = 1; say("A man at the top! Strike him off or you won't get over."); } if (c.f <= 0) { c.f = 1.3 + Math.random() * 0.5; guard.atk = 1; SG.hurt(u, guard.w || 1, guard); } }
       if (c.k >= 0.995 && !guard) { L.on.splice(L.on.indexOf(u), 1); u.climb = null; u.onWall = true; u.z = wallZ + 0.9; u.y = WH; if (u.hero) { u.downT = -0.8; say("You're over the wall."); snd("horn"); } }
