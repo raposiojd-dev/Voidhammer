@@ -78,6 +78,12 @@ function styleOnce() {
 #vh3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
 #vh3d .v3-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,rgba(0,0,0,0) 52%,rgba(4,3,2,.32) 100%),linear-gradient(rgba(6,5,3,.4),rgba(6,5,3,0) 16%,rgba(6,5,3,0) 84%,rgba(6,5,3,.42))}
 #vh3d .v3-grain{position:absolute;inset:-64px;pointer-events:none;opacity:.05;mix-blend-mode:overlay;background-size:128px 128px;animation:v3grain .5s steps(4) infinite}
+/* on a phone nothing may be blended over the whole picture, or filtered behind it: each of these made the phone draw the screen again, every frame (John, 1 Jan 2027: "still very laggy") */
+#vh3d.touch .v3-grain{display:none}
+body.vh3d-stage #map,body.vh3d-stage #maptxt,body.vh3d-stage #d2v,body.vh3d-stage #p2parch,body.vh3d-stage #p2ink,body.vh3d-stage #hud,body.vh3d-stage #mini,body.vh3d-stage #bar,body.vh3d-stage .zoom{visibility:hidden!important;filter:none!important;mix-blend-mode:normal!important;animation:none!important}
+body.vh3d-stage #hud *,body.vh3d-stage #bar *{visibility:hidden!important;animation:none!important}
+body.vh3d-stage #omini,#vh3d.touch .k2ic,#vh3d.touch .k2ic svg{filter:none!important}
+#vh3d .vt-edge:not(.on){visibility:hidden}
 @keyframes v3grain{0%{transform:translate(0,0)}25%{transform:translate(-37px,21px)}50%{transform:translate(19px,-43px)}75%{transform:translate(-11px,-17px)}100%{transform:translate(0,0)}}
 #vh3d.lowfx .v3-grain{animation:none}
 #vh3d .v3-hud{position:absolute;left:0;right:0;top:0;padding:calc(.7rem + env(safe-area-inset-top,0px)) 1rem 0;pointer-events:none;color:#efe6cf;text-shadow:0 1px 3px #000}
@@ -361,7 +367,7 @@ function makeStage(loadText, opts) {
   function loop(t) {
     if (dead) return;
     raf = requestAnimationFrame(loop);
-    const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw); last = t;
+    const raw = (t - last) / 1000 || 0.016, dt = Math.min(0.05, raw), w0 = performance.now(); last = t;
     stage.frames++; if (raw < 0.5) stage.fps = stage.fps ? stage.fps + (1 / Math.max(raw, 0.002) - stage.fps) * 0.03 : 1 / Math.max(raw, 0.002);
     if (stage.frames % 15 === 0) resize();
     pollPad(dt); if (inp.locked && (menu.isOpen() || inp.free() || inp.blocked())) { try { document.exitPointerLock(); } catch (e) {} }
@@ -391,11 +397,13 @@ function makeStage(loadText, opts) {
       if (post) { post.blur = CTL.blur ? 0.55 : 0; try { post.render(scene, camera); } catch (e) { postFail = true; renderer.setRenderTarget(null); renderer.render(scene, camera); } }
       else renderer.render(scene, camera);
     } else renderer.render(scene, camera);
+    // how it has been running, for the Settings page: the last few hundred frames with no menu open
+    if (!firstFrame && raw < 1 && !menu.isOpen()) { const q = stage.perf; q.n++; q.t += raw; q.w += performance.now() - w0; if (raw > 0.05) q.slow++; q.top = Math.max(q.top, raw); if (q.t > 20) { stage.perf = { n: 0, t: 0, w: 0, slow: 0, top: 0, was: q }; } }
     if (firstFrame) { firstFrame = false; setTimeout(() => { const l = $(".v3-load"); if (l) l.classList.add("off"); }, 60); }
   }
   let msgT = 0;
   window.__vh3dScene = scene;
-  const stage = { input: inp, ctl: CTL,
+  const stage = { input: inp, ctl: CTL, perf: { n: 0, t: 0, w: 0, slow: 0, top: 0, was: null },
     distK: camera.aspect < 0.8 ? 1.3 : 1, root, $, canvas, renderer, scene, camera, inp, listen, frames: 0, substeps: 1, coarse: touchDev, get gfx() { return gfx; }, get tier() { return ultra ? "ultra" : gfx; }, onGfx: [],
     // graphics quality (Low / High) is a setting in the menu panel: Low drops shadows, grass and resolution
     gfxButton() { stage.hasGfx = true; },
@@ -511,6 +519,7 @@ function makeMenu(root, listen, getStage) {
     if (window.__vhGuide && area) { const g = window.__vhGuide(); h += seg("Quest guide", "How much help you get finding the next place", "gd", [["full", "Trail"], ["marker", "Marker"], ["map", "Map"], ["off", "Off"]].map((q) => [q[0], q[1], g === q[0]])); }
     h += '</div><h4>Camera and movement</h4><div class="v3p-set">'; it.toggles.forEach((t) => { h += sw(t, t.on(), t.label, t.sub); });
     h += seg("Look speed", "", "ls", LOOKS.map((q) => [q[1], q[0], Math.abs(CTL.sens - q[1]) < 0.01])) + "</div>";
+    { const q = stg.perf && (stg.perf.was || stg.perf); if (q && q.n > 30) h += "<h4>How it's running</h4><p class=\"v3p-help\">" + Math.round(q.n / q.t) + " frames a second, " + (q.w / q.n).toFixed(1) + " ms of work in each, longest " + Math.round(q.top * 1000) + " ms, " + q.slow + " slow in " + Math.round(q.t) + " s. " + (stg.tier || "") + ", sharpness " + Math.round(stg.quality.pr * 100) / 100 + (stg.quality.auto ? ", finish off" : stg.quality.low ? ", finish trimmed" : "") + ", " + stg.renderer.info.memory.geometries + "/" + stg.renderer.info.memory.textures + (W.VHSAFE && W.VHSAFE.warns() ? ", short of memory " + W.VHSAFE.warns() + " times" : "") + ".</p>"; }
     if (W.VHSAFE) h += '<h4>If the game stops by itself</h4><p class="v3p-help">' + esc(W.VHSAFE.line()) + "</p>";
     const dv = (stg.input && stg.input.dev) || "touch"; h += '<h4>How to play</h4><p class="v3p-help">' + CTL_HELP[dv] + '</p><div class="v3p-ln">' + LINKS + "</div>";
     sheet.innerHTML = h;

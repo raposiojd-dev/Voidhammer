@@ -24,7 +24,7 @@
     NAT.say = (f, v, done) => { const n = ++vn, me = { n }; const end = () => { if (vd === me) { vd = null; clearTimeout(me.t); done(); } }; me.t = setTimeout(end, 2500); me.got = (d) => { clearTimeout(me.t); me.t = setTimeout(end, d * 1000 + 60); }; vd = me; NAT.post({ a: "voice", f, v, n }); return () => { clearTimeout(me.t); if (vd === me) { vd = null; NAT.post({ a: "hush" }); } }; };
     window.__vhNatMsg = (d) => { if (d.k === "song" && SONG[d.f]) SONG[d.f].dur = d.dur; else if (d.k === "voice" && vd && vd.n === d.n) vd.got(d.dur); };
   }
-  if (NAT) { let was = true; setInterval(() => { const o = fxOn(); if (was && !o) NAT.post({ a: "quiet" }); was = o; }, 300); }
+  if (NAT) { NAT.post({ a: "reset" }); let was = true; setInterval(() => { const o = fxOn(); if (was && !o) NAT.post({ a: "quiet" }); was = o; }, 300); }
   let loopN = 0; const NEAR = { step: 2.2, hoof: 1.7, swing: 1.8, click: 1.5 }; // small sounds right beside you, lifted so a song doesn't bury them on a phone
   const AC = () => (window.__vhAC && window.__vhAC()) || null;
   function get(n) { // fetched and unpacked the first time it's wanted; null until then

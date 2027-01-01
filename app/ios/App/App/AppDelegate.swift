@@ -54,9 +54,17 @@ class VHSound: NSObject, WKScriptMessageHandler {
     static let shared = VHSound()
     weak var web: WKWebView?
     private let q = DispatchQueue(label: "vh.sound", qos: .userInteractive)
-    private var pool: [String: [AVAudioPlayer]] = [:]
-    private var loops: [String: AVAudioPlayer] = [:]
-    private var bad = 0, played = 0
+    // One mixer with a fixed set of voices, and the sounds themselves kept unpacked in memory (John, 1 Jan 2027: "sound fx don't work in the squad
+    // missions"). It used to open a separate player for every file, a couple of hundred by the time you'd been somewhere new, and past some number the
+    // phone stops starting them. Every recording is one channel at 44,100 a second.
+    private let eng = AVAudioEngine()
+    private let fmt = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+    private var nodes: [AVAudioPlayerNode] = [], until: [Double] = []
+    private var free: [AVAudioPlayerNode] = []
+    private struct Loop { let node: AVAudioPlayerNode; let f: String; var v: Float; var gen: Int }
+    private var loops: [String: Loop] = [:]
+    private var bufs: [String: AVAudioPCMBuffer] = [:], used: [String: Double] = [:], held = 0
+    private var bad = 0, played = 0, lastTry = 0.0, built = false
     // the songs and the narrator come through here too, so everything the game plays goes the same way
     private var songs: [String: AVAudioPlayer] = [:]
     private var want: Set<String> = []
@@ -68,7 +76,10 @@ class VHSound: NSObject, WKScriptMessageHandler {
         NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] n in
             if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue { self?.wake() }
         }
+        // headphones in or out, or a film on the page taking the sound over: the mixer stops and has to be started again
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: eng, queue: nil) { [weak self] _ in self?.q.async { self?.lastTry = 0; _ = self?.up() } }
     }
+    private func now() -> Double { return ProcessInfo.processInfo.systemUptime }
     private func open(_ path: String) -> AVAudioPlayer? {
         guard let p = try? AVAudioPlayer(contentsOf: Bundle.main.bundleURL.appendingPathComponent("public/" + path + ".mp3")) else { bad += 1; return nil }
         p.prepareToPlay(); return p
@@ -79,24 +90,46 @@ class VHSound: NSObject, WKScriptMessageHandler {
         if s.category != .playback { try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
         try? s.setActive(true)
     }
-    func wake() { q.async { self.session(); for p in self.loops.values where !p.isPlaying { p.play() }; for n in self.want { if let p = self.songs[n], !p.isPlaying, p.numberOfLoops != 0 || p.currentTime > 0 { p.play() } }; if self.talking, let v = self.voice, !v.isPlaying, v.currentTime > 0 { v.play() } } }
-
-    private func make(_ f: String) -> AVAudioPlayer? {
-        let u = Bundle.main.bundleURL.appendingPathComponent("public/g3d/assets/" + f + ".mp3")
-        guard let p = try? AVAudioPlayer(contentsOf: u) else { bad += 1; return nil }
-        p.prepareToPlay(); return p
+    // is the mixer running? If it isn't, start it, but never try more than twice a second
+    private func up() -> Bool {
+        if eng.isRunning { return true }
+        if now() - lastTry < 0.5 { return false }
+        lastTry = now()
+        if !built {
+            built = true
+            for i in 0..<30 { let n = AVAudioPlayerNode(); eng.attach(n); eng.connect(n, to: eng.mainMixerNode, format: fmt); if i < 22 { nodes.append(n); until.append(0) } else { free.append(n) } }
+        }
+        session(); eng.prepare()
+        do { try eng.start() } catch { bad += 1; return false }
+        for l in loops.values { if let b = buffer(l.f) { l.node.stop(); l.node.scheduleBuffer(b, at: nil, options: [.loops]); l.node.volume = l.v; if eng.isRunning { l.node.play() } } }
+        return eng.isRunning
     }
-    private func spare(_ f: String) -> AVAudioPlayer? {
-        var l = pool[f] ?? []
-        if let p = l.first(where: { !$0.isPlaying }) { p.currentTime = 0; return p }
-        if l.count >= 4 { let p = l.removeFirst(); p.stop(); p.currentTime = 0; l.append(p); pool[f] = l; return p }
-        guard let p = make(f) else { return nil }
-        l.append(p); pool[f] = l; return p
+    func wake() { q.async { self.lastTry = 0; self.session(); _ = self.up(); for n in self.want { if let p = self.songs[n], !p.isPlaying, p.numberOfLoops != 0 || p.currentTime > 0 { p.play() } }; if self.talking, let v = self.voice, !v.isPlaying, v.currentTime > 0 { v.play() } } }
+
+    // a sound, unpacked; the ones not heard for longest make way once 40 MB is held
+    private func buffer(_ f: String) -> AVAudioPCMBuffer? {
+        used[f] = now(); if let b = bufs[f] { return b }
+        let u = Bundle.main.bundleURL.appendingPathComponent("public/g3d/assets/" + f + ".mp3")
+        guard let file = try? AVAudioFile(forReading: u), file.length > 0, let b = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)), (try? file.read(into: b)) != nil, b.frameLength > 0, b.format.channelCount == 1, b.format.sampleRate == 44100 else { bad += 1; return nil }
+        bufs[f] = b; held += Int(b.frameLength) * 4
+        while held > 40_000_000, bufs.count > 1, let old = bufs.keys.filter({ k in k != f && !self.loops.values.contains { $0.f == k } }).min(by: { (used[$0] ?? 0) < (used[$1] ?? 0) }) { held -= Int(bufs[old]!.frameLength) * 4; bufs[old] = nil }
+        return b
+    }
+    private func shot(_ f: String, _ v: Float, _ pan: Float) {
+        guard let b = buffer(f), up() else { return }
+        let t = now(); var k = 0; for i in 0..<nodes.count { if until[i] <= t { k = i; break }; if until[i] < until[k] { k = i } }
+        let n = nodes[k]; if n.isPlaying { n.stop() }
+        until[k] = t + Double(b.frameLength) / 44100 + 0.03; n.volume = v; n.pan = pan; n.scheduleBuffer(b, at: nil, options: [])
+        if eng.isRunning { n.play(); played += 1 }
+    }
+    private func fade(_ id: String, _ to: Float, _ dur: Double, _ done: (() -> Void)? = nil) {
+        guard var l = loops[id] else { return }
+        l.gen += 1; l.v = to; loops[id] = l; let g = l.gen, from = l.node.volume, steps = max(1, Int(dur / 0.05))
+        for i in 1...steps { q.asyncAfter(deadline: .now() + dur * Double(i) / Double(steps)) { guard let m = self.loops[id], m.gen == g else { return }; m.node.volume = from + (to - from) * Float(i) / Float(steps); if i == steps { done?() } } }
     }
     private func start(_ p: AVAudioPlayer, _ wait: Double) {
         let ok = wait > 0.01 ? p.play(atTime: p.deviceCurrentTime + wait) : p.play()
         if !ok { session(); _ = p.play() }
-        played += 1
     }
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
@@ -106,18 +139,18 @@ class VHSound: NSObject, WKScriptMessageHandler {
         q.async {
             switch a {
             case "play":
-                guard let p = self.spare(f) else { return }
-                p.volume = v; p.pan = pan; self.start(p, wait)
+                if wait > 0.01 { self.q.asyncAfter(deadline: .now() + wait) { self.shot(f, v, pan) } } else { self.shot(f, v, pan) }
             case "loop":
-                if let p = self.loops[id] { p.setVolume(v, fadeDuration: num("t", 0.7)); if !p.isPlaying { p.play() }; return }
-                guard let p = self.make(f) else { return }
-                p.numberOfLoops = -1; p.volume = 0; p.currentTime = at.truncatingRemainder(dividingBy: max(0.1, p.duration)); self.loops[id] = p; self.start(p, 0); p.setVolume(v, fadeDuration: 0.8)
+                if self.loops[id] != nil { self.fade(id, v, num("t", 0.7)); return }
+                guard let b = self.buffer(f), self.up(), let n = self.free.popLast() else { return }
+                n.volume = 0; n.pan = 0; n.scheduleBuffer(b, at: nil, options: [.loops]); self.loops[id] = Loop(node: n, f: f, v: v, gen: 0)
+                if self.eng.isRunning { n.play() }; self.fade(id, v, 0.8)
             case "stop":
-                if let p = self.loops.removeValue(forKey: id) { p.setVolume(0, fadeDuration: 0.3); self.q.asyncAfter(deadline: .now() + 0.5) { p.stop() } }
-            case "quiet":
-                for p in self.loops.values { p.stop() }; self.loops = [:]; for l in self.pool.values { for p in l { p.stop() } }
-            case "warm":
-                for n in (b["l"] as? [String] ?? []) where self.pool[n] == nil { if let p = self.make(n) { self.pool[n] = [p] } }
+                self.fade(id, 0, 0.3) { if let l = self.loops.removeValue(forKey: id) { l.node.stop(); self.free.append(l.node) } }
+            case "quiet": self.hushAll()
+            // the page has just opened (or opened again after the phone closed it): nothing from before should still be sounding
+            case "reset": self.hushAll(); self.want = []; for p in self.songs.values { p.stop() }; self.songs = [:]; self.talking = false; self.voice?.stop(); self.voice = nil
+            case "warm": for n in (b["l"] as? [String] ?? []) { _ = self.buffer(n) }
             case "songplay":
                 guard let p = self.songs[f] ?? self.open("mus/" + f) else { return }
                 if self.songs[f] == nil { self.songs[f] = p; p.volume = 0; self.tell(["k": "song", "f": f, "dur": p.duration]) }
@@ -130,16 +163,18 @@ class VHSound: NSObject, WKScriptMessageHandler {
                 self.voice = p; self.talking = true; p.volume = v; self.start(p, 0); self.tell(["k": "voice", "n": num("n", 0), "dur": p.duration])
             case "hush": self.talking = false; self.voice?.stop(); self.voice = nil
             case "test":
-                self.session()
-                guard let p = self.spare("world/thunder1") else { self.tell(["ok": false, "why": "the sound files are missing"]); return }
-                p.isMeteringEnabled = true; p.volume = 1; p.pan = 0; self.start(p, 0)
-                var top: Float = -160
-                for i in 1...8 { self.q.asyncAfter(deadline: .now() + Double(i) * 0.1) { p.updateMeters(); top = max(top, p.peakPower(forChannel: 0))
-                    if i == 8 { let s = AVAudioSession.sharedInstance(); self.tell(["ok": p.isPlaying, "peak": Int(top), "volume": Int(s.outputVolume * 100), "route": s.currentRoute.outputs.map { $0.portName }.joined(separator: ", "), "cat": s.category.rawValue, "played": self.played, "bad": self.bad, "songs": self.songs.filter { $0.value.isPlaying }.map { $0.key + " " + String(Int($0.value.volume * 100)) + "% at " + String(Int($0.value.currentTime)) + "s" }.joined(separator: ", ")]) } } }
+                self.session(); self.lastTry = 0
+                guard self.buffer("world/thunder1") != nil else { self.tell(["ok": false, "why": "the sound files are missing"]); return }
+                let on = self.up(); var top: Float = 0; let mix = self.eng.mainMixerNode
+                mix.removeTap(onBus: 0); if on { mix.installTap(onBus: 0, bufferSize: 2048, format: nil) { b, _ in if let d = b.floatChannelData { for i in 0..<Int(b.frameLength) { top = max(top, abs(d[0][i])) } } } }
+                self.shot("world/thunder1", 1, 0)
+                self.q.asyncAfter(deadline: .now() + 0.9) { mix.removeTap(onBus: 0); let s = AVAudioSession.sharedInstance()
+                    self.tell(["ok": self.eng.isRunning, "peak": top > 0 ? Int(20 * log10(top)) : -160, "volume": Int(s.outputVolume * 100), "route": s.currentRoute.outputs.map { $0.portName }.joined(separator: ", "), "cat": s.category.rawValue, "played": self.played, "bad": self.bad, "kept": self.bufs.count, "mb": self.held / 1_000_000, "songs": self.songs.filter { $0.value.isPlaying }.map { $0.key + " " + String(Int($0.value.volume * 100)) + "% at " + String(Int($0.value.currentTime)) + "s" }.joined(separator: ", ")]) }
             default: break
             }
         }
     }
+    private func hushAll() { for l in loops.values { l.node.stop(); free.append(l.node) }; loops = [:]; for i in 0..<nodes.count { nodes[i].stop(); until[i] = 0 } }
     private func tell(_ d: [String: Any]) {
         guard let j = try? JSONSerialization.data(withJSONObject: d), let t = String(data: j, encoding: .utf8) else { return }
         DispatchQueue.main.async { self.web?.evaluateJavaScript("(function(d){ if (d.k) { window.__vhNatMsg && window.__vhNatMsg(d); } else { window.__vhNatTold && window.__vhNatTold(d); } })(" + t + ")", completionHandler: nil) }
@@ -161,7 +196,7 @@ class VHViewController: CAPBridgeViewController {
         // the build check opens the game in a simulator and reads what the sound player says (.github/workflows/ios-check.yml)
         if ProcessInfo.processInfo.arguments.contains("-vhsoundtest") {
             let js = """
-            (function(){ var o={nat:!!window.VHNAT,mus:window.__mus&&window.__mus()}; window.__vhT0=[]; try{ window.VHSND.test(function(t){window.__vhT0.push(t)}); }catch(e){ o.err=String(e) }
+            (function(){ var o={nat:!!window.VHNAT,mus:window.__mus&&window.__mus()}; window.__vhT0=[]; try{ ["ember","frost","light","storm","stone","veil","shadow","metal"].forEach(function(r){ window.VHMAGIC&&window.VHMAGIC.bake(r) }); ["bird","crow","owl","wolf","hen","pig","sheep","dog","hit","hurt","thud","clash","swing","kill","anvil","loom","titan_groan"].forEach(window.VHSND.want); for(var k=0;k<60;k++) window.VHSND.play("hit",0.3,{wait:k*0.05}); window.VHSND.test(function(t){window.__vhT0.push(t)}); }catch(e){ o.err=String(e) }
               var ac=window.__vhAC&&window.__vhAC(); o.t=ac?ac.currentTime:-1; window.__vhO=o; return JSON.stringify(o); })()
             """
             DispatchQueue.main.asyncAfter(deadline: .now() + 45) { self.webView?.evaluateJavaScript(js) { r, e in print("VHSOUND start", r ?? "nil", e.map { String(describing: $0) } ?? "") } }
