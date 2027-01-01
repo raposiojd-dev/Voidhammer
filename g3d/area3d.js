@@ -1499,6 +1499,19 @@ function buildArea(st, api, A) {
   // ---------- the hero ----------
   const era9 = window.__eraLook ? window.__eraLook() : null; const me = figure(kit, { ch: era9 || heroLook(info.banner, true) }); let gk9 = window.__gearKey ? window.__gearKey() : "", gn9 = 0;
   function wearTick() { if (era9 || ++gn9 % 12 || !window.__gearKey) return; const k = window.__gearKey(); if (k === gk9) return; gk9 = k; const ch = me.userData.ch; if (ch && ch.redress && !ch.dead) ch.redress(heroLook(info.banner, true)); }
+  // your likeness for the pack screen: the same figure in the same clothes, stood in front of a dark wall and drawn once each time the clothes change
+  let like = null; const heroPic = () => {
+    try {
+      const k = window.__gearKey ? window.__gearKey() : ""; if (like && like.k === k && like.url) return like.url; const R = st.renderer, look = era9 || heroLook(info.banner, true);
+      if (!like) { const sc = new THREE.Scene(); sc.background = new THREE.Color(0x15110c); const key = new THREE.DirectionalLight(0xffe2b8, 3.1); key.position.set(-1.6, 2.6, 2.6); const rim = new THREE.DirectionalLight(0x8fb0ff, 1.5); rim.position.set(2.2, 2.2, -2.4); sc.add(key, rim, new THREE.HemisphereLight(0xcabfae, 0x3a2c20, 1.5)); const f = figure(kit, { ch: look }); f.rotation.y = -0.32; sc.add(f); const cam = new THREE.PerspectiveCamera(21.5, 110 / 154, 0.1, 20); cam.position.set(0, 1.12, 5.1); cam.lookAt(0, 0.98, 0); like = { sc, f, cam }; }
+      else if (like.f.userData.ch && like.f.userData.ch.redress) like.f.userData.ch.redress(look);
+      const ch = like.f.userData.ch; if (ch) { if (ch.set) ch.set("idle", 0); if (ch.m) { ch.m.setTime(0.4); } if (ch.cloak && ch.cloak.tick) try { ch.cloak.tick(0.016); } catch (e) {} } like.sc.updateMatrixWorld(true);
+      const pr = R.getPixelRatio(), cv = R.domElement, H = Math.min(462, cv.height), W = Math.round(H * 110 / 154), sz = new THREE.Vector2(), sh = R.shadowMap.enabled; R.getSize(sz);
+      R.setRenderTarget(null); R.setScissorTest(true); R.setScissor(0, 0, W / pr, H / pr); R.setViewport(0, 0, W / pr, H / pr); R.shadowMap.enabled = false; R.render(like.sc, like.cam);
+      const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d").drawImage(cv, 0, cv.height - H, W, H, 0, 0, W, H);
+      R.shadowMap.enabled = sh; R.setScissorTest(false); R.setViewport(0, 0, sz.x, sz.y); like.k = k; like.url = c.toDataURL("image/jpeg", 0.9); return like.url;
+    } catch (e) { console.warn("likeness", e); return null; } };
+  window.__heroPic = heroPic; st.track({ dispose() { if (window.__heroPic === heroPic) window.__heroPic = null; like = null; } });
   let goat9 = null; if (era9 && era9.goat) loadPack("deer").then((p) => { if (!p || !p.gltf || ctlGone()) return; const o = skClone(p.gltf.scene), wm = st.track(new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: 0.95 })); o.traverse((m) => { if (m.isMesh) { m.material = wm; m.castShadow = true; m.frustumCulled = false; } }); o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o), sc = 1.15 / Math.max(0.01, bb.max.y - bb.min.y), g2 = new THREE.Group(); o.scale.multiplyScalar(sc); o.scale.x *= 1.25; o.position.y = -bb.min.y * sc; g2.add(o); scene.add(g2); const mixer = new THREE.AnimationMixer(o), acts = {}; p.gltf.animations.forEach((c) => { acts[c.name] = mixer.clipAction(c); }); goat9 = { g: g2, mixer, acts, cur: "" }; }, () => {});
   me.position.set(A.p.x * PX, 0, A.p.y * PX); scene.add(me);
   let crouchK = 0, yaw = 0, pitch = cave ? 0.78 : 0.42, heroYaw = Math.PI, moveAmt = 0, atkPrev = 0, px0 = A.p.x, py0 = A.p.y;
