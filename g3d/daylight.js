@@ -23,8 +23,8 @@ export function lightAt(h, o) { // o: { sky: where the disc is, dir: where the l
 let ND = null; const nz = (x, y) => { if (!ND) { const d = NOISE.image.data; ND = new Float32Array(d.length); for (let i = 0; i < d.length; i++) ND[i] = THREE.DataUtils.fromHalfFloat(d[i]); }
   const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); const a = ix & 255, b = (ix + 1) & 255, c = (iy & 255) << 8, d = ((iy + 1) & 255) << 8; return (ND[c + a] * (1 - fx) + ND[c + b] * fx) * (1 - fy) + (ND[d + a] * (1 - fx) + ND[d + b] * fx) * fy; };
 export function cloudOver(d, t, cAmt) {
-  if (d.y <= 0) return 0; const bx = d.x / (d.y + 0.17), by = d.z / (d.y + 0.17), th = 0.66 - cAmt * 0.27; let tr = 1;
-  for (let i = 0; i < 7; i++) { const hh = (i + 0.5) / 7, m = 1.45 + hh * 0.5, x = bx * m + t * 0.012, y = by * m + t * 0.004, dn = nz(x, y) * 0.56 + nz(x * 2.6 + 3.1, y * 2.6 + 3.1) * 0.27 + nz(x * 6.3 + 1.7, y * 6.3 + 1.7) * 0.17, a = SS(dn - (hh - 0.32) * (hh - 0.32) * 0.75, th, th + 0.24); tr *= 1 - a * 0.42; }
+  if (d.y <= 0) return 0; const b0 = d.x / (d.y + 0.17), b1 = d.z / (d.y + 0.17), w0 = b0 + (nz(b0 * 0.9 + 11.3, b1 * 0.9 + 11.3) - 0.5) * 0.85, w1 = b1 + (nz(b0 * 0.9 + 27.1, b1 * 0.9 + 27.1) - 0.5) * 0.85, bx = 0.81 * w0 - 0.58 * w1, by = 0.58 * w0 + 0.81 * w1, th = 0.66 - cAmt * 0.27; let tr = 1;
+  for (let i = 0; i < 7; i++) { const hh = (i + 0.5) / 7, m = 1.45 + hh * 0.5, x = bx * m + t * 0.012, y = by * m + t * 0.004, dn = nz(x, y) * 0.56 + nz((0.77 * x - 0.64 * y) * 2.6 + 3.1, (0.64 * x + 0.77 * y) * 2.6 + 3.1) * 0.27 + nz((0.3 * x - 0.954 * y) * 6.3 + 1.7, (0.954 * x + 0.3 * y) * 6.3 + 1.7) * 0.17, a = SS(dn - (hh - 0.32) * (hh - 0.32) * 0.75, th, th + 0.24); tr *= 1 - a * 0.42; }
   return (1 - tr) * SS(d.y, 0, 0.2);
 }
 

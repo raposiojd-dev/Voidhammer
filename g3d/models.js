@@ -92,7 +92,7 @@ export const FIRE = 0xff8a2a;
 // core, and leaf sprays grow out of its surface, lit as one round crown. One small painted sheet holds bark-white, broad leaves and needles.
 let LEAFTEX = null;
 function leafSheet() {
-  if (LEAFTEX) return LEAFTEX; const c = document.createElement("canvas"); c.width = c.height = 512; const x = c.getContext("2d"); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  if (LEAFTEX) return LEAFTEX; const c = document.createElement("canvas"); c.width = c.height = 1024; const x = c.getContext("2d"); x.scale(2, 2); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   x.fillStyle = "#fff"; x.fillRect(0, 256, 256, 256); // uv (0,0) and around it: plain white for everything without its own uv
   const leaf = (px, py, L, a, l) => { x.save(); x.translate(px, py); x.rotate(a); const g = x.createLinearGradient(0, 0, 0, -L), v = (k) => "rgb(" + [255 * l * k | 0, 255 * l * k | 0, 235 * l * k | 0] + ")"; g.addColorStop(0, v(0.62)); g.addColorStop(1, v(1)); x.fillStyle = g; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(L * 0.42, -L * 0.42, 0, -L); x.quadraticCurveTo(-L * 0.42, -L * 0.42, 0, 0); x.fill(); x.strokeStyle = "rgba(60,60,40,.4)"; x.lineWidth = 1.2; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -L * 0.9); x.stroke(); x.restore(); };
   // broad leaves, top left: a round, ragged spray
@@ -151,7 +151,7 @@ export function modelMats(track, gfx) {
     const f0 = sway.onBeforeCompile; sway.onBeforeCompile = (sh) => { f0(sh);
       // both faces of a leaf take the crown's light; anything right in front of the lens thins out so a tree never hides you
       sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;"))
-        .replace("#include <map_fragment>", "#include <map_fragment>\n  { float nd = length(vViewPosition); if (nd < 6.2) { float k9 = max(smoothstep(2.2, 6.2, nd), 0.55 * smoothstep(0.34, 0.6, length(vViewPosition.xy) / nd)); if (vMapUv.x < 0.03 && vMapUv.y < 0.03) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (ig >= smoothstep(1.5, 2.0, nd)) discard; } else diffuseColor.a *= k9; } }"); };
+        .replace("#include <map_fragment>", "#include <map_fragment>\n  { float nd = length(vViewPosition); if (nd < 8.0) { float k9 = smoothstep(4.9, 7.6 - 1.8 * smoothstep(0.3, 0.55, length(vViewPosition.xy) / nd), nd); if (vMapUv.x < 0.03 && vMapUv.y < 0.03) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (ig >= smoothstep(1.5, 2.0, nd)) discard; } else diffuseColor.a *= k9; } }"); };
     sway.customProgramCacheKey = () => gfx === "low" ? "vh-model-sway-l" : "vh-model-sway4";
   }
   const glow = track(new THREE.MeshStandardMaterial(Object.assign({}, base, { emissive: 0xffffff, emissiveIntensity: 0.0 })));
