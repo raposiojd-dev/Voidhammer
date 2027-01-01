@@ -40,22 +40,15 @@ def L(n, v=1, at=0, r=1, t0=0, t1=None, rev=False, swell=0, decay=0, **e):
     if swell: x = x * np.minimum(1, (t / swell)) ** 2
     if decay: x = x * np.exp(-t / decay)
     return x * v, int(at * SR)
-# one weapon strike: where it is in the recording, and how much of its own ring is brought up. The blow is left as it was. Then the notes
-# that particular pair of blades goes on singing are found in the tail, and only those are lifted so they die away more slowly:
-# what you'd hear with your ear beside the sword, and what a small speaker would otherwise lose
-def B(n, t0, d=1.2, v=1, at=0, r=1, ring=0.5, top=1, lo=160, decay=0, tau=0.26):
-    x = raw('w:' + n)[int(t0 * SR):int((t0 + d) * SR)]; x = norm(eq(rate(x, r), lo=lo)); x = np.concatenate([fade(x, 0.0006, min(0.15, d * 0.25)), np.zeros(int(0.35 * SR))]); N = len(x); t = np.arange(N) / SR
-    a = int(0.035 * SR); z = x[a:a + int(0.3 * SR)]; M = 1 << 16; Z = np.abs(np.fft.rfft(z * np.hanning(len(z)), M)); f = np.fft.rfftfreq(M, 1 / SR); hz = SR / M; w = int(260 / hz)
-    fl = np.convolve(Z, np.ones(w) / w, 'same') + 1e-9; Q = np.where((f > 1100) & (f < 9000), Z * np.minimum(Z / fl, 6), 0); X = np.fft.rfft(x, 2 * N); F9 = np.fft.rfftfreq(2 * N, 1 / SR); y = np.zeros(N)
-    for _ in range(11):
-        k = int(Q.argmax())
-        if Q[k] <= 0: break
-        c = f[k]; Q[max(0, k - int(170 / hz)):k + int(170 / hz)] = 0; H = np.exp(-((F9 - c) / 22) ** 2); q = np.fft.irfft(X * H, 2 * N)[:N]; h = int(0.02 * SR); e = np.sqrt(np.convolve(q ** 2, np.ones(h) / h, 'same')) + 1e-9
-        p0 = e[int(0.02 * SR):int(0.12 * SR)].max(); want = p0 * np.exp(-t / (tau * (4200 / c) ** 0.35)); y += q * np.clip(want / e, 0, 40) * np.clip((t - 0.004) / 0.02, 0, 1)
-    y = fade(y, 0.002, 0.2); x = x * np.exp(-np.maximum(0, t - 0.25) / 0.2) + y * (0.38 * ring / 0.5 / max(np.abs(y).max(), 1e-6))
+# one weapon strike, as it was recorded: where it is in the file and how long it is left to die away. Never stretch or hold single notes of the
+# ring: John heard that as "an out of tune piano" (2 Jan 2027). air > 0 brings up the whole tail together, a little, and leaves its tone alone
+def B(n, t0, d=1.2, v=1, at=0, r=1, air=0, top=1, lo=90, decay=0):
+    x = norm(eq(rate(raw('w:' + n)[int(t0 * SR):int((t0 + d) * SR)], r), lo=lo)); t = np.arange(len(x)) / SR
+    if air:
+        w = int(0.02 * SR); e = np.sqrt(np.convolve(x ** 2, np.ones(w) / w, 'same')) + 1e-5; x = x * (1 + (np.clip((e.max() / e) ** air, 1, 5) - 1) * np.clip((t - 0.01) / 0.04, 0, 1) * np.exp(-t / 0.3))
     if top != 1: x = x - eq(x, lo=6500) * (1 - top)
     if decay: x = x * np.exp(-t / decay)
-    return fade(x, 0.0006, 0.1) * v, int(at * SR)
+    return fade(x, 0.0006, min(0.15, d * 0.25)) * v, int(at * SR)
 def mix(*ls, D=None):
     n = max(a + len(x) for x, a in ls); o = np.zeros(n)
     for x, a in ls: o[a:a + len(x)] += x
@@ -118,26 +111,30 @@ lp('lp_stream', lambda: loop(eq(raw('o:water_flow-3'), lo=200), 5.8)); lp('lp_fi
 lp('lp_leaves', lambda: scatter(['o:leaves-1', 'o:leaves-3', 'o:leaves-4'], 12, 34, (0.15, 0.6), (0.6, 0.85), hi=5200))
 # ---------- blows, doors, coins: what the game's own sfx() calls by name ----------
 SN, NK, SK, XN, BB = 'Sabre Norse Sword', 'Norse Sword Katana', 'Sabre Katana', 'Seax Norse Sword', ' Blade on Blade'
-# blade on blade: the strike itself, and under it a second pair of blades slowed down for weight
+# blade on blade
 STEEL = [(SN, 15.251, 0.94), (NK, 18.121, 0.71), (NK, 13.856, 0.98), (SN, 17.666, 0.67), (SK, 11.296, 0.97), (NK, 5.616, 0.72), (SN, 12.456, 0.92), (SN, 11.481, 0.96)]
 UNDER = [('Spear Sabre', 0.301, 0.8), ('Spear Norse Sword', 9.291, 0.76), (SN, 16.831, 0.82), ('Axe Sabre', 0.981, 0.46), (NK, 21.341, 0.72), ('Spear Katana', 8.986, 0.85), ('Spear Norse Sword', 5.391, 0.9), (XN, 10.056, 0.5)]
-takes(W, 'clash', 8, lambda i: mix(B(STEEL[i][0] + BB, STEEL[i][1], STEEL[i][2], 1, 0, 0.94, 0.55), B(UNDER[i][0] + BB, UNDER[i][1], UNDER[i][2], 0.5, 0.003 + 0.004 * (i % 3), 0.72, 0.45, 0.6)))
+CL = os.environ.get('CL', '2') # 1 as recorded, 2 with weight under it (John's pick), 3 brighter
+takes(W, 'clash', 8, lambda i: {
+    '1': lambda: mix(B(STEEL[i][0] + BB, *STEEL[i][1:])),
+    '2': lambda: mix(B(STEEL[i][0] + BB, *STEEL[i][1:], 1, 0, 0.97, 0.15), L(F('i:impactPunch_heavy', i % 5), 0.75, 0, lo=70, hi=420), B(*MACE[i % 5], 0.45, 0.002, 1, 0, 0.7)),
+    '3': lambda: mix(B(STEEL[i][0] + BB, *STEEL[i][1:], 1, 0, 1, 0.45), L(F('i:impactPunch_heavy', i % 5), 0.3, 0, lo=90, hi=420))}[CL]())
 # steel on a shield or a mail coat: the same weapons on a wooden haft, with a board and a body behind them
 HAFT = [('Spear Sabre Haft on Blade', 0.171, 0.8), ('Spear Spear Blade on Haft', 6.546, 0.7), ('Mace Spear Haft', 2.996, 0.6), ('Axe Katana Haft on Blade', 4.236, 0.48), ('Spear Spear Blade on Haft', 4.081, 0.7)]
 MACE = [('Mace Spear Blade', 2.571, 0.6), ('Mace Norse Sword Blade', 1.716, 0.6), ('Mace Seax Blade', 0.931, 0.7), ('Mace Norse Sword Blade', 1.131, 0.57), ('Mace Seax Blade', 0.111, 0.7)]
-takes(W, 'clank', 5, lambda i: mix(B(*HAFT[i], 1, 0, 0.82, 0.25), B(*MACE[i], 0.5, 0.004, 0.86, 0.35, 0.7), L(F('i:impactWood_heavy', i), 0.6, 0.002, r=0.85, lo=110, tilt=1.5), L(F('i:impactSoft_heavy', i), 0.5, 0.004, lo=100, tilt=2)))
+takes(W, 'clank', 5, lambda i: mix(B(*HAFT[i], 1), B(*MACE[i], 0.5, 0.004, 1, 0, 0.8), L(F('i:impactWood_heavy', i), 0.6, 0.002, r=0.85, lo=110, tilt=1.5), L(F('i:impactSoft_heavy', i), 0.5, 0.004, lo=100, tilt=2)))
 # a blade finding a man: cloth, weight, and the edge of it
-takes(W, 'hit', 4, lambda i: mix(L(F('i:impactPunch_heavy', i), 1, lo=110, tilt=2), L(F('i:impactSoft_heavy', i), 0.7, lo=100, tilt=2), L(f'r:cloth{1 + i % 4}', 0.25, 0.015, lo=300), B(*MACE[i], 0.22, 0.002, 0.9, 0.1, 0.6, decay=0.05)))
-takes(W, 'hurt', 4, lambda i: mix(L(F('i:impactPunch_heavy', i), 1, r=0.8, lo=90, tilt=2.5), L(F('i:impactPunch_medium', i), 0.8, 0.012, lo=120, tilt=2), B(*HAFT[i], 0.3, 0.003, 0.8, 0.1, 0.6, decay=0.07), L(f'f:gasp-{1 + i % 2}', 0.35, 0.09, lo=250)))
+takes(W, 'hit', 4, lambda i: mix(L(F('i:impactPunch_heavy', i), 1, lo=110, tilt=2), L(F('i:impactSoft_heavy', i), 0.7, lo=100, tilt=2), L(f'r:cloth{1 + i % 4}', 0.25, 0.015, lo=300), B(*MACE[i], 0.22, 0.002, 1, 0, 0.6, decay=0.05)))
+takes(W, 'hurt', 4, lambda i: mix(L(F('i:impactPunch_heavy', i), 1, r=0.8, lo=90, tilt=2.5), L(F('i:impactPunch_medium', i), 0.8, 0.012, lo=120, tilt=2), B(*HAFT[i], 0.3, 0.003, 1, 0, 0.6, decay=0.07), L(f'f:gasp-{1 + i % 2}', 0.35, 0.09, lo=250)))
 takes(W, 'thud', 4, lambda i: mix(L(F('i:impactSoft_heavy', i), 1, lo=100, tilt=3)))
 def melee(D): # a battle a little way off: many blades, no two together, with a shield in every few
-    o = np.zeros(int(D * SR)); P = [norm(B(a + BB, b, c, 1, 0, 1, 0.5)[0]) for a, b, c in STEEL + UNDER] + [norm(B(*h, 1, 0, 0.85, 0.2)[0]) * 0.9 for h in HAFT]
+    o = np.zeros(int(D * SR)); P = [norm(B(a + BB, b, c)[0]) for a, b, c in STEEL + UNDER] + [norm(B(*h)[0]) * 0.9 for h in HAFT]
     for k in range(96):
         x = rate(random.choice(P), R(0.82, 1.08)) * random.choice([0.14, 0.2, 0.28, 0.42, 0.7]); j = (random.randrange(len(o)) + np.arange(len(x))) % len(o); o[j] += x
     o = eq(np.concatenate([o, o, o]), hi=5200)[len(o):2 * len(o)]; return np.concatenate([o, o[:int(0.4 * SR)]])
 lp('lp_battle', lambda: melee(13))
 takes(W, 'swing', 3, lambda i: mix(L('o:whoosh-4', 1, r=[1.9, 2.3, 2.1][i], t1=0.75, lo=200, hi=5000), L(f'r:knifeSlice{["", "2", ""][i]}', 0.3, r=1.2)))
-W['kill1'] = lambda: mix(L('i:impactPunch_heavy_002', 1, r=0.75, lo=90, tilt=2), B('Spear Sabre Haft on Blade', 0.171, 0.8, 0.45, 0.006, 0.75, 0.2), L('i:impactSoft_heavy_003', 0.9, 0.34, r=0.8, lo=90, tilt=2), L('r:cloth3', 0.4, 0.3, lo=200)); W['kill2'] = lambda: mix(L('i:impactPunch_heavy_004', 1, r=0.8, lo=90, tilt=2), L('i:impactSoft_heavy_001', 0.9, 0.3, r=0.75, lo=90, tilt=2), B('Mace Spear Haft', 2.996, 0.6, 0.3, 0.33, 0.7, 0.2), L('r:clothBelt', 0.3, 0.25))
+W['kill1'] = lambda: mix(L('i:impactPunch_heavy_002', 1, r=0.75, lo=90, tilt=2), B('Spear Sabre Haft on Blade', 0.171, 0.8, 0.45, 0.006), L('i:impactSoft_heavy_003', 0.9, 0.34, r=0.8, lo=90, tilt=2), L('r:cloth3', 0.4, 0.3, lo=200)); W['kill2'] = lambda: mix(L('i:impactPunch_heavy_004', 1, r=0.8, lo=90, tilt=2), L('i:impactSoft_heavy_001', 0.9, 0.3, r=0.75, lo=90, tilt=2), B('Mace Spear Haft', 2.996, 0.6, 0.3, 0.33), L('r:clothBelt', 0.3, 0.25))
 W['shoot1'] = lambda: mix(L('o:whip-1', 0.55, r=1.5), L('o:whoosh-4', 0.6, 0.03, r=2.2, lo=300), L('i:impactWood_light_001', 0.4, r=1.2)); W['shoot2'] = lambda: mix(L('o:whip-1', 0.5, r=1.35), L('o:whoosh-4', 0.6, 0.03, r=2.6, lo=300), L('i:impactWood_light_003', 0.4, r=1.1))
 takes(W, 'coin', 2, lambda i: mix(L(['r:handleCoins', 'r:handleCoins2'][i], 1))); W['item'] = lambda: mix(L('r:handleSmallLeather', 0.9), L('r:metalClick', 0.5, 0.12), L('r:clothBelt2', 0.5, 0.1)); W['rare'] = lambda: mix(L('r:drawKnife1', 0.7), L('i:impactBell_heavy_002', 0.8, 0.12, r=1.2), L('o:chime-2', 0.6, 0.2))
 takes(W, 'door', 2, lambda i: mix(L(f'r:doorOpen_{i + 1}', 1, lo=120), L('r:creak1', 0.3, 0.15))); takes(W, 'click', 2, lambda i: mix(L(['r:metalClick', 'i:impactWood_light_002'][i], 0.8, r=1.2)))
