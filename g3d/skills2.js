@@ -140,9 +140,9 @@
     light: { n: "Named", max: 5, line: "Radiance names whoever it touches for 8 s. When a named foe hurts you, the light answers. Judgment falls on every one of them." },
     storm: { n: "The run", max: 5, line: "Ground you cover becomes charge. At five, your next Tempest ability hits half as hard again and leaps to another foe. Stand still and it drains away." },
     stone: { n: "Weight", max: 5, line: "Blows you take, and time spent standing your ground, become weight. Your next Gravem ability spends it all: 12% harder and a longer daze for each." },
-    veil: { n: "Lamps", max: 5, line: "Each foe who falls near you lights a lamp. Your next Veil ability calls them, and they fight for you. Every Veil ability leaves one lamp lit." },
-    shadow: { n: "Unseen", max: 1, line: "After a Shadow ability nobody can find you for a breath. Your first Strike out of the dark hits 80% harder, and a kill hides you again." },
-    metal: { n: "Third turn", max: 3, line: "The core keeps count. Every third Synthetic Spark ability runs twice, the second time by itself." }
+    veil: { n: "Lamps", max: 5, line: "Each foe who falls near you lights a lamp. Your next Veilweave ability calls up Echo Guard from them: remembered soldiers, not the dead, and they fight for you. Every Veilweave ability leaves one lamp lit." },
+    shadow: { n: "Unseen", max: 1, line: "After a Shadow Inversion ability nobody can find you for a breath. Your first Strike out of the dark hits 80% harder, and a kill hides you again." },
+    metal: { n: "Third turn", max: 3, line: "The core keeps count. Every third Synthetic Sparks ability runs twice, the second time by itself." }
   };
   TREES.forEach((t) => { if (LAWS[t.id]) t.law = LAWS[t.id]; });
   TREES.unshift(
@@ -455,7 +455,7 @@
   // ---- Veilweave ----
   PM("veil", 1, "vw_oil", "Lamp Oil", "lantern", "Every light you put out feeds yours a little.", { leech: 0.015 });
   PM("veil", 2, "vw_ground", "Familiar Ground", "door", "Someone you carry has fought here before.", { guard: 0.06 });
-  AM("veil", 3, "vw_names", "Say Their Names", "book", 18, 18, "You read out the name he had before all this. He remembers which side he was on.",
+  AM("veil", 3, "vw_names", "Say Their Names", "book", 18, 18, "You read out the street his mother lived on. He remembers which side he was on.",
     (r) => ["The strongest foe ahead turns on his own for " + secs(3 + r), "He strikes the nearest of them for " + pc(0.9 * rk(r)) + " of a strike, over and over", "A boss only stops to listen: dazed for 1 s, and marked for 6 s"],
     (k, r) => { const h = k.hp(), T = 3 + r, L = k.C.foes(11, 0.2, h); k.C.sfx("k2veil"); k.habit(); let t = null; for (const f of L) if (!t || k.C.hpOf(f) > k.C.hpOf(t)) t = f; if (!t) { k.C.msg("Nobody there to call.", 1); return; }
       k.C.fx.target(k.C.x(t), k.C.z(t), k.col, 1.2); k.C.fx.bolt(h.x, h.z, k.C.x(t), k.C.z(t), k.col, 0.4);
