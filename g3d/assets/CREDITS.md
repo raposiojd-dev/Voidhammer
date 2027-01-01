@@ -34,3 +34,6 @@ No paid, unclear or AI-generated 3D assets are used.
 Every file in `world/` and `magic/` is cut and layered from recordings by `tools/real-sounds.py`. The recordings come from the npm package
 `game-sound-effects` 0.2.6, whose sounds are released as CC0 1.0: packs by Kenney (kenney.nl), and recordings by authors on OpenGameArt
 and Freesound (through the FSD50K dataset, only clips marked CC0). No credit is required; thank you all the same.
+
+The steel (`clash`, `clank`, `lp_battle`, and the edge in `hit`, `hurt` and `kill`, 2 Jan 2027) is real weapons struck together: "Medieval sound effects - Weapon impacts"
+by Ben Jaszczak and Brian Nelson, CC0, opengameart.org/node/146863.

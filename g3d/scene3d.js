@@ -1476,7 +1476,7 @@ function buildBattle(st, api, info, done) {
         hurt(p.o, info.heroW * (0.9 + Math.random() * 0.3), hero); spark(p.o.x, p.o.f.position.y + 1.2, p.o.z); n++;
         if (n >= 3) break;
       }
-      if (n && api.sfx) api.sfx("hit");
+      if (n && api.sfx) api.sfx(isVoid ? "hit" : "steel");
     });
   }
   function finish(how) {

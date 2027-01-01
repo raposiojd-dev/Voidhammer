@@ -463,7 +463,7 @@ function buildBattle(st, api, info, done) {
       if (dodgeT > 0) return; dmg = info.hb * (0.8 + Math.random() * 0.4) * Math.min(1.6, Math.max(info.lv > 5 ? 0.8 : 0, (from && from.w ? from.w : info.hb) / info.hb)) * (info.bite || 1) * (kind === "arrow" ? 0.6 : kind === "cav" ? 2 : kind === "oil" || kind === "fall" ? 1.6 : 1);
       const blocking = (inp.rmb || inp.keys.control || blockHeld) && !(K2 && K2.noBlock());
       const blocked = blocking && from && frontal(v, from, 1.3);
-      if (blocked) { dmg *= kind === "cav" ? 0.5 : 0.2; spark(v.x, v.y + 1.3, v.z, 0xfff0c0); const bx = v.x + Math.sin(v.yaw) * 0.55, bz = v.z + Math.cos(v.yaw) * 0.55; spark(bx, v.y + 1.45, bz, 0xdff0ff, true); flashAt(bx, v.y + 1.4, bz, "block"); if (from) clash(from, v, 14, 0.9, 0xffc070); jolt(v, from, kind, kind === "cav" ? 1 : 0.35); if (P2 && st.substeps === 1) P2.cue("clang"); shake(kind === "cav" ? 0.16 : 0.06); if (kind === "cav") hitStop(0.045); }
+      if (blocked) { dmg *= kind === "cav" ? 0.5 : 0.2; spark(v.x, v.y + 1.3, v.z, 0xfff0c0); const bx = v.x + Math.sin(v.yaw) * 0.55, bz = v.z + Math.cos(v.yaw) * 0.55; spark(bx, v.y + 1.45, bz, 0xdff0ff, true); flashAt(bx, v.y + 1.4, bz, "block"); if (from) clash(from, v, 14, 0.9, 0xffc070); jolt(v, from, kind, kind === "cav" ? 1 : 0.35); if (api.sfx && st.substeps === 1) api.sfx("block"); shake(kind === "cav" ? 0.16 : 0.06); if (kind === "cav") hitStop(0.045); }
       if (K2) { dmg = K2.heroHurt(dmg, from, !from || frontal(v, from, 1.4)); if (dmg <= 0) return; }
       if (!blocked && api.sfx) api.sfx("hurt"); if (window.__thump && st.substeps === 1) window.__thump(blocked ? 1 : 3); if (from && from.f && from.f.userData.ch && from.f.userData.ch.stick) from.f.userData.ch.stick(0.06);
       if (!blocked) jolt(v, from, kind, kind === "cav" ? 1.8 : kind === "arrow" ? 0.8 : 1.35);
@@ -494,7 +494,7 @@ function buildBattle(st, api, info, done) {
         hurt(o, info.heroW * (0.9 + Math.random() * 0.3) * (K2 ? K2.strikeMul(o) : 1), hero); spark(o.x, o.y + 1.2, o.z); clash(o, hero, o.dead ? 22 : 15, o.dead ? 1.25 : 1); if (K2) K2.onStrikeHit(o); if (o.dead) kills++; flashAt(o.x, o.y + 1.2, o.z, o.dead ? "kill" : "hit"); o.kx += Math.sin(hero.yaw) * 2.2; o.kz += Math.cos(hero.yaw) * 2.2; o.stag = Math.max(o.stag, 0.25);
         if (++n >= 3) break;
       }
-      if (n && api.sfx) api.sfx("hit");
+      if (n && api.sfx) api.sfx(isVoid ? "hit" : "steel");
       // a heavy strike (two or more men, or a kill) lands with a short freeze and a jolt
       if (n) { const c9 = hero.f.userData.ch; if (c9 && c9.stick) c9.stick(kills ? 0.09 : 0.06); if (window.__thump) window.__thump(kills ? 3 : 2); }
       if (n === 1 && !kills) { shake(0.18); hitStop(0.03); }
@@ -582,6 +582,7 @@ function buildBattle(st, api, info, done) {
   // Their commander looks again every couple of seconds: he reckons each plan he knows against what you're doing now, and against
   // you simply charging, and takes the one that leaves him best off (tactics.js). A lord reckons better than a bandit chief.
   const skill = info.lord || LD ? 0.95 : isVoid ? 0.7 : info.kind === "bandit" ? 0.55 : 0.85; let cmdT = 1.2, now = null, nowT = -9, eRally = 14, callT = -9;
+  let din = 0, dinT = 0; const dinL = window.VHSND ? VHSND.loops() : null; if (dinL) st.track({ dispose: () => dinL.stop() });
   // thrown off a ladder or killed on one: down to the ground, never left hanging in the air
   function dropTo(u, sdt) { const gy = SG.yAt(u.x, u.z, null); if (u.y <= gy + 0.02) { u.fallV = 0; u.fallZ = 0; return; } u.fallV = (u.fallV || 0) + 20 * sdt; u.y = Math.max(gy, u.y - u.fallV * sdt); u.z += (u.fallZ || 0) * sdt; u.root.position.set(u.x, u.y, u.z); }
   function sides() { const G = []; for (const s of ["p", "e"]) for (const g of ["inf", "arch", "cav"]) { let W = 0, x = 0, z = 0, n = 0, sp = 0; for (const u of units) if (u.side === s && u.cls === g && fighting(u) && !u.climb) { W += u.w * (0.35 + 0.65 * u.hp / u.hpm); x += u.x; z += u.z; n++; if (u.spear) sp++; } if (!n) continue; if (s === "p" && g === "inf" && !heroDown) W += info.heroW * 1.5; if (s === "e" && g === "inf" && lord && fighting(lord)) W += we * 3; const w9 = way[s][g]; G.push({ s, g, W, W0: Math.max(W, W0[s + g] = Math.max(W0[s + g] || 0, W)), x: x / n, z: z / n, spear: sp / n, form: order[s][g] === "wall" ? "wall" : form[s][g], ord: order[s][g] === "wall" || order[s][g] === "follow" ? "hold" : order[s][g], side: w9 ? w9.side : 0, stage: w9 ? w9.stage : 0, focus: focus[s][g], fire: fire[s] }); } return G; }
@@ -659,6 +660,7 @@ function buildBattle(st, api, info, done) {
     if (K2) K2.pre();
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar((k.big ? 1.2 : 0.5) + ((k.big ? 0.45 : 0.25) - k.t) * 3); k.s.material.opacity = k.t * 4; if (k.t <= 0) k.s.visible = false; }
     burst.userData.tick(dt); steel.userData.tick(dt); arc.userData.tick(dt, hero.x, hero.y, hero.z, hero.yaw); range.userData.tick(camera.position.x, camera.position.z);
+    din *= Math.exp(-dt / 2.2); if (dinL && (dinT -= dt) <= 0) { dinT = 0.25; dinL.set("lp_battle", paused || over ? 0 : Math.min(0.3, din * 0.011)); } // the roar of it, as loud as there are men at it
     { const S9 = window.VHSND; if (S9) { if (hero.sx9 !== undefined && !paused) { const d9 = Math.hypot(hero.x - hero.sx9, hero.z - hero.sz9); if (d9 < 2) S9.walk(d9, wx && wx.amt.snow > 0.45 ? "snow" : wx && wx.amt.wet > 0.6 ? "dirt" : "grass", { ride: !!hero.mounted, run: d9 > dt * 4.6 }); } hero.sx9 = hero.x; hero.sz9 = hero.z; } }
     if (dl) dl.tick(); if (wx) wx.tick(dt); fx.userData.tick(dt, hero.x, hero.z); sky.userData.tick(dt, camera.position.x, camera.position.z); if (band) band.userData.tick(camera.position.x, camera.position.z); flags.forEach((f, i) => { f.rotation.y = Math.sin(time * 2 + i) * 0.25; });
     if (paused) return;
@@ -757,7 +759,7 @@ function buildBattle(st, api, info, done) {
             if (fd > u.reach) { tx = foe.x; tz = foe.z; want = true; sp = ord === "charge" ? 4.2 : 3.4; }
             else {
               u.yaw = angLerp(u.yaw, Math.atan2(foe.x - u.x, foe.z - u.z), 0.2);
-              if (u.cd <= 0) { u.cd = 0.85 + Math.random() * 0.5; u.atk = 1; const ff = foe, uu = u; later(0.18, () => { if (fighting(uu) && alive(ff) && Math.hypot(ff.x - uu.x, ff.z - uu.z) < uu.reach + 0.6) { hurt(ff, uu.w * (0.8 + Math.random() * 0.4) * (uu.cls === "arch" ? 0.6 : 1) * (uu.spear && ff.cls === "cav" ? 1.8 : 1), uu); if (Math.random() < 0.35) spark((ff.x + uu.x) / 2, (ff.y || 0) + 1.2, (ff.z + uu.z) / 2); { const cd9 = Math.hypot(ff.x - camera.position.x, ff.z - camera.position.z); if (cd9 < 22) clash(ff, uu, 6, 0.8); if (cd9 < 16 && !ff.hero && api.sfx && st.substeps === 1) api.sfx("thud"); } } }); }
+              if (u.cd <= 0) { u.cd = 0.85 + Math.random() * 0.5; u.atk = 1; const ff = foe, uu = u; later(0.18, () => { if (fighting(uu) && alive(ff) && Math.hypot(ff.x - uu.x, ff.z - uu.z) < uu.reach + 0.6) { hurt(ff, uu.w * (0.8 + Math.random() * 0.4) * (uu.cls === "arch" ? 0.6 : 1) * (uu.spear && ff.cls === "cav" ? 1.8 : 1), uu); if (Math.random() < 0.35) spark((ff.x + uu.x) / 2, (ff.y || 0) + 1.2, (ff.z + uu.z) / 2); { const cd9 = Math.hypot(ff.x - camera.position.x, ff.z - camera.position.z); if (cd9 < 22) clash(ff, uu, 6, 0.8); if (!isVoid) din = Math.min(40, din + 1); if (!ff.hero && window.VHSND && st.substeps === 1) { if (isVoid) { if (cd9 < 16) api.sfx && api.sfx("thud"); } else { const m9 = camera.matrixWorld.elements; VHSND.melee(cd9, ((ff.x - camera.position.x) * m9[0] + (ff.z - camera.position.z) * m9[2]) / (cd9 + 3)); } } } } }); }
             }
           } else if (u.kael) { tx = hero.x - 2 * Math.cos(hero.yaw); tz = hero.z + 2 * Math.sin(hero.yaw); want = Math.hypot(tx - u.x, tz - u.z) > 1.5; sp = 4.4; }
           else if (ord === "charge" && foe) { tx = foe.x; tz = foe.z; want = true; sp = 4.2; }
@@ -786,7 +788,7 @@ function buildBattle(st, api, info, done) {
           const sqr = foe.cls === "inf" && shapeOf(foe.side, "inf") === "square", braced = foe.spear && order[foe.side].inf !== "charge" && order[foe.side].inf !== "flank" && (sqr || frontal(foe, u, 1.0)) || sqr && !foe.spear && Math.random() < 0.5;
           if (braced) { hurt(u, foe.w * 2.6, foe); u.stag = 0.8; u.kx = -dirx * 3; u.kz = -dirz * 3; spark(u.x, 1.6, u.z, 0xffffff, true); u.cs = "wheel"; u.csT = 2.5; return true; }
           for (const o of units) { if (o.side === u.side || !fighting(o)) continue; const od = Math.hypot(o.x - foe.x, o.z - foe.z); if (od > 1.7) continue; hurt(o, u.w * (o === foe ? 2.2 : 1.1), u, "cav"); if (!o.hero) { o.kx = dirx * 6; o.kz = dirz * 6; o.stag = 0.7; } else { hero.x += dirx * 1.2; hero.z += dirz * 1.2; } }
-          spark(foe.x, 1.2, foe.z, 0xffe0b0, true); api.sfx && api.sfx("hit"); u.atk = 1;
+          spark(foe.x, 1.2, foe.z, 0xffe0b0, true); api.sfx && api.sfx(isVoid ? "hit" : "block"); u.atk = 1;
           u.cs = "through"; u.csT = 1.1; u.dx = dirx; u.dz = dirz;
         }
       } else if (u.cs === "through") { dirx = u.dx; dirz = u.dz; u.csT -= dt2; if (u.csT <= 0) { u.cs = "wheel"; u.csT = 2.2; } }
