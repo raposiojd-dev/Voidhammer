@@ -203,14 +203,20 @@ export function makeChar(ck, look) {
     if (kit) { kit.on.forEach((m) => m.parent && m.parent.remove(m)); kit.geos.forEach((g) => g.dispose()); }
     o.traverse((m) => { if (m.isSkinnedMesh) { m.material = ck.matFor(base, next); m.geometry = !made && shorn[m.name] && gearHelm(next.gear, next.kit) ? shorn[m.name] : full[m.name] || m.geometry; } });
     if (made && head) { if (head.userData.top) head.remove(head.userData.top); topKnot(ck, head, next, face, gearHelm(next.gear, next.kit)); }
-    try { kit = dress(ck, o, next.kit, next); } catch (e) { console.warn("outfit", e); } ch.cloak = kit && kit.cloak || null;
+    try { kit = dress(ck, o, next.kit, next); } catch (e) { console.warn("outfit", e); } ch.cloak = kit && kit.cloak || null; ch.gearN = (ch.gearN || 0) + 1;
     rest.forEach((z, i) => { z[0].position.copy(now[i][0]); z[0].quaternion.copy(now[i][1]); z[0].scale.copy(now[i][2]); }); wrap.position.copy(p); wrap.quaternion.copy(q); wrap.scale.copy(s); if (P) P.add(wrap); wrap.updateMatrixWorld(true);
   };
+  measure(ch, o, wrap);
   ch.set("idle", 0);
   mixer.update(Math.random() * 1.5);
   return wrap;
 }
 
+// what the rider's pose needs to know, read off the body before anything moves it (rider.js)
+function measure(ch, o, wrap) {
+  o.updateMatrixWorld(true); wrap.updateMatrixWorld(true); const W = (n) => { const b = o.getObjectByName(n); return b && new THREE.Vector3().setFromMatrixPosition(b.matrixWorld); }, Q9 = (n) => { const b = o.getObjectByName(n); return b && b.getWorldQuaternion(new THREE.Quaternion()); };
+  ch.calfAx = {}; ch.footQ = {}; for (const s of ["L", "R"]) { const a = W("LowerLeg" + s), b = W("Foot" + s); if (!a || !b) return; b.sub(a); ch.calf = b.length(); ch.calfAx[s] = b.normalize().applyQuaternion(Q9("LowerLeg" + s).invert()); ch.footQ[s] = Q9("Foot" + s); } ch.headQ = Q9("Head");
+}
 const base9 = (l) => l.kit === "storm" || l.kit === "spirit";
 // who this is: a face, hair and beard that stay the same for the same person, and what they wear if they're no soldier
 const STEEL = { 0x8b8b88: 0xb98a68, 0x222226: 0xa87a5c };
@@ -270,7 +276,7 @@ class CharAnim {
   }
   // move: 0 still, ~1 walk, >1.2 run; atk: 1 at the start of a swing falling to 0; block: bool
   update(dt, move, atk, block, skip) {
-    if (this.cloak) tickCloak(this.cloak, dt, this.dead ? 0 : move);
+    if (this.cloak) tickCloak(this.cloak, dt, this.dead ? 0 : move); if (this.onHorse) move = 0; // the horse does the running
     this.unjolt(); if (this.hold > 0) { this.hold -= dt; if (!this.dead) { this.jolting(dt); dt *= 0.06; } } const moved = this.hold > 0;
     if (this.fl && this.dead) { const f = this.fl; f.t += dt; const g = 1 - Math.pow(1 - Math.min(1, f.t / 0.45), 2.2); this.jT = 0; this.body.quaternion.copy(this.sit); this.body.position.set(this.at.x + f.x * 0.95 * f.k * g, this.at.y + Math.sin(Math.min(1, f.t / 0.32) * Math.PI) * 0.16 * f.k, this.at.z + f.z * 0.95 * f.k * g); }
     if (this.dead && this.jT > 0) { this.jT = 0; this.body.position.copy(this.at); this.body.quaternion.copy(this.sit); }

@@ -9,6 +9,7 @@
 import { makeDaylight } from "./daylight.js";
 import { makeVitals } from "./vitals.js";
 import { K3 } from "./scene3d.js";
+import { tack, seat, reins } from "./rider.js";
 import { Lamp } from "./lamps.js";
 import { KIT_LOOK } from "./outfit.js";
 import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js";
@@ -213,14 +214,14 @@ function buildBattle(st, api, info, done) {
     HP.gltf.animations.forEach((c) => { acts[c.name] = mixer.clipAction(c); });
     if (acts.Death) { acts.Death.setLoop(THREE.LoopOnce); acts.Death.clampWhenFinished = true; }
     if (acts.Idle) { acts.Idle.play(); acts.Idle.time = Math.random() * 2; }
-    g.userData.mixer = mixer; g.userData.acts = acts; g.userData.cur = "Idle"; g.userData.acc = 0;
+    g.userData.mixer = mixer; g.userData.acts = acts; g.userData.cur = "Idle"; g.userData.acc = 0; mixer.update(0); g.userData.tk = tack(g, o);
     return g;
   }
   function horseAnim(hs, mv, dt, skip) {
     const ud = hs.userData, want = mv > 1.2 ? "Gallop" : mv > 0.12 ? "Walk" : "Idle";
     if (want !== ud.cur && ud.acts[want]) { const a = ud.acts[want]; a.reset().setEffectiveWeight(1).fadeIn(0.25).play(); if (ud.acts[ud.cur]) ud.acts[ud.cur].fadeOut(0.25); ud.cur = want; }
     ud.acc += dt * (want === "Walk" ? 0.7 + mv * 0.4 : 1); if (skip && (ud.n = (ud.n || 0) + 1) % skip) return;
-    ud.mixer.update(ud.acc); ud.acc = 0;
+    ud.mixer.update(ud.acc); ud.acc = 0; if (ud.tk) ud.tk.follow();
   }
   function horseDie(hs) { const ud = hs.userData; if (!ud.mixer) { hs.rotation.z = 1.4; return; } if (ud.acts.Death) { ud.acts.Death.reset().fadeIn(0.15).play(); if (ud.acts[ud.cur]) ud.acts[ud.cur].fadeOut(0.15); ud.cur = "Death"; } else hs.rotation.z = 1.4; }
   function horse(col) {
@@ -235,6 +236,8 @@ function buildBattle(st, api, info, done) {
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     g.userData.legs = legs; return g;
   }
+  // in the saddle: weapon out, moving with the horse
+  function inSaddle(u, dt) { const tk = u.hs && u.hs.userData.tk; if (!tk) return; const v = u.mv > 1.2 ? 8 : u.mv * 2.4; seat(u.f, tk, dt, v, { drawn: 1 }); const cp = camera.position; reins(u.f, tk, st.gfx !== "low" && Math.hypot(u.x - cp.x, u.z - cp.z) < 16); }
   function addUnit(side, cls, w, look, extra) {
     const root = new THREE.Group(); scene.add(root);
     let f, hs = null;
@@ -655,7 +658,7 @@ function buildBattle(st, api, info, done) {
       canStand: (x, z, u) => !SG || SG.canStand(x, z, u) });
   } catch (e) { K2 = null; api.fail && api.fail(e); }
   function planTick(dt) { // the field from behind your line, everyone standing easy
-    for (const u of units) { if (u.dead || u.gone) continue; u.t += dt; u.y = H(u.x, u.z); u.root.position.set(u.x, u.y, u.z); u.root.rotation.y = u.yaw; if (u.hs && u.hs.userData.mixer) horseAnim(u.hs, 0, dt, 0); animFigure(u.f, u.t, 0, 0, u.cls === "inf" && shapeOf(u.side, "inf") === "wall", dt); }
+    for (const u of units) { if (u.dead || u.gone) continue; u.t += dt; u.y = H(u.x, u.z); u.root.position.set(u.x, u.y, u.z); u.root.rotation.y = u.yaw; if (u.hs && u.hs.userData.mixer) horseAnim(u.hs, 0, dt, 0); animFigure(u.f, u.t, 0, 0, u.cls === "inf" && shapeOf(u.side, "inf") === "wall", dt); inSaddle(u, dt); }
     const A = anchor.p.inf, d = front("p"); heroSpot(); hero.root.position.set(hero.x, H(hero.x, hero.z), hero.z); followCam(camera, A.x * 0.5, H(A.x * 0.5, 0), 6 * d, d > 0 ? 0 : Math.PI, 0.66, 31, 0, dt); if (dl) dl.place(0, 0, 0); else { L.sun.position.set(SUNB[0], SUNB[1], SUNB[2]); L.sun.target.position.set(0, 0, 0); }; if (st.substeps > 1) begin(); }
   st.start((dt, time) => {
     if (K2) K2.pre();
@@ -720,12 +723,12 @@ function buildBattle(st, api, info, done) {
         u.ring.visible = false;
         // a man killed on a ladder falls to the foot of it
         if (SG && u.climb) { u.fallZ = u.climb.L ? 1.6 : 0; u.climb = null; }
-        if (SG && !u.onWall && !u.hs) dropTo(u, sdt);
+        if (SG && !u.onWall && !u.hs) dropTo(u, sdt); if (u.hs && u.f.position.y > 0) { u.fv9 = (u.fv9 || 0) + 9 * sdt; u.f.position.y = Math.max(0, u.f.position.y - u.fv9 * sdt); u.f.position.x += sdt * 0.9 * (u.f.position.y > 0 ? 1 : 0); }
         if (u.f.userData.ch) { if (u.deadT === 0) { u.f.userData.ch.die(); u.deadT = 0.001; if (u.hs) horseDie(u.hs); } u.f.userData.ch.update(sdt, 0, 0, false); if (u.hs && u.hs.userData.mixer && u.deadT < 3) { u.deadT += sdt; u.hs.userData.mixer.update(sdt); } continue; }
         if (u.deadT < 1) { u.deadT += sdt * 2.2; u.root.rotation.x = -Math.PI / 2 * Math.min(1, u.deadT); } continue;
       }
       if (u.gone) continue;
-      if (u.ride) { u.rideT -= sdt; u.z -= sdt * 9 * pDir; u.x += Math.sin(u.t * 2) * sdt * 2; u.mv = 1.6; if (u.rideT <= 0) { u.gone = true; u.root.visible = false; } u.root.position.set(u.x, H(u.x, u.z), u.z); u.root.rotation.y = pDir > 0 ? Math.PI : 0; if (u.hs && u.hs.userData.mixer) horseAnim(u.hs, 1.6, sdt, 0); animFigure(u.f, u.t, 1.6, 0, false, sdt); continue; }
+      if (u.ride) { u.rideT -= sdt; u.z -= sdt * 9 * pDir; u.x += Math.sin(u.t * 2) * sdt * 2; u.mv = 1.6; if (u.rideT <= 0) { u.gone = true; u.root.visible = false; } u.root.position.set(u.x, H(u.x, u.z), u.z); u.root.rotation.y = pDir > 0 ? Math.PI : 0; if (u.hs && u.hs.userData.mixer) horseAnim(u.hs, 1.6, sdt, 0); animFigure(u.f, u.t, u.hs ? 0 : 1.6, 0, false, sdt); inSaddle(u, sdt); continue; }
       const k2s = K2 ? K2.slowK(u) : 1;
       if (u.cd > 0) u.cd -= sdt * k2s; if (u.atk > 0) u.atk = Math.max(0, u.atk - sdt * 2.4);
       // knocked back and staggered
@@ -825,7 +828,7 @@ function buildBattle(st, api, info, done) {
       if (!u.climb) u.y = SG ? SG.yAt(u.x, u.z, u) : H(u.x, u.z);
       u.root.position.set(u.x, u.y, u.z); u.root.rotation.y = u.yaw;
       const cd = Math.hypot(u.x - cpx, u.z - cpz), skip = cd > 50 ? 4 : cd > 28 ? 2 : 0;
-      if (u.hs) { if (u.hs.userData.mixer) horseAnim(u.hs, u.mv, sdt, skip); else { const sw = Math.sin(u.t * (u.mv > 1.2 ? 13 : 7)) * Math.min(1, u.mv) * 0.7, L4 = u.hs.userData.legs; L4[0].rotation.x = sw; L4[3].rotation.x = sw; L4[1].rotation.x = -sw; L4[2].rotation.x = -sw; } animFigure(u.f, u.t, 0, u.atk, false, sdt, skip); }
+      if (u.hs) { if (u.hs.userData.mixer) horseAnim(u.hs, u.mv, sdt, skip); else { const sw = Math.sin(u.t * (u.mv > 1.2 ? 13 : 7)) * Math.min(1, u.mv) * 0.7, L4 = u.hs.userData.legs; L4[0].rotation.x = sw; L4[3].rotation.x = sw; L4[1].rotation.x = -sw; L4[2].rotation.x = -sw; } animFigure(u.f, u.t, 0, u.atk, false, sdt, skip); inSaddle(u, sdt); }
       else animFigure(u.f, u.t, u.mv, u.atk, u.cls === "inf" && u.mv < 0.8 && (walled(u.side) || shapeOf(u.side, "inf") === "square"), sdt, skip);
     }
     if (SG && SG.useLabel) { const ul = heroDown ? "" : SG.useLabel(hero), ub = btns.querySelector(".b3-use"); if (ub._l !== ul) { ub._l = ul; ub.textContent = ul; ub.hidden = !ul; } }
