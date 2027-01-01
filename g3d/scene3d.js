@@ -221,18 +221,24 @@ function makeStage(loadText, opts) {
   // memory it holds on the graphics card, and every town walked through left its stalls, signs, chests and people there until the phone shut the
   // game down. Whatever is removed is noted, and a few seconds later anything of it that nothing in the scene still uses is handed back. It is safe to
   // be wrong: a thing that returns to the scene is simply sent to the card again.
-  const gone = { g: new Set(), t: new Set(), o: new Set(), at: 0 }, rm0 = scene.remove;
+  const gone = { g: new Map(), t: new Map(), o: new Set(), q: [], at: 0 }, rm0 = scene.remove;
   const texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) f(v); } };
   const matsOf = (o) => (o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []);
-  scene.remove = function (...L) { for (const r of L) if (r && r.parent === scene) r.traverse((o) => { gone.o.add(o); if (o.geometry) gone.g.add(o.geometry); matsOf(o).forEach((m) => texOf(m, (t) => gone.t.add(t))); }); return rm0.apply(this, L); };
-  function sweep() {
-    if (!gone.o.size) return 0; const G = new Set(), T = new Set(), M = new Set(); let n = 0;
+  scene.remove = function (...L) { for (const r of L) if (r && r.parent === scene) r.traverse((o) => { gone.o.add(o); if (o.geometry) gone.g.set(o.geometry, performance.now()); matsOf(o).forEach((m) => texOf(m, (t) => gone.t.set(t, performance.now()))); }); return rm0.apply(this, L); };
+  // (1 Jan, second go: "very laggy now") It used to hand things back the moment they left, and the same head, hat or stall was often wanted again a few
+  // seconds later, so the phone kept loading them. Now a thing has to have been gone for AGE ms, the look round happens rarely, and what it finds is
+  // handed back a few at a time, never in one lump. Only a low-memory warning (now = true) does it all at once.
+  const AGE = 40000;
+  function sweep(now) {
+    if (!gone.o.size && !gone.g.size && !gone.t.size) return 0; const G = new Set(), T = new Set(), M = new Set(), t9 = performance.now() - (now ? 0 : AGE), out = gone.q;
     scene.traverse((o) => { gone.o.delete(o); if (o.geometry) G.add(o.geometry); matsOf(o).forEach((m) => { if (M.has(m)) return; M.add(m); texOf(m, (t) => T.add(t)); }); });
     if (scene.background && scene.background.isTexture) T.add(scene.background); if (scene.environment) T.add(scene.environment);
-    gone.o.forEach((o) => { if (o.isInstancedMesh) o.dispose(); if (o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); });
-    gone.g.forEach((g) => { if (!G.has(g)) { g.dispose(); n++; } }); gone.t.forEach((t) => { if (!T.has(t) && !t.isRenderTargetTexture) { t.dispose(); n++; } });
-    gone.o.clear(); gone.g.clear(); gone.t.clear(); if (HARD.on && HARD.on.tidy) HARD.on.tidy(); if (stage && stage.tidy9) stage.tidy9(); return n;
+    gone.o.forEach((o) => { if (o.isInstancedMesh) out.push(o); if (o.skeleton && o.skeleton.boneTexture) out.push(o.skeleton); }); gone.o.clear();
+    gone.g.forEach((at, g) => { if (G.has(g)) gone.g.delete(g); else if (at <= t9) { gone.g.delete(g); out.push(g); } }); gone.t.forEach((at, t) => { if (T.has(t) || t.isRenderTargetTexture) gone.t.delete(t); else if (at <= t9) { gone.t.delete(t); out.push(t); } });
+    if (HARD.on && HARD.on.tidy) HARD.on.tidy(); if (stage && stage.tidy9) stage.tidy9(); if (now) while (out.length) giveBack(); return out.length;
   }
+  // one thing off the pile; if it came back into the scene while it waited, it's sent to the card again by itself
+  function giveBack() { const x = gone.q.pop(); try { if (x.isInstancedMesh && x.parent) return; x.dispose(); } catch (e) {} }
   // portrait phones see a narrow slice, so the follow camera pulls back a little
   let lamps = null, post = null, postFail = false, postAuto = !!(QUAL && QUAL.gfx === gfx && QUAL.auto), grade = "none", gradeOpt = null;
   // the drawing buffer, camera aspect and post targets always follow the canvas's real CSS box. iOS Safari reports the
@@ -377,7 +383,8 @@ function makeStage(loadText, opts) {
       } else if (av < 1 / 55 && pr < cap && !QUAL) setPr(Math.min(cap, pr * 1.25));
       slowAcc = 0; slowN = 0; } }
     if (!lamps) lamps = lampPool(scene, stage.lampMax); lamps.tick(camera, dt);
-    VH_TIME.value = t / 1000; if (gone.o.size && t - gone.at > 4000) { gone.at = t; try { sweep(); } catch (e) {} }
+    VH_TIME.value = t / 1000; if (t - gone.at > 25000) { gone.at = t; try { sweep(); } catch (e) {} } for (let i = 0; i < 3 && gone.q.length; i++) giveBack();
+    if (touchDev && stage.outdoors) { renderer.shadowMap.autoUpdate = false; if (stage.frames % (postAuto ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true; // on a phone the sun's shadows are redrawn every other frame: half the work, and nobody can see it
     { let br = 1; try { br = window.__vhBright || 1; } catch (e) {} renderer.toneMappingExposure = (EXPO[grade] || 1.3) * br; } // Brightness setting (Save game sheet); caves get a little extra
     if (gfx === "high" && !postFail && !postAuto) {
       if (!post) { try { post = makePost(renderer); post.setGrade(grade, gradeOpt); post.low = !!(QUAL && QUAL.gfx === gfx && QUAL.low); if (firstFrame) post.warm(scene, camera); } catch (e) { postFail = true; post = null; } }
@@ -425,7 +432,7 @@ function makeStage(loadText, opts) {
       renderer.dispose(); try { renderer.forceContextLoss(); } catch (e) {}
       root.remove();
     },
-    sweep, lighten() { sweep(); if (post && !post.low) post.low = true; }, // the phone says it is short of memory
+    sweep, lighten() { sweep(true); if (post && !post.low) post.low = true; }, // the phone says it is short of memory
     track(x) { extraDispose.add(x); if (x && x.addEventListener && (x.isBufferGeometry || x.isTexture || x.isMaterial)) x.addEventListener("dispose", untrack); return x; }
   };
   const extraDispose = new Set(), untrack = (e) => extraDispose.delete(e.target); // a thing already given back comes off the list, or the list keeps it in ordinary memory for good

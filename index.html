@@ -3321,7 +3321,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   }
   var menuTap = -9999; document.addEventListener("pointerdown", function () { menuTap = performance.now(); }, true);
   function menuHush() { return menuUp() && performance.now() - menuTap > 1500; } // a note that answers your own tap still shows
-  function hideTitle() { titleOn = false; $("title").hidden = true; }
+  function hideTitle() { titleOn = false; $("title").hidden = true; if (titleCv) titleCv.width = titleCv.height = 1; }
   function titleFrame() {
     if (!titleOn || !titleCv) return;
     var W = 96, H = Math.max(120, Math.round(W * (innerHeight / Math.max(1, innerWidth))));
@@ -16185,13 +16185,15 @@ function ovBfFx(g, t, dt) {
     "#vhem{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3}";
   document.head.appendChild(st);
   var cv = document.createElement("canvas"); cv.id = "vhem"; var g, W = 0, H = 0, E = [], i;
-  function sz() { var d = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); }
+  function sz() { if (off3) return; var d = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); }
   function mk(first) { return { x: Math.random() * W, y: first ? Math.random() * H : H + 10, r: 0.7 + Math.random() * 1.6, vy: 10 + Math.random() * 26, ph: Math.random() * 6.28, hot: Math.random() < 0.7 }; }
   function init() { if (!document.body) return setTimeout(init, 100); document.body.appendChild(cv); sz(); for (i = 0; i < 34; i++) E.push(mk(true)); addEventListener("resize", sz); last = performance.now(); requestAnimationFrame(tick); }
-  var last = 0;
+  var last = 0, off3 = false;
   function fx() { try { return localStorage.getItem("vhfx") !== "0"; } catch (e) { return true; } }
   function tick(t) {
     requestAnimationFrame(tick); var dt = Math.min(0.05, (t - last) / 1000); last = t;
+    // the 3D view has its own embers and its own dark edges. This sheet used to be repainted over the top of it sixty times a second, the whole screen, for a few specks (John, 1 Jan 2027: "very laggy")
+    var d3 = document.body.classList.contains("vh3d-stage"); if (d3 !== off3) { off3 = d3; cv.style.display = d3 ? "none" : ""; if (d3) { cv.width = cv.height = 1; } else sz(); } if (d3) return;
     if (document.hidden || !fx()) { g.clearRect(0, 0, W, H); return; }
     var sh = document.getElementById("sheet"); if (sh && !sh.hidden) { g.clearRect(0, 0, W, H); return; }
     g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";

@@ -345,7 +345,7 @@ function buildArea(st, api, A) {
   st.onFrame = (t) => { if (liqTex) { liqTex.offset.set(t * 0.012, t * 0.004); for (const m of LM) if (m.userData.q.tex) m.emissiveIntensity = m.userData.q.i * (0.9 + 0.12 * Math.sin(t * 0.9)); } };
 
   // ---------- chunks: trees, rocks, cave walls, flowers (culled by distance) ----------
-  const hard = hardMap(); HARD.on = hard; A.hard9 = (px, py) => hard.hit(px * PX, py * PX, 0.2); st.track({ dispose() { if (HARD.on === hard) HARD.on = null; if (A.hard9) A.hard9 = null; } }); // fences, tables, barrels: you walk round them
+  st.outdoors = !!sp.over; const hard = hardMap(); HARD.on = hard; A.hard9 = (px, py) => hard.hit(px * PX, py * PX, 0.2); st.track({ dispose() { if (HARD.on === hard) HARD.on = null; if (A.hard9) A.hard9 = null; } }); // fences, tables, barrels: you walk round them
   window.__vh && (window.__vhCrowd = () => crowd);
   const chunks = [], solidH = new Float32Array(W * H); // tile heights for the camera
   const nCX = Math.ceil(W / CH), nCZ = Math.ceil(H / CH), small = W * H <= 48 * 48;
