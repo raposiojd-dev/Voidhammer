@@ -25,7 +25,8 @@
     window.__vhNatMsg = (d) => { if (d.k === "song" && SONG[d.f]) SONG[d.f].dur = d.dur; else if (d.k === "voice" && vd && vd.n === d.n) vd.got(d.dur); };
   }
   if (NAT) { let was = true; setInterval(() => { const o = fxOn(); if (was && !o) NAT.post({ a: "quiet" }); was = o; }, 300); }
-  let loopN = 0; const AC = () => (window.__vhAC && window.__vhAC()) || null;
+  let loopN = 0; const NEAR = { step: 2.2, hoof: 1.7, swing: 1.8, click: 1.5 }; // small sounds right beside you, lifted so a song doesn't bury them on a phone
+  const AC = () => (window.__vhAC && window.__vhAC()) || null;
   function get(n) { // fetched and unpacked the first time it's wanted; null until then
     const b = BUF[n], ac = AC(); if (b && b.b) return b.b; if (!ac || b === 1 || b === 0) return null; BUF[n] = 1;
     fetch("g3d/assets/world/" + n + ".mp3").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => new Promise((ok, no) => ac.decodeAudioData(ab, ok, no))).then((q) => { BUF[n] = { b: q }; }).catch(() => { BUF[n] = 0; setTimeout(() => { if (BUF[n] === 0) delete BUF[n]; }, 20000); }); return null;
@@ -37,7 +38,7 @@
   // one sound. o: { rate, pan, wait, cut } (cut takes the top off it, for something far away)
   function play(k, vol, o) {
     try {
-      if (NAT) { if (!fxOn() || vol < 0.012 || hush < 0.5) return false; o = o || {}; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); LAST[k] = i; NAT.post({ a: "play", f: "world/" + k + i, v: Math.min(1, vol * (o.cut ? 0.8 : 1.15)), p: o.pan || 0, w: o.wait || 0 }); V.log.push(k + i); if (V.log.length > 60) V.log.shift(); return true; }
+      if (NAT) { if (!fxOn() || vol < 0.012 || hush < 0.5) return false; o = o || {}; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); LAST[k] = i; NAT.post({ a: "play", f: "world/" + k + i, v: Math.min(1, vol * (o.cut ? 0.8 : 1.15) * (NEAR[/^step_/.test(k) ? "step" : k] || 1)), p: o.pan || 0, w: o.wait || 0 }); V.log.push(k + i); if (V.log.length > 60) V.log.shift(); return true; }
       const ac = AC(), d = out(); if (!ac || !d || vol < 0.012 || hush < 0.5) return false; const c = TAKES[k]; let i = c ? 1 + Math.floor(R() * c) : ""; if (c && i === LAST[k]) i = 1 + (i % c); const b = get(k + i); if (!b) { want(k); const t9 = (o && o.t9) || 0; if (t9 < 3 && !/^step_|^hoof/.test(k)) setTimeout(() => play(k, vol, Object.assign({}, o, { t9: t9 + 1 })), 160); return false; } // still on its way: a moment late beats never LAST[k] = i; o = o || {};
       const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (0.94 + R() * 0.12); g.gain.value = clamp(vol, 0, 1.3); let e = s; if (o.cut) { const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.cut; e.connect(f); e = f; } e.connect(g); e = g; if (o.pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(o.pan, -0.85, 0.85); e.connect(p); e = p; } e.connect(d); s.start(ac.currentTime + (o.wait || 0)); const L = V.log; L.push(k); if (L.length > 80) L.shift(); return true;
     } catch (e) { return false; }
