@@ -6571,6 +6571,13 @@ Q = function (o) {
   }
 
   // ---- update ----
+  // a horse has weight: it gathers speed, leans into a turn, and takes a few strides to pull up. Speeds are in area px a second (about 12 to the metre)
+  function rideTick(a, p, v, sp, dt) {
+    var r = p.rv9 || (p.rv9 = [0, 0]), tx = v[0] * sp, ty = v[1] * sp, now = Math.hypot(r[0], r[1]), want = Math.hypot(tx, ty), s;
+    if (want < 1) { s = Math.max(0, now - (now > 48 ? 165 : 62) * dt); if (now > 0) { r[0] *= s / now; r[1] *= s / now; } }
+    else { s = now < want ? Math.min(want, now + 190 * dt) : Math.max(want, now - 150 * dt); var k = now < 12 ? 1 : 1 - Math.exp(-dt * 9), ux = now > 0 ? r[0] / now : 0, uy = now > 0 ? r[1] / now : 0; ux += (tx / want - ux) * k; uy += (ty / want - uy) * k; var l = Math.hypot(ux, uy); if (l < 0.25) { ux = tx / want; uy = ty / want; l = 1; s *= 0.4; } r[0] = ux / l * s; r[1] = uy / l * s; }
+    if (s < 1) return; var nx = p.x + r[0] * dt, ny = p.y + r[1] * dt, hit = 0; if (pFree(a, nx, p.y)) p.x = nx; else { r[0] = 0; hit++; } if (pFree(a, p.x, ny)) p.y = ny; else { r[1] = 0; hit++; } if (hit < 2) p.anim += dt * 9;
+  }
   function aInput() {
     var dx = astick.dx, dy = astick.dy;
     if (akeys.ArrowLeft || akeys.a) dx -= 1; if (akeys.ArrowRight || akeys.d) dx += 1; if (akeys.ArrowUp || akeys.w) dy -= 1; if (akeys.ArrowDown || akeys.s) dy += 1;
@@ -6770,7 +6777,8 @@ Q = function (o) {
     if (aShootP) { aShootP = false; aShoot(); }
     if (aCastP) { aCastP = false; dlgOpen("cast"); return; }
     var v = aInput(), sp = 54 * (1 + affSum("spd") + skfx("speed") + pf("pspd")) * ((p.adrT || 0) > a.t ? 1.25 : 1) * (rideOn() ? HORSES[S.horse.k].k : silSpd()) * (a.sp.over ? 1.35 : 1) * (S.bh && S.bh.cur && S.bh.cur.s === "tied" && (bhE() || {}).up9 && !jt("hunter", rideOn() ? "c2" : "b3") ? 0.82 : 1) * (a.drive && jt("trader", "a1") ? 1.15 : 1);
-    if (p.climb) ovClimbTick(a, p, v, dt); else if (v[0] || v[1]) {
+    var rd9 = rideOn() && !a.drive && !p.climb; if (!rd9) p.rv9 = null; else if (v[0] || v[1]) { p.face = Math.abs(v[0]) > Math.abs(v[1]) ? { x: Math.sign(v[0]), y: 0 } : { x: 0, y: Math.sign(v[1]) }; stepSfx(dt); }
+    if (p.climb) ovClimbTick(a, p, v, dt); else if (rd9) rideTick(a, p, v, sp, dt); else if (v[0] || v[1]) {
       p.face = Math.abs(v[0]) > Math.abs(v[1]) ? { x: Math.sign(v[0]), y: 0 } : { x: 0, y: Math.sign(v[1]) }; p.anim += dt * 9; stepSfx(dt);
       var nx = p.x + v[0] * sp * dt, ny = p.y + v[1] * sp * dt;
       if (pFree(a, nx, p.y)) p.x = nx; if (pFree(a, p.x, ny)) p.y = ny;

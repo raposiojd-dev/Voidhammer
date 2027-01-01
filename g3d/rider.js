@@ -4,6 +4,9 @@
 import * as THREE from "./three.module.min.js";
 import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
 const V3 = THREE.Vector3, QU = THREE.Quaternion, X = new V3(1, 0, 0), a = new V3(), b = new V3(), c = new V3(), q = new QU(), q2 = new QU(), m = new THREE.Matrix4(), m2 = new THREE.Matrix4();
+// when each foot comes down, as a share of the horse model's own stride, in the order they land (measured off the clips)
+const LAND = { g: [0.375, 0.55, 0.8, 0], w: [0.25, 0.425, 0.775, 0.975] };
+export function footfalls(act, gal, m9, cb) { if (!act || !act.isRunning()) { m9.footP = -1; return; } const p = act.time / act.getClip().duration, was = m9.footP; m9.footP = p; if (was === undefined || was < 0 || m9.footG !== gal) { m9.footG = gal; return; } LAND[gal ? "g" : "w"].forEach((l, i) => { if (was <= p ? l > was && l <= p : l > was || l <= p) cb(i, gal); }); }
 const clamp = (v, l, h) => Math.min(h, Math.max(l, v)), ease = (v, to, dt, k) => v + (to - v) * (1 - Math.exp(-dt * k));
 const paint = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); const n = g.attributes.position.count, A = new Float32Array(n * 3), k = new THREE.Color(hex); for (let i = 0; i < n; i++) { A[i * 3] = k.r; A[i * 3 + 1] = k.g; A[i * 3 + 2] = k.b; } g.setAttribute("color", new THREE.BufferAttribute(A, 3)); g.deleteAttribute("uv"); return g; };
 let SADDLE = null, TACKM = null, REINM = null;
@@ -84,7 +87,8 @@ const SHARE = { Abdomen: 0.45, Torso: 0.35, Chest: 0.2, Neck: -0.3, Head: -0.45,
 export function seat(f, tk, dt, mps, o) {
   const ch = f.userData.ch; if (!ch || !tk || ch.dead) return false; const key = ch.gearN || 0; if (!ch.rider || ch.rider.key !== key) { unseat(f); const r = make(f, tk); if (!r) return false; r.key = key; ch.rider = r; } const R = ch.rider; o = o || {};
   const fight = ch.lock > 0 || ch.blocking > 0.1; R.t = fight ? 1.1 : Math.max(0, R.t - dt); const armed = o.drawn || R.t > 0; R.w = ease(R.w, fight ? 1 : 0, dt, fight ? 22 : 7); if (R.armed !== armed) { R.armed = armed; for (const p of R.props) { p.hand.visible = armed; p.worn.visible = !armed; } }
-  const gal = clamp((mps - 4.2) / 2.6, 0, 1); tk.lean = ease(tk.lean, 0.03 + gal * 0.42, dt, 4); tk.up = ease(tk.up, gal * 0.05, dt, 4);
+  const gal = clamp((mps - 4.2) / 2.6, 0, 1), ac = dt > 0 ? (mps - (tk.lv === undefined ? mps : tk.lv)) / dt : 0; tk.lv = mps; tk.ac = ease(tk.ac || 0, clamp(ac, -15, 15), dt, 12); // pulling up, he sits back on the reins
+  tk.lean = ease(tk.lean, 0.03 + gal * 0.42 - clamp(-tk.ac / 11, 0, 1) * (0.12 + gal * 0.3), dt, 6); tk.up = ease(tk.up, gal * 0.05, dt, 4);
   // the back rises and falls; the rider gives a little late, so the hips go with the horse and the head stays nearly still
   tk.pm = tk.pm === undefined ? tk.pitch : ease(tk.pm, tk.pitch, dt, 1.5); tk.pv = ease(tk.pv, tk.pitch - tk.pm, dt, 16); const lean = tk.lean + clamp(tk.pv, -0.3, 0.3) * 0.85;
   for (const b9 of R.low) { b9.o.quaternion.copy(b9.q); b9.o.position.copy(b9.p); }

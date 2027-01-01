@@ -4,6 +4,8 @@
 // So High costs one extra full-screen pass plus three tiny ones. The CSS vignette and grain stay on top, as before.
 import * as THREE from "./three.module.min.js";
 import { NOISE } from "./art.js";
+// one pixel with no answer (a normal of nothing at the edge of a cloak, say) would be spread by the glow into a black square. Nothing leaves a material without a number in it.
+if (THREE.ShaderChunk && !/vhok/.test(THREE.ShaderChunk.opaque_fragment)) THREE.ShaderChunk.opaque_fragment += "\n{ float vhok = gl_FragColor.r + gl_FragColor.g + gl_FragColor.b; if (!(vhok >= 0.0 && vhok < 9e4)) gl_FragColor.rgb = vec3(0.0); }\n";
 
 // per-Realm grade: gain (multiplies), lift (adds to the shadows), saturation, and a warm/cold split for highlights
 export const GRADE = {

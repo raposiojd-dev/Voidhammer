@@ -9,7 +9,7 @@
 import { makeDaylight } from "./daylight.js";
 import { makeVitals } from "./vitals.js";
 import { K3 } from "./scene3d.js";
-import { tack, seat, reins } from "./rider.js";
+import { tack, seat, reins, footfalls } from "./rider.js";
 import { Lamp } from "./lamps.js";
 import { KIT_LOOK } from "./outfit.js";
 import { setBiome, pack as mpack, modelProp, biomeOf, pickW } from "./models.js";
@@ -221,7 +221,7 @@ function buildBattle(st, api, info, done) {
     const ud = hs.userData, want = mv > 1.2 ? "Gallop" : mv > 0.12 ? "Walk" : "Idle";
     if (want !== ud.cur && ud.acts[want]) { const a = ud.acts[want]; a.reset().setEffectiveWeight(1).fadeIn(0.25).play(); if (ud.acts[ud.cur]) ud.acts[ud.cur].fadeOut(0.25); ud.cur = want; }
     ud.acc += dt * (want === "Walk" ? 0.7 + mv * 0.4 : 1); if (skip && (ud.n = (ud.n || 0) + 1) % skip) return;
-    ud.mixer.update(ud.acc); ud.acc = 0; if (ud.tk) ud.tk.follow();
+    ud.mixer.update(ud.acc); ud.acc = 0; if (ud.tk) ud.tk.follow(); if (ud.step && want !== "Idle") footfalls(ud.acts[want], want === "Gallop", ud, ud.step);
   }
   function horseDie(hs) { const ud = hs.userData; if (!ud.mixer) { hs.rotation.z = 1.4; return; } if (ud.acts.Death) { ud.acts.Death.reset().fadeIn(0.15).play(); if (ud.acts[ud.cur]) ud.acts[ud.cur].fadeOut(0.15); ud.cur = "Death"; } else hs.rotation.z = 1.4; }
   function horse(col) {
@@ -241,7 +241,7 @@ function buildBattle(st, api, info, done) {
   function addUnit(side, cls, w, look, extra) {
     const root = new THREE.Group(); scene.add(root);
     let f, hs = null;
-    if (cls === "cav") { hs = horse(units.length); root.add(hs); f = figure(kit, look); f.position.y = hs.userData.mixer ? 0.74 : 0.98; f.scale.multiplyScalar(0.92); root.add(f); }
+    if (cls === "cav") { hs = horse(units.length); root.add(hs); hs.userData.step = (i, gal) => { const m9 = camera.matrixWorld.elements, dx = root.position.x - camera.position.x, dz = root.position.z - camera.position.z, d = Math.hypot(dx, dz); if (window.VHSND && st.substeps === 1 && d < 38) VHSND.hoof("dirt", i, gal, gal ? 10 : 3, 0.9 / (1 + (d / 9) * (d / 9)), clamp((dx * m9[0] + dz * m9[2]) / (d + 3), -0.8, 0.8), d > 12 ? Math.max(1400, 5000 - d * 120) : 0); }; f = figure(kit, look); f.position.y = hs.userData.mixer ? 0.74 : 0.98; f.scale.multiplyScalar(0.92); root.add(f); }
     else { f = figure(kit, look); root.add(f); }
     const ring = new THREE.Mesh(ringGeo, side === "p" ? (extra && extra.hero ? ringHero : ringP) : ringE); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; if (cls === "cav") ring.scale.setScalar(1.8); root.add(ring);
     const hpm = w * 3.2 * (cls === "cav" ? 1.3 : cls === "arch" ? 0.85 : 1);

@@ -79,7 +79,11 @@ takes(W, 'step_stone', 5, lambda i: mix(L(F('i:footstep_concrete', i), 1, lo=160
 takes(W, 'step_wood', 5, lambda i: mix(L(F('i:footstep_wood', i), 0.9, lo=120, tilt=4), L(F('i:impactWood_light', i), 0.3, 0.003, r=0.75, lo=180), L(f'r:footstep0{i}', 0.25, 0.01, lo=300)))
 takes(W, 'step_snow', 5, lambda i: mix(L(F('i:footstep_snow', i), 1, lo=180, tilt=2.5)))
 takes(W, 'step_water', 4, lambda i: mix(L(f'o:splash-{[1, 2, 5, 1][i]}', 0.8, r=[1, 1.15, 1, 0.85][i], t1=0.5), L(f'r:footstep0{i}', 0.35, lo=150)))
-takes(W, 'hoof', 4, lambda i: mix(L(F('i:impactPlank_medium', i), 0.8, r=0.8, lo=150, t1=0.18), L(f'r:footstep0{5 + i}', 0.7, 0.004, r=0.8, lo=150)))
+# a horse's foot is half a tonne coming down: a deep thud with turf or grit thrown up by it; on stone, the clop and a touch of the shoe
+takes(W, 'hoof', 6, lambda i: mix(L(F('i:impactSoft_heavy', i % 5), 0.24, r=0.85, lo=110, t1=0.22), L(F('i:impactPlank_medium', i % 5), 0.5, r=0.72, lo=240, hi=1500, t1=0.12), L(F('i:footstep_grass', [0, 1, 2, 4, 0, 1][i]), 0.95, 0.006, r=0.85, lo=350, t1=0.3), L(f'r:footstep0{[0, 1, 2, 4, 5, 6][i]}', 0.9, 0.008, r=0.85, lo=260, t1=0.25)))
+takes(W, 'hoofs', 5, lambda i: mix(L(F('i:impactPlank_medium', i % 5), 0.95, r=1.05, lo=380, t1=0.13), L(F('i:footstep_concrete', i % 5), 0.9, 0.002, r=0.85, lo=300), L(F('i:impactSoft_heavy', i % 5), 0.16, r=0.95, lo=110, hi=500, t1=0.2), L(F('i:impactMetal_light', i % 5), 0.14, 0.003, lo=1500, t1=0.09)))
+# the saddle and the bridle, once a stride
+takes(W, 'tack', 4, lambda i: mix(L(['r:creak1', 'r:creak2', 'r:creak3', 'r:creak1'][i], 0.4, r=[1.5, 1.35, 1.6, 1.8][i], lo=250, t1=0.22), L(['r:beltHandle1', 'r:beltHandle2', 'r:clothBelt', 'r:clothBelt2'][i], 0.7, 0.02, lo=250, t1=0.3), L(f'o:chain-{i + 1}', 0.3, 0.03, r=0.8, lo=1400, hi=6000, t1=0.28)))
 # ---------- work ----------
 takes(W, 'chop', 3, lambda i: mix(L(f'o:wood_chop-{[1, 2, 4][i]}', 1, t1=0.5, lo=120), L(F('i:impactWood_heavy', i), 0.8, 0.002, lo=130, tilt=1.5), L('r:chop', 0.4)))
 W['fell'] = lambda: mix(L('o:twig_snap-1', 0.5, 0), L('r:creak1', 0.55, 0.1, r=0.55), L('r:creak2', 0.7, 0.55, r=0.5), L('o:twig_snap-2', 0.6, 0.9, r=0.8), L('o:leaves-4', 0.75, 1.1, r=0.8), L('o:whoosh-1', 0.35, 1.0, r=0.8, hi=3000), L('o:ground_slam-1', 1, 1.75, r=0.75, lo=80, tilt=2), L('i:impactWood_heavy_002', 1, 1.75, r=0.55, lo=90), L('o:leaves-2', 0.7, 1.75, r=0.75), L('o:twig_snap-1', 0.5, 1.86, r=0.7), D=3.4)

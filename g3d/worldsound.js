@@ -5,7 +5,7 @@
   "use strict";
   const R = Math.random, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), BUF = {}, LAST = {}, SETS = [];
   // how many takes there are of each sound, and how long each loop runs before it repeats
-  const TAKES = { step_dirt: 5, step_grass: 5, step_stone: 5, step_wood: 5, step_snow: 5, step_water: 4, hoof: 4, chop: 3, pick: 4, sickle: 2, anvil: 4, knead: 3, loom: 3, crate: 3, thunder: 3, bird: 5, crow: 2, owl: 2, wolf: 2, hen: 3, rooster: 2, pig: 3, sheep: 2, dog: 3, cat: 2, laugh: 2, cups: 3, hit: 4, hurt: 4, thud: 4, clash: 8, clank: 5, swing: 3, kill: 2, shoot: 2, coin: 2, door: 2, click: 2, titan_groan: 3, titan_step: 2, grunt: 8, oof: 6, yell: 8, dying: 5, fgrunt: 3, foof: 4, warcry: 2 }, LOOP = { lp_crowd: 13, lp_wind: 13, lp_leaves: 12, lp_rain: 13, lp_stream: 5.8, lp_fire: 13, lp_night: 13, lp_battle: 13, lp_shout: 13, lp_brawl: 13 };
+  const TAKES = { step_dirt: 5, step_grass: 5, step_stone: 5, step_wood: 5, step_snow: 5, step_water: 4, hoof: 6, hoofs: 5, tack: 4, chop: 3, pick: 4, sickle: 2, anvil: 4, knead: 3, loom: 3, crate: 3, thunder: 3, bird: 5, crow: 2, owl: 2, wolf: 2, hen: 3, rooster: 2, pig: 3, sheep: 2, dog: 3, cat: 2, laugh: 2, cups: 3, hit: 4, hurt: 4, thud: 4, clash: 8, clank: 5, swing: 3, kill: 2, shoot: 2, coin: 2, door: 2, click: 2, titan_groan: 3, titan_step: 2, grunt: 8, oof: 6, yell: 8, dying: 5, fgrunt: 3, foof: 4, warcry: 2 }, LOOP = { lp_crowd: 13, lp_wind: 13, lp_leaves: 12, lp_rain: 13, lp_stream: 5.8, lp_fire: 13, lp_night: 13, lp_battle: 13, lp_shout: 13, lp_brawl: 13 };
   // In the iPhone app the phone plays the effects itself (app/ios/App/App/AppDelegate.swift, VHSound). A web page's sound engine on an iPhone can say it is
   // running and still be silent; the music gets through because it is an ordinary player. On the web this is null and everything goes through the page as before
   const NH = (() => { try { return (window.webkit && webkit.messageHandlers && webkit.messageHandlers.vhsnd) || null; } catch (e) { return null; } })(), fxOn = () => !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn());
@@ -25,7 +25,7 @@
     window.__vhNatMsg = (d) => { if (d.k === "song" && SONG[d.f]) SONG[d.f].dur = d.dur; else if (d.k === "voice" && vd && vd.n === d.n) vd.got(d.dur); };
   }
   if (NAT) { NAT.post({ a: "reset" }); let was = true; setInterval(() => { const o = fxOn(); if (was && !o) NAT.post({ a: "quiet" }); was = o; }, 300); }
-  let loopN = 0; const NEAR = { step: 2.2, hoof: 1.7, swing: 1.8, click: 1.5 }; // small sounds right beside you, lifted so a song doesn't bury them on a phone
+  let loopN = 0; const NEAR = { step: 2.2, hoof: 1.7, hoofs: 1.6, tack: 1.3, swing: 1.8, click: 1.5 }; // small sounds right beside you, lifted so a song doesn't bury them on a phone
   const AC = () => (window.__vhAC && window.__vhAC()) || null;
   function get(n) { // fetched and unpacked the first time it's wanted; null until then
     const b = BUF[n], ac = AC(); if (b && b.b) return b.b; if (!ac || b === 1 || b === 0) return null; BUF[n] = 1;
@@ -63,6 +63,14 @@
     o = o || {}; stepAt = performance.now(); if (!(dist > 0) || dist > 3) return; gone += dist; const L = o.ride ? 1.05 : o.soft ? 0.95 : o.run ? 1.5 : 1.22; if (gone < L) return; gone = Math.min(gone - L, L); side ^= 1; const v = (on === "water" ? 0.5 : on === "grass" ? 0.3 : on === "wood" ? 0.46 : 0.42) * (o.soft ? 0.32 : o.run ? 1.2 : 1), r = side ? 1 : 0.94;
     if (o.ride) { play("hoof", (on === "stone" || on === "wood" ? 0.6 : 0.36), { rate: r }); play("hoof", 0.3, { rate: r * 0.92, wait: 0.11 }); if (on !== "stone" && on !== "wood") play("step_" + on, 0.2, { rate: 0.8 }); } else play("step_" + on, v, { rate: r, pan: side ? 0.12 : -0.12 });
   }
+  // a ridden horse: one call as each foot lands (the picture says when). foot 0 to 3, the last being the one that carries the weight; gal: galloping; mps: how fast, so it softens as the horse pulls up
+  let hofT = 0;
+  function hoof(on, foot, gal, mps, vol, pan, cut) {
+    const t = performance.now(), v = vol === undefined ? 1 : vol; if (v < 1 && t - hofT < 70) return; hofT = t; if (v === 1) stepAt = t; const hard = on === "stone" || on === "wood", w = [0.82, 0.7, 0.92, 1.08][foot] || 0.9;
+    play(hard ? "hoofs" : "hoof", v * w * Math.min(0.5, 0.2 + mps * 0.024), { rate: Math.min(1.02, 0.92 + mps * 0.008) * [1.04, 1.1, 0.98, 0.9][foot], pan: pan || (foot & 1 ? 0.1 : -0.1), cut: cut || 0 }); if (on === "water") play("step_water", v * 0.4, { rate: 0.8 }); else if (on === "snow") play("step_snow", v * 0.35, { rate: 0.8 });
+    if (v === 1 && foot === 1) play("tack", gal ? 0.2 : 0.13, { wait: 0.03 });
+  }
+  const neigh = (vol, o) => play("horse", vol || 0.45, Object.assign({ rate: 0.9 + R() * 0.16 }, o));
   // ---------- work: what each stroke in g3d/townplan.js JOBS sounds like ----------
   const WORK = { chop: ["chop", 0.95], fell: ["fell", 1, "chop"], cut: ["sickle", 0.8], sheaf: ["sheaf", 0.8], dig: ["pick", 0.9], crack: ["crumble", 1, "pick"], dough: ["knead", 0.75], loaf: ["knead", 0.6], bake: ["oven", 0.8], bread: ["oven", 0.7], heat: ["bellows", 0.8], forge: ["anvil", 0.8], quench: ["quench", 0.85], weave: ["loom", 0.75], bolt: ["shears", 0.7], crate: ["crate", 0.8], uncrate: ["crate", 0.8] };
   function work(k) { const w = WORK[k]; if (!w) return false; if (w[2]) { const a = play(w[2], 0.95); return play(w[0], w[1], { wait: 0.09 }) || a; } return play(w[0], w[1]); }
@@ -118,5 +126,5 @@
   // the sliders: what's already sounding follows them straight away
   window.addEventListener("load", () => { if (window.VHVOL) VHVOL.on((k) => { if (k === "fx") { fxRev++; if (NAT) for (const s of SETS) { const q = s.vols(); for (const n in q) s.set(n, q[n]); } } else if (NAT) NAT.remix(); }); });
   const taste = () => { const h = hush; hush = 1; play("step_stone", 1); play("hit", 0.85, { wait: 0.45 }); hush = h; };
-  const V = (window.VHSND = { taste, game, ui, test, play, at, melee, voice, cry, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
+  const V = (window.VHSND = { taste, game, ui, test, play, at, hoof, neigh, melee, voice, cry, loops, place, walk, work, warm, want, log: [], walking: () => performance.now() - stepAt < 400, sets: () => SETS.map((s) => s.vols()), have: () => Object.keys(BUF).filter((n) => BUF[n] && BUF[n].b).length });
 })();
