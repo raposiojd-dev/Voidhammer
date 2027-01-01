@@ -141,9 +141,9 @@ export function modelMats(track, gfx) {
       sh.vertexShader = "attribute float _role;\nvarying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\n  vRole9 = _role; { mat4 im9 = modelMatrix;\n#ifdef USE_INSTANCING\n  im9 = modelMatrix * instanceMatrix;\n#endif\n  vVhN9 = normalize(mat3(im9) * normal); vVhB9 = im9[3].y; }");
       sh.fragmentShader = "varying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE); };
     solid.customProgramCacheKey = () => "vh-model-surface"; }
-  const sway = track(new THREE.MeshStandardMaterial(gfx === "low" ? base : Object.assign({}, base, { map: leafSheet(), alphaTest: 0.42, side: THREE.DoubleSide }))); sway.defines = gfx === "low" ? { VH_MACRO: "" } : { VH_MACRO: "", VH_LEAF: "" };
-  if (gfx !== "low") {
-    sway.onBeforeCompile = (sh) => {
+  const sway = track(new THREE.MeshStandardMaterial(Object.assign({}, base, { map: leafSheet(), alphaTest: 0.42, side: THREE.DoubleSide }))); sway.defines = gfx === "low" ? { VH_MACRO: "" } : { VH_MACRO: "", VH_LEAF: "" };
+  {
+    sway.onBeforeCompile = gfx === "low" ? () => {} : (sh) => {
       sh.uniforms.vhT = VH_TIME; sh.uniforms.vhWX = VH_WX;
       // the same gust that crosses the grass leans the crown over as it passes, and the outer leaves shiver in it
       sh.vertexShader = "uniform float vhT; uniform vec3 vhWX;\n" + GUST + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { vec2 wp = instanceMatrix[3].xz; float ph = wp.x * 0.37 + wp.y * 0.23, k = max(position.y - 0.25, 0.0), gu = vhGust(wp), W9 = 1.0 + min(vhWX.z, 9.0) * 0.16; k *= k; vec2 bd = vec2(0.83, 0.56) * gu * gu * 0.075 * W9 + vec2(sin(vhT * 1.1 + ph) * 0.03, cos(vhT * 0.9 + ph) * 0.022); float sh9 = sin(vhT * 6.5 + ph + position.x * 21.0 + position.z * 17.0) * 0.007 * gu * W9 * step(0.03, length(position.xz)); bd = vec2(dot(bd, normalize(instanceMatrix[0].xz)), dot(bd, normalize(instanceMatrix[2].xz))); transformed.xz += bd * k + sh9; transformed.y += sh9 * 0.7; }\n#endif");
@@ -151,8 +151,8 @@ export function modelMats(track, gfx) {
     const f0 = sway.onBeforeCompile; sway.onBeforeCompile = (sh) => { f0(sh);
       // both faces of a leaf take the crown's light; anything right in front of the lens thins out so a tree never hides you
       sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;"))
-        .replace("#include <map_fragment>", "#include <map_fragment>\n  { float nd = length(vViewPosition); if (nd < 5.2) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (ig > smoothstep(1.6, 5.2, nd)) discard; } }"); };
-    sway.customProgramCacheKey = () => "vh-model-sway3";
+        .replace("#include <map_fragment>", "#include <map_fragment>\n  { float nd = length(vViewPosition); if (nd < 6.2) { float k9 = max(smoothstep(2.2, 6.2, nd), 0.55 * smoothstep(0.34, 0.6, length(vViewPosition.xy) / nd)); if (vMapUv.x < 0.03 && vMapUv.y < 0.03) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (ig >= smoothstep(1.5, 2.0, nd)) discard; } else diffuseColor.a *= k9; } }"); };
+    sway.customProgramCacheKey = () => gfx === "low" ? "vh-model-sway-l" : "vh-model-sway4";
   }
   const glow = track(new THREE.MeshStandardMaterial(Object.assign({}, base, { emissive: 0xffffff, emissiveIntensity: 0.0 })));
   return { solid, sway, glow };

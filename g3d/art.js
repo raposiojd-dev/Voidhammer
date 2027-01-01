@@ -80,6 +80,8 @@ const SOFT = `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
         }
         shadow = o / 7.0;
       }
+      // each pixel took its own seven reads; sharing them with its three neighbours turns the speckle into a soft edge
+      { vec2 q9 = mod( floor( gl_FragCoord.xy ), 2.0 ) - 0.5; float s9 = shadow; s9 -= dFdx( shadow ) * q9.x; shadow = clamp( s9 - dFdy( s9 ) * q9.y, 0.0, 1.0 ); }
       #endif
     `;
 export function patchShaders() {
@@ -311,10 +313,12 @@ export const HARD = { on: null };
 export function hardMap() {
   const C = 2, cells = new Map(), refs = new WeakMap(), refOf = (g) => { let q = refs.get(g); if (!q) refs.set(g, (q = new WeakRef(g))); return q; }, me = { n: 0, // held loosely, so a town you've left can be let go
     tidy() { for (const [k, L] of cells) { const q = L.filter((e) => e.ref.deref()); if (!q.length) cells.delete(k); else if (q.length < L.length) cells.set(k, q); } },
-    add(grp, x, z, hw, hd, ry) { const c = Math.cos(ry || 0), s = Math.sin(ry || 0), ex = Math.abs(c) * hw + Math.abs(s) * hd + 0.3, ez = Math.abs(s) * hw + Math.abs(c) * hd + 0.3, e = { ref: refOf(grp), x, z, hw, hd, c, s }; me.n++; for (let i = Math.floor((x - ex) / C); i <= Math.floor((x + ex) / C); i++) for (let j = Math.floor((z - ez) / C); j <= Math.floor((z + ez) / C); j++) { const k = i * 65536 + j; let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(e); } },
-    hit(x, z, r) { const L = cells.get(Math.floor(x / C) * 65536 + Math.floor(z / C)); if (!L) return false; for (let i = L.length - 1; i >= 0; i--) { const e = L[i], g = e.ref.deref(); if (!g || (!g.parent && !g.isScene)) { L.splice(i, 1); continue; } if (g.visible === false) continue; const dx = x - e.x - g.position.x, dz = z - e.z - g.position.z, a = Math.abs(dx * e.c - dz * e.s) - e.hw, b = Math.abs(dx * e.s + dz * e.c) - e.hd; if (a < r && b < r && (a <= 0 || b <= 0 || a * a + b * b < r * r)) return true; } return false; },
+    add(grp, x, z, hw, hd, ry, top, up) { const c = Math.cos(ry || 0), s = Math.sin(ry || 0), ex = Math.abs(c) * hw + Math.abs(s) * hd + 0.3, ez = Math.abs(s) * hw + Math.abs(c) * hd + 0.3, e = { ref: refOf(grp), x, z, hw, hd, c, s, top: top || 1, up: up || 0 }; me.n++; for (let i = Math.floor((x - ex) / C); i <= Math.floor((x + ex) / C); i++) for (let j = Math.floor((z - ez) / C); j <= Math.floor((z + ez) / C); j++) { const k = i * 65536 + j; let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(e); } },
+    hit(x, z, r) { const L = cells.get(Math.floor(x / C) * 65536 + Math.floor(z / C)); if (!L) return false; for (let i = L.length - 1; i >= 0; i--) { const e = L[i], g = e.ref.deref(); if (!g || (!g.parent && !g.isScene)) { L.splice(i, 1); continue; } if (e.up || g.visible === false) continue; const dx = x - e.x - g.position.x, dz = z - e.z - g.position.z, a = Math.abs(dx * e.c - dz * e.s) - e.hw, b = Math.abs(dx * e.s + dz * e.c) - e.hd; if (a < r && b < r && (a <= 0 || b <= 0 || a * a + b * b < r * r)) return true; } return false; },
+    // how high the widest thing here stands: the camera comes in closer rather than look at the back of a stack of crates
+    tall(x, z) { const L = cells.get(Math.floor(x / C) * 65536 + Math.floor(z / C)); let h = 0; if (L) for (const e of L) { if (e.top <= h || Math.max(e.hw, e.hd) < 0.32) continue; const g = e.ref.deref(); if (!g || g.visible === false || (!g.parent && !g.isScene)) continue; const dx = x - e.x - g.position.x, dz = z - e.z - g.position.z; if (Math.abs(dx * e.c - dz * e.s) - e.hw < 0.3 && Math.abs(dx * e.s + dz * e.c) - e.hd < 0.3) h = e.top; } return h; },
     // bot, top: metres above the ground it stands on
-    offer(grp, x, z, hw, hd, ry, bot, top) { if (bot > 1 || top < 0.38 || (hw < 0.03 && hd < 0.03) || Math.max(hw, hd) > 60) return; me.add(grp, x, z, hw, hd, ry); } };
+    offer(grp, x, z, hw, hd, ry, bot, top) { if (bot > 1 && bot < 2.6 && top > 1.4 && Math.max(hw, hd) > 0.35 && Math.max(hw, hd) < 4) me.add(grp, x, z, hw, hd, ry, top, 1); if (bot > 1 || top < 0.38 || (hw < 0.03 && hd < 0.03) || Math.max(hw, hd) > 60) return; me.add(grp, x, z, hw, hd, ry, top); } };
   return me;
 }
 export class Merge {

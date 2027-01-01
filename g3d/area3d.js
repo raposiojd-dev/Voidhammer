@@ -2191,7 +2191,7 @@ function buildArea(st, api, A) {
     if (talkTo) { dlgCamT = Math.min(1, dlgCamT + dt * 2); const ty = Math.atan2(talkTo.x - hx, talkTo.z - hz); yaw = angLerp(yaw, ty + Math.PI + 0.45, dt * 2); cx = lerp(hx, talkTo.x, 0.7); cz = lerp(hz, talkTo.z, 0.7); dist = lerp(dist, 3.4, dlgCamT); pt = lerp(pitch, 0.1, dlgCamT); side = 0.15; cy = -1.0 * dlgCamT; }
     // pull in when a building or cave wall sits between the hero and the camera
     { const bx = Math.sin(yaw) * Math.cos(pt), bz = Math.cos(yaw) * Math.cos(pt); let free = dist;
-      if (!A.job) for (let s = 0.8; s < dist; s += 0.45) { const h = solidAtW(cx + bx * s, cz + bz * s); if (h > 0 && 1.2 + s * Math.sin(pt) < h) { free = Math.max(1.6, s - 0.4); break; } }
+      if (!A.job) for (let s = 0.8; s < dist; s += 0.45) { const h = Math.max(solidAtW(cx + bx * s, cz + bz * s), sp.over && s > 1.2 ? hard.tall(cx + bx * s, cz + bz * s) : 0); if (h > 0 && 1.2 + s * Math.sin(pt) < h) { free = Math.max(1.6, s - 0.4); break; } }
       dist = Math.min(dist, free); if (indoor && indoor.room && !A.job) dist = indoor.room(cx, cz, bx, bz, dist); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
