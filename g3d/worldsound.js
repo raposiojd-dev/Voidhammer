@@ -9,7 +9,8 @@
   // In the iPhone app the phone plays the effects itself (app/ios/App/App/AppDelegate.swift, VHSound). A web page's sound engine on an iPhone can say it is
   // running and still be silent; the music gets through because it is an ordinary player. On the web this is null and everything goes through the page as before
   const NH = (() => { try { return (window.webkit && webkit.messageHandlers && webkit.messageHandlers.vhsnd) || null; } catch (e) { return null; } })(), fxOn = () => !(window.VHFD && VHFD.sfxOn && !VHFD.sfxOn());
-  const NAT = NH && { on: fxOn, post: (m) => { try { NH.postMessage(m); } catch (e) {} } }; window.VHNAT = NAT;
+  const FXV = 0.5; // how loud every effect is against the music (John, 1 Jan 2027: "half the sound of the sound fx")
+  const NAT = NH && { on: fxOn, post: (m) => { try { if (m.a === "play" || m.a === "loop") m.v *= FXV; NH.postMessage(m); } catch (e) {} } }; window.VHNAT = NAT;
   // a song the phone plays, wearing the few parts of a web audio element and its volume line that the music code uses
   if (NAT) {
     let mast = 0.5, vn = 0, vd = null; const SONG = {};
