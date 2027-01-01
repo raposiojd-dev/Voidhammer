@@ -598,6 +598,7 @@ window.__vhGame = function () { (function () {
     try { var raw = localStorage.getItem(KEY); if (!raw) return null; var s = JSON.parse(raw); if (s && s.enemies) s.enemies.forEach(function (e) { if (e.name === "Lord Brannoch") e.name = "Lord Dunmor"; }); return s && s.v === 1 ? s : null; } catch (e) { return null; }
   }
   var noSave = false, lastSaveT = 0;
+  window.__vhSave = function () { save(); }; window.__vhToast = function (m) { if (AR) aToast(m); else toast(m); };
   function save() { if (noSave) return; try { localStorage.setItem(KEY, JSON.stringify(S)); lastSaveT = Date.now(); } catch (e) {} }
 
   var _loaded = load(); if (_loaded) applyOpt(_loaded.opt);
@@ -23967,4 +23968,5 @@ setInterval(function () {
 <script src="g3d/townplan.js"></script>
 <script>window.__vhBoot();</script>
 <script src="g3d/bosslore.js"></script><script src="g3d/people.js"></script><script src="g3d/placelore.js"></script><script src="g3d/unlock.js"></script><script src="g3d/display.js"></script>
+<script src="g3d/safety.js"></script>
 

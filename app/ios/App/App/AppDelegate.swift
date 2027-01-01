@@ -152,6 +152,11 @@ class VHViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         VHSound.shared.web = webView
         webView?.configuration.userContentController.add(VHSound.shared, name: "vhsnd")
+        // a mark for this launch, so the page can tell it was closed and opened again while the app kept running (g3d/safety.js)
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: "window.__vhLaunch = \"" + UUID().uuidString + "\";", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView?.evaluateJavaScript("window.__vhLowMem && window.__vhLowMem()", completionHandler: nil)
+        }
         #if DEBUG
         // the build check opens the game in a simulator and reads what the sound player says (.github/workflows/ios-check.yml)
         if ProcessInfo.processInfo.arguments.contains("-vhsoundtest") {

@@ -217,6 +217,22 @@ function makeStage(loadText, opts) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 420);
+  // The sweeper (John, 1 Jan 2027: "sometimes the game will crash and go back to title"). Taking a thing out of the scene does not give back the
+  // memory it holds on the graphics card, and every town walked through left its stalls, signs, chests and people there until the phone shut the
+  // game down. Whatever is removed is noted, and a few seconds later anything of it that nothing in the scene still uses is handed back. It is safe to
+  // be wrong: a thing that returns to the scene is simply sent to the card again.
+  const gone = { g: new Set(), t: new Set(), o: new Set(), at: 0 }, rm0 = scene.remove;
+  const texOf = (m, f) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) f(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) f(v); } };
+  const matsOf = (o) => (o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []);
+  scene.remove = function (...L) { for (const r of L) if (r && r.parent === scene) r.traverse((o) => { gone.o.add(o); if (o.geometry) gone.g.add(o.geometry); matsOf(o).forEach((m) => texOf(m, (t) => gone.t.add(t))); }); return rm0.apply(this, L); };
+  function sweep() {
+    if (!gone.o.size) return 0; const G = new Set(), T = new Set(), M = new Set(); let n = 0;
+    scene.traverse((o) => { gone.o.delete(o); if (o.geometry) G.add(o.geometry); matsOf(o).forEach((m) => { if (M.has(m)) return; M.add(m); texOf(m, (t) => T.add(t)); }); });
+    if (scene.background && scene.background.isTexture) T.add(scene.background); if (scene.environment) T.add(scene.environment);
+    gone.o.forEach((o) => { if (o.isInstancedMesh) o.dispose(); if (o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); });
+    gone.g.forEach((g) => { if (!G.has(g)) { g.dispose(); n++; } }); gone.t.forEach((t) => { if (!T.has(t) && !t.isRenderTargetTexture) { t.dispose(); n++; } });
+    gone.o.clear(); gone.g.clear(); gone.t.clear(); if (HARD.on && HARD.on.tidy) HARD.on.tidy(); if (stage && stage.tidy9) stage.tidy9(); return n;
+  }
   // portrait phones see a narrow slice, so the follow camera pulls back a little
   let lamps = null, post = null, postFail = false, postAuto = !!(QUAL && QUAL.gfx === gfx && QUAL.auto), grade = "none", gradeOpt = null;
   // the drawing buffer, camera aspect and post targets always follow the canvas's real CSS box. iOS Safari reports the
@@ -361,7 +377,7 @@ function makeStage(loadText, opts) {
       } else if (av < 1 / 55 && pr < cap && !QUAL) setPr(Math.min(cap, pr * 1.25));
       slowAcc = 0; slowN = 0; } }
     if (!lamps) lamps = lampPool(scene, stage.lampMax); lamps.tick(camera, dt);
-    VH_TIME.value = t / 1000;
+    VH_TIME.value = t / 1000; if (gone.o.size && t - gone.at > 4000) { gone.at = t; try { sweep(); } catch (e) {} }
     { let br = 1; try { br = window.__vhBright || 1; } catch (e) {} renderer.toneMappingExposure = (EXPO[grade] || 1.3) * br; } // Brightness setting (Save game sheet); caves get a little extra
     if (gfx === "high" && !postFail && !postAuto) {
       if (!post) { try { post = makePost(renderer); post.setGrade(grade, gradeOpt); post.low = !!(QUAL && QUAL.gfx === gfx && QUAL.low); if (firstFrame) post.warm(scene, camera); } catch (e) { postFail = true; post = null; } }
@@ -409,9 +425,10 @@ function makeStage(loadText, opts) {
       renderer.dispose(); try { renderer.forceContextLoss(); } catch (e) {}
       root.remove();
     },
-    track(x) { extraDispose.push(x); return x; }
+    sweep, lighten() { sweep(); if (post && !post.low) post.low = true; }, // the phone says it is short of memory
+    track(x) { extraDispose.add(x); if (x && x.addEventListener && (x.isBufferGeometry || x.isTexture || x.isMaterial)) x.addEventListener("dispose", untrack); return x; }
   };
-  const extraDispose = [];
+  const extraDispose = new Set(), untrack = (e) => extraDispose.delete(e.target); // a thing already given back comes off the list, or the list keeps it in ordinary memory for good
   stageRef = stage;
   stage.menu = menu;
   window.__vh3dStage = stage;
@@ -487,6 +504,7 @@ function makeMenu(root, listen, getStage) {
     if (window.__vhGuide && area) { const g = window.__vhGuide(); h += seg("Quest guide", "How much help you get finding the next place", "gd", [["full", "Trail"], ["marker", "Marker"], ["map", "Map"], ["off", "Off"]].map((q) => [q[0], q[1], g === q[0]])); }
     h += '</div><h4>Camera and movement</h4><div class="v3p-set">'; it.toggles.forEach((t) => { h += sw(t, t.on(), t.label, t.sub); });
     h += seg("Look speed", "", "ls", LOOKS.map((q) => [q[1], q[0], Math.abs(CTL.sens - q[1]) < 0.01])) + "</div>";
+    if (W.VHSAFE) h += '<h4>If the game stops by itself</h4><p class="v3p-help">' + esc(W.VHSAFE.line()) + "</p>";
     const dv = (stg.input && stg.input.dev) || "touch"; h += '<h4>How to play</h4><p class="v3p-help">' + CTL_HELP[dv] + '</p><div class="v3p-ln">' + LINKS + "</div>";
     sheet.innerHTML = h;
   }
