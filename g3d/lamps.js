@@ -5,6 +5,8 @@
 import * as THREE from "./three.module.min.js";
 
 const ALL = new Set();
+// a place is closing: let go of every lamp in it now, or each lamp keeps its whole world in memory
+export function dropLamps(scene) { for (const l of ALL) { let o = l; while (o.parent) o = o.parent; if (o === scene || o === l) ALL.delete(l); } }
 export class Lamp extends THREE.Object3D {
   constructor(color, intensity, distance, decay) { super(); this.color = new THREE.Color(color); this.intensity = intensity === undefined ? 1 : intensity; this.distance = distance || 0; this.decay = decay === undefined ? 2 : decay; this.miss = 0; ALL.add(this); }
 }

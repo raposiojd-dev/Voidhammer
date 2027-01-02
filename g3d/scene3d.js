@@ -4,7 +4,7 @@
 // are generated in the browser (art.js). No CDN: everything is local and works offline in the PC build.
 // If the bodies fail to load, the old box people are used instead.
 // The scene never changes game numbers itself: it reports back to the bridge, which runs the existing sheets and finishBattle.
-import { Lamp, lampPool } from "./lamps.js";
+import { dropLamps, Lamp, lampPool } from "./lamps.js";
 import { makeVitals } from "./vitals.js";
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
@@ -196,6 +196,8 @@ const CTL_HELP = {
   mouse: "WASD walk · Shift run · mouse look · left click strike · right click block (battles) · Space dodge · C crouch · E use or talk · R shoot · Q cast · T lock on · M map · Esc menu. In battle, 1 to 6 give orders and F opens them.",
   pad: "Left stick walk · right stick look · RT strike · LT block · X strike · A use · B dodge · Y shoot · RB cast · R3 lock on · L3 run · down on the pad crouch · Start menu. In battle, the pad gives orders."
 };
+// (kept out here on purpose: made inside makeStage, this listener would hold the whole stage and its world from every shared texture)
+const takeOff = (set) => (e) => set.delete(e.target);
 function makeStage(loadText, opts) {
   styleOnce(); opts = opts || {};
   const old = document.getElementById("vh3d"); if (old) old.remove();
@@ -436,14 +438,19 @@ function makeStage(loadText, opts) {
         if (o.dispose && o.isInstancedMesh) o.dispose();
       });
       extraDispose.forEach((x) => { try { x.dispose(); } catch (e) {} });
-      scene.clear();
-      renderer.dispose(); try { renderer.forceContextLoss(); } catch (e) {}
+      dropLamps(scene); scene.clear(); scene.environment = null; frameFn = null; extraDispose.clear(); gone.g.clear(); gone.t.clear(); gone.o.clear(); gone.q.length = 0;
+      renderer.dispose(); try { renderer.forceContextLoss(); } catch (e) {} canvas.width = canvas.height = 1; // iOS holds the drawing surface until it is made small
       root.remove();
+      // names on the window that point into this place: an old world left on one of them is a whole second world in memory while the next is being built
+      for (const k of ["__vhHgt", "__vhLand3", "__vhWade", "__vhWild", "__vhCrowd", "__vh3dTile", "__vh3dHunt", "__vh3dDropCamps", "__vh3dAddNpc", "__vhCast", "__vh3dLook", "__vhGuide", "__vhA3G", "__vhIn", "__vhLife", "__vhTitans", "__vh3dEscort", "__vhM"]) if (window[k] && !(window.__vh3dStage && window.__vh3dStage !== stage)) window[k] = null;
+      if (window.__vh3dScene === scene) window.__vh3dScene = null; if (window.__vh3dRenderer === renderer) window.__vh3dRenderer = null;
+      // shared textures and shaders outlive a place and keep a thread back to this stage, so let go of everything it was handed
+      disposers.length = 0; stageRef = null; inp.onKey = null; inp.blocked = inp.free = () => true; stage.menuSrc = stage.menuToggles = stage.onFrame = stage.tidy9 = null;
     },
     sweep, lighten() { sweep(true); if (post && !post.low) post.low = true; }, // the phone says it is short of memory
     track(x) { extraDispose.add(x); if (x && x.addEventListener && (x.isBufferGeometry || x.isTexture || x.isMaterial)) x.addEventListener("dispose", untrack); return x; }
   };
-  const extraDispose = new Set(), untrack = (e) => extraDispose.delete(e.target); // a thing already given back comes off the list, or the list keeps it in ordinary memory for good
+  const extraDispose = new Set(), untrack = takeOff(extraDispose); // a thing already given back comes off the list, or the list keeps it in ordinary memory for good
   stageRef = stage;
   stage.menu = menu;
   window.__vh3dStage = stage;

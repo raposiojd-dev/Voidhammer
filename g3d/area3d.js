@@ -26,6 +26,10 @@ import { BARKS } from "./barks.js";
 import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
+// half-size numbers where the phone has them: the open world keeps a height for each of its 7.8 million tiles, twice
+// (kept out here on purpose: a timer made inside buildArea would hold the whole place in memory until it rang)
+function fadeKeys(kk) { setTimeout(() => { if (kk) kk.style.cssText += ";transition:opacity 1s;opacity:0"; }, 14000); }
+const F16 = typeof Float16Array === "function" ? Float16Array : Float32Array;
 const { THREE, REALMS, townTone, VOIDC, GROUND_TEX, GRASS_TINT, PUD, CLOUD, COLD, tree, hashStr, rng, vnoise, clamp, lerp, angLerp, shade, mix,
   SUN, lantern: lanternAt, makeStage, makeKit, whenChars, heroLook, mateLook, kaelLook, figure, animFigure, Batch, lights, particles, pool, torch, followCam, moveIntent, labelSprite, radialTex, esc } = K3;
 
@@ -205,7 +209,7 @@ function buildArea(st, api, A) {
     // chamfer distance (in tiles) to the nearest flat tile
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let d = D[i]; if (x > 0) d = Math.min(d, D[i - 1] + 1); if (y > 0) { d = Math.min(d, D[i - W] + 1); if (x > 0) d = Math.min(d, D[i - W - 1] + 1.414); if (x < W - 1) d = Math.min(d, D[i - W + 1] + 1.414); } D[i] = d; }
     for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let d = D[i]; if (x < W - 1) d = Math.min(d, D[i + 1] + 1); if (y < H - 1) { d = Math.min(d, D[i + W] + 1); if (x < W - 1) d = Math.min(d, D[i + W + 1] + 1.414); if (x > 0) d = Math.min(d, D[i + W - 1] + 1.414); } D[i] = d; }
-    const W1 = W + 1, AMP = land.hills ? 11.5 : 5.2, RAMP = land.hills ? 17 : 9; HC = new Float32Array(W1 * (H + 1));
+    const W1 = W + 1, AMP = land.hills ? 11.5 : 5.2, RAMP = land.hills ? 17 : 9; HC = new F16(W1 * (H + 1));
     for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
       let m = BIG; for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) { const tx = i + dx, ty = j + dy; if (tx < 0 || ty < 0 || tx >= W || ty >= H) { m = 0; continue; } m = Math.min(m, D[ty * W + tx]); }
       const k = Math.min(1, Math.max(0, (m - 2) / RAMP)), mk = k * k * (3 - 2 * k); if (mk <= 0) continue;
@@ -350,7 +354,7 @@ function buildArea(st, api, A) {
   // ---------- chunks: trees, rocks, cave walls, flowers (culled by distance) ----------
   st.outdoors = !!sp.over; const hard = hardMap(); HARD.on = hard; A.hard9 = (px, py) => hard.hit(px * PX, py * PX, 0.2); st.track({ dispose() { if (HARD.on === hard) HARD.on = null; if (A.hard9) A.hard9 = null; } }); // fences, tables, barrels: you walk round them
   window.__vh && (window.__vhCrowd = () => crowd);
-  const chunks = [], solidH = new Float32Array(W * H); // tile heights for the camera
+  const chunks = [], solidH = new F16(W * H); // tile heights for the camera
   const nCX = Math.ceil(W / CH), nCZ = Math.ceil(H / CH), small = W * H <= 48 * 48;
   const mStone = art.mat("stone"), mPlank = art.mat("planks", { roughness: 0.85 }), mBeam = art.mat("beam", { roughness: 0.85 });
   const mm = kit.mm; // model materials on Medium and High (null on Low or if the packs did not load)
@@ -1749,7 +1753,7 @@ function buildArea(st, api, A) {
   const objShow = (secs) => { objT = performance.now() + (secs || 6) * 1000; if (objEl) objEl.classList.add("v3-objon"); };
   const objPoke = (e) => { e.stopPropagation(); objShow(6); if (e.currentTarget === objEl) { e.preventDefault(); setTimeout(() => api.quests(), 30); } };
   if (objEl) { st.listen(objEl, "pointerdown", objPoke); st.listen(heartsEl, "pointerdown", objPoke); st.track({ dispose: () => objEl.classList.remove("v3-objon") }); }
-  setTimeout(() => { const kk = st.$(".v3-keys"); if (kk) kk.style.cssText += ";transition:opacity 1s;opacity:0"; }, 14000);
+  fadeKeys(st.$(".v3-keys"));
   st.$(".v3-keys").innerHTML = "WASD walk · Shift run · mouse look · click strike · Space dodge<br>C crouch · E use · R shoot · Q cast · T lock on · M map · Esc menu";
   // too much ale: the picture goes soft and doubles, and the horizon won't sit still. The buttons and health stay sharp
   let dkOn = false, dkT = 0, dkF = 0; const dkCalm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches);
@@ -1812,7 +1816,7 @@ function buildArea(st, api, A) {
     for (const l of ln9) { const dx = l[0] - x, dz = l[1] - z, d = Math.hypot(dx, dz); let k = l[3] * clamp((l[2] - d) / (l[2] * 0.6), 0, 1); if (k <= b) continue; for (let s = 0.7; s < d - 1.3 && k; s += 0.7) if (solidAtW(x + dx * s / d, z + dz * s / d) > 1.2) k = 0; if (k > b) b = k; }
     return b;
   }
-  A.lit9 = lit9; A.dark9 = cave;
+  A.lit9 = lit9; A.dark9 = cave; st.track({ dispose() { if (A.lit9 === lit9) A.lit9 = null; } }); // the game keeps hold of the last place, and this would keep its whole world in memory
   // the eye by the crouch button: how easy you are to see just now, and a word for it
   const eye9 = document.createElement("div"); eye9.className = "v3-eye"; eye9.hidden = true; eye9.innerHTML = '<svg viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg><div><b></b><u><s></s></u></div>'; root.appendChild(eye9); let eyeT = 0;
   function tickEye(dt) { eyeT -= dt; if (eyeT > 0) return; eyeT = 0.12; const v = api.vis && !api.inDlg() && !api.sheetOpen() ? api.vis() : null; if (eye9.hidden !== !v) eye9.hidden = !v; if (!v) return; const b = eye9.querySelector("b"); if (b.textContent !== v.t) b.textContent = v.t; eye9.querySelector("s").style.width = Math.round(v.v * 100) + "%"; eye9.classList.toggle("look", v.hot === 1); eye9.classList.toggle("seen", v.hot === 2); }
