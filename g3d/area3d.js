@@ -7,6 +7,7 @@
 import { makeDaylight } from "./daylight.js";
 import { Lamp } from "./lamps.js";
 import { roomLight, caveLight } from "./indoors.js";
+import { makeMinds } from "./folkmind.js";
 import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
@@ -1230,12 +1231,13 @@ function buildArea(st, api, A) {
   }
   function npcLife(o, dt, t, d, busy) {
     const n = o.n, w = o.w9 || (o.w9 = { hx: n.hx9 * PX, hz: n.hy9 * PX, t: 1 + Math.random() * 5, tx: 0, tz: 0, go: false, mv: 0, atk: 0, face: Math.random() * 6.28, job: jobOf(n) });
+    if (minds && !busy && d < 7 && d > 1.4 && t > (w.hi || 0) && o.fig.userData.ch) { const fe = minds.feel(), C9 = o.fig.userData.ch; w.hi = t + 12; if (fe.like - fe.wanted * 1.5 > 10 - (hashStr(String(n.id || n.name || "")) % 30) && C9.lock <= 0) { C9.set("cheer", 0.25, { restart: true, once: true }); C9.lock = 1.9; w.hi = t + 60 + Math.random() * 40; w.face = Math.atan2(A.p.x * PX - o.x, A.p.y * PX - o.z); w.go = false; w.t = 2; } }
     const still = busy || (d < 3.6 && (!w.go || o.mk > 0)), post = w.job === "smith" || w.job === "seller" || w.job === "inn"; w.atk = Math.max(0, w.atk - dt * 1.6); w.t -= dt;
     if (still) { w.go = false; w.t = Math.max(w.t, 1.5); }
     else if (w.job === "smith") { w.face = w.at9 ? Math.PI * 0.42 : -2.2; if (w.t <= 0) { w.t = w.at9 ? 1.15 : 2.4; if (w.at9) { w.atk = 1; if (SND) SND.at("anvil", o.x, o.z, 0.6, { wait: 0.16 }); } w.n9 = (w.n9 || 0) + 1; if (w.n9 > 7) { w.n9 = 0; w.at9 = !w.at9; } } }
     else if (w.job === "seller") { if (w.t <= 0) { w.t = 3 + Math.random() * 4; w.face = (Math.random() - 0.5) * 1.9; } }
     else if (!w.go && w.t <= 0) {
-      const R = o.mk > 0 ? 4 : post ? 2 : 11; for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, r9 = 1.5 + Math.random() * R, x = w.hx + Math.cos(a) * r9, z = w.hz + Math.sin(a) * r9; if (Math.hypot(x - o.x, z - o.z) > 1.2 && lineOpen(o.x, o.z, x, z)) { w.tx = x; w.tz = z; w.go = true; break; } } w.t = 2 + Math.random() * 6; if (!w.go) w.face += (Math.random() - 0.5) * 2; }
+      const R = o.mk > 0 ? 4 : post || w.job ? 2.2 : 9; for (let k = 0; k < 6; k++) { const a = Math.random() * 6.283, r9 = 1.5 + Math.random() * R, x = w.hx + Math.cos(a) * r9, z = w.hz + Math.sin(a) * r9; if (Math.hypot(x - o.x, z - o.z) > 1.2 && lineOpen(o.x, o.z, x, z)) { w.tx = x; w.tz = z; w.go = true; break; } } w.t = 2 + Math.random() * 6; if (!w.go) w.face += (Math.random() - 0.5) * 2; }
     let mv = 0;
     if (w.go) { const dx = w.tx - o.x, dz = w.tz - o.z, L9 = Math.hypot(dx, dz); if (L9 < 0.15) { w.go = false; w.t = 2.5 + Math.random() * 7; } else { const sp9 = Math.min(L9, 1.15 * dt), x9 = o.x, z9 = o.z; if (steer(o, dx / L9, dz / L9, sp9)) { w.face = Math.atan2(stv.x, stv.z); mv = 0.6; w.st9 = Math.hypot(w.tx - o.x, w.tz - o.z) < L9 - sp9 * 0.2 ? 0 : (w.st9 || 0) + dt; if (w.st9 > 1.6) { w.st9 = 0; w.go = false; w.t = 0.6; } } else { o.x = x9; o.z = z9; w.go = false; w.t = 1; } } }
     w.mv = lerp(w.mv, mv, 1 - Math.exp(-dt * 8));
@@ -1245,6 +1247,11 @@ function buildArea(st, api, A) {
   }
   // the crowd: people with somewhere to be, following the streets round you. They are picked up again up ahead as you leave
   // them behind, so a city of three hundred houses feels lived in without ever drawing more than a few dozen people
+  const homesOf = (tw) => { if (!tw.homes9) { tw.homes9 = []; for (const q of hcells.values()) for (const h of q.hs) if (h.tw === tw) { const z = h.z + h.d / 2 + 0.75; if (openAt(h.x, z)) tw.homes9.push({ x: h.x, z }); } } return tw.homes9; };
+  const yardsOf = (tw) => { if (!tw.yards9) { tw.yards9 = []; const J = (window.VHTOWNS && window.VHTOWNS.JOBS) || {}; for (const o of npcs) { const n = o.n; if (!n.job || !/farmer|woodcutter|miner/.test(n.job)) continue; const x = o.x, z = o.z, tx = x / T, tz = z / T; if (tx < tw.ox - 6 || tz < tw.oy - 6 || tx > tw.ox + tw.w + 6 || tz > tw.oy + tw.h + 6) continue; const F = J[n.job] && J[n.job].f, k = F && (F.row || F.tree || F.rock), bx = Math.floor(tx) * T, bz = Math.floor(tz) * T; tw.yards9.push({ x, z, job: n.job, fx: k ? bx + k[0] * T : x, fz: k ? bz + k[1] * T : z - 2 }); }
+      tw.yards9.sort((a, b) => (a.job === "farmer" ? 0 : 1) - (b.job === "farmer" ? 0 : 1)); } return tw.yards9; };
+  let clk9 = 0, dgT = 0; const foes9 = [], minds = cave ? null : makeMinds({ W, H, T, now: () => clk9, track: (x) => st.track(x), tile: (tx, tz) => (tx < 1 || tz < 1 || tx >= W - 1 || tz >= H - 1 || propT[tz * W + tx] || !WALK[g[tz][tx]] ? 0 : g[tz][tx] === 1 || g[tz][tx] === 9 ? 2 : 1), line: lineOpen, doors: homesOf, yards: yardsOf, all: () => crowd, tod: () => { try { return api.tod(); } catch (e) { return 12; } }, feel: (sid) => (api.feel ? api.feel(sid) : null), hero: () => ({ v: hspd9 }),
+    danger: (x, z) => { const hx = A.p.x * PX, hz = A.p.y * PX, d = Math.hypot(x - hx, z - hz); if (d < 14 && (A.p.atk > 0 || striking9 > 0)) return 1; if (d < 5 && hspd9 > 8) return 0.5; for (const e of foes9) if (Math.hypot(e[0] - x, e[1] - z) < 15) return 1; return 0; } }); let hspd9 = 0, striking9 = 0;
   const crowd = [], CROWDN = cave ? 0 : st.gfx === "low" ? 8 : st.gfx === "medium" ? 18 : st.coarse ? 24 : 34; let crowdT = 0;
   function crowdLook(i, tw) {
     const h = hashStr("c" + i + (info.realm || "")), f = h % 100 < 48; if (tw.type !== "village" && i % 9 === 4) return JOB.guard(false, h); if (i % 13 === 6) return JOB.baker(f, h);
@@ -1256,16 +1263,17 @@ function buildArea(st, api, A) {
     const D = [[1, 0], [0, 1], [-1, 0], [0, -1]], opt = []; for (let k = 0; k < 4; k++) { const n9 = [c.tx + D[k][0], c.tz + D[k][1]]; if (!streetT(n9[0], n9[1])) continue; const back = (k + 2) % 4 === c.dir; opt.push([k, back ? 0.02 : k === c.dir ? 6 : 0.55]); }
     if (!opt.length) return false; let s9 = 0; for (const q of opt) s9 += q[1]; let v = Math.random() * s9; for (const q of opt) { v -= q[1]; if (v <= 0) { c.dir = q[0]; break; } } c.tx += D[c.dir][0]; c.tz += D[c.dir][1]; return true; }
   function tickCrowd(dt, t, hx, hz) {
+    clk9 = t; if (tickCrowd.x !== undefined) hspd9 = lerp(hspd9, Math.min(20, Math.hypot(hx - tickCrowd.x, hz - tickCrowd.z) / Math.max(dt, 0.005)), 0.1); tickCrowd.x = hx; tickCrowd.z = hz; striking9 = A.p.atk > 0 ? 3 : Math.max(0, striking9 - dt); dgT -= dt; if (dgT <= 0) { dgT = 0.4; foes9.length = 0; for (const e of A.en) if (!e.dead && !e.gone && !e.yield && e.aggro) { const x = e.x * PX, z = e.y * PX; if (Math.abs(x - hx) < 50 && Math.abs(z - hz) < 50) foes9.push([x, z]); } } if (minds && crowd.length) minds.frame(dt, crowd[0].tw.sid);
     crowdT -= dt; if (crowdT <= 0) {
       crowdT = 0.35; let tw = null, bd = 30; for (const q of TOWNS) { const d = Math.max(q.ox * T - hx, hx - (q.ox + q.w) * T, q.oy * T - hz, hz - (q.oy + q.h) * T); if (d < bd) { bd = d; tw = q; } }
       let night = 0; try { const h9 = api.tod(); night = h9 >= 21 || h9 < 5 ? 1 : 0; } catch (e) {}
-      const want = tw ? Math.round(CROWDN * (tw.type === "village" ? 0.45 : 1) * (night ? 0.35 : 1) * (0.6 + 0.8 * (api.prosper ? api.prosper(tw.sid) : 50) / 100)) : 0;
-      for (let i = crowd.length - 1; i >= 0; i--) { const c = crowd[i], d = Math.hypot(c.x - hx, c.z - hz); if (!tw || c.tw !== tw || crowd.length > want && d > 30) { scene.remove(c.f); crowd.splice(i, 1); } else if (d > 58) { const q = crowdSpot(tw, hx, hz, true); if (q) { c.tx = q[0]; c.tz = q[1]; c.x = (q[0] + 0.5) * T; c.z = (q[1] + 0.5) * T; } } }
-      if (tw) for (let k = 0; k < (crowd.first ? 1 : 12) && crowd.length < want; k++) { const q = crowdSpot(tw, hx, hz, !!crowd.first); if (!q) break; const i = crowd.length, ch = crowdLook(i, tw), f = figure(kit, { ch, cloth: ch.cloth, cloth2: ch.cloth2, skin: ch.skin }); scene.add(f); crowd.push({ f, tw, tx: q[0], tz: q[1], x: (q[0] + 0.5) * T, z: (q[1] + 0.5) * T, dir: Math.floor(Math.random() * 4), off: (Math.random() - 0.5) * 0.8, v: 0.95 + Math.random() * 0.55, wait: Math.random() < 0.25 ? Math.random() * 8 : 0, mv: 0, yaw: Math.random() * 6 }); }
+      const want = tw ? Math.round(CROWDN * (tw.type === "village" ? 0.45 : 1) * (night ? 0.3 : 1) * (0.6 + 0.8 * (api.prosper ? api.prosper(tw.sid) : 50) / 100)) : 0;
+      for (let i = crowd.length - 1; i >= 0; i--) { const c = crowd[i], d = Math.hypot(c.x - hx, c.z - hz); if (!tw || c.tw !== tw || crowd.length > want && d > 30) { scene.remove(c.f); crowd.splice(i, 1); } else if (d > 58) { const q = crowdSpot(tw, hx, hz, true); if (q && c.m !== undefined) { c.way = null; c.why = ""; c.in = 0; c.home = null; c.spot = null; c.f.visible = true; if (minds) minds.hold(c, null); } if (q) { c.tx = q[0]; c.tz = q[1]; c.x = (q[0] + 0.5) * T; c.z = (q[1] + 0.5) * T; if (minds) minds.place(c, hx, hz, false, crowd); } } }
+      if (tw) for (let k = 0; k < (crowd.first ? 1 : 12) && crowd.length < want; k++) { const q = crowdSpot(tw, hx, hz, !!crowd.first); if (!q) break; const i = crowd.length, ch = crowdLook(i, tw), f = figure(kit, { ch, cloth: ch.cloth, cloth2: ch.cloth2, skin: ch.skin }); scene.add(f); crowd.push({ i: (crowd.n9 = (crowd.n9 || 0) + 1), f, tw, tx: q[0], tz: q[1], x: (q[0] + 0.5) * T, z: (q[1] + 0.5) * T, dir: Math.floor(Math.random() * 4), off: (Math.random() - 0.5) * 0.8, v: 0.95 + Math.random() * 0.55, wait: Math.random() < 0.25 ? Math.random() * 8 : 0, mv: 0, yaw: Math.random() * 6 }); if (minds) minds.place(crowd[crowd.length - 1], hx, hz, !crowd.first, crowd); }
       crowd.first = 1;
     }
     for (const c of crowd) {
-      const gx = (c.tx + 0.5) * T + (c.dir % 2 ? c.off : 0), gz = (c.tz + 0.5) * T + (c.dir % 2 ? 0 : c.off), dx = gx - c.x, dz = gz - c.z, L9 = Math.hypot(dx, dz), dh = Math.hypot(c.x - hx, c.z - hz), mvN = 0; let mv = mvN;
+      const gx = (c.tx + 0.5) * T + (c.dir % 2 ? c.off : 0), gz = (c.tz + 0.5) * T + (c.dir % 2 ? 0 : c.off), dx = gx - c.x, dz = gz - c.z, L9 = Math.hypot(dx, dz), dh = Math.hypot(c.x - hx, c.z - hz), mvN = 0; let mv = mvN; const q9 = minds && dh < 60 ? minds.tick(c, dt, t, hx, hz) : null; if (q9) { if (q9.in) continue; if (q9.ux !== undefined) { if (steer(c, q9.ux, q9.uz, q9.v * dt)) c.yaw = angLerp(c.yaw, Math.atan2(stv.x, stv.z), 1 - Math.exp(-dt * (q9.v > 2 ? 10 : 5))); c.tx = Math.floor(c.x / T); c.tz = Math.floor(c.z / T); } c.mv = lerp(c.mv, q9.mv, 1 - Math.exp(-dt * 7)); c.f.position.set(c.x, 0, c.z); c.f.rotation.y = c.yaw; minds.before(c); animFigure(c.f, t, c.mv, q9.atk || 0, false, dt, dh > 24 ? 2 : 0); minds.after(c, dt, dh < 20); continue; }
       if (c.wait > 0) c.wait -= dt; else if (L9 < 0.3 || (L9 < 1.5 && Math.hypot(gx - hx, gz - hz) < 1.1)) { if (Math.random() < 0.02) c.wait = 2 + Math.random() * 6; if (!crowdTurn(c)) c.wait = 2; mv = c.mv; }
       else { const s9 = Math.min(L9, c.v * dt); if (steer(c, dx / L9, dz / L9, s9)) { c.yaw = angLerp(c.yaw, Math.atan2(stv.x, stv.z), 1 - Math.exp(-dt * 6)); mv = 0.55 * c.v; } c.st9 = Math.hypot(gx - c.x, gz - c.z) < L9 - s9 * 0.2 ? 0 : (c.st9 || 0) + dt; if (c.st9 > 1.4) { c.st9 = 0; crowdTurn(c); } }
       c.mv = lerp(c.mv, mv, 1 - Math.exp(-dt * 8)); c.f.position.set(c.x, 0, c.z); c.f.rotation.y = c.yaw; if (dh < 34 || frameN % 3 === 0) animFigure(c.f, t, c.mv, 0, false, dh < 34 ? dt : dt * 3, dh > 22 ? 2 : 0);
@@ -2254,7 +2262,7 @@ function buildArea(st, api, A) {
   });
 
   return {
-    me, A, npcs, exits, doors, foes,
+    me, A, npcs, exits, doors, foes, crowd, minds,
     near: () => (useAct ? (useAct.door ? useAct.door.key : "npc:" + (useAct.n || "")) : null),
     goTo(key) { // test hook: stand beside an NPC (by id or name) or a door; the sim position is moved, nothing else
       const n = A.npcs.find((q) => q.id === key || q.name === key); if (n) { A.p.x = n.px; A.p.y = n.py + 12; return true; }

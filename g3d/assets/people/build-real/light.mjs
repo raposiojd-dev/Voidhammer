@@ -1,0 +1,13 @@
+import fs from 'fs';import {MeshoptSimplifier as M} from 'meshoptimizer';await M.ready;
+const OUT='/home/claude/voidhammer/g3d/assets/people/real/';
+for(const who of ['m','f']){const J=JSON.parse(fs.readFileSync(`/tmp/pk_${who}.json`)),B=fs.readFileSync(`/tmp/pk_${who}.bin`),buf=B.buffer.slice(B.byteOffset,B.byteOffset+B.length);
+ const chunks=[];let off=0;const push=a=>{const b=Buffer.from(a.buffer,a.byteOffset,a.byteLength);const o=off;chunks.push(b);off+=b.length;const pad=(4-off%4)%4;if(pad){chunks.push(Buffer.alloc(pad));off+=pad}return o};const P=[];let tot=[0,0,0];
+ for(const h of J.parts){const f=(k,n)=>new Float32Array(buf,h[k],h.n*n),pos=f('pos',3),nor=f('nor',3),uv=f('uv',2),jw=f('jw',4),ji=new Uint16Array(buf,h.ji,h.n*4),ix=new Uint32Array(buf,h.ix,h.t),ao=f('ao',1);
+  const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(let i=0;i<pos.length;i++){mn[i%3]=Math.min(mn[i%3],pos[i]);mx[i%3]=Math.max(mx[i%3],pos[i])}
+  const at=new Float32Array(h.n*5);for(let i=0;i<h.n;i++){at.set(nor.subarray(i*3,i*3+3),i*5);at.set(uv.subarray(i*2,i*2+2),i*5+3)}
+  const L=[];h.lods.forEach((r,l)=>{if(!r){L.push(null);return}let I=ix;if(r<1){const t=Math.max(12,Math.floor(ix.length*r/3)*3);[I]=M.simplifyWithAttributes(ix,pos,3,at,5,[.25,.25,.25,1.2,1.2],null,t,.25,[]);if(I.length>t*1.25&&h.kind!=='hair'){const[q]=M.simplifySloppy(ix,pos,3,null,t,.5);if(l===2&&q.length>t*.5)I=q}}
+   const map=new Map(),ord=[];const N=new Uint16Array(I.length);I.forEach((v,i)=>{let q=map.get(v);if(q===undefined){q=ord.length;map.set(v,q);ord.push(v)}N[i]=q});const n=ord.length;
+   const p=new Uint16Array(n*4),no=new Int8Array(n*4),u=new Uint16Array(n*2),j=new Uint8Array(n*4),w=new Uint8Array(n*4);ord.forEach((v,i)=>{for(let k=0;k<3;k++){p[i*4+k]=Math.round((pos[v*3+k]-mn[k])/(mx[k]-mn[k]||1)*65535);no[i*4+k]=Math.round(nor[v*3+k]*127)}p[i*4+3]=ao[v]>1.5?1:0;u[i*2]=Math.round(Math.min(1,Math.max(0,uv[v*2]))*65535);u[i*2+1]=Math.round(Math.min(1,Math.max(0,uv[v*2+1]))*65535);let s=0;for(let k=0;k<4;k++){j[i*4+k]=ji[v*4+k];w[i*4+k]=Math.round(jw[v*4+k]*255);s+=w[i*4+k]}w[i*4]+=255-s});
+   tot[l]+=N.length/3;L.push({n,t:N.length,p:push(p),no:push(no),u:push(u),j:push(j),w:push(w),i:push(N)})});
+  P.push({name:h.name,kind:h.kind,slot:h.slot,alpha:h.alpha?1:0,mn,mx,L});console.log(who,h.name,L.map(l=>l?l.t/3:0).join(' '))}
+ const head=Buffer.from(JSON.stringify({parts:P,bones:J.bones,order:J.order}));const z=Buffer.alloc((4-(head.length+4)%4)%4,32);const len=Buffer.alloc(4);len.writeUInt32LE(head.length+z.length);fs.writeFileSync(OUT+who+'.bin',Buffer.concat([len,head,z,...chunks]));console.log(who,(fs.statSync(OUT+who+'.bin').size/1024|0)+' KB')}

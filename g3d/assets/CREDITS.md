@@ -9,6 +9,9 @@
 | Horse (rigged; Idle, Walk, Gallop, Death clips) | `assets/models/horse.glb` | Quaternius, **Ultimate Animated Animal Pack** (https://quaternius.com/packs/ultimateanimatedanimals.html), same mirror (`public/glb/animals_pack/Horse.glb`) | CC0 1.0 |
 | Wildlife: deer, stag, wolf, fox, cow (rigged; Idle, Walk, Gallop, Eating, Death, Attack clips) | `assets/models/{deer,stag,wolf,fox,cow}.glb` | Quaternius, **Ultimate Animated Animal Pack** (https://quaternius.com/packs/ultimateanimatedanimals.html), same mirror (`public/glb/animals_pack/*.glb`) | CC0 1.0 |
 | Dungeon and camp props: columns, arch, skull, cobwebs, wall torch, gold chest, coins, barrel, vase, spikes, wall banner, woodfire, coin bag; tent, campfire, log, bear trap, wooden torch, axe | `assets/models/dungeon.glb` | Quaternius, **Modular Dungeon Pack** (https://quaternius.com/packs/medievaldungeon.html) and **Survival Pack** (https://quaternius.com/packs/survival.html), same mirror (`public/glb/modular_dungeon_1/*.glb`, `public/glb/survival_pack/*.glb`) | CC0 1.0 |
+| People seen in the game: bodies, 12 faces, skins, hair, beards, tunic, trousers, boots, robe, hood, mail (2 Jan 2027) | `assets/people/real/{m,f}.bin`, `*_cloth.webp`, `*_hair.webp` | MakeHuman base mesh, targets and system assets (makehumancommunity.org), and community clothes by Donitz, RehmanPolanski, Elvaerwyn, OnlyTheGhosts and jartur69. Refitted to our skeleton, recoloured and simplified by `assets/people/build-real/`. Wool tunic, belt and trousers are our own | CC0 1.0 |
+| Gown and laced boots | same files | "Medieval Dress" (makehumancommunity.org/node/1379) and "Medieval Boots" (node/1381) by punkduck, recoloured and simplified. **Credit shown in the game's Credits page** | CC BY 4.0 |
+| Swords, axe, mace, war hammer, dagger, kite shield | `assets/people/real/arms.*` | Poly Haven (polyhaven.com), simplified; the shield's painted cross replaced with plain wood | CC0 1.0 |
 | meshopt decoder | `lib/meshopt_decoder.module.js` | three.js r160 `examples/jsm/libs` (meshoptimizer 0.18 by Arseny Kapoulkine) | MIT |
 | GLTFLoader, SkeletonUtils, BufferGeometryUtils (minified, imports pointed at the local three build) | `lib/*.js` | three.js r160 `examples/jsm`, https://github.com/mrdoob/three.js | MIT (see `../LICENSE`) |
 | three.js core | `three.module.min.js` | three.js r160 | MIT (see `../LICENSE`) |
@@ -27,7 +30,7 @@ is baked into one vertex-coloured primitive (one draw call per instanced type), 
 plaster, roof, stone, window, foliage, cloth, fire) so the game can recolour it to each Realm's canon palette, simplified, quantised
 and meshopt-compressed. The horse keeps its rig and four of its clips, joined into one skinned primitive. Total about 0.55 MB.
 Low keeps the procedural shapes and never downloads these files.
-No paid, unclear or AI-generated 3D assets are used.
+No paid, unclear or AI-generated 3D assets are used. Three MakeHuman community pieces whose files and web pages named different licences were left out.
 
 ## Sound effects (1 Jan 2027)
 

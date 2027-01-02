@@ -23471,6 +23471,8 @@ setInterval(function () {
       target: function () { try { return cp().on && AR ? targetPos() : null; } catch (e) { return null; } },
       // what stands on a building plot: nothing yet, a frame going up, or a finished farm or workshop and its level
       plot: function (sid, k) { try { var v = site(sid); if (!v) return null; var id = plotsOf(v)[k]; if (!id) return { s: "empty", wood: wooded(v, k) ? 1 : 0, mine: rules(v) || (v.land || {})[k] ? 1 : 0 }; var st = bState(v, id), up = v._up === id && v.build; return { id: id, s: st.s, wood: st.s === "build" && felling(v) ? 1 : 0, p: Math.round((up ? 0 : st.p) * 10) / 10, lv: lvOf(v, id) || 1, up: !!up, name: bTable(v)[id].name, left: Math.ceil(st.left || 0) }; } catch (e) { return null; } },
+      // how this town feels about you: what its Realm thinks, and what you owe its watch
+      feel: function (sid) { try { var v = site(sid), f = v && v.owner; return { like: f === "player" ? 45 : ((dip().op || {})[f] || 0), wanted: f === "player" ? 0 : wanted(f) }; } catch (e) { return { like: 0, wanted: 0 }; } },
       prosper: function (sid) { try { var v = site(sid); return v ? prospOf(v) : 50; } catch (e) { return 50; } },
       townTh: function (aid) { try { var sp = getSpec(aid); return d2Theme(ATH[sp.th], sp.th); } catch (e) { return null; } },
       // is there open sky past this way out? and does this room stand under stone, where there is none?
