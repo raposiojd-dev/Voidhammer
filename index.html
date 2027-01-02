@@ -21384,13 +21384,12 @@ var RUN9 = null, LOOK9 = null;
   ];
   var skP9 = skfx; skfx = function (k) { var t = skP9(k); try { var f = S && S.camp && S.camp.f; if (f && f.qd_y9_gates) for (var i = 0; i < GIFT.length; i++) if (GIFT[i][3][k] && f["qd_" + GIFT[i][0]]) t += GIFT[i][3][k]; } catch (e) {} return t; };
 
-  // ---------- when each squad opens: a few more pages every time you finish an act of your own war. TEST9: the switch that opens the lot; take it out before the public release ----------
-  var TEST9 = false, OPEN9 = { y9: 1, s2: 1, s3: 2, s5: 2, s6: 3, s7: 3, s15: 4, y10: 4, y11: 5, y12: 6, y13: 7, y14: 8 }, SQN = { y9: "The Embers", s2: "The Lampblacks", s3: "Tamsin's Lot", s5: "The Road Squad", s6: "Corvin's Odds", s7: "The Surnames", s15: "The Goat Squad", y10: "The Breakers", y11: "The Long Retreat", y12: "Iron Hollow", y13: "Two Wars at Once", y14: "The Lamp and the Loaf" };
+  // ---------- when each squad opens: a few more pages every time you finish an act of your own war. ----------
+  var OPEN9 = { y9: 1, s2: 1, s3: 2, s5: 2, s6: 3, s7: 3, s15: 4, y10: 4, y11: 5, y12: 6, y13: 7, y14: 8 }, SQN = { y9: "The Embers", s2: "The Lampblacks", s3: "Tamsin's Lot", s5: "The Road Squad", s6: "Corvin's Odds", s7: "The Surnames", s15: "The Goat Squad", y10: "The Breakers", y11: "The Long Retreat", y12: "Iron Hollow", y13: "Two Wars at Once", y14: "The Lamp and the Loaf" };
   function grp(id) { return id.split("_")[0]; }
   function mine() { var f = F(), n = 0; if (f.qd_w8_song) return 8; for (; n < 8 && ACTS[n].done(f); n++); return n; }
-  function test9() { return TEST9 && !!F().ytest; }
-  function has9() { return !!(S && S.camp) && (test9() || mine() >= 1); } window.__has9 = has9;
-  QS.forEach(function (q) { if (!q.era) return; var was = q.need, g = OPEN9[grp(q.id)] || 8; q.need = function (f) { return test9() || (mine() >= g && (q.id === "y9_pet" || !was || was(f))); }; });
+  function has9() { return !!(S && S.camp) && mine() >= 1; } window.__has9 = has9;
+  QS.forEach(function (q) { if (!q.era) return; var was = q.need, g = OPEN9[grp(q.id)] || 8; q.need = function (f) { return mine() >= g && (q.id === "y9_pet" || !was || was(f)); }; });
 
   // opened early, a page pays what your own act pays: no jumping ten levels because you met a goat
   QS.forEach(function (q) { if (!q.era) return; (q.opts || []).forEach(function (o) { var r = o.reward; ["xp", "crowns"].forEach(function (k) { var full = r[k], T = k === "xp" ? XP9 : CR9; if (!full) return; Object.defineProperty(r, k, { enumerable: true, configurable: true, get: function () { var m = S && S.camp ? mine() : 8; return m >= 8 ? full : Math.min(full, Math.round(T[Math.max(1, Math.min(8, m + 1))] * 0.6)); } }); }); }); });
@@ -21563,17 +21562,15 @@ var RUN9 = null, LOOK9 = null;
   var MARA = ["You came about a job.", "Somebody crossed a name out. You wrote it back in.", "Seven clever people had a vote.", "They built a door with the lock on the outside.", "It was only going to be a short war.", "It got very quiet.", "You went up the stairs.", "Nobody won. We had a goose."];
   var qsP = questSheet; questSheet = function () {
     var f = F(), h; if (sheet && sheet.id === "year9" && has9()) return yearSheet(); h = qsP(); if (!cp().on) return h;
-    var n = ACTS.filter(function (a, i) { return i < 8 && a.done(f); }).length; if (!n && !has9() && !TEST9) return h; var sec = '<div class="sec">The Year Song</div>';
+    var n = ACTS.filter(function (a, i) { return i < 8 && a.done(f); }).length; if (!n && !has9()) return h; var sec = '<div class="sec">The Year Song</div>';
     if (has9()) { var dn = QS.filter(function (q) { return q.era && f["qd_" + q.id]; }).length, al = QS.filter(function (q) { return q.era; }).length; sec += row("Kaelren's squads · " + dn + " of " + al + " pages", "Be somebody else for a bit, then come back to your own war. One page at a time, whenever you like. Finished pages can be played again for a better time.", "Open it", "y9book", "", "", false, "amber"); }
     else sec += '<p class="dim-t">Mara\'s got a book on the end of her bench. She writes a line in it whenever you come home. So far it says: <i>' + MARA.slice(0, n).join(" ") + "</i></p>";
-    if (TEST9) sec += row("For testing: every squad mission", f.ytest ? "They're all open. Pages you finish count as done in this save." : "Opens the whole book now, in any order. Pages you finish count as done in this save.", f.ytest ? "Lock again" : "Open them all", "y9test");
     var i = h.indexOf('<div class="sec">'); return i < 0 ? h + sec : h.slice(0, i) + sec + h.slice(i);
   };
   function yearSheet() {
     var f = F(), q = nextQ(), w = why(), st = q ? qSt(q) : 0, h = "<h2>The Year Song</h2><p class=\"sub\">One page at a time. It'll keep.</p>";
     if (w) h += '<p class="dim-t">' + w + "</p>";
     if (q) h += row("<b>" + q.name + "</b>" + (who(q.id) ? " · you're " + who(q.id)[0] + (kitOf(q.id) && kitOf(q.id).rl ? ", " + RNAME[kitOf(q.id).rl] : "") : ""), st === 3 ? "You've been. Read how it ended." : st === 2 ? "You left in the middle. They're holding the page for you." : "The next page. It isn't going anywhere.", st === 3 ? "Read the end" : st === 2 ? "Go back in" : "Turn the page", "y9open", q.id, "", !!w, "amber"); else { var nx = Object.keys(OPEN9).filter(function (g) { return OPEN9[g] > mine(); })[0]; h += nx ? '<p class="dim-t">You\'ve read all there is for now. More of it fills in when you finish Act ' + ROMAN[OPEN9[nx]] + " of your own war. Next up: " + SQN[nx] + ".</p>" : "<p>That's every page there is, so far. The pencil's yours.</p>"; }
-    if (test9()) { var gl = ""; h += '<div class="sec">Testing: play any of them</div>'; QS.filter(function (x) { return x.era && !f["qd_" + x.id]; }).sort(function (a, b) { return Object.keys(OPEN9).indexOf(grp(a.id)) - Object.keys(OPEN9).indexOf(grp(b.id)); }).forEach(function (x) { var g = grp(x.id); if (g !== gl) { gl = g; h += '<p class="dim-t" style="margin:.7rem 0 .2rem"><b>' + SQN[g] + "</b> · after Act " + ROMAN[OPEN9[g]] + "</p>"; } h += row(x.name, "You're " + (who(x.id) || [""])[0] + "." + (kitOf(x.id) && kitOf(x.id).rl ? " " + RNAME[kitOf(x.id).rl] + " skills." : ""), "Play", "y9open", x.id, "", !!w); }); }
     var G = GIFT.filter(function (g) { return f["qd_" + g[0]]; }); if (G.length) { h += '<div class="sec">What they left you (' + G.length + " of " + GIFT.length + ")</div>"; G.forEach(function (g) { h += '<p style="margin:.3rem 0"><b>' + g[1] + ".</b> " + g[2] + "</p>"; }); }
     var D = (NPCQ["ashford:yearsong"] || []).filter(function (x) { return x.era && f["qd_" + x.id]; }); if (D.length) {
       var bo = D.filter(function (x) { return rec(x.id).m === 3; }).length; h += '<div class="sec">Play one again · ' + bo + ' boiling</div><p class="dim-t">Beat your own time. <i>Taller</i> is the way they tell it in the tavern: everyone you meet is quicker and a good deal harder to knock down.</p>';
@@ -21581,7 +21578,7 @@ var RUN9 = null, LOOK9 = null;
     }
     return h;
   }
-  var acP = act; act = function (a, x, y) { if (a === "y9book") { openSheet("quest", "year9"); return; } if (a === "y9test") { F().ytest = F().ytest ? 0 : 1; try { save(); } catch (e) {} openSheet("quest", "year9"); if (!has9()) openSheet("quest"); return; } if (a === "y9open") { openPage(QMAP[x]); return; } if (a === "y9again") { again(x, 0); return; } if (a === "y9tall") { again(x, 1); return; } return acP(a, x, y); };
+  var acP = act; act = function (a, x, y) { if (a === "y9book") { openSheet("quest", "year9"); return; } if (a === "y9open") { openPage(QMAP[x]); return; } if (a === "y9again") { again(x, 0); return; } if (a === "y9tall") { again(x, 1); return; } return acP(a, x, y); };
 
   // ---------- deeds: plenty of them, and some that'll take you years ----------
   var hk = function (k) { return function () { return hkS()[k] || 0; }; }, own = function () { return S.sites.filter(function (s) { return s.owner === "player"; }).length; }, qf = function (id) { return function () { return F()["qd_" + id] ? 1 : 0; }; }, fl = function (k) { return function () { return F()[k] ? 1 : 0; }; };
@@ -22630,7 +22627,7 @@ setInterval(function () {
   }
   // ======== REALM VISION NOVEMBER EVENT: posters, stage, meet and greet, in-game vote, concert. Everything here switches off after 30 Nov 2026. ========
   var RVEND = Date.parse("2026-11-30T23:59:59+11:00"), RVHOLD = false;
-  function rvOn() { try { if (/[?&]rv=1(&|$)/.test(location.search)) return true; } catch (e) {} return Date.now() < RVEND; }
+  function rvOn() { return Date.now() < RVEND; }
   var RVCAPS = { emberfall: "ember", highmarch: "stone", windspire: "storm", stillcity: "frost", lanterncity: "spirit", unmadecity: "shadow", luminantc: "light", "g:irontown": "metal" };
   var RVURL = "https://raposiojd-dev.github.io/Voidhammer/vote/";
   var RVI = {
@@ -23818,6 +23815,8 @@ setInterval(function () {
       writList: function (sid) { return writList(sid); }, writGo: function (id) { writGo(id); return !!(AR && AR.id === id); }, writTick: function () { writTick(); },
       leave: function () { leaveArea(); return !AR; }, talk: function (nid) { var n = AR && AR.npcs.filter(function (q) { return q.id === nid; })[0]; if (!n) return false; dlgOpen(n.d()); return AR.dlg; },
       hit: function (e, n) { return dmgEn(e, n, 0, 1, 1); }, fit: { punch: punch, guard: guardK, bite: foeBite, atk: function () { return atkDmg(); }, wear: function (it) { giveItem(it, true); equipObj(it); }, ET: ET }, save: function () { save(); }, areaIds: function () { return Object.keys(AREAS); } };
+    // players get only what the other game files read; everything else above is for the studio's own test runs
+    if (!window.__vhHold) window.__vh = { S: window.__vh.S, AR: window.__vh.AR, openSheet: window.__vh.openSheet };
     // ===== PREMIUM PHASE 2 (game/premium-p2) ======================================================================
     // premium/p2.js owns the look; this block hands it the game and wraps a few functions: the map HUD (updateHud),
     // the party marker (partyLead/partyMan), map labels (plate), the camera (update), settlement and result sheets
