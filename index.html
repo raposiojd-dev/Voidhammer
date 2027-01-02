@@ -4677,7 +4677,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var ICONC = {}, invSel = "";
   function iconKind(it) {
     var n = (it.bn || "").toLowerCase();
-    if (it.slot === "w") return /axe|bill hook/.test(n) ? "axe" : /mace|cudgel|hammer|maul|pick|star/.test(n) ? "mace" : "sword";
+    if (it.slot === "w") return /axe|bill hook/.test(n) ? "axe" : /mace|cudgel|hammer|maul|pick|\bstar|morning/.test(n) ? "mace" : "sword";
     if (it.slot === "a") return "armor"; if (it.slot === "s") return "shield"; if (it.slot === "g") return "gloves"; if (it.slot === "b") return "boots"; if (it.slot === "h") return /hood|cap\b/.test(n) ? "hood" : "helm";
     var nm9 = it.slot === "k" ? (it.name || "").toLowerCase() : ""; if (/cloak|mantle|shroud|wraps/.test(nm9)) return "cloak"; if (/boots|treads|greaves/.test(nm9)) return "boots"; if (it.slot === "k") return /hood/.test(n) ? "hood" : /boot|greave|sabaton/.test(n) ? "boots" : "cloak";
     return /long|war|great|wyrm|storm|horn|laminate/.test(n) ? "longbow" : "bow";
@@ -16828,8 +16828,10 @@ function drawChar(g, x, y, o) {
 }
 
 // ---- painted inventory icons (img/it/<kind><tier>.webp), rarity shown as a coloured frame ----
+var IT3D = {}; 'boiled-leather-coat drovers-coat hide-coat leather-jerkin padded-coat quilted-jack studded-jerkin brigandine chain-hauberk horn-plate-jack long-cut-mail mail-shirt ring-shirt riveted-shirt banded-coat coat-of-plates corselet guardsmans-cuirass lamellar-coat plated-mail scale-hauberk splint-coat blackened-plate fluted-plate gilded-half-plate half-plate plate-harness siege-plate tourney-harness dawn-polished-harness deepstone-harness ember-plate granite-plate rimeglass-harness slagglass-plate storm-riveted-plate greaves iron-sabatons plated-greaves fluted-sabatons tourney-greaves star-iron-sabatons leather-bracers work-gloves riding-gloves studded-bracers mail-mittens splinted-bracers fluted-gauntlets plate-gauntlets rimeglass-gauntlets star-iron-gauntlets kettle-helm nasal-helm great-helm visored-helm star-iron-helm buckler plank-shield heater-shield round-shield iron-rimmed-shield kite-shield steel-buckler tourney-shield dawn-polished-shield deepstone-shield bill-hook boarding-axe hand-axe woodcutters-axe bearded-axe horsemans-axe war-axe crescent-axe twin-headed-axe battle-axe breakers-axe obsidian-axe rune-cut-axe cudgel farriers-hammer horsemans-pick knobbed-mace morning-star spiked-mace bastard-sword flanged-mace footmans-maul ox-horn-mace war-pick forge-hammer gate-hammer warhammer winged-mace anvil-maul slagforged-maul star-iron-mace dirk hanger rusted-blade seax shortsword arming-sword backsword broadsword cavalry-sabre cinquedea falchion longsword riding-sword estoc flamberge ridge-cut-sword tuck watch-captains-sword claymore double-fullered-sword greatsword headsmans-sword saw-backed-sword waveblade frostbitten-longsword glass-edged-sword mirror-bright-sword runeblade skyrend-sabre'.split(" ").forEach(function (k) { IT3D[k] = 1; });
 function itemIcon(it) {
-  var kind = iconKind(it), t = Math.max(1, Math.min(5, it.t || 1));
+  var kind = iconKind(it), t = Math.max(1, Math.min(5, it.t || 1)), g9 = (it.bn || "").toLowerCase().replace(/\u2019/g, "").replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+  if (IT3D[g9]) return "img/it/g-" + g9 + ".webp"; // drawn from the very thing your figure wears
   return "img/it/" + kind + t + ".webp";
 }
 function invImg(it, sz) {
