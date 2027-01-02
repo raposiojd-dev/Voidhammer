@@ -222,13 +222,13 @@
   // Birthrights and road gifts (John, 2 Jan 2027: "very unique abilities tailored to the character"). One each, from the first hour, in every
   // fight and battle. The words are here; the numbers they quote live in g3d/skills2.js (search BIRTH). The Realm ones carry a price, as all power does.
   var BIRTH = {
-    ember: { n: "The First No", t: "The blow that should drop you doesn't. You stay up with a quarter of your health, throw everyone back, and hit half again as hard for 6 seconds. Once a day.", c: "While it burns, every hit on you hurts a third more.", i: "spark" },
+    ember: { n: "The First No", t: "The blow that should drop you doesn't. You stay up with a quarter of your health, throw everyone back, and hit half again as hard for 6 seconds. Once a day.", c: "While it burns you stop guarding yourself, and every hit on you hurts a third more.", i: "spark" },
     light: { n: "Noon Eye", t: "You see where a guard is open. Your first strike on any foe does double damage.", c: "Light clings to you. Foes notice you a fifth sooner when you sneak.", i: "lamp" },
     shadow: { n: "Half-Name", t: "Put a foe down and for 3 seconds nobody can say where you went. They lose you, and your next strike does 80% more.", c: "Nobody follows a half-name easily. Your army's morale is a little lower.", i: "mask" },
     storm: { n: "Off the Edge First", t: "Dodge, and your next strike within 2 seconds lands 60% harder and leaps to a second foe.", c: "Stand still for 3 seconds in a fight and your blows do a fifth less.", i: "crack" },
     frost: { n: "The Kept Moment", t: "Once every 30 seconds, a blow about to land on you doesn't. Everyone near you is slowed for 3 seconds.", c: "The warmth goes out of you. Food heals you a fifth less.", i: "compass" },
     stone: { n: "The Marker Stands", t: "Hold your ground for 1.5 seconds and you take 35% less damage. Whoever hits you staggers.", c: "You were built to stay put. You walk 5% slower.", i: "anvil" },
-    spirit: { n: "Say Their Name", t: "Every foe you put down leaves a light. At three, remembered blades fight beside you for 8 seconds and you heal a little.", c: "You carry their griefs after. When the blades fade, you hit 15% softer for 5 seconds.", i: "lamp" },
+    spirit: { n: "The Third Lamp", t: "Every foe you put down leaves a light. At three, the Echo Guard answer: old soldiers, remembered hard enough to carry blades, fight beside you for 8 seconds and you heal a little.", c: "Remembering that hard bleeds into you. When the blades fade, you hit 15% softer for 5 seconds.", i: "lamp" },
     metal: { n: "Built, Not Born", t: "Every sixth strike you land vents your core: sparks burn and stagger everyone close to you.", c: "There is less of you to feed. Food heals you a quarter less.", i: "anvil" },
     march: { n: "Hearth and Hold", t: "Above half health you are fire, and your strikes set foes burning. Below half you are stone, and take a quarter less damage.", c: "Each time you cross from one to the other, the two sides argue, and for a second and a half you hit half as hard.", i: "banner" }
   }, TRAIT = {
@@ -239,7 +239,7 @@
     field: { n: "Used to Weather", t: "Your company eats 15% less, and you mend as you walk when the fighting stops." },
     outlaw: { n: "Gone Before They Look", t: "Below 40% of your health, you move a quarter faster and one blow in five misses you." },
     retainer: { n: "The House Still Stands", t: "You were trained to face lords. You do 15% more damage to champions, and your army starts with higher morale." },
-    greyedge: { n: "It Knows You", t: "The Void had you once and let you go. Void creatures hurt you 30% less, and you hurt them 30% more." }
+    greyedge: { n: "Out of the Grey", t: "You walked into a grey edge once and out again. Void creatures hurt you 30% less, and you hurt them 30% more." }
   };
   REALMS.forEach(function (r) { r.birth = BIRTH[r.id]; }); ROADS.forEach(function (r) { r.trait = TRAIT[r.id]; });
 
