@@ -8,6 +8,7 @@ import { makeDaylight } from "./daylight.js";
 import { Lamp } from "./lamps.js";
 import { roomLight, caveLight } from "./indoors.js";
 import { makeMinds } from "./folkmind.js";
+import { makePlace, placeKind } from "./places.js";
 import { KIT_LOOK } from "./outfit.js";
 import { makeVitals } from "./vitals.js";
 import { longWagon } from "./wagon.js";
@@ -24,7 +25,7 @@ import { makeWade, puddleAt } from "./wade.js";
 import { makeLife } from "./life.js";
 import { makeTitans } from "./titan.js";
 import { BARKS } from "./barks.js";
-import { setBiome, modelTree, modelProp, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
+import { setBiome, modelTree, modelProp, undergrowth, pickW, biomeOf, recoloured, pack, FIRE, loadPack } from "./models.js";
 import { CAPS, LIQ, landmarks, surround, scenery, landH, landTint, wallStyle } from "./towns3d.js";
 import { clone as skClone } from "./lib/SkeletonUtils.js";
 // half-size numbers where the phone has them: the open world keeps a height for each of its 7.8 million tiles, twice
@@ -206,7 +207,7 @@ function buildArea(st, api, A) {
     const flat = (cx, cy, r) => { for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, cx + r); x++) D[y * W + x] = 0; };
     for (const z of (sp.stamps || [])) { const w = (z.ts && z.ts.w) || 0, h = (z.ts && z.ts.h) || 0; for (let y = Math.max(0, z.oy - 2); y <= Math.min(H - 1, z.oy + h + 2); y++) for (let x = Math.max(0, z.ox - 2); x <= Math.min(W - 1, z.ox + w + 2); x++) D[y * W + x] = 0; }
     for (const q of (sp.SP || [])) flat(q.cx, q.cy, 6);
-    const PP = sp.P || {}; for (const c of (PP.caves || [])) flat(c.x, c.y, 7); for (const c of (PP.camps || [])) flat(c.x, c.y, c.big ? 10 : 6); for (const z of (sp.portals || [])) flat(z.x, z.y, 4); for (const z of (sp.titans || [])) { const r = z.R + 11; for (let y = Math.max(0, z.cy - r); y <= Math.min(H - 1, z.cy + r); y++) for (let x = Math.max(0, z.cx - r); x <= Math.min(W - 1, z.cx + r); x++) if (Math.hypot(x - z.cx, y - z.cy) < r) D[y * W + x] = 0; }
+    const PP = sp.P || {}; for (const c of (PP.caves || [])) flat(c.x, c.y, 7); for (const c of (PP.camps || [])) flat(c.x, c.y, c.big ? 10 : 6); for (const z of (sp.portals || [])) flat(z.x, z.y, 4); for (const z of (sp.qsites || [])) flat(z.x, z.y - 2, 8); for (const z of (sp.exits || [])) if (z.story) flat(z.x, z.y - 2, 8); for (const z of (sp.titans || [])) { const r = z.R + 11; for (let y = Math.max(0, z.cy - r); y <= Math.min(H - 1, z.cy + r); y++) for (let x = Math.max(0, z.cx - r); x <= Math.min(W - 1, z.cx + r); x++) if (Math.hypot(x - z.cx, y - z.cy) < r) D[y * W + x] = 0; }
     // chamfer distance (in tiles) to the nearest flat tile
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let d = D[i]; if (x > 0) d = Math.min(d, D[i - 1] + 1); if (y > 0) { d = Math.min(d, D[i - W] + 1); if (x > 0) d = Math.min(d, D[i - W - 1] + 1.414); if (x < W - 1) d = Math.min(d, D[i - W + 1] + 1.414); } D[i] = d; }
     for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let d = D[i]; if (x < W - 1) d = Math.min(d, D[i + 1] + 1); if (y < H - 1) { d = Math.min(d, D[i + W] + 1); if (x < W - 1) d = Math.min(d, D[i + W + 1] + 1.414); if (x > 0) d = Math.min(d, D[i + W - 1] + 1.414); } D[i] = d; }
@@ -364,11 +365,11 @@ function buildArea(st, api, A) {
   // nothing loose may land on a road or a street: is there one within r metres of here?
   const onRoad = (x, z, r) => { if (cave) return false; for (let y = Math.floor((z - r) / T); y <= Math.floor((z + r) / T); y++) for (let q = Math.floor((x - r) / T); q <= Math.floor((x + r) / T); q++) { const t = at(q, y); if (t === 1 || t === 9) return true; } return false; };
   const nearOpen = (x, y) => { for (let b = -4; b <= 4; b++) for (let q = -4; q <= 4; q++) { const yy = y + b, xx = x + q; if (yy >= 0 && xx >= 0 && yy < H && xx < W && g[yy][xx] !== 2) return true; } return false; };
-  const modelProp0 = modelProp;
+  const modelProp0 = modelProp, uq9 = (x, y, n) => { const v = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return v - Math.floor(v); };
   const BARE = over && /frost|ember|metal|shadow/.test(info.realm), FERN = !/frost|ember|metal|shadow|storm/.test(info.realm);
   function buildChunk(cx, cz, rand) {
     // with models, each chunk also gets a cheap twin (the old cone trees and plain rocks), shown when the chunk is far away
-    const modelProp = (B9, k9, m9, x9, y9, z9, s9, ...o9) => { if (BARE && (k9 === "flowers" || k9 === "grass")) return; if (over && onRoad(x9, z9, 0.25 + s9 * 0.4)) return; modelProp0(B9, k9, m9, x9, y9, z9, s9, ...o9); };
+    const modelProp = (B9, k9, m9, x9, y9, z9, s9, ...o9) => { if (BARE && (k9 === "flowers" || k9 === "grass")) return; if (over && onRoad(x9, z9, 0.25 + s9 * 0.4)) return; modelProp0(B9, k9, m9, x9, y9, z9, s9, ...o9); }; const under9 = (x9, z9, s9, n9, l9) => { if (!kit.mm || over && onRoad(x9, z9, 0.3) || !over && at(Math.floor(x9 / T), Math.floor(z9 / T)) === 1) return; undergrowth(B, x9, z9, s9, n9, l9); };
     const grp = new THREE.Group(), B = new Batch(kit), M = new Merge(), Bs = mm ? new Batch(kitS) : null; let any = big;
     for (let y = cz * CH; y < Math.min(H, (cz + 1) * CH); y++) for (let x = cx * CH; x < Math.min(W, (cx + 1) * CH); x++) {
       const t = g[y][x], wx = (x + 0.5) * T, wz = (y + 0.5) * T, r1 = rand(), r2 = rand();
@@ -405,6 +406,7 @@ function buildArea(st, api, A) {
           else if (mm && !tn9 && k9 > 0.72) { const bo = biomeOf(); modelProp(B, pickW(bo.bush, null, r1), mm.sway, tx, -0.05, tz, 1.5 + r1 * 1.1, r2 * 6.28, shade(bo.tint, 0.8 + r2 * 0.25)); if (Bs) { const k7 = pickW(bo.bush, null, r1); Bs.add("t:" + k7, kit.tt, tx, -0.05, tz, 1.5 + r1 * 1.1, 1.5 + r1 * 1.1, 1.5 + r1 * 1.1, r2 * 6.28, shade(bo.tint, 0.8 + r2 * 0.25)); } }
           else { tree(B, white, tx, 0, tz, h, tcol, rand); if (Bs) tree(Bs, white, tx, 0, tz, h, tcol, rand); }
         }
+        if (mm && !cave && !sp.maze && uq9(x, y, 1) < 0.16) under9(wx + (uq9(x, y, 2) - 0.5) * T * 1.1, wz + (uq9(x, y, 3) - 0.5) * T * 1.1, 0.75 + uq9(x, y, 4) * 0.5, 3, 0.85);
         // forest edge (Medium/High): undergrowth where the trees meet open ground, so woods have a skirt, not a wall
         if (mm && !cave && !sp.maze && r1 < 0.4 && (at(x - 1, y) !== 2 || at(x + 1, y) !== 2 || at(x, y - 1) !== 2 || at(x, y + 1) !== 2)) {
           const bo = biomeOf(), k = rand(), ex = wx + (rand() - 0.5) * T, ez = wz + (rand() - 0.5) * T;
@@ -421,6 +423,7 @@ function buildArea(st, api, A) {
       }
       // open-world forest floor: ferns, bushes and fallen wood you walk through; rocky highland: stones and tufts
       else if (t === 10) {
+        if (mm && uq9(x, y, 1) < (st.coarse ? 0.3 : 0.42)) { any = true; under9(wx + (uq9(x, y, 2) - 0.5) * T, wz + (uq9(x, y, 3) - 0.5) * T, 0.7 + uq9(x, y, 4) * 0.55, 1, 0.9); if (uq9(x, y, 5) < 0.06) { const bo = biomeOf(); modelProp(B, pickW(bo.rock, null, uq9(x, y, 6)), mm.solid, wx + (uq9(x, y, 7) - 0.5) * T, -0.06, wz + (uq9(x, y, 8) - 0.5) * T, 0.2 + uq9(x, y, 9) * 0.3, uq9(x, y, 6) * 6, shade(cRock.getHex(), 1.5)); } }
         if (r1 < 0.16 && st.gfx !== "low") { any = true; const ex = wx + (r2 - 0.5) * T, ez = wz + (rand() - 0.5) * T;
           if (mm) { const bo = biomeOf(), k = rand(); if (k < 0.5) modelProp(B, pickW(bo.bush, null, rand()), mm.sway, ex, 0, ez, 0.7 + rand() * 0.6, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.25)); else if (k < 0.85 && FERN) modelProp(B, "fern", mm.sway, ex, 0, ez, 0.5 + rand() * 0.4, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.3)); else modelProp(B, "grass", mm.sway, ex, 0, ez, 0.4 + rand() * 0.3, rand() * 6, shade(bo.tint, 0.9)); }
           else B.add("cone", white, ex, 0.3, ez, 0.5, 0.6, 0.5, 0, shade(cTree2.getHex(), 0.9)); }
@@ -438,6 +441,7 @@ function buildArea(st, api, A) {
       // cave floor (Medium/High): loose stones, bones of old fires, the odd pale mushroom
       else if (mm && cave && t === 0 && r1 < 0.09) { any = true; if (r2 < 0.75) modelProp(B, ["rock1", "rock2"][Math.floor(r2 * 2)], mm.solid, wx + (r2 - 0.5) * T, -0.05, wz + (r1 * 10 - 0.45) * T, 0.25 + r2 * 0.35, r2 * 6, shade(cRock.getHex(), 0.9)); else { for (let m = 0; m < 3; m++) B.add("cone", white, wx + (rand() - 0.5) * 0.8, 0.12, wz + (rand() - 0.5) * 0.8, 0.14, 0.24, 0.14, 0, 0xd8d0b8); } }
       // open ground (Medium/High): the odd grass clump or wild flowers, never on paths, plazas or water
+      else if (mm && !cave && t === 0 && !(inTownT && inTownT[y * W + x]) && uq9(x, y, 1) < 0.075) { any = true; const q9 = uq9(x, y, 5); if (q9 < 0.13) { const bo = biomeOf(); modelProp(B, pickW(bo.rock, null, uq9(x, y, 6)), mm.solid, wx + (uq9(x, y, 7) - 0.5) * T, -0.06, wz + (uq9(x, y, 8) - 0.5) * T, 0.2 + q9 * 2.2, q9 * 50, shade(cRock.getHex(), 1.5)); } else for (let n = 0; n < (q9 > 0.7 ? 3 : 1); n++) under9(wx + (uq9(x, y, 10 + n) - 0.5) * T * 2, wz + (uq9(x, y, 20 + n) - 0.5) * T * 2, 0.55 + uq9(x, y, 30 + n) * 0.5, 2, 1); }
       else if (mm && !cave && t === 0 && r1 < 0.05) { any = true; const bo = biomeOf(); modelProp(B, r2 < 0.6 ? "grass" : "flowers", mm.sway, wx + (r2 - 0.5) * T, 0, wz + (r1 * 10 - 0.25) * T, 0.3 + r2 * 0.25, r2 * 6, r2 < 0.6 ? shade(bo.tint, 0.85) : [0xffe070, 0xffffff, 0xc8a0ff][Math.floor(r2 * 3)]); }
     }
     if (!any) return null;
@@ -564,6 +568,7 @@ function buildArea(st, api, A) {
   if (sp.P && sp.P.camps) for (const cm of sp.P.camps) if (cm.big) for (let y = cm.y - 8; y <= cm.y + 8; y++) for (let x = cm.x - 8; x <= cm.x + 8; x++) if (at(x, y) === 5 && y >= 0 && x >= 0) { covered[y * W + x] = 1; solidH[y * W + x] = 2.6; }
   if (sp.P && sp.P.caves) for (const cv of sp.P.caves) for (let y = cv.y - 6; y <= cv.y; y++) for (let x = cv.x - 4; x <= cv.x + 5; x++) if (at(x, y) === 5 && y >= 0 && x >= 0) { covered[y * W + x] = 1; solidH[y * W + x] = 4; }
   // any other solid structure tiles (walls, ruins, pens) become stone blocks
+  if (over) for (const z of (sp.qsites || []).concat((sp.exits || []).filter((e) => e.story))) for (let y = z.y - 5; y <= z.y - 1; y++) for (let x = z.x - 3; x <= z.x + 4; x++) if (at(x, y) === 5 && y >= 0 && x >= 0) { covered[y * W + x] = 1; solidH[y * W + x] = 3.6; } // quest places (places.js)
   for (let y = 0; y < H; y++) { const row = g[y]; for (let x = 0; x < W; x++) { const t = row[x]; if ((t === 4 || t === 5 || t === 6) && !covered[y * W + x] && !ringT.has(y * W + x)) { const h = cave ? 3.2 : 2.4 + vnoise(x * 0.5, y * 0.5) * 0.8; solidH[y * W + x] = h; cellAt9(x, y).blocks.push([x, y, h]); } } }
   // a village has no wall, so its gate is timber: two stout posts, a beam, and a lantern either side
   if (over && sp.gts) for (const q of sp.gts) if (!q.wall) cellAt9(Math.floor(q.x), Math.floor(q.y)).walls.push({ gate: 1, wood: 1, tw: townOf(clamp(Math.floor(q.x), 0, W - 1), clamp(Math.floor(q.y), 0, H - 1)), x: q.x * T, z: q.y * T, L: 4 * T, dx: q.dx, o: q.o });
@@ -728,13 +733,13 @@ function buildArea(st, api, A) {
 
 
   // ---------- exits: lit posts and a sign where a road leaves; settlements, caves and the yard on the overland ----------
-  const exits = [], fires = [];
+  const exits = [], fires = [], places9 = [];
   (sp.exits || []).forEach((e) => {
     const x = (e.x + e.w / 2) * T, z = (e.y + e.h / 2) * T, nm = api.exitName(e);
     const o = { e, x, z, parts: [] };
     if (over && e.ovsite) siteMarker(o, api.siteLook(e.ovsite));
     else if (over && e.cave !== undefined) caveMouth(o);
-    else if (over && e.qsite) questSite(o, e);
+    else if (over && (e.qsite || e.story)) questSite(o, e, !e.qsite);
     else if (over && e.yard) { const s = labelSprite(st, "Builders' Yard", "raise a building"); s.scale.set(3, 0.75, 1); s.position.set(x, 3, z); scene.add(s); o.sign = s; signpost(x, z - 0.6); }
     else gatePosts(o, nm);
     exits.push(o);
@@ -893,18 +898,15 @@ function buildArea(st, api, A) {
     const s = labelSprite(st, (look && look.name) || "A settlement", look && look.sub || "walk in"); s.position.set(x, 7.5, z); scene.add(s); o.sign = s;
     o.pool = pool(kit, scene, x, z, 0xffd890, 5, 0.4);
   }
-  // a quest's place out in the country: a ring of old standing stones, a banner, a warm light, and its name
-  function questSite(o, e) {
-    const { x, z } = o, M = new Merge();
-    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, r = 3.4, h = 1.6 + rand() * 1.8; M.box(mStone, x + Math.cos(a) * r, h / 2, z - 1 + Math.sin(a) * r, 0.7, h, 0.5, a, shade(P.stone, 0.7 + rand() * 0.3)); }
-    M.box(mStone, x, 0.15, z - 1, 2.4, 0.3, 2.4, 0.3, shade(P.stone, 0.6));
-    M.build(scene, (q) => st.track(q));
-    const pole = new THREE.Mesh(kit.g.cyl, kit.mat(0x4a3420)); pole.scale.set(0.1, 5, 0.1); pole.position.set(x + 1.6, 2.5, z - 2.4); scene.add(pole);
-    const fl = new THREE.Mesh(kit.g.box, kit.mat(0xe0b050, { side: THREE.DoubleSide })); fl.scale.set(1.1, 0.7, 0.04); fl.position.set(x + 2.2, 4.5, z - 2.4); scene.add(fl); o.flag = fl; o.live = [pole, fl];
-    const s = labelSprite(st, e.qname || "A quest", "your quest · go in"); s.position.set(x, 6, z); scene.add(s); o.sign = s;
-    o.pool = pool(kit, scene, x, z, 0xffd070, 6, 0.5); if (o.pool && o.pool.isObject3D) o.live.push(o.pool);
-    if (e.live) for (const q of o.live) q.visible = !!e.live();
+  // a quest's place out in the country (places.js): a mine, a mill, a cellar door, whatever the quest says it is. It goes up as you come near
+  function questSite(o, e, story) {
+    const { x, z } = o, id = e.qsite || e.to, nm = e.qname || api.exitName(e); o.kind9 = placeKind({ id, zname: nm, gate: e.qgate, th: e.qth });
+    const s = labelSprite(st, nm || "A quest", story ? "the road on" : "your quest · go in"); s.position.set(x, /tower/.test(o.kind9) ? 4.6 : 5.4, z + 0.6); scene.add(s); o.sign = s; o.live = []; hard.lanes.push([x, z]); places9.push({ o, id, story, b: null });
   }
+  function syncPlaces(hx, hz) {
+    for (const q of places9) { const d = Math.hypot(q.o.x - hx, q.o.z - hz); if (d < 95 && !q.b) { q.b = makePlace({ scene, kit, mm, art, P, realm: info.realm, shade, mix, rng, vnoise, Merge, Batch, modelProp, modelTree, undergrowth, pickW, biomeOf, torch, recoloured, beamC, treeC: cTree.getHex(), low: st.gfx === "low" }, q.o.x, q.o.z, q.o.kind9, q.id); q.on = undefined; for (const f of q.b.fires) { f.place9 = q; fires.push(f); } frameN++; }
+      else if (d > 125 && q.b) { for (let i = fires.length - 1; i >= 0; i--) if (fires[i].place9 === q) fires.splice(i, 1); q.b.drop(); q.b = null; }
+      if (q.b) { const on = q.story ? true : !q.o.e.live || !!q.o.e.live(); if (on !== q.on) { q.on = on; q.b.light(on); } } } }
   function caveMouth(o) {
     const { x, z } = o, cv = (sp.P && sp.P.caves && sp.P.caves[o.e.cave]) || {}, rr = rng("cave" + Math.round(x) + "," + Math.round(z)), lair = !!cv.lair, S9 = lair ? 1.25 : 1, grp = new THREE.Group(); grp.userData.hillBaked = 1; grp.position.y = 0;
     // the hill: a lump of raw rock, pushed about by noise, turf on the flat parts and bare stone on the steep
@@ -2196,7 +2198,7 @@ function buildArea(st, api, A) {
       else if (performance.now() - toastT > (toastEl.classList.contains("tap9") ? 7000 : 3000)) toastEl.classList.add("v3-tfade");
     }
     // foes (create lazily near the player), items, missiles, effects
-    wearTick(); syncFoes(dt, t, hx, hz); syncMates(dt, t, hx, hz); syncParties(dt, t, hx, hz); if (camps3.length) tickCamps(t); if (farMarks.length) tickFar(t, hx, hz); if (escort) tickEscort(dt, t, hx, hz); if (wildOn) { wildT -= dt; syncWild(Math.min(dt, 0.1), hx, hz, wildT <= 0); if (wildT <= 0) wildT = 1.5; } if (frameN % 10 === 0) { syncSigns(hx, hz); syncQuestBeams(hx, hz); if (camps3.length) syncCamps(hx, hz); if (big) lazyNpcs(hx, hz); for (const l of townNames) { const d = Math.hypot(l.position.x - hx, l.position.z - hz); l.material.opacity = clamp((110 - d) / 40, 0, 1) * clamp((d - 8) / 10, 0, 1); l.visible = l.material.opacity > 0.02; } }
+    wearTick(); syncFoes(dt, t, hx, hz); syncMates(dt, t, hx, hz); syncParties(dt, t, hx, hz); if (camps3.length) tickCamps(t); if (farMarks.length) tickFar(t, hx, hz); if (escort) tickEscort(dt, t, hx, hz); if (wildOn) { wildT -= dt; syncWild(Math.min(dt, 0.1), hx, hz, wildT <= 0); if (wildT <= 0) wildT = 1.5; } if (frameN % 10 === 0) { syncSigns(hx, hz); syncQuestBeams(hx, hz); if (places9.length) syncPlaces(hx, hz); if (camps3.length) syncCamps(hx, hz); if (big) lazyNpcs(hx, hz); for (const l of townNames) { const d = Math.hypot(l.position.x - hx, l.position.z - hz); l.material.opacity = clamp((110 - d) / 40, 0, 1) * clamp((d - 8) / 10, 0, 1); l.visible = l.material.opacity > 0.02; } }
     syncItems(t); syncProj(); syncFx();
     // exits: soft pulse; locked ones dim
     if (frameN % 15 === 0) for (const o of exits) { let lk = ""; try { lk = o.e.lock ? o.e.lock() : ""; } catch (e) {} o.locked = !!lk; if (o.veil) o.veil.material.color.set(lk ? 0xff6a5a : 0xfff0c0); if (o.sign) o.sign.material.opacity = lk ? 0.45 : 1; }

@@ -3217,7 +3217,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     { t: "The counters on the left", b: function () { var m = mgI(), o = []; if (!m) return ["They appear once you've learned an ability."];
       o.push(mgBar(m, m.v)); o.push("<b>" + m.meter + ".</b> The bar is the price you're carrying, out of 100. The two lines on it are 50 and 75. The words beside it say how far gone you are.");
       if (m.law) o.push("<b>" + m.law.n + ".</b> " + (m.law.max > 1 ? "The little diamonds count up to " + m.law.max + ". " : "One diamond, lit or not. ") + m.law.line); if (m.art2) o.push("You carry a second art, " + m.art2 + ", so you'll see a second bar for it.");
-      o.push("In a fight, tap the bars to open this page."); return o; } },
+      o.push("To read this again, open the menu and choose <b>How magic works</b>."); return o; } },
     { t: "Burning a memory", b: function () { return [
       "In a fight, tap <b>Cast</b>, then the button with the flame. Choose a memory. Light goes out from you in every direction. It hits everyone near you as hard as five strikes and puts them on the ground. In a battle, men of yours who were running turn round.",
       "You can also burn one on the page before a battle. The enemy breaks at once, and you lose a tenth of your men.",
@@ -7657,7 +7657,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       function qBad() { return sp.stamps.some(function (z) { return qx > z.ox - 12 && qy > z.oy - 12 && qx < z.ox + z.ts.w + 12 && qy < z.oy + z.ts.h + 12; }) ? 1 : qAt.some(function (z) { return Math.hypot(z[0] - qx, z[1] - qy) < 16; }); }
       if (qBad() === 1) for (k9 = 0; k9 < 400 && qBad(); k9++) { a0 += 0.37; r0 += 0.8; qx = Math.max(10, Math.min(N - 12, Math.round(hq.cx + Math.cos(a0) * r0))); qy = Math.max(10, Math.min(N - 12, Math.round(hq.cy + Math.sin(a0) * r0))); }
       qAt.push([qx, qy]); if (st > 2) return; var live = function () { return qSt(q) === 2; }, o = { q: q, x: qx, y: qy, live: live }; sp.qsites.push(o); // it opens the moment you take the quest, wherever you are
-      sp.exits.push({ x: qx, y: qy, w: 2, h: 1, rx: qx, ry: qy + 2, qsite: q.id, qname: q.zname, to: q.zone, live: live });
+      sp.exits.push({ x: qx, y: qy, w: 2, h: 1, rx: qx, ry: qy + 2, qsite: q.id, qname: q.zname, qgate: q.gate, qth: q.th, to: q.zone, live: live });
     });
     sp.signs = [];
     P.chests.forEach(function (ch) { sp.chests.push([ch.x, ch.y, Math.min(4, ch.lv + (hsh2(ch.x, ch.y) < 0.3 ? 1 : 0))]); });
@@ -7805,7 +7805,8 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       });
       function clearR(cx, cy, rad2) { for (var yy = -rad2; yy <= rad2; yy++) for (var xx = -rad2; xx <= rad2; xx++) { var px2 = cx + xx, py2 = cy + yy; if (px2 > 0 && py2 > 0 && px2 < N - 1 && py2 < N - 1 && g[py2][px2] !== 1) g[py2][px2] = 0; } }
       P.camps.forEach(function (cm) { clearR(cm.x, cm.y, cm.big ? 9 : 4); if (cm.big) for (var yy = -8; yy <= 8; yy++) for (var xx = -8; xx <= 8; xx++) { var d8 = Math.hypot(xx, yy), a8 = Math.atan2(yy, xx); if (Math.abs(d8 - 7) > 0.56 || [1.5708, -2.618, -0.5236].some(function (q8) { return Math.abs(Math.atan2(Math.sin(a8 - q8), Math.cos(a8 - q8))) < 0.36; })) continue; if (g[cm.y + yy] && g[cm.y + yy][cm.x + xx] !== 1) put(cm.x + xx, cm.y + yy, 5); } }); P.chests.forEach(function (cm) { clearR(cm.x, cm.y, 1); }); P.wf.forEach(function (cm) { clearR(cm.x, cm.y, 1); }); P.qc.forEach(function (cm) { if (cm) clearR(cm.x, cm.y, 3); }); P.rt.forEach(function (z) { clearR(z.g.x, z.g.y, 1); clearR(z.a.x, z.a.y, 4); });
-      (sp.qsites || []).forEach(function (z) { clearR(z.x, z.y, 4); }); (sp.portals || []).forEach(function (z) { clearR(z.x, z.y, 4); }); (sp.titans || []).forEach(function (z) { for (var yy = -37; yy <= 37; yy++) for (var xx = -37; xx <= 37; xx++) { if (Math.hypot(xx, yy) > 37 - (hsh2(z.cx + xx, z.cy + yy) * 5)) continue; var gx = z.cx + xx, gy = z.cy + yy; if (g[gy] && gx > 0 && gx < N - 1 && g[gy][gx] !== 1) g[gy][gx] = 0; } });
+      (sp.qsites || []).concat(sp.exits.filter(function (e) { return e.story; })).forEach(function (z) { clearR(z.x, z.y, 5); for (var y9 = -5; y9 <= -1; y9++) for (var x9 = -3; x9 <= 4; x9++) if (g[z.y + y9] && g[z.y + y9][z.x + x9] === 0) g[z.y + y9][z.x + x9] = 5; }); // the building behind the door is solid, like a cave's hill
+      (sp.portals || []).forEach(function (z) { clearR(z.x, z.y, 4); }); (sp.titans || []).forEach(function (z) { for (var yy = -37; yy <= 37; yy++) for (var xx = -37; xx <= 37; xx++) { if (Math.hypot(xx, yy) > 37 - (hsh2(z.cx + xx, z.cy + yy) * 5)) continue; var gx = z.cx + xx, gy = z.cy + yy; if (g[gy] && gx > 0 && gx < N - 1 && g[gy][gx] !== 1) g[gy][gx] = 0; } });
       P.caves.forEach(function (cv) { clearR(cv.x, cv.y, 6); var yy, xx; for (yy = -5; yy <= -1; yy++) for (xx = -3; xx <= 4; xx++) if (g[cv.y + yy] && Math.hypot((xx - 0.5) / 3.9, (yy + 2) / 3.2) < 1.05) g[cv.y + yy][cv.x + xx] = 5; g[cv.y][cv.x - 1] = 7; g[cv.y][cv.x + 2] = 7; });
       // reachability
       function bfs(sx2, sy2) {

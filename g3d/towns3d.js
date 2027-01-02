@@ -314,8 +314,13 @@ export function surround(c) {
   M.build(grp, (q) => st.track(q)); G.build(grp); return grp;
 }
 // one piece of the Realm's own wild ground: basalt teeth, granite tors, ice, pale trees, glass shards, slag
+// a great stone: the scanned boulder where models are on, the built one on Low. A smaller one has always rolled off it
+function lumpOr(real, G, kit, M, rk, x, y, z, a, b, c, col, o) {
+  if (!real) return lump(M, rk, x, y, z, a, b, c, col, o); const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, k = h < 0.5 ? "rock1" : h < 0.8 ? "rockmoss" : "rock2", D = { rock1: [1.55, 1.33], rockmoss: [1, 0.55], rock2: [0.8, 0.64] }, tint = shade(o && o.col2 ? mix(col, o.col2, 0.45).getHex() : col, 2.1), put = (n, X, Z, w, H, d, ry) => G.add("m:" + n, kit.mm.solid, X, y + 0.25, Z, w * 2 / D[n][0], H / D[n][1], d * 2 / D[n][0], ry, tint);
+  const kk = k === "rockmoss" && !/stone|spirit|march/.test(o && o.rl || "") ? "rock2" : k; put(kk, x, z, a * 0.95, b * 1.25 + 0.5, c * 0.95, 0); const t = h * 6.283 * 7; put(h * 10 % 1 < 0.5 ? "rock2" : "rock1", x + Math.cos(t) * a * 0.8, z + Math.sin(t) * c * 0.8, a * 0.42, b * 0.55 + 0.3, a * 0.5, t); }
 export function scenery(realm, cap, M, G, kit, art, x, y, z, r, R, tree) {
   const rk = art.mat("dirt"), gls = art.mat("plaster", { metalness: 0.1, roughness: 0.08 }), ice = art.mat("plaster", { roughness: 0.12, metalness: 0.05, emissive: 0x2a6a8a, emissiveIntensity: 0.22 }), s = (1.6 + r() * 2.6) * (R === 0 && cap ? 0.62 : 1) + (R || 0) * 0.03, v = r();
+  const real = kit.mm && kit.g["m:rock3"], lump = (M9, rk9, x9, y9, z9, a, b, c, col, o) => lumpOr(real, G, kit, M9, rk9, x9, y9, z9, a, b, c, col, Object.assign({ rl: realm }, o));
   if (realm === "ember") { if (v < 0.75 || cap) lump(M, rk, x, y - 0.6, z, s, s * 0.8, s * (1.2 + r()), v < 0.3 ? 0x5e2a1e : 0x2e2726, { sharp: 0.9, jag: 0.34, seg: 9, rings: 4, col2: 0x4a3830 }); else if (tree) tree(G, x, y, z, 4 + r() * 3, r); }
   else if (realm === "stone") { if (v < 0.5) lump(M, rk, x, y - 0.8, z, s * 1.2, s, s * (0.9 + r()), 0x77756f, { seg: 9, rings: 4, sq: 5, col2: 0x8c8a82 }); else if (tree) tree(G, x, y, z, 4 + r() * 4, r); }
   else if (realm === "storm") { if (cap || v < 0.45) lump(M, rk, x, y - 1, z, s * 1.1, s, s * (1.4 + r() * 1.6), 0x46525e, { sharp: 0.8, seg: 9, rings: 4, col2: 0x5a6a64 }); else if (tree) tree(G, x, y, z, 4 + r() * 3, r); }

@@ -13,6 +13,7 @@ import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { MeshoptDecoder } from "./lib/meshopt_decoder.module.js";
 import { VH_TIME, VH_WX, GUST } from "./art.js";
 import { grow, grown } from "./trees.js";
+import { UNDER, plant, plantSheet } from "./plants.js";
 
 const LOAD = {}, LIB = {};
 let loader = null;
@@ -39,7 +40,7 @@ export function loadPack(name) {
         // (the autumn trees' leaves carry the same role by mistake: they are leaves, not embers)
         const ro = s.attributes._role; if (name === "nature") for (let i = 0; i < p.count; i++) { if (ro.getX(i) === 8) ro.setX(i, 6); } else for (let i = 0; i < p.count; i++) if (ro.getX(i) === 8) { const k = 0.8 + cf[i * 3] * 0.6; cf[i * 3] = 1.9 * k; cf[i * 3 + 1] = 0.85 * k; cf[i * 3 + 2] = 0.25 * k; }
       }
-      out.setIndex(s.index); out.applyMatrix4(o.matrixWorld); out.computeVertexNormals(); fixNormals(out); out.computeBoundingSphere(); out.computeBoundingBox();
+      out.setIndex(s.index); if (name === "wild") out.setAttribute("normal", s.attributes.normal); out.applyMatrix4(o.matrixWorld); if (name !== "wild") out.computeVertexNormals(); fixNormals(out); out.computeBoundingSphere(); out.computeBoundingBox();
       const k = o.name; geo[k] = out; info[k] = Object.assign({}, o.userData || {});
     });
     LIB[name] = { geo, info, gltf: g };
@@ -100,7 +101,7 @@ function leafSheet() {
   for (let i = 0; i < 150; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 98; leaf(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 20 + r() * 16, a + 1.57 + (r() - 0.5) * 1.6, 0.62 + r() * 0.38); } x.restore();
   // needles, top right: one drooping bough
   x.save(); x.beginPath(); x.rect(256, 0, 256, 256); x.clip(); x.lineCap = "round"; for (let b = 0; b < 9; b++) { const bx = 384, y0 = 14 + b * 25, len = 112 - Math.abs(b - 3) * 9; for (const sd of [-1, 1]) { const ex = bx + sd * len, ey = y0 + 34; x.strokeStyle = "#5a4a38"; x.lineWidth = 3; x.beginPath(); x.moveTo(bx, y0); x.quadraticCurveTo(bx + sd * len * 0.5, y0 + 6, ex, ey); x.stroke(); for (let k = 0; k < 26; k++) { const t = k / 26, nx = bx + sd * len * t, ny = y0 + 34 * t * t, l = 0.55 + r() * 0.45; x.strokeStyle = "rgb(" + [240 * l | 0, 255 * l | 0, 235 * l | 0] + ")"; x.lineWidth = 2.6; for (const q of [-1, 1]) { x.beginPath(); x.moveTo(nx, ny); x.lineTo(nx + sd * 9 + (r() - 0.5) * 5, ny + q * (12 + r() * 9)); x.stroke(); } } } } x.restore();
-  LEAFTEX = new THREE.CanvasTexture(c); LEAFTEX.colorSpace = THREE.SRGBColorSpace; LEAFTEX.anisotropy = 4; return LEAFTEX; }
+  LEAFTEX = new THREE.CanvasTexture(c); LEAFTEX.colorSpace = THREE.SRGBColorSpace; LEAFTEX.anisotropy = 4; const lt9 = LEAFTEX; plantSheet(x, () => { lt9.needsUpdate = true; }); return LEAFTEX; }
 const LEAFY = {};
 function leafy(key, g0, coarse) {
   const ck = key + coarse; if (LEAFY[ck]) return LEAFY[ck]; const ro = g0.attributes._role; if (!ro) return g0;
@@ -131,6 +132,8 @@ const SURFACE = /* glsl */`
         float c9 = exp(-nd9 * 0.07), tr9 = vhN(vec2(pq.x * 9.0 + vhN(pq * 2.0) * 3.0, vVhW.y * 21.0)), cr9 = abs(vhN(pq * 1.7 + vhN(pq * 5.0) * 0.5) - 0.5), rn9 = vhN(vec2(pq.x * 5.0, vVhW.y * 0.35));
         diffuseColor.rgb *= vec3(1.06, 0.98, 0.84) * (1.0 - 0.16 * tr9 * c9) * (1.0 - 0.3 * c9 * (1.0 - smoothstep(0.0, 0.02, cr9))) * (0.94 + 0.08 * rn9);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.58, 0.48), f9 * (1.0 - smoothstep(0.1, 1.1 + rn9 * 0.7, vVhW.y - vVhB9)) * 0.75); }
+      else if (R9 == 9.0) { // bare stone: layered grain, pits, and a few dark cracks running through it
+        vec3 p9 = vVhW * 1.0; float l9 = vhN(vec2(p9.x * 1.3 + p9.z * 1.1, p9.y * 7.0)) * 0.5 + vhN(vec2(p9.x * 9.0 - p9.y * 3.0, p9.z * 9.0 + p9.y * 5.0)) * 0.5, g9 = vhN(vec2(p9.x * 31.0 + p9.y * 17.0, p9.z * 31.0 - p9.y * 13.0)); vec2 cq = vec2(p9.x * 1.7 + p9.y * 1.1, p9.z * 1.7 - p9.y * 1.4); float ck9 = abs(vhN(cq + vhN(cq * 3.3) * 0.7) - 0.5); diffuseColor.rgb *= mix(1.0, (0.34 + 0.86 * l9 + 0.5 * g9) * (0.4 + 0.6 * smoothstep(0.0, 0.045, ck9)), f9); }
       else if (R9 == 1.0) { float gr = vhN(vec2((pq.x + vVhW.y * 0.02) * 26.0, vVhW.y * 1.6)) * 0.5 + vhN(vec2(pq.x * 1.8, vVhW.y * 24.0)) * 0.5; diffuseColor.rgb *= mix(1.0, 0.68 + 0.56 * gr, f9); }
     } }
 #endif`;
@@ -140,7 +143,7 @@ export function modelMats(track, gfx) {
   if (gfx !== "low") { solid.onBeforeCompile = (sh) => {
       sh.vertexShader = "attribute float _role;\nvarying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\n  vRole9 = _role; { mat4 im9 = modelMatrix;\n#ifdef USE_INSTANCING\n  im9 = modelMatrix * instanceMatrix;\n#endif\n  vVhN9 = normalize(mat3(im9) * normal); vVhB9 = im9[3].y; }");
       sh.fragmentShader = "varying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE); };
-    solid.customProgramCacheKey = () => "vh-model-surface"; }
+    solid.customProgramCacheKey = () => "vh-model-surface2"; }
   const sway = track(new THREE.MeshStandardMaterial(Object.assign({}, base, { map: leafSheet(), alphaTest: 0.42, side: THREE.DoubleSide }))); sway.defines = gfx === "low" ? { VH_MACRO: "" } : { VH_MACRO: "", VH_LEAF: "" };
   {
     sway.onBeforeCompile = gfx === "low" ? () => {} : (sh) => {
@@ -151,8 +154,8 @@ export function modelMats(track, gfx) {
     const f0 = sway.onBeforeCompile; sway.onBeforeCompile = (sh) => { f0(sh);
       // both faces of a leaf take the crown's light; anything right in front of the lens thins out so a tree never hides you
       sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;"))
-        .replace("#include <map_fragment>", "#include <map_fragment>\n  { float nd = length(vViewPosition); if (nd < 8.0) { float k9 = smoothstep(4.9, 7.6 - 1.8 * smoothstep(0.3, 0.55, length(vViewPosition.xy) / nd), nd); if (vMapUv.x < 0.03 && vMapUv.y < 0.03) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (ig >= smoothstep(1.5, 2.0, nd)) discard; } else diffuseColor.a *= k9; } }"); };
-    sway.customProgramCacheKey = () => gfx === "low" ? "vh-model-sway-l" : "vh-model-sway4";
+        .replace("#include <map_fragment>", "#include <map_fragment>\n  { float nd = length(vViewPosition); if (vMapUv.x > 0.5 && vMapUv.y < 0.5) diffuseColor.a *= smoothstep(1.4, 2.6, nd); if (nd < 8.0 && !(vMapUv.x > 0.5 && vMapUv.y < 0.5)) { float k9 = smoothstep(4.9, 7.6 - 1.8 * smoothstep(0.3, 0.55, length(vViewPosition.xy) / nd), nd); if (vMapUv.x < 0.03 && vMapUv.y < 0.03) { float ig = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (ig >= smoothstep(1.5, 2.0, nd)) discard; } else diffuseColor.a *= k9; } }"); };
+    sway.customProgramCacheKey = () => gfx === "low" ? "vh-model-sway-l" : "vh-model-sway6";
   }
   const glow = track(new THREE.MeshStandardMaterial(Object.assign({}, base, { emissive: 0xffffff, emissiveIntensity: 0.0 })));
   return { solid, sway, glow };
@@ -160,14 +163,14 @@ export function modelMats(track, gfx) {
 
 // ---------- biomes: which trees grow in which Realm ----------
 const BIOME = {
-  ember: { trees: ["dead1", "dead2", "autumn1", "autumn2"], w: [4, 3, 1, 1], bush: ["bush1", "bush2"], rock: ["rock1", "rock2"], tint: 0xe0c0a0 },
-  stone: { trees: ["pine1", "pine2", "pine3", "broad2"], w: [3, 3, 2, 1], bush: ["bush1"], rock: ["rock1", "rock2", "rockmoss"], tint: 0xf0f2e8 },
+  ember: { trees: ["dead1", "dead2", "autumn1", "autumn2"], w: [4, 3, 1, 1], bush: ["bush1", "bush2"], rock: ["rock1", "rock2", "rock3"], tint: 0xe0c0a0 },
+  stone: { trees: ["pine1", "pine2", "pine3", "broad2"], w: [3, 3, 2, 1], bush: ["bush1"], rock: ["rock3", "rock2", "rockmoss"], tint: 0xf0f2e8 },
   storm: { trees: ["pine3", "pine2", "dead1"], w: [4, 2, 1], bush: ["bush1", "bush2"], rock: ["rockmoss", "rock2"], tint: 0xe4f0e8 },
-  light: { trees: ["birch1", "birch2"], w: [6, 1], bush: ["bush2", "bush1"], rock: ["rock1", "rock2"], tint: 0xfff4d0 },
+  light: { trees: ["birch1", "birch2"], w: [6, 1], bush: ["bush2", "bush1"], rock: ["rock1", "rock2", "rock3"], tint: 0xfff4d0 },
   frost: { trees: ["snowpine1", "snowpine2", "deadsnow"], w: [4, 3, 1], bush: ["bushsnow"], rock: ["rocksnow"], tint: 0xffffff },
   spirit: { trees: ["willow2", "willow1", "memory1"], w: [3, 2, 3], bush: ["bush1"], rock: ["rockmoss"], tint: 0xdce8f0 },
   shadow: { trees: ["fungus1", "fungus2"], w: [3, 2], bush: ["bush1"], rock: ["rock2", "rockmoss"], tint: 0xb8b8d0 },
-  metal: { trees: ["dead1", "dead2", "pine3"], w: [4, 3, 1], bush: ["bush1"], rock: ["rock1", "rock2"], tint: 0xe8d8cc },
+  metal: { trees: ["dead1", "dead2", "pine3"], w: [4, 3, 1], bush: ["bush1"], rock: ["rock1", "rock2", "rock3"], tint: 0xe8d8cc },
   march: { trees: ["broad1", "broad2", "broad3", "pine1", "pine2"], w: [3, 3, 2, 2, 2], bush: ["bush1", "bush2"], rock: ["rock1", "rockmoss"], tint: 0xffffff }
 };
 let biome = BIOME.march;
@@ -185,7 +188,9 @@ export function kitModels(kit, gfx, track) {
   const N = LIB.nature; if (!N) return false;
   kit.mm = modelMats(track || ((x) => x), gfx);
   for (const pk of ["nature", "village", "castle", "dungeon"]) if (LIB[pk]) for (const k in LIB[pk].geo) kit.g["m:" + k] = pk === "nature" && grown(k) ? grow(k, coarse ? 1 : 0) : pk === "nature" && /broad|autumn|pine|birch|willow|bush/.test(k) ? leafy(k, LIB[pk].geo[k], coarse) : LIB[pk].geo[k];
-  return true;
+  if (LIB.wild) for (const k in LIB.wild.geo) kit.g["m:" + k] = LIB.wild.geo[k];
+  for (const k of ["ferns", "shrub", "nettle", "spike", "tall", "clump", "tuft"]) kit.g["m:" + k] = plant(k);
+  kit.few = coarse; return true;
 }
 
 // one model tree (instanced through Batch): h is the height wanted, tc the scene's tree colour (a light tint toward it)
@@ -200,5 +205,7 @@ export function modelTree(B, x, y, z, h, tc, rand) {
   return info;
 }
 // small plants never cast shadows (they would cost a second pass for specks nobody sees)
-const NOSH = { grass: 1, flowers: 1, fern: 1, bush1: 1, bush2: 1, bushsnow: 1 };
+// one plant of this Realm's undergrowth, chosen by where it stands. A phone keeps to two kinds a Realm, so a wood costs two more draws and not five
+export function undergrowth(B, x, z, s, n, lit) { const nm = Object.keys(BIOME).find((k) => BIOME[k] === biome) || "march", U = UNDER[nm], m = B.kit.few ? Math.min(2, U.k.length) : U.k.length, h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453), i = Math.floor(Math.abs(Math.sin(Math.floor(x / 7) * 3.1 + Math.floor(z / 7) * 7.7 + n) * 999)) % m, j = h % 1 < 0.7 ? i : (i + 1) % m, c = new THREE.Color(U.t[j]).multiplyScalar((lit || 1) * (0.82 + ((h * 7) % 1) * 0.3)); B.add("m:" + U.k[j], B.kit.mm.sway, x, 0, z, s, s * (0.85 + ((h * 3) % 1) * 0.3), s, (h % 1) * 6.283, c.getHex(), { noShadow: true }); }
+const NOSH = {  grass: 1, flowers: 1, fern: 1, bush1: 1, bush2: 1, bushsnow: 1 };
 export function modelProp(B, key, mat, x, y, z, s, ry, col) { B.add("m:" + key, mat || B.kit.mm.solid, x, y, z, s, s, s, ry || 0, col, NOSH[key] ? { noShadow: true } : undefined); }

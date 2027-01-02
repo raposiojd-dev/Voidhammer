@@ -619,7 +619,7 @@ function makeKit(stage) {
 // wait for the rigged bodies (or give up after a while and use the box people), then build
 function whenChars(fn, packs) {
   // the rigged people, plus (on Medium and High) the model packs this scene draws; each gives up on its own
-  const need = gfxGet() === "low" ? [] : (packs || ["nature"]);
+  const need = gfxGet() === "low" ? [] : (packs || ["nature"]).concat("wild");
   if (charsReady() && need.every(packReady) && land.done) { fn(); return; }
   let doneOnce = false; const go = () => { if (!doneOnce) { doneOnce = true; fn(); } };
   const pc = loadChars().catch((e) => { if (window.console) console.log("vh3d: rigged people unavailable, using box people", e && e.message); });
@@ -759,7 +759,7 @@ function animFigure(f, t, move, atk, block, dt, skip) {
 }
 
 // ---------- batched static geometry (instanced) ----------
-const SOFT9 = /grass|fern|flow|bush|stalk|sheaf|wheat|flame|glow|pool|leaf|leaves|cobweb|crow|reed|moss|mush|plane|cloth|banner/, TREE9 = /^t:|^m:(broad|birch|autumn|pine|spruce|dead|tree|willow|oak|fir)/;
+const SOFT9 = /grass|fern|flow|bush|stalk|sheaf|wheat|flame|glow|pool|leaf|leaves|cobweb|crow|reed|shrub|nettle|spike$|:tall|clump|tuft|mush|plane|cloth|banner/, TREE9 = /^t:|^m:(broad|birch|autumn|pine|spruce|dead|tree|willow|oak|fir)/;
 class Batch {
   constructor(kit) { this.kit = kit; this.items = new Map(); }
   add(geoKey, matObj, x, y, z, sx, sy, sz, ry, col, opts) {

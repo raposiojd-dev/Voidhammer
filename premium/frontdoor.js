@@ -297,7 +297,7 @@
       '<dt>Built by</dt><dd>The Voidhammer studio, working with Claude</dd>' +
       '<dt>People</dt><dd>Animation by Quaternius, CC0. Bodies, faces, hair and clothes from the MakeHuman community (makehumancommunity.org), CC0, with Donitz, RehmanPolanski, Elvaerwyn, OnlyTheGhosts and jartur69</dd>' +
       '<dt>Gown and laced boots</dt><dd>\u201cMedieval Dress\u201d and \u201cMedieval Boots\u201d by punkduck, CC BY 4.0 (creativecommons.org/licenses/by/4.0), changed: recoloured and simplified</dd>' +
-      '<dt>Weapons and shield</dt><dd>Poly Haven, CC0, changed</dd>' +
+      '<dt>Weapons, shield, boulders and plants</dt><dd>Poly Haven, CC0, changed</dd>' +
       '<dt>Engine</dt><dd>three.js, MIT licence</dd>' +
       '<dt>Type</dt><dd>Cinzel, Cormorant Garamond, Inter, IM Fell English and IBM Plex Mono, under the SIL Open Font Licence</dd>' +
       '<dt>Art, music and voice</dt><dd>Made for Voidhammer with AI tools, directed by John Raposio</dd>' +
