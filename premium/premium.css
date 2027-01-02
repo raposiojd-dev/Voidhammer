@@ -465,3 +465,7 @@ html.fd-rm .sheet { animation: none; }
 }
 .fd-tile i { filter: saturate(.9) brightness(1.05); } .fd-tile[aria-selected="true"] i { filter: brightness(1.35) saturate(1.1); }
 .fd-q li small { display: block; margin-top: .15rem; font: 500 .72rem/1.35 var(--fd-ui); color: var(--fd-good); } .fd-q.bad li small { color: #f09078; }
+
+/* the one purchase, and restoring it: a quiet row under the title menu (iPhone app only) */
+.fd-full { display: flex; justify-content: center; gap: .4rem; } .fd-full[hidden], .fd-full button[hidden] { display: none; }
+.fd-full button { min-height: 2.75rem; padding: 0 .6rem; background: none; border: 0; box-shadow: none; color: #d9c08a; font: 600 .78rem/1.2 var(--fd-ui); letter-spacing: 0; text-transform: none; white-space: nowrap; text-decoration: underline; text-underline-offset: .25em; text-decoration-color: rgba(232, 199, 126, .4); }

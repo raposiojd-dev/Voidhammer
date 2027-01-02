@@ -11701,14 +11701,17 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       COOP.others().forEach(function (o) {
         ids[o.id] = 1; var ch = o.pe.ch; if (!ch) return; var cs = COOP.cs[o.id];
         if (cs === undefined) { cs = 0; ch.forEach(function (m) { cs = Math.max(cs, m.s); }); COOP.cs[o.id] = cs; return; }
-        ch.forEach(function (m) { if (m.s > cs) { cs = m.s; COOP.addLog(o.nm, String(m.t || "").slice(0, 140), false); } }); COOP.cs[o.id] = cs;
+        ch.forEach(function (m) { if (m.s > cs) { cs = m.s; if (COOP.okSay(String(m.t || ""))) COOP.addLog(o.nm, String(m.t || "").slice(0, 140), false); } }); COOP.cs[o.id] = cs;
       });
       Object.keys(COOP.cs).forEach(function (k) { if (!ids[k]) delete COOP.cs[k]; });
       COOP.borrow(); COOP.hostDouble(); COOP.battle(); COOP.push(); COOP.ui();
     },
-    // ---- chat ----
+    // ---- chat: set phrases only, sent or received. Nobody can type at anybody ----
+    SAYS: ["Over here.", "Follow me.", "Wait for me.", "Help!", "Fight together?", "Let's go.", "I need to rest.", "Back in a minute.", "Well fought.", "Thank you.", "Yes.", "No.", "Goodbye."],
+    SYS: ["* has declared WAR. Turn on war to fight back.", "* has made peace."],
+    okSay: function (t) { return COOP.SAYS.indexOf(t) >= 0 || COOP.SYS.indexOf(t) >= 0; },
     say: function (t) {
-      t = String(t || "").replace(/\s+/g, " ").trim().slice(0, 140); if (!t || !COOP.on) return;
+      t = String(t || "").replace(/\s+/g, " ").trim().slice(0, 140); if (!t || !COOP.on || !COOP.okSay(t)) return;
       COOP.chat.push({ s: ++COOP.seq, t: t }); if (COOP.chat.length > 6) COOP.chat.shift();
       COOP.addLog(t.charAt(0) === "*" ? "You" : "You", t.charAt(0) === "*" ? t.replace("*", "").trim() : t, true); COOP.push();
     },
@@ -11831,17 +11834,15 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
         '<div style="display:flex;gap:6px"><input id="mpin" maxlength="6" placeholder="CODE" style="flex:1;min-width:0;padding:8px;background:#0c0a08;color:#f6e3ae;border:1px solid #8a5a2a;font:600 13px var(--mono);text-transform:uppercase"><button id="mpjoin" style="padding:8px 12px;background:#3a2a14;color:#f6e3ae;border:1px solid #d8a030;font:600 12px var(--mono)">Join</button></div></div>' +
         '<div id="mpon" hidden>Code <b id="mpcode" style="font-size:16px;letter-spacing:.15em"></b><div id="mpplayers" style="margin:6px 0;font-size:11px"></div><div style="display:flex;gap:6px;margin-top:8px"><button id="mpcopy" style="flex:1;padding:8px;background:#3a2a14;color:#f6e3ae;border:1px solid #d8a030;font:600 11px var(--mono)">Copy invite link</button><button id="mpleave" style="padding:8px;background:#3a1414;color:#f6e3ae;border:1px solid #b24a3a;font:600 11px var(--mono)">Leave</button></div>' +
         '<button id="mpwar" style="width:100%;margin-top:8px;padding:8px;background:#3a2a14;color:#ffd0c0;border:1px solid #b24a3a;font:600 11px var(--mono)">Declare war</button></div>' +
-        '<div id="mpchatbox" hidden style="margin-top:8px"><div id="mplog" style="height:84px;overflow:auto;background:#0c0a08;border:1px solid #5a3a1a;padding:4px;font-size:11px"></div><div style="display:flex;gap:6px;margin-top:6px"><input id="mpmsg" maxlength="140" placeholder="Say something…" style="flex:1;min-width:0;padding:8px;background:#0c0a08;color:#f6e3ae;border:1px solid #8a5a2a;font:13px var(--mono)"><button id="mpsend" style="padding:8px 12px;background:#3a2a14;color:#f6e3ae;border:1px solid #d8a030;font:600 12px var(--mono)">Send</button></div></div>' +
-        '<div style="margin-top:8px;opacity:.7;font-size:10px">Up to 4 players, each with their own hero and story. Walk the world together, share the fights, and chat. You can only hurt each other if you both declare war, and falling to a friend costs no crowns.</div>';
+        '<div id="mpchatbox" hidden style="margin-top:8px"><div id="mplog" style="height:84px;overflow:auto;background:#0c0a08;border:1px solid #5a3a1a;padding:4px;font-size:11px"></div><div id="mpsay" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + COOP.SAYS.map(function (t, i) { return '<button data-say="' + i + '" style="flex:1 1 auto;padding:6px 10px;background:#3a2a14;color:#f6e3ae;border:1px solid #8a5a2a">' + t + "</button>"; }).join("") + "</div></div>" +
+        '<div style="margin-top:8px;opacity:.7;font-size:10px">Up to 4 players, each with their own hero and story. Walk the world together, share the fights, and call out to each other. You can only hurt each other if you both declare war, and falling to a friend costs no crowns.</div>';
       document.body.appendChild(box); document.body.appendChild(tab); var xb = document.createElement("button"); xb.id = "mpx"; xb.textContent = "Close"; xb.setAttribute("aria-label", "Close"); box.insertBefore(xb, box.firstChild); xb.addEventListener("click", function () { box.hidden = true; }); var bk = document.createElement("button"); bk.id = "mpback"; bk.hidden = true; bk.style.cssText = "width:100%;margin:8px 0;padding:9px;background:#3a2a14;color:#f6e3ae;border:1px solid #d8a030"; box.insertBefore(bk, box.querySelector("#mpidle")); bk.addEventListener("click", function () { COOP.back(); });
       box.querySelector("#mpplayers").addEventListener("click", function (e) { var q = e.target.closest && e.target.closest("[data-go]"); if (q) COOP.goTo(q.getAttribute("data-go")); });
       var gb = document.createElement("button"); gb.id = "mpgo"; gb.hidden = true; document.body.appendChild(gb);
       var st9 = document.createElement("style"); st9.textContent = "#mppanel{right:auto!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(27rem,92vw)!important;max-height:88vh!important;box-sizing:border-box;padding:1rem 1.1rem!important;background:#14100cf7!important;border:1px solid #8a6a30!important;border-radius:8px;font:.92rem/1.4 Inter,system-ui,sans-serif!important;box-shadow:0 18px 60px #000c}#mppanel>b{display:block;font:600 1.15rem Cinzel,Georgia,serif;color:#f0c874;padding-right:4.5rem}#mppanel button,#mppanel input{font-family:Inter,system-ui,sans-serif!important;font-size:.92rem!important;min-height:44px;border-radius:5px}#mpx{position:absolute;right:.6rem;top:.5rem;background:none;border:0;color:#d8b868;padding:0 .6rem}#mppanel .mprow{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.35rem 0;border-top:1px solid #c8965433;font-size:.95rem}#mppanel .mprow small{display:block;color:#b9a988;font-size:.8rem}#mppanel .mprow button{background:#c8873a;color:#1a1006;border:0;font-weight:700;padding:0 1rem}#mppanel [hidden]{display:none!important}#mpgo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(6.4rem + env(safe-area-inset-bottom,0px));z-index:99996;min-height:48px;padding:0 1.5rem;border-radius:999px;border:2px solid #e3c27a;background:#2a1c0cf2;color:#fff2cf;font:700 1rem Inter,system-ui,sans-serif}#mpgo[hidden]{display:none}#mpover{font-family:Inter,system-ui,sans-serif!important;font-size:.8rem!important}"; document.head.appendChild(st9);
       var ov = document.createElement("div"); ov.id = "mpover"; ov.setAttribute("style", "position:fixed;left:8px;top:calc(8rem + env(safe-area-inset-top,0px));z-index:99996;max-width:70vw;font:11px/1.3 var(--mono);pointer-events:none"); document.body.appendChild(ov);
       setInterval(function () { if (COOP.clog.length) COOP.drawLog(); }, 2000);
-      var mi = box.querySelector("#mpmsg"), send = function () { var v = mi.value; mi.value = ""; COOP.say(v); };
-      box.querySelector("#mpsend").addEventListener("click", send);
-      ["keydown", "keyup", "keypress"].forEach(function (n) { mi.addEventListener(n, function (e) { e.stopPropagation(); if (n === "keydown" && e.key === "Enter") send(); }); });
+      box.querySelector("#mpsay").addEventListener("click", function (e) { var q = e.target.closest("[data-say]"); if (q) COOP.say(COOP.SAYS[+q.getAttribute("data-say")]); });
       ["keydown", "keyup", "keypress"].forEach(function (n) { box.querySelector("#mpname").addEventListener(n, function (e) { e.stopPropagation(); }); });
       box.querySelector("#mpwar").addEventListener("click", function () { COOP.setWar(!COOP.war); });
       var jb = document.createElement("button"); jb.id = "mpjoinb"; jb.hidden = true; jb.textContent = "Join the battle";
@@ -21295,7 +21296,7 @@ ovGateOpen = function () { return ovGateOpenGT() || !!(S && S.camp && S.camp.f &
   var RO9 = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV"]; ACTS.sort(function (a, b) { return RO9.indexOf(a.n) - RO9.indexOf(b.n); });
   function act(i, done) { var a = ACTS[i]; cine({ big: "Act " + a.n, name: a.t, sh: SHOT9[i], l: AO[i].l, nar: "act" + (i + 1) }, done); }
   // the world holds still while it plays
-  var menuUp9 = menuUp; menuUp = function () { return !!CI || menuUp9(); };
+  var menuUp9 = menuUp; menuUp = function () { return !!CI || !!document.getElementById("vhul") || menuUp9(); };
   function free() {
     if (CI || !S || !S.camp || !cp().on || S.intro || S.ended || sheet || menuUp9() || (typeof B !== "undefined" && B) || CAMP) return false;
     if (!AR || AR.dlg || AR.job || AR.drive || AR.fall || (S.story && S.story.cur)) return false;
@@ -21384,7 +21385,7 @@ var RUN9 = null, LOOK9 = null;
   var skP9 = skfx; skfx = function (k) { var t = skP9(k); try { var f = S && S.camp && S.camp.f; if (f && f.qd_y9_gates) for (var i = 0; i < GIFT.length; i++) if (GIFT[i][3][k] && f["qd_" + GIFT[i][0]]) t += GIFT[i][3][k]; } catch (e) {} return t; };
 
   // ---------- when each squad opens: a few more pages every time you finish an act of your own war. TEST9: the switch that opens the lot; take it out before the public release ----------
-  var TEST9 = true, OPEN9 = { y9: 1, s2: 1, s3: 2, s5: 2, s6: 3, s7: 3, s15: 4, y10: 4, y11: 5, y12: 6, y13: 7, y14: 8 }, SQN = { y9: "The Embers", s2: "The Lampblacks", s3: "Tamsin's Lot", s5: "The Road Squad", s6: "Corvin's Odds", s7: "The Surnames", s15: "The Goat Squad", y10: "The Breakers", y11: "The Long Retreat", y12: "Iron Hollow", y13: "Two Wars at Once", y14: "The Lamp and the Loaf" };
+  var TEST9 = false, OPEN9 = { y9: 1, s2: 1, s3: 2, s5: 2, s6: 3, s7: 3, s15: 4, y10: 4, y11: 5, y12: 6, y13: 7, y14: 8 }, SQN = { y9: "The Embers", s2: "The Lampblacks", s3: "Tamsin's Lot", s5: "The Road Squad", s6: "Corvin's Odds", s7: "The Surnames", s15: "The Goat Squad", y10: "The Breakers", y11: "The Long Retreat", y12: "Iron Hollow", y13: "Two Wars at Once", y14: "The Lamp and the Loaf" };
   function grp(id) { return id.split("_")[0]; }
   function mine() { var f = F(), n = 0; if (f.qd_w8_song) return 8; for (; n < 8 && ACTS[n].done(f); n++); return n; }
   function test9() { return TEST9 && !!F().ytest; }
@@ -23804,6 +23805,8 @@ setInterval(function () {
       skillsSheet = function () { return SC.html(); }; window.__sc = SC; window.__scGo = function (id) { SC.select(id); };
     }
     // test and debug hooks (read-only views plus the two entry points)
+    // unlock.js asks: is Act One behind them, and is this a quiet moment to say so?
+    window.__vhAct1 = function () { try { var f = cp().f; return !!(S && cp().on && ACTS[0].done(f) && (window.__noCine || f.act9 >= 2) && !(window.__vhAct && window.__vhAct.on()) && !(AR && (AR.dlg || AR.job || AR.fall || AR.tour)) && !B && !CAMP); } catch (e) { return false; } };
     window.__vh = { bd: { S: bdS, spawn: function () { bdSpawn(); }, at: bdAt, keeper: bdKeeper, node: function (i) { return rtNode(i); }, obj: function (i) { return rtObj(i); }, cast: function (e) { bossCast(e, AR); }, BA: BA }, S: function () { return S; }, pk: { at: xpAt, of: lvlOf, old: xpOldToNew, hp: maxHp, atk: atkDmg, cap: packCap, lvl: lvl }, tgt: function () { return targetPos(); }, down: function () { AR.p.inv = 0; hurtP(999); }, war: { days: function (n) { for (var i = 0; i < n; i++) { for (var j = 0; j < 4; j++) moveEnemies(0.25); passDays(1); } }, lv: heatLv, take: function (id, f) { captureSite(site(id), f || "player"); }, dip: dip, str: pStrength, def: function (id) { var q = site(id); return q.gar * q.wall * ovDefAdv(q); }, holds: holdings, realms: realmList, fin: ovFinReady, foes: function () { return S.enemies; } }, useLabel: function (tk) { return useLabel(tk); }, B: function () { return B; }, sheet: function () { return sheet; }, site: site, T: T, startWalk: startWalk, startFight: startFight, scene: function () { return cur || (A3 ? { kind: "area", ctl: A3 } : null); },
       ovw: function () { return { cellOrg: cellOrg, inIsland: inIsland, elevAtW: elevAtW, landOk: landOk, cellAt: cellAt }; },
       buildArea: function (id) { return buildArea0(id); }, goalT: function () { return { o: objective(), t: targetPos() }; }, lootT: { gen: function (r, l) { return genItem(r, null, l, 1); }, txt: function (i) { return itemTxt(i); }, kill: function (t) { var d = ET[t], e = { type: t, d: d, x: AR.p.x + 60, y: AR.p.y, hx: 0, hy: 0, hp: 1, hpm: 1, cd: 1, kx: 0, ky: 0, flash: 0 }; AR.en.push(e); killEn(e); }, dlg: function (id) { return getDlg(id); }, icon: function (i) { return iconKind(i); }, cap: function () { return [packCap(), breadCap(), packN()]; } }, AR: function () { return AR; }, spec: function (id) { return getSpec(id); }, caveTo: caveTo, caves: function () { try { return ovPoi().caves.map(function (c, k) { return { id: "cave" + k, name: c.name }; }); } catch (e) { return []; } }, writs: function (sid) { return vqOpen(sid); }, area3d: function () { return A3; }, a3on: function () { return a3on; }, startArea: function (id) { startArea(id); return !!AR; }, dlg: function () { return AR && AR.dlg; }, cp: function () { return cp(); },

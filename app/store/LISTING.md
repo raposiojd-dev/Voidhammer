@@ -1,70 +1,86 @@
-# Voidhammer — App Store listing (copy and paste into App Store Connect)
+# Voidhammer: App Store listing (copy and paste into App Store Connect)
+Updated 2 January 2027. Draft for John. Nothing here is submitted until John presses submit.
 
-**App name:** Voidhammer: Shattered Realms   (30 chars max; "Voidhammer" alone may be taken)
+**App name (30):** Voidhammer: Shattered Realms
 **Subtitle (30):** Nine Realms. One Void.
 **Bundle ID:** com.voidhammer.shatteredrealms
-**Category:** Games > Role Playing   (secondary: Strategy)
-**Price:** Paid, Tier ~ A$7.99 (your call) — or free to start
+**Category:** Games > Role Playing (secondary: Strategy)
+**Price:** Free. One in-app purchase unlocks the full game.
 **Support URL:** https://raposiojd-dev.github.io/Voidhammer/
+**Marketing URL:** https://voidhammersaga.com
 **Privacy Policy URL:** https://raposiojd-dev.github.io/Voidhammer/privacy.html
-**Copyright:** 2026 John Raposio   (edit to your legal name)
+**Copyright:** 2027 John Raposio
+
+## In-app purchase
+- **Type:** Non-consumable (one payment, kept for good)
+- **Reference name:** Full Game
+- **Product ID:** com.voidhammer.shatteredrealms.fullgame   (must match exactly)
+- **Price:** A$9.99
+- **Display name (30):** The Full Game
+- **Description (45):** The whole story and all Nine Realms
+- **Review screenshot:** store/screens/iap_unlock.png
+- Submit it together with the first version.
 
 ## Promotional text (170)
-A sandbox war RPG where every spell costs you something real. Lead a warband across nine realms in the last season before the Thousand-Year War.
+Act One is free. Lead a warband across Nine Realms in the last season before the war, with magic that takes something from you every time you use it.
 
 ## Keywords (100)
-rpg,sandbox,medieval,warband,strategy,fantasy,open world,kingdom,siege,magic,offline,story,lords
+rpg,sandbox,medieval,warband,strategy,open world,kingdom,siege,magic,offline,story,lords,army
 
 ## Description
-Nine Realms. One fractured world. And the Void that hungers for both.
+Magic has a price here, and you're the one who pays it.
 
-Voidhammer is a sandbox war RPG in the spirit of the great medieval warband games, with a story, a cast of characters who matter, and a magic system where nothing is free.
+It's the last season before the Thousand-Year War. You arrive in Ashford with a sword, a few crowns and a reason you might not want to talk about. You won't stop what's coming. You can decide who walks beside you, and who's still standing when it starts.
 
-It is the last season of the Concord. The Realms still sit at one table under the Aetherguard High Council, Metalcrown is laughed out of the room, and Lightforge is drafting the Radiant Edict: every spark monitored, every scrap of Aether regulated, and one boy with two sparks kept under lock and key. You arrive just before it passes. You cannot stop the war that follows. You decide who lives through it, what gets remembered, and how the Realms go into it.
+ACT ONE IS FREE
+Play the first act for nothing. If you want the rest, pay once and keep it. There's no subscription, no ads and no loot boxes.
 
 LEAD A WARBAND
-Recruit from villages, train your troops through six tiers, feed and pay them, and march across a living map where realms wage war without you. Besiege towns and castles. Take them and rule them. Appoint vassal lords, call their banners and fight beside them in bigger battles.
+Recruit in the villages, train your people up, and keep them fed and paid. Take the field yourself, sword in hand, or give the orders from the line. Besiege towns and castles, then work out how to hold them.
 
-MAGIC WITH A PRICE
-Every realm has a school of magic, and every school takes something. Lightforge's Radiance burns away doubt, then mercy. Shadowdeep erodes who you are. Stormreach ages its riders with every charge. Stonehold's stone creeps into the limbs. Flameborne burns away self-control. Your own power runs on memory, and a burned memory never comes back. Use it and you win the battle. Use it too much and you lose something that mattered.
+MAGIC THAT COSTS YOU
+Each Realm has its own art, and each art takes something. Flameborne fire wears away your temper. Stormreach riders spend years of their lives. You can burn a memory to win a fight you were about to lose. It won't come back.
 
-NINE REALMS
-Lightforge, Shadowdeep, Stormreach, Frostgrave, Stonehold, Flameborne, Spiritveil, Metalcrown, and the Unstable Shard, the ninth Realm that broke at its birth. Each has its own troops, architecture, politics and a crisis that unfolds whether you act or not. Befriend lords. Betray them. Watch them remember.
+WALK THE NINE REALMS
+Storm citadels on chains. A city under a stone sky. Ice that holds on to moments. Walk or ride through all of it, in weather that changes, by day and by night.
 
-COMPANIONS WITH WOUNDS
-Kaelren, a young Flameborne warrior, never chooses himself. Elyndra, a Spiritveil Lantern archivist, writes down every promise you break. Jorren, a Shadowdeep exile, disappears and never explains. Noctis, the Iron Shade, only wants to be chosen. They make their own decisions, and they will surprise you.
+CHOOSE WHERE YOU'RE FROM
+Nine peoples and eight roads to Ashford, each with an ability nobody else gets.
 
-THE VOID IS STIRRING
-It is not evil, and it is not here yet. It has noticed something in the north. Grey edges open, holds go grey, and the troops who touch it slowly vanish from your roster, names and faces first. Ignore it and you will be fighting on two fronts.
+LIVE IN IT
+Fight in the tournaments. Take work at the forge or the farm. Hunt, trade, collect bounties, and spend the night at the inn.
 
-DEEP AND LONG
-Dozens of hours of quests, sixteen boss lairs with their own stories, dungeons, a skill book with active battle skills, crafting, trade and a New Game Plus.
+PLAYS OFFLINE. NO ACCOUNT NEEDED.
+Co-op for up to four friends needs an internet connection and a room code.
 
-PLAYS OFFLINE. NO ACCOUNT. NO ADS. NO PURCHASES BEYOND THE GAME.
+Some of the art, music and voices were made with AI tools, directed by the creator, John Raposio.
 
 ## What's new (1.0)
-First release. Includes the Realm Vision November event: hear each Realm's song in its towns, meet the bands, join the concert in every Realm capital, and vote for your favourite songs (voting opens a web page in your browser).
+First release.
 
-## Age rating questionnaire (App Store Connect → Age Rating)
-- Cartoon or Fantasy Violence: **Frequent/Intense**
-- Realistic Violence: None
-- Horror/Fear Themes: **Infrequent/Mild**
-- Alcohol, Tobacco, Drugs: **Infrequent/Mild**  (taverns and drinking are referenced in the game text)
-- Sexual content, Profanity, Gambling, Contests: None
+## Age rating questionnaire
+Answer from the game as it is. Apple sets the final rating.
+- Cartoon or fantasy violence: **Frequent**
+- Realistic violence: None
+- Horror or fear themes: **Infrequent**
+- Alcohol, tobacco or drug use or references: **Infrequent** (taverns, ale, getting drunk)
+- Sexual content, nudity, profanity: None
+- Gambling, simulated gambling, contests, loot boxes: None
+- Messaging and chat: **No free text.** Co-op has 13 set phrases and a short player name
+- User-generated content, social media, shared location, dating: None
 - Unrestricted web access: No
-Expected rating: 12+ (or 13+ in some regions). Answer honestly; Apple decides the final rating.
 
-## App Privacy (nutrition label)
-**Data Not Collected.** (no accounts, analytics or ads; saves stay on device; co-op uses a public peer broker that you do not receive data from)
+## App privacy
+**Data Not Collected.** No accounts, analytics or ads. Saves stay on the phone. Apple handles the purchase. Co-op connects phones directly through a public broker (see the privacy page).
 
 ## Export compliance
-Already answered in the build: ITSAppUsesNonExemptEncryption = false.
+Answered in the build: ITSAppUsesNonExemptEncryption = false.
 
 ## Screenshots
-store/screens/ (1320x2868, iPhone 6.9"). Upload 3–10. Suggested order: 1_title, 4_map, 3_town, 5_heroes, 6_skills, 2_create.
-The app is iPhone-only so no iPad screenshots are needed.
+store/screens/, landscape, 2868 x 1320 (iPhone 6.9"). Upload in number order. iPhone only, so no iPad set.
 
-## App Review notes (paste into "Notes")
-Voidhammer is a self-contained offline game. No login is needed. Tap New Game → create a character → Begin. Co-op (optional, in the ☰ menu) uses peer-to-peer WebRTC between two devices and needs no account.
-
-In November 2026 the game runs a limited-time in-game event, "Realm Vision" (posters, a stage and concerts in the Realm capitals). It ends on 30 November and switches itself off. One host dialogue offers an optional link to our public voting web page (voidhammersaga.com), which opens in Safari outside the app; entering an email there is optional, happens on the website only, and is not collected by the app. The app itself still collects no data.
+## App Review notes (paste into Notes)
+Voidhammer is a self-contained offline game and needs no login. Tap New Game, choose a character, then Begin your story.
+The game is free to the end of Act One. After that, or after 60 in-game days if the player ignores the story, a screen offers one non-consumable purchase, "The Full Game". Restore Purchase is on that screen and on the title screen.
+To see the purchase straight away: open the app and tap "Unlock the full game" at the bottom of the title screen.
+Co-op is optional and peer to peer, joined by a room code shared between friends. Players can't type messages. They choose from a list of set phrases.

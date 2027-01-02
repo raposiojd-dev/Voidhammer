@@ -217,7 +217,9 @@
       '<button data-fd="credits" class="fd-btn fd-reveal d6">Credits</button>' +
       // the saga's free first chapter, a quiet link under the menu (a new tab, so the game keeps its place)
       '<a class="fd-read fd-reveal d7" href="https://voidhammersaga.com/chapter-one?utm_source=game&amp;utm_medium=title" target="_blank" rel="noopener">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1.2 6-1.2 9 .8 3-2 6-2 9-.8V19c-3-1.2-6-1.2-9 .8-3-2-6-2-9-.8z"/><path d="M12 6.3V19.8"/></svg>Read the book free</a></nav>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5c3-1.2 6-1.2 9 .8 3-2 6-2 9-.8V19c-3-1.2-6-1.2-9 .8-3-2-6-2-9-.8z"/><path d="M12 6.3V19.8"/></svg>Read the book free</a>' +
+      // the one purchase (g3d/unlock.js shows this row in the iPhone app until it's been bought)
+      '<div class="fd-full fd-reveal d7" id="fd-full" hidden><button data-full="buy" hidden>Unlock the full game</button><button data-full="restore">Restore purchase</button></div></nav>' +
       '<div class="fd-foot fd-reveal d7"><span>A saga by John Raposio</span><span>The Concord&#8217;s last season</span></div>' +
       '<div class="fd-grain"></div>' +
       '<button class="fd-tap" id="fd-tap" aria-label="Tap to begin"><div><span>Tap to begin</span><small>Best with sound</small></div></button>';
