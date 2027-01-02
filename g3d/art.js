@@ -208,10 +208,31 @@ function reliefCanvas(cv, k) {
   g.putImageData(d, 0, 0); return c;
 }
 
+// ---------- photographed surfaces (John, 3 Jan 2027: "better ground, walls and sun rays") ----------
+// Real stone, timber, plaster, roof and ground from Poly Haven (CC0), pulled back to the tint each Realm's colours were mixed for (assets/tex/build-tex.py).
+// PHOTO.on says whether the place being built wears them; anything missing falls back to the painted ones above. Low never loads them.
+export const PHOTO = { on: false, im: {}, house: null, p: null, realms: { ember: 1, stone: 1, march: 1 } };
+const PHOTO_SIZE = { stone: 2.4, ashlar: 3, brick: 2.4, plaster: 3, planks: 1.8, beam: 1.3, thatch: 2, slate: 2.6, tile: 3, cobble: 3, dirt: 3, grass: 3.5 };
+export function loadPhoto(ms) {
+  if (!PHOTO.p) { const one = (f) => new Promise((ok) => { const i = new Image(); i.onload = () => { PHOTO.im[f] = i; ok(); }; i.onerror = () => ok(); i.src = new URL("./assets/tex/" + f + ".webp", import.meta.url).href; }), L = ["house"]; for (const k in PHOTO_SIZE) L.push(k, k + "_n"); PHOTO.p = Promise.all(L.map(one)).then(() => { PHOTO.done = 1; }); }
+  return Promise.race([PHOTO.p, new Promise((r) => setTimeout(r, ms || 9000))]);
+}
+// the house models' five surfaces (roof, rough stone, timber, plaster, bare rock) as one layered texture: r light, g and b the relief
+export function houseTex() {
+  const i = PHOTO.im.house; if (PHOTO.house || !i) return PHOTO.house; const N = 512, L = 5, d = new Uint8Array(N * N * L * 4), c = document.createElement("canvas"); c.width = N * 3; c.height = N; const x = c.getContext("2d", { willReadFrequently: true });
+  for (let l = 0; l < L; l++) { x.drawImage(i, 0, l * N, N * 3, N, 0, 0, N * 3, N); const s = x.getImageData(0, 0, N * 3, N).data; for (let y = 0; y < N; y++) for (let q = 0; q < N; q++) { const o = (l * N * N + (N - 1 - y) * N + q) * 4, a = (y * N * 3 + q) * 4; d[o] = s[a]; d[o + 1] = s[a + N * 4]; d[o + 2] = s[a + N * 8]; d[o + 3] = 255; } }
+  const t = new THREE.DataArrayTexture(d, N, N, L); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; c.width = c.height = 1; return (PHOTO.house = t);
+}
+
 export function makeArt(track, quality) {
-  const N = quality === "low" ? 256 : 512, cache = {};
+  const N = quality === "low" ? 256 : 512, cache = {}, ph = quality !== "low" && PHOTO.on;
+  function photo(name, srgb) {
+    const i = ph && PHOTO.im[name]; if (!i) return null; const t = track(new THREE.Texture(i)); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = srgb ? 8 : 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function gainOf(im) { const c = canvas(64), x = c.getContext("2d"); x.drawImage(im, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += Math.pow((d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, 2.2); return Math.min(2.6, 0.95 / Math.max(0.05, sum / 4096)); }
   function tex(name) {
     if (cache[name]) return cache[name];
+    { const t = photo(name, true); if (t) { t.userData.gain = gainOf(t.image); t.userData.size = PHOTO_SIZE[name]; t.userData.photo = true; return (cache[name] = t); } }
     const [size, mk] = MAKERS[name];
     const cv = mk(name === "cloth" ? 128 : N);
     const t = track(new THREE.CanvasTexture(cv));
@@ -223,6 +244,7 @@ export function makeArt(track, quality) {
   const nrm = {};
   function normal(name) {
     if (quality === "low" || !RELIEF[name]) return null; if (nrm[name]) return nrm[name];
+    if (ph && PHOTO.im[name]) { const t = photo(name + "_n"); if (t) return (nrm[name] = t); }
     const src = tex(name), t = track(new THREE.CanvasTexture(reliefCanvas(src.image, RELIEF[name])));
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return (nrm[name] = t);
   }
@@ -246,8 +268,9 @@ export function groundMat(art, a, b, puddles, c, snow) {
   const tA = art.tex(a), tB = art.tex(b);
   const nA = art.normal(a), nB = art.normal(b), rel = !!(nA && nB);
   const m = new THREE.MeshStandardMaterial(Object.assign({ map: tA, vertexColors: true, roughness: 1, metalness: 0 }, rel ? { normalMap: nA } : {}));
-  m.defines = { VH_MACRO: "", VH_GROUND: "" }; if (snow) m.defines.VH_SNOW = "";
-  m.color.setScalar(tA.userData.gain); if (rel) m.normalScale.setScalar(1.35);
+  const ph = !!(tA.userData.photo && tB.userData.photo);
+  m.defines = { VH_MACRO: "", VH_GROUND: "" }; if (snow) m.defines.VH_SNOW = ""; if (ph) { m.defines.VH_PHOTO = ""; if (b === "cobble") m.defines.VH_COBB = ""; }
+  m.color.setScalar(tA.userData.gain); if (rel) m.normalScale.setScalar(ph ? 0.8 : 1.35);
   const pk = puddles === "ice" ? new THREE.Vector3(0.86, 0.5, 1) : puddles === "rain" ? new THREE.Vector3(1, 0.7, 0) : new THREE.Vector3(puddles ? 1 : 0, 0.8, 0);
   const tC = c ? art.tex(c) : null;
   m.onBeforeCompile = (sh) => {
@@ -259,21 +282,33 @@ export function groundMat(art, a, b, puddles, c, snow) {
   vec4 gA = texture2D(map, vMapUv); vec4 gB = texture2D(mapB, vMapUv * 0.83 + 0.37) * gainB;
   float gnz = gn(vMapUv * 0.8) * 0.6 + gn(vMapUv * 3.3) * 0.4;
   float gk = clamp(smoothstep(0.5, 0.78, gnz) * 0.75 + vBlend, 0.0, 1.0);
-  vec4 sampledDiffuseColor = mix(gA, gB, gk); diffuseColor *= sampledDiffuseColor;
+  #ifdef VH_PHOTO
+  { vec2 u2 = mat2(0.79, 0.61, -0.61, 0.79) * vMapUv * 0.43; float k2 = smoothstep(0.3, 0.7, gn(vMapUv * 0.37 + 5.1)); gA = mix(gA, texture2D(map, u2 + 0.21), k2 * 0.62); // a second, turned print of the same ground, so no tile repeats to the horizon
+    float la = dot(gA.rgb, vec3(0.33)), lb = dot(gB.rgb, vec3(0.33)); gk = clamp(smoothstep(0.0, 1.0, (gk - 0.5) * 2.1 + 0.5 + (lb - la) * 1.5 * (1.0 - abs(gk * 2.0 - 1.0))), 0.0, 1.0); } // pebbles and cobbles stand proud of the grass where they meet
+  #endif
+  vec4 sampledDiffuseColor = mix(gA, gB, gk);
+  #ifdef VH_PHOTO
+  { float dn = exp(-length(vViewPosition) * 0.22);
+  #ifdef VH_COBB
+    dn *= 1.0 - gk;
+  #endif
+    /*cob*/ if (dn > 0.05) { vec2 u5 = vMapUv * 5.7 + 0.13; float dt = mix(dot(texture2D(map, u5).rgb, vec3(0.33)), dot(texture2D(mapB, u5).rgb, vec3(0.33)) * gainB, gk) * diffuse.r / 0.95; sampledDiffuseColor.rgb *= mix(1.0, clamp(dt, 0.4, 1.7), 0.5 * dn); } } // grit and blades at your feet
+  #endif
+  diffuseColor *= sampledDiffuseColor;
   float pw = max(pud.x, vhWX.x), py = pud.y - 0.2 * vhWX.x * (1.0 - pud.z); pd = pw * smoothstep(py + 0.02, py + 0.2, gn(vMapUv * 1.1 + 7.3) * 0.8 + gn(vMapUv * 3.1) * 0.14 + gn(vMapUv * 9.7) * 0.06) * clamp(gk * 1.5, 0.0, 1.0) * smoothstep(0.975, 0.995, vFlat); // water never lies on a slope
   diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - pd * 0.5), vec3(0.34, 0.5, 0.62), pd * pud.z * 0.75);
   diffuseColor.rgb *= 1.0 - 0.3 * vhWX.x * (1.0 - pud.z);
   if (vhWX.y > 0.01) { float sn = smoothstep(1.0 - vhWX.y, 1.25 - vhWX.y, gn(vMapUv * 0.9 + 2.0) * 0.55 + gn(vMapUv * 4.3) * 0.25 + 0.3 * vFlat) * smoothstep(0.7, 0.92, vFlat); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.79, 0.86), sn * 0.9); pd *= 1.0 - sn; }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor * (1.0 - 0.45 * vhWX.x), 0.12, pd);")
       // both layers' relief, eased off in puddles and with distance (where it would only shimmer)
-      .replace("#include <normal_fragment_maps>", rel ? "vec3 mapN = mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(normB, vNormalMapUv * 0.83 + 0.37).xyz, gk) * 2.0 - 1.0;\n  mapN.xy *= normalScale * (1.0 - pd * 0.9) * exp(-length(vViewPosition) * 0.03);\n  normal = normalize(tbn * mapN);" : "#include <normal_fragment_maps>")
+      .replace("#include <normal_fragment_maps>", rel ? "vec3 mapN = mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(normB, vNormalMapUv * 0.83 + 0.37).xyz, gk) * 2.0 - 1.0;\n  mapN.xy *= normalScale * (1.0 - pd * 0.9) * exp(-length(vViewPosition) * 0.03);\n  { vec3 gT = (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz, gB = (viewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz; gT = normalize(gT - normal * dot(gT, normal)); gB = normalize(gB - normal * dot(gB, normal)); normal = normalize(gT * mapN.x + gB * mapN.y + normal * mapN.z); } // the ground lies along the map's own axes; working them out from neighbouring pixels ran out of decimal places far from the corner and drew a net" : "#include <normal_fragment_maps>")
       .replace("#include <opaque_fragment>", "#ifdef USE_FOG\n  if (pd > 0.01) { float pf = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); outgoingLight = mix(outgoingLight, fogColor * mix(0.72, 1.05, pud.z), pd * mix(0.05 + 0.36 * pf * pf * pf, 0.1 + 0.6 * pf * pf * pf, pud.z)); }\n#endif\n#include <opaque_fragment>")
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\n  gl_FragColor.a = 1.0 - pd * 0.8;");
   };
   if (tC) { const f0 = m.onBeforeCompile; m.onBeforeCompile = (sh) => { f0(sh);
     sh.vertexShader = "attribute float aCob;\nvarying float vCob;\n" + sh.vertexShader.replace("  vBlend = aBlend;", "  vBlend = aBlend; vCob = aCob;");
-    sh.fragmentShader = "uniform sampler2D mapC;\nuniform float gainC;\nvarying float vCob;\n" + sh.fragmentShader.replace("  float gnz =", "  gB = mix(gB, texture2D(mapC, vMapUv * 0.83 + 0.37) * gainC, vCob);\n  float gnz ="); }; }
-  m.customProgramCacheKey = () => "vh-ground-" + (tC ? "c" : "") + (puddles ? 1 : 0) + (rel ? "n" : "");
+    sh.fragmentShader = "uniform sampler2D mapC;\nuniform float gainC;\nvarying float vCob;\n" + sh.fragmentShader.replace("/*cob*/", "dn *= 1.0 - gk * vCob;").replace("  float gnz =", "  gB = mix(gB, texture2D(mapC, vMapUv * 0.83 + 0.37) * gainC, vCob);\n  float gnz ="); }; }
+  m.customProgramCacheKey = () => "vh-ground-" + (tC ? "c" : "") + (puddles ? 1 : 0) + (rel ? "n" : "") + (ph ? "p" + (b === "cobble" ? "c" : "") : "");
   return m;
 }
 

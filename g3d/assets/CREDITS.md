@@ -34,6 +34,12 @@ and meshopt-compressed. The horse keeps its rig and four of its clips, joined in
 Low keeps the procedural shapes and never downloads these files.
 **AI disclosure:** the plate harness, two helms, swords, axes, hammers, mace, spear, halberd and shields from Mint are made with Mint's AI model tools. No paid or unclear 3D assets are used. Three MakeHuman community pieces whose files and web pages named different licences were left out.
 
+## Ground, walls and roofs (3 Jan 2027)
+
+`tex/` is photographed surfaces from Poly Haven (polyhaven.com), all CC0, tinted and levelled for the Realms by `tex/build-tex.py`: medieval_blocks_03,
+medieval_blocks_05, large_sandstone_blocks_01, medieval_red_brick, white_plaster_02, weathered_planks, rough_wood, thatch_roof_angled, roof_slates_02,
+clay_roof_tiles_02, cobblestone_floor_04, rocky_trail, forrest_ground_01 and rock_face.
+
 ## Sound effects (1 Jan 2027)
 
 Every file in `world/` and `magic/` is cut and layered from recordings by `tools/real-sounds.py`. The recordings come from the npm package

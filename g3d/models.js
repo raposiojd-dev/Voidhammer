@@ -11,7 +11,7 @@
 import * as THREE from "./three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { MeshoptDecoder } from "./lib/meshopt_decoder.module.js";
-import { VH_TIME, VH_WX, GUST } from "./art.js";
+import { VH_TIME, VH_WX, GUST, PHOTO, houseTex } from "./art.js";
 import { grow, grown } from "./trees.js";
 import { UNDER, plant, plantSheet } from "./plants.js";
 
@@ -121,6 +121,18 @@ function leafy(key, g0, coarse) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("_role", new THREE.Uint8BufferAttribute(role, 1)); g.setIndex(idx); g.computeBoundingSphere(); g.computeBoundingBox(); g.userData = g0.userData; return (LEAFY[ck] = g); }
 // what a wall, a roof or a stone course looks like up close, worked out from where it stands: rows of tiles, courses of stone, stained
 // plaster and the grain of timber. No textures to download, and nothing to line up.
+// the same walls and roofs in photographed stone, timber, plaster and shingle (art.js houseTex): light in r, relief in g and b
+const PSURF = /* glsl */`
+  vec2 ph9 = vec2(0.5); vec3 phT = vec3(0.0); float phK = 0.0;
+  { float nd9 = length(vViewPosition), R9 = floor(vRole9 + 0.5); vec3 an9 = abs(vVhN9); bool sx9 = an9.x > an9.z; vec2 pq = sx9 ? vec2(vVhW.z * sign(vVhN9.x) * -1.0, vVhW.y) : vec2(vVhW.x * sign(vVhN9.z), vVhW.y); phT = sx9 ? vec3(0.0, 0.0, -sign(vVhN9.x)) : vec3(sign(vVhN9.z), 0.0, 0.0); vec3 ex9 = dFdx(vVhW), ey9 = dFdy(vVhW); vec2 gx9 = sx9 ? ex9.zy : ex9.xy, gy9 = sx9 ? ey9.zy : ey9.xy; // worked out from the place, not the print, so corners draw no line
+    float la9 = -1.0, sz9 = 1.0, st9 = 1.0;
+    if (R9 == 3.0) { la9 = 0.0; sz9 = 2.7; pq.y *= 1.3; st9 = 1.15; } else if (R9 == 4.0) { la9 = 1.0; sz9 = 2.1; st9 = 1.1; } else if (R9 == 1.0) { la9 = 2.0; sz9 = 1.5; st9 = 1.0; } else if (R9 == 2.0) { la9 = 3.0; sz9 = 2.6; st9 = 1.0; } else if (R9 == 9.0) { la9 = 4.0; sz9 = 2.4; st9 = 1.5; }
+    if (R9 == 9.0 || R9 == 4.0) { if (an9.y > 0.75) { pq = vVhW.xz; phT = vec3(1.0, 0.0, 0.0); gx9 = ex9.xz; gy9 = ey9.xz; } }
+    if (la9 >= 0.0) { vec2 u9 = pq / sz9; vec3 s9 = textureGrad(vhHT, vec3(u9, la9), gx9 / sz9, gy9 / sz9).rgb; float l9 = s9.r * 2.0; l9 = l9 * l9; // the photo's own light and dark, in linear light
+      diffuseColor.rgb *= mix(1.0, l9, st9 > 1.0 ? 1.0 : 0.92) * (R9 == 2.0 ? 1.0 : 1.04); ph9 = s9.gb; phK = (R9 == 2.0 ? 0.8 : 1.25) * exp(-nd9 * 0.03);
+      if (R9 == 3.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.86, 0.6), smoothstep(0.62, 0.85, vhN(vVhW.xz * 0.7 + 4.0)) * 0.6);
+      if (R9 == 2.0) { float rn9 = vhN(vec2(pq.x * 5.0, vVhW.y * 0.35)); diffuseColor.rgb *= vec3(1.05, 0.98, 0.86) * mix(vec3(1.0), vec3(0.62, 0.53, 0.42), (1.0 - smoothstep(0.1, 1.1 + rn9 * 0.7, vVhW.y - vVhB9)) * 0.8); } // grime near the ground
+      if (R9 == 4.0) diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.55), (1.0 - smoothstep(0.0, 0.9, vVhW.y - vVhB9)) * 0.55); } }`;
 const SURFACE = /* glsl */`
 #ifdef VH_GRAIN
   { float nd9 = length(vViewPosition), f9 = 1.0 - smoothstep(26.0, 60.0, nd9); vec3 an9 = abs(vVhN9); vec2 pq = an9.x > an9.z ? vec2(vVhW.z, vVhW.y) : vec2(vVhW.x, vVhW.y); float R9 = floor(vRole9 + 0.5);
@@ -138,12 +150,13 @@ const SURFACE = /* glsl */`
     } }
 #endif`;
 export function modelMats(track, gfx) {
-  const base = { vertexColors: true, flatShading: false, roughness: 0.9, metalness: 0 };
+  const hT = gfx !== "low" && PHOTO.on ? houseTex() : null, base = { vertexColors: true, flatShading: false, roughness: 0.9, metalness: 0 };
   const solid = track(new THREE.MeshStandardMaterial(base)); solid.defines = gfx === "low" ? { VH_MACRO: "" } : { VH_MACRO: "", VH_GRAIN: "" };
   if (gfx !== "low") { solid.onBeforeCompile = (sh) => {
       sh.vertexShader = "attribute float _role;\nvarying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\n  vRole9 = _role; { mat4 im9 = modelMatrix;\n#ifdef USE_INSTANCING\n  im9 = modelMatrix * instanceMatrix;\n#endif\n  vVhN9 = normalize(mat3(im9) * normal); vVhB9 = im9[3].y; }");
-      sh.fragmentShader = "varying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE); };
-    solid.customProgramCacheKey = () => "vh-model-surface2"; }
+      sh.fragmentShader = "varying float vRole9; varying vec3 vVhN9; varying float vVhB9;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n" + (hT ? PSURF : SURFACE));
+      if (hT) { sh.uniforms.vhHT = { value: hT }; sh.fragmentShader = "uniform highp sampler2DArray vhHT;\n" + sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  if (phK > 0.01) { vec2 n9 = (ph9 * 2.0 - 1.0) * phK; normal = normalize(normal + (viewMatrix * vec4(phT * n9.x + vec3(0.0, 1.0, 0.0) * n9.y, 0.0)).xyz); }"); } };
+    solid.customProgramCacheKey = () => "vh-model-surface2" + (hT ? "p" : ""); }
   const sway = track(new THREE.MeshStandardMaterial(Object.assign({}, base, { map: leafSheet(), alphaTest: 0.42, side: THREE.DoubleSide }))); sway.defines = gfx === "low" ? { VH_MACRO: "" } : { VH_MACRO: "", VH_LEAF: "" };
   {
     sway.onBeforeCompile = gfx === "low" ? () => {} : (sh) => {
@@ -182,7 +195,7 @@ export function pickW(list, w, r) { let t = 0; for (let i = 0; i < list.length; 
 export function kitModels(kit, gfx, track) {
   let coarse = false; try { coarse = matchMedia("(pointer:coarse)").matches; } catch (e) {}
   // the grown trees need no download, so every setting has them; far ones are a few big sprays (trees.js)
-  if (!kit.tt) { const lowT = gfx === "low", lm = (track || ((x) => x))(new THREE.MeshLambertMaterial({ vertexColors: true, map: leafSheet(), alphaTest: 0.36, side: THREE.DoubleSide })); lm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;")); if (lowT) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#if NUM_HEMI_LIGHTS > 0\n  totalEmissiveRadiance += (diffuseColor.rgb * 0.42 + vec3(0.012, 0.011, 0.008)) * dot(hemisphereLights[0].skyColor, vec3(0.33));\n#endif"); }; lm.customProgramCacheKey = () => "vh-tree-far" + (lowT ? 1 : 0); // Low draws these right up close, so their shaded side needs some light of its own
+  if (!kit.tt) { const lowT = gfx === "low", lm = (track || ((x) => x))(new THREE.MeshLambertMaterial({ vertexColors: true, map: leafSheet(), alphaTest: 0.36, side: THREE.DoubleSide })); lm.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace(/float faceDirection = [^;]+;/, "float faceDirection = 1.0;")); if (lowT) sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n  { float nd = length(vViewPosition); if (nd < 7.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= smoothstep(3.2, 7.0, nd)) discard; }"); /* a tree against the lens thins out, as it does on the other settings */ if (lowT) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#if NUM_HEMI_LIGHTS > 0\n  totalEmissiveRadiance += (diffuseColor.rgb * 0.42 + vec3(0.012, 0.011, 0.008)) * dot(hemisphereLights[0].skyColor, vec3(0.33));\n#endif"); }; lm.customProgramCacheKey = () => "vh-tree-far" + (lowT ? 2 : 0); // Low draws these right up close, so their shaded side needs some light of its own
      kit.tt = lm; for (const r of Object.values(BIOME)) for (const k of r.trees.concat(r.bush)) if (!kit.g["t:" + k]) kit.g["t:" + k] = grow(k, 2); }
   if (gfx === "low" || kit.mm) return !!kit.mm;
   const N = LIB.nature; if (!N) return false;

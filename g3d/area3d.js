@@ -18,8 +18,9 @@ import { buildArena, buildHall, buildHouse, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
 import { tack, seat, unseat, reins, footfalls } from "./rider.js";
 import { skyline, land, hillAt, farLand } from "./land.js";
-import { VH_WX, HARD, hardMap, bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
+import { PHOTO, VH_WX, HARD, hardMap, bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
 import { makeWeather } from "./weather.js";
+import { makeRays } from "./rays.js";
 import { makeRealmLand } from "./realmland.js";
 import { makeWade, puddleAt } from "./wade.js";
 import { makeLife } from "./life.js";
@@ -114,8 +115,8 @@ export function area(api, done) {
     try { const i0 = api.info(A); loadArt(st, i0.cave ? "shadow" : i0.realm); } catch (e) {}
     whenChars(() => {
       if (ctl.off || ctl.st !== st || api.AR() !== A) return;
-      try { ctl.w = buildArea(st, api, A); ctl.ready = true; }
-      catch (e) { api.fail(e); finish("fail"); }
+      try { const i1 = api.info(A); PHOTO.on = st.gfx !== "low" && !i1.cave && !!PHOTO.realms[i1.realm]; ctl.w = buildArea(st, api, A); ctl.ready = true; }
+      catch (e) { api.fail(e); finish("fail"); } finally { PHOTO.on = false; }
     }, ["nature", "village", "dungeon", "castle"]);
   }
   function finish(how) { if (ctl.off) return; ctl.off = true; clearInterval(watch); teardown(); api.on(false); done(how || "left"); }
@@ -1650,6 +1651,9 @@ function buildArea(st, api, A) {
 
   // particles (ash, snow, motes) and the Void glow on the horizon
   const fx = cave ? particles(st, "dust", 120, 40, 6) : particles(st, P.fx, info.realm === "frost" ? 400 : 200, 70, info.realm === "storm" ? 18 : 12, P.fxc); scene.add(fx);
+  // shafts of low sun past the trees and roofs, in the Realms that wear the photographed surfaces (rays.js)
+  const rays9 = PHOTO.on && !P.roofed && L.sky ? makeRays({ track: (x) => st.track(x), scene, sun: L.sun, T, n: st.coarse ? 9 : 14, hgt: HC ? hgt : () => 0, k: () => Math.min(1.1, L.sun.intensity / Math.max(0.5, tod.sunI || 2.5)) * (tod.moon ? 0.12 : 0.4) * (1 + 0.6 * (tod.mist || 0)),
+    tile: (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const t = g[y][x]; return t === 2; }, wall: (x, y) => { const t = at(x, y); return t === 4 || t === 5 || t === 6 || t === 7; }, free: (x, y) => { const t = at(x, y); return t === 0 || t === 1 || t === 8 || t === 9; } }) : null;
   const wx = !cave && !P.roofed && L.sky ? makeWeather({ st, scene, camera, realm: info.realm, L, sky: L.sky, range: L.range, fx, fxKind: P.fx, base: tod.base }) : null;
   // rooms and caves: the same sun, moon and weather, let in through windows, cracks and the way out (indoors.js)
   let indoor = null; if (cave) try { const q9 = { st, scene, camera, kit, art, L, Lamp, realm: info.realm, P, hour: () => (api.tod ? api.tod() : 12), day: () => (window.__vhDay ? window.__vhDay() : 14), buried: !!(api.buried && api.buried(A)) };
@@ -2094,7 +2098,7 @@ function buildArea(st, api, A) {
     // window glow breathes like a hearth behind the glass, stronger after dark
     winMat.emissiveIntensity = 0.5 * (1 + tod.night * 1.8) * (0.9 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1 + 1.3));
     if (L.band) L.band.userData.tick(camera.position.x, camera.position.z); if (L.range) L.range.userData.tick(camera.position.x, camera.position.z); if (far9) far9.userData.tick(camera.position.x, camera.position.z);
-    if (wx && tod.uT) wx.tick(dt); if (land3) land3.tick(dt, me.position.x, me.position.z);
+    if (wx && tod.uT) wx.tick(dt); if (rays9) rays9.tick(dt, me.position.x, me.position.z); if (land3) land3.tick(dt, me.position.x, me.position.z);
     fx.userData.tick(dt, me.position.x, me.position.z); if (L.sky) L.sky.userData.tick(dt, camera.position.x, camera.position.z);
     burst.userData.tick(dt); steel.userData.tick(dt); tickBlows(dt); arc.userData.tick(dt, me.position.x, me.position.y, me.position.z, heroYaw);
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar(0.5 + (0.28 - k.t) * 3); k.s.material.opacity = k.t * 3.5; if (k.t <= 0) k.s.visible = false; }

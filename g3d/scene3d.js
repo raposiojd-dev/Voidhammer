@@ -9,7 +9,7 @@ import { makeVitals } from "./vitals.js";
 import * as THREE from "./three.module.min.js";
 import { loadChars, charsReady, makeCharKit, makeChar } from "./chars.js";
 import { KIT_LOOK, gearHelm, gearStyle, gearSkin } from "./outfit.js";
-import { HARD, makeArt, Merge, paintedSky, grassField, gfxGet, gfxUltra, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
+import { PHOTO, loadPhoto, HARD, makeArt, Merge, paintedSky, grassField, gfxGet, gfxUltra, gfxSet, groundMat, grainURL, VH_TIME } from "./art.js";
 import { land, landReady, skyline } from "./land.js";
 import { makePost } from "./post.js";
 import { loadPacks, packReady, kitModels, modelTree, setBiome } from "./models.js";
@@ -620,10 +620,10 @@ function makeKit(stage) {
 function whenChars(fn, packs) {
   // the rigged people, plus (on Medium and High) the model packs this scene draws; each gives up on its own
   const need = gfxGet() === "low" ? [] : (packs || ["nature"]).concat("wild");
-  if (charsReady() && need.every(packReady) && land.done) { fn(); return; }
+  if (charsReady() && need.every(packReady) && land.done && (!need.length || PHOTO.done)) { fn(); return; }
   let doneOnce = false; const go = () => { if (!doneOnce) { doneOnce = true; fn(); } };
   const pc = loadChars().catch((e) => { if (window.console) console.log("vh3d: rigged people unavailable, using box people", e && e.message); });
-  Promise.all([pc, landReady(), loadPacks(need, 12000)]).then(go, go);
+  Promise.all([pc, landReady(), loadPacks(need, 12000), need.length ? loadPhoto() : null]).then(go, go);
   setTimeout(go, 15000);
 }
 

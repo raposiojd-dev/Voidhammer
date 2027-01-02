@@ -61,13 +61,16 @@ void main(){ gl_FragColor = 0.25 * (texture2D(tSrc, vUv + px * vec2(-1.5, -1.5))
 // sun shafts: quarter-resolution; open sky near the sun, smeared away from it, so roofs, trees and banners cut the light
 const RAYS = `uniform sampler2D tScene, tDepth; uniform vec2 sun; uniform float asp; varying vec2 vUv;
 void main(){
-  vec2 d = (sun - vUv) * 0.55 / 14.0, uv = vUv + d * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); vec3 s = vec3(0.0); float w = 1.0;
-  for (int i = 0; i < 14; i++) {
+  vec2 d = (sun - vUv) * 0.96 / 20.0, uv = vUv + d * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); vec3 s = vec3(0.0); 
+  for (int i = 0; i < 20; i++) {
     float sky = step(0.9995, texture2D(tDepth, uv).x); vec2 q = (uv - sun) * vec2(asp, 1.0);
-    s += min(texture2D(tScene, uv).rgb, vec3(1.6)) * sky * exp(-dot(q, q) * 3.5) * w; w *= 0.93; uv += d;
+    s += min(texture2D(tScene, uv).rgb, vec3(1.6)) * sky * exp(-dot(q, q) * 16.0); uv += d;
   }
-  gl_FragColor = vec4(s / 9.0, 1.0);
+  vec2 o = (vUv - sun) * vec2(asp, 1.0); gl_FragColor = vec4(s / 9.0 * smoothstep(0.0, 0.3, length(o)) * exp(-dot(o, o) * 1.4), 1.0); // only the sky close round the sun throws light, so what stands in front of it cuts clear shafts and the rest of the picture keeps its blacks
 }`;
+// a second short smear along the same line wipes out the speckle the first one leaves
+const RAYS2 = `uniform sampler2D tR; uniform vec2 sun; varying vec2 vUv;
+void main(){ vec2 d = (sun - vUv) * 0.96 / 20.0 / 7.0; vec3 s = vec3(0.0); for (int i = -5; i < 6; i++) s += texture2D(tR, vUv + d * float(i) * 1.3).rgb; gl_FragColor = vec4(s / 11.0, 1.0); }`;
 // reflections in water, puddles and ice: half resolution, only where the frame's alpha says "wet" (art.js waterMat, groundMat).
 // The mirrored ray is walked through the depth buffer, so banks, trees, walls and people show in the water; a ray that meets
 // nothing takes the sky and mountains where it leaves the picture.
@@ -146,16 +149,17 @@ export function makePost(renderer) {
   let W = 2, H = 2;
   const rS = rt(2, 2, true), rA = rt(1, 1), rB = rt(1, 1);
   rS.depthTexture = new THREE.DepthTexture(2, 2); rS.depthTexture.type = THREE.UnsignedIntType;
-  const rO = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), rP = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), rR = rt(1, 1), rW = rt(1, 1);
+  const rO = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), rP = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), rR = rt(1, 1), rR2 = rt(1, 1), rW = rt(1, 1);
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), sc = new THREE.Scene(), quad = new THREE.Mesh(geo); quad.frustumCulled = false; sc.add(quad);
   const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
   const mBright = mk(BRIGHT, { tSrc: { value: rS.texture }, px: { value: new THREE.Vector2() }, thr: { value: hdr ? 0.95 : 0.8 } });
   const mBlur = mk(BLUR, { tSrc: { value: null }, dir: { value: new THREE.Vector2() } });
-  const mComp = mk(COMP, { tScene: { value: rS.texture }, tBloom: { value: rA.texture }, tAO: { value: rP.texture }, tRays: { value: rR.texture }, raysK: { value: 0 }, tWet: { value: rW.texture }, wetK: { value: 0 }, tDepth: { value: rS.depthTexture }, near: { value: 0.1 }, far: { value: 420 }, mbK: { value: 0 }, reproj: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, exposure: { value: 1 }, bloomK: { value: 0.4 }, sat: { value: 1 }, con: { value: 0.18 }, gain: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3() }, hi: { value: new THREE.Vector3(1, 1, 1) } });
+  const mComp = mk(COMP, { tScene: { value: rS.texture }, tBloom: { value: rA.texture }, tAO: { value: rP.texture }, tRays: { value: rR2.texture }, raysK: { value: 0 }, tWet: { value: rW.texture }, wetK: { value: 0 }, tDepth: { value: rS.depthTexture }, near: { value: 0.1 }, far: { value: 420 }, mbK: { value: 0 }, reproj: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, exposure: { value: 1 }, bloomK: { value: 0.4 }, sat: { value: 1 }, con: { value: 0.18 }, gain: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3() }, hi: { value: new THREE.Vector3(1, 1, 1) } });
   const mAO = mk(AO, { tDepth: { value: rS.depthTexture }, px: { value: new THREE.Vector2() }, proj: { value: new THREE.Vector4() }, near: { value: 0.1 }, far: { value: 420 } });
   const mAOB = mk(AOB, { tSrc: { value: rO.texture }, px: { value: new THREE.Vector2() } });
   const mRays = mk(RAYS, { tScene: { value: rS.texture }, tDepth: { value: rS.depthTexture }, sun: { value: new THREE.Vector2() }, asp: { value: 2 } });
+  const mRays2 = mk(RAYS2, { tR: { value: rR.texture }, sun: mRays.uniforms.sun });
   const mWet = mk(WET, { vhNT: { value: NOISE }, tScene: { value: rS.texture }, tDepth: { value: rS.depthTexture }, proj: mAO.uniforms.proj, near: mAO.uniforms.near, far: mAO.uniforms.far, t: { value: 0 }, cw: { value: new THREE.Matrix4() } });
   const vp = new THREE.Matrix4(), pvp = new THREE.Matrix4(), pc = new THREE.Vector3(1e9, 0, 0); let pt = 0;
   const v2 = new THREE.Vector2(), sv = new THREE.Vector3(), sf = new THREE.Vector3();
@@ -168,7 +172,7 @@ export function makePost(renderer) {
   }
   function size() {
     renderer.getDrawingBufferSize(v2); const w = Math.max(2, v2.x | 0), h = Math.max(2, v2.y | 0); if (w === W && h === H) return;
-    W = w; H = h; rS.setSize(W, H); const qw = Math.max(1, W >> 2), qh = Math.max(1, H >> 2); rA.setSize(qw, qh); rB.setSize(qw, qh); rR.setSize(qw, qh);
+    W = w; H = h; rS.setSize(W, H); const qw = Math.max(1, W >> 2), qh = Math.max(1, H >> 2); rA.setSize(qw, qh); rB.setSize(qw, qh); rR.setSize(qw, qh); rR2.setSize(qw, qh);
     const hw = Math.max(1, W >> 1), hh = Math.max(1, H >> 1); rO.setSize(hw, hh); rP.setSize(hw, hh); rW.setSize(hw, hh); mAO.uniforms.px.value.set(1 / hw, 1 / hh); mAOB.uniforms.px.value.set(1 / hw, 1 / hh); mRays.uniforms.asp.value = W / H;
     mBright.uniforms.px.value.set(1 / W, 1 / H); mComp.uniforms.px.value.set(1 / W, 1 / H); mBlur.userData.q = [qw, qh];
   }
@@ -198,7 +202,7 @@ export function makePost(renderer) {
       { const now = performance.now(), dt = window.__vhHold ? 0.0167 : Math.max(0.004, (now - pt) / 1000), u = mComp.uniforms; pt = now; vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         const cut = pc.distanceToSquared(camera.position) > 6 || dt > 0.12; pc.copy(camera.position); u.near.value = camera.near; u.far.value = camera.far; u.mbK.value = !post.low && post.blur && !cut ? post.blur * Math.min(1, 0.0167 / dt) : 0; u.reproj.value.copy(vp).invert().premultiply(pvp); pvp.copy(vp);
         const wet = !post.low && !!scene.userData.vhWet; u.wetK.value = wet ? 1 : 0; if (wet) { mWet.uniforms.t.value = (now / 1000) % 1000; mWet.uniforms.cw.value.copy(camera.matrixWorld); pass(mWet, rW); } }
-      const rk = post.low ? 0 : sunK(scene, camera); if (rk > 0.01) pass(mRays, rR); mComp.uniforms.raysK.value = rk > 0.01 ? rk * 0.55 : 0;
+      const rk = post.low ? 0 : sunK(scene, camera); if (rk > 0.01) { pass(mRays, rR); pass(mRays2, rR2); } mComp.uniforms.raysK.value = rk > 0.01 ? rk * 0.24 : 0;
       pass(mBright, rA);
       const [qw, qh] = mBlur.userData.q;
       mBlur.uniforms.tSrc.value = rA.texture; mBlur.uniforms.dir.value.set(1 / qw, 0); pass(mBlur, rB);
@@ -207,7 +211,7 @@ export function makePost(renderer) {
       pass(mComp, null);
       renderer.autoClear = ar;
     },
-    dispose() { rS.depthTexture.dispose(); [rS, rA, rB, rO, rP, rR, rW].forEach((r) => r.dispose()); [mBright, mBlur, mComp, mAO, mAOB, mRays, mWet].forEach((m) => m.dispose()); geo.dispose(); }
+    dispose() { rS.depthTexture.dispose(); [rS, rA, rB, rO, rP, rR, rR2, rW].forEach((r) => r.dispose()); [mBright, mBlur, mComp, mAO, mAOB, mRays, mRays2, mWet].forEach((m) => m.dispose()); geo.dispose(); }
   };
   return post;
 }

@@ -298,7 +298,7 @@
       '<dt>People</dt><dd>Animation by Quaternius, CC0. Bodies, faces, hair and clothes from the MakeHuman community (makehumancommunity.org), CC0, with Donitz, RehmanPolanski, Elvaerwyn, OnlyTheGhosts and jartur69</dd>' +
       '<dt>Gown and laced boots</dt><dd>\u201cMedieval Dress\u201d and \u201cMedieval Boots\u201d by punkduck, CC BY 4.0 (creativecommons.org/licenses/by/4.0), changed: recoloured and simplified</dd>' +
       '<dt>Plate armour, helms, weapons and shields</dt><dd>Mint (mint.gg), CC0, changed. Mint makes its models with AI tools</dd>' +
-      '<dt>Boulders, plants and some blades</dt><dd>Poly Haven, CC0, changed</dd>' +
+      '<dt>Boulders, plants, some blades, and the ground, wall and roof surfaces</dt><dd>Poly Haven, CC0, changed</dd>' +
       '<dt>Engine</dt><dd>three.js, MIT licence</dd>' +
       '<dt>Type</dt><dd>Cinzel, Cormorant Garamond, Inter, IM Fell English and IBM Plex Mono, under the SIL Open Font Licence</dd>' +
       '<dt>Art, music and voice</dt><dd>Made for Voidhammer with AI tools, directed by John Raposio</dd>' +
