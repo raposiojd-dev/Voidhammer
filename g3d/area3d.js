@@ -1849,7 +1849,10 @@ function buildArea(st, api, A) {
     { // the rope between your hand and theirs, sagging when it's slack
       const R9 = window.__bhRp && window.__bhRp(); if (R9 && !ropeL) { ropeL = []; for (let k = 0; k < 9; k++) { const m = new THREE.Mesh(ropeG, ropeM); m.userData.hillBaked = 1; m.castShadow = true; scene.add(m); ropeL.push(m); } }
       if (ropeL) for (const m of ropeL) m.visible = !!R9; if (R9) { const ax = pX + Math.sin(heroYaw) * 0.4 + Math.cos(heroYaw) * 0.22, az = pZ + Math.cos(heroYaw) * 0.4 - Math.sin(heroYaw) * 0.22, ay = hgt(pX, pZ) + 1.15, bx = R9.e.x * PX, bz = R9.e.y * PX, by = hgt(bx, bz) + 1.15, go = Math.min(1, R9.t / 0.22), sag = 0.5 * (1 - Math.min(1, R9.k)) + (R9.tug ? 0 : 0.12); const P9 = (k) => { const u = k / 9 * go; return [ax + (bx - ax) * u, ay + (by - ay) * u - Math.sin(u * Math.PI) * sag + (1 - go) * Math.sin(u * 9) * 0.2, az + (bz - az) * u]; }; for (let k = 0; k < 9; k++) { const p = P9(k), q = P9(k + 1), m = ropeL[k]; ropeA.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const L = ropeA.length() || 0.01; m.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(ropeU, ropeA.divideScalar(L)); } } }
-    const all = A.al && A.al.length ? A.en.concat(A.al) : A.en; // your own soldiers, when your army fights on the open world
+    const all = A.al && A.al.length ? A.en.concat(A.al) : A.en;
+    // a fighter the game has let go of (a new round, a cleared ring) takes his figure with him, standing or fallen
+    { const keep = new Set(all); for (const [e, o] of foes) if (!keep.has(e)) { scene.remove(o.f); if (o.hs && o.hs.g) scene.remove(o.hs.g); foes.delete(e); if (lockE === e) lockE = null; } }
+    // your own soldiers, when your army fights on the open world
     for (const e of all) {
       let o = foes.get(e);
       const ex = e.x * PX, ez = e.y * PX, dP = Math.hypot(ex - pX, ez - pZ);
