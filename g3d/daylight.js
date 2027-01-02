@@ -28,7 +28,7 @@ export function cloudOver(d, t, cAmt) {
   return (1 - tr) * SS(d.y, 0, 0.2);
 }
 
-const MOONC = { ember: 0xffb890, metal: 0xd8a890, frost: 0xdcecff }, STARS = { ember: 0.6, light: 0.7, spirit: 0.3, metal: 0, shadow: 0, frost: 1.5, storm: 0.9, stone: 1.1 }, DUSK = { shadow: 0.35, metal: 0.7, spirit: 0.8 }, LIFT = { shadow: 0.75, metal: 0.3 }, NK = { frost: 0.5, light: 0.62 }, MOONA = { metal: 0.3, spirit: 0.75, shadow: 0.6 };
+const MOONC = { ember: 0xffb890, metal: 0xd8a890, frost: 0xdcecff }, STARS = { ember: 0.6, light: 0.7, spirit: 0.3, metal: 0, shadow: 0, frost: 1.5, storm: 0.9, stone: 1.1 }, DUSK = { shadow: 0.35, metal: 0.7, spirit: 0.8 }, LIFT = { shadow: 0.75, metal: 0.3 }, MURK = { metal: 0.34, ember: 0.46, storm: 0.52, spirit: 0.66 }, GLARE = { metal: new THREE.Color(0x4a2410), ember: new THREE.Color(0x2c100c) }, NK = { frost: 0.5, light: 0.62 }, MOONA = { metal: 0.3, spirit: 0.75, shadow: 0.6 };
 const EMBR = new THREE.Color(0xb4532e), WARM = new THREE.Color(0xff9a52), LOW = new THREE.Color(0xff8a48), NIGHT = new THREE.Color(0x52628e), MOONL = new THREE.Color(0x92a9e6), NSKY = new THREE.Color(0x0b1022), DAWN = new THREE.Color(0xffa868);
 // fight: a battlefield keeps enough light, and little enough fog, to see who you are fighting
 // o: { L: { sun, hemi }, sky, range, realm, scene, hour(), day(), town: { sun, hemi, k() }, roofed, air9, hideRange }
@@ -37,7 +37,7 @@ export function makeDaylight(o) {
   const d = { sunI: L.sun.intensity, sunC: L.sun.color.clone(), hemiI: L.hemi.intensity, hemiC: L.hemi.color.clone(), top: u && u.top.value.clone(), hor: u && u.hor.value.clone(), night: 0, warm: 0, uT: u ? new THREE.Color() : null, uH: u ? new THREE.Color() : null, uS: new THREE.Color(), at: { sky: new THREE.Vector3(), dir: new THREE.Vector3() }, sb: 0, hb: 0, moon: false };
   const mc = new THREE.Color(MOONC[o.realm] || 0xe6edff), tc = new THREE.Color(), base = {};
   d.tick = () => {
-    let h = 12; try { h = o.hour(); } catch (e) {} if (!(h >= 0)) return; const a = lightAt(h, d.at), n = d.night = a.night, w = d.warm = a.warm, tk = o.town ? o.town.k() : 0; d.moon = a.moon; d.mist = o.roofed ? 0 : mistAt(h) * (o.fight ? 0.3 : 1);
+    let h = 12; try { h = o.hour(); } catch (e) {} if (!(h >= 0)) return; if (o.realm === "light") h = 12.5; /* it is always midday on the Noon Plains */ const a = lightAt(h, d.at), n = d.night = a.night, w = d.warm = a.warm, tk = o.town ? o.town.k() : 0; d.moon = a.moon; d.mist = o.roofed ? 0 : mistAt(h) * (o.fight ? 0.3 : 1);
     const s = L.sun, H = L.hemi, ma = MOONA[o.realm] || 1, nk = NK[o.realm] || 1; // snow and white stone give the moon back, so it takes less of it
     if (o.roofed) { s.intensity = d.sunI * (1 - 0.55 * n); s.color.copy(d.sunC).lerp(NIGHT, n * 0.6); H.intensity = d.hemiI * (1 - 0.2 * n); H.color.copy(d.hemiC).lerp(NIGHT, n * 0.45); }
     else {
@@ -47,8 +47,8 @@ export function makeDaylight(o) {
     }
     if (o.range) o.range.userData.tint(tc.setScalar(1 - n * 0.74).lerp(WARM, w * 0.2));
     if (u) {
-      const w9 = o.roofed ? 0 : o.air9 ? w * 0.4 : w; d.uT.copy(d.top).lerp(NSKY, n * 0.78).lerp(WARM, w9 * 0.08); d.uH.copy(d.hor).lerp(DAWN, w9 * 0.25).lerp(EMBR, w9 * 0.5 * (DUSK[o.realm] || 1)).lerp(NSKY, n * 0.58); u.top.value.copy(d.uT); u.hor.value.copy(d.uH);
-      if (!o.roofed) { u.sunD.value.copy(a.sky); u.mK.value = a.moon ? 1 : 0; u.wht.value = 1 - n * 0.8; u.starA.value = SS(n, 0.55, 1) * (STARS[o.realm] === undefined ? 1 : STARS[o.realm]);
+      const w9 = o.roofed ? 0 : o.air9 ? w * 0.4 : w; d.uT.copy(d.top).lerp(NSKY, n * 0.78).lerp(WARM, w9 * 0.08); d.uH.copy(d.hor).lerp(DAWN, w9 * 0.25).lerp(EMBR, w9 * 0.5 * (DUSK[o.realm] || 1)).lerp(GLARE[o.realm] || NSKY, n * 0.58); u.top.value.copy(d.uT); u.hor.value.copy(d.uH);
+      if (!o.roofed) { u.sunD.value.copy(a.sky); u.mK.value = a.moon ? 1 : 0; u.wht.value = (1 - n * 0.8) * (MURK[o.realm] || 1); u.starA.value = SS(n, 0.55, 1) * (STARS[o.realm] === undefined ? 1 : STARS[o.realm]);
         if (a.moon) { d.uS.copy(mc).multiplyScalar((o.realm === "metal" ? 0 : ma) * SS(a.sky.y, -0.03, 0.08)); let D = 14; try { D = o.day(); } catch (e) {} const ph = ((D + 9) % 30) / 30 * 6.2832, c = Math.cos(ph); u.mPh.value.set(Math.sin(ph) * 0.95, 0.38 - c * 0.62).normalize(); } // a month from full to full, and never quite dark
         else d.uS.copy(d.sunC).lerp(LOW, w * 0.6).multiplyScalar(SS(a.sky.y, -0.05, 0.04) * (1 + w * 0.35));
         if (u.dsk) { u.dsk.value = Math.min(1, w * 1.1) * (DUSK[o.realm] || 1); u.dsD.value.copy(a.az); }

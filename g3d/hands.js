@@ -31,11 +31,11 @@ export function makeHands(me) {
   const world = (o, Qw) => { o.parent.getWorldQuaternion(q2); o.quaternion.copy(q2.invert().multiply(Qw)); o.updateMatrixWorld(true); };
   const aim = (o, kid, to) => { at(o, a); at(kid, b).sub(a).normalize(); c.copy(to).sub(a).normalize(); q.setFromUnitVectors(b, c); o.getWorldQuaternion(q2); world(o, q.clone().multiply(q2)); };
   // p: where the middle of the fist goes, th: which way its thumb points, both in the worker's space. Gives back how far short the hand fell
-  function put(s, p, th) {
+  function put(s, p, th, pole) {
     const U = B["UpperArm" + s], L = B["LowerArm" + s], W = B["Wrist" + s], o = s === "R" ? -1 : 1; me.getWorldQuaternion(mq); const P = d.set(p[0], p[1], p[2]).applyMatrix4(me.matrixWorld).clone(), T = e.set(th[0], th[1], th[2]).normalize().applyQuaternion(mq).clone(); at(U, S); let gap = 0; F.copy(P).sub(S).normalize();
     for (let i = 0; i < 4; i++) { // the fist sits beyond the wrist, square across the handle
       c.copy(F).addScaledVector(T, -F.dot(T)); if (c.lengthSq() < 1e-4) c.copy(UP).addScaledVector(T, -UP.dot(T)); c.normalize(); H.copy(P).addScaledVector(c, -FIST); a.copy(H).sub(S); const D = a.length(), R = Math.max(Math.abs(l1 - l2) + 0.02, Math.min(l1 + l2 - 0.002, D)); gap = Math.abs(D - R); a.multiplyScalar(1 / (D || 1));
-      const k = (l1 * l1 - l2 * l2 + R * R) / (2 * R), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)); b.set(0.6 * o, -0.8, -0.3).applyQuaternion(mq); b.addScaledVector(a, -b.dot(a)).normalize(); EL.copy(S).addScaledVector(a, k).addScaledVector(b, h); H.copy(S).addScaledVector(a, R); F.copy(H).sub(EL).normalize();
+      const k = (l1 * l1 - l2 * l2 + R * R) / (2 * R), h = Math.sqrt(Math.max(0, l1 * l1 - k * k)); if (pole) b.set(pole[0], pole[1], pole[2]); else b.set(0.6 * o, -0.8, -0.3); b.applyQuaternion(mq); b.addScaledVector(a, -b.dot(a)).normalize(); EL.copy(S).addScaledVector(a, k).addScaledVector(b, h); H.copy(S).addScaledVector(a, R); F.copy(H).sub(EL).normalize();
     }
     const Yw = c.copy(F).addScaledVector(T, -F.dot(T)).normalize().clone(), hx = H.clone(); aim(U, L, EL); aim(L, W, hx);
     const Xw = T.clone().multiplyScalar(s === "R" ? -1 : 1); m.makeBasis(Xw, Yw, new V3().crossVectors(Xw, Yw)); Q.setFromRotationMatrix(m);
@@ -59,5 +59,6 @@ export function makeHands(me) {
     const both = pl.l !== undefined || pl.aid || pl.fist; if (!was) was = grip.map((z) => [z[0].quaternion.clone(), z[1].quaternion.clone()]); grip.forEach((z, i) => { z[0].quaternion.copy(pl.tool ? z[2] : was[i][0]); z[1].quaternion.copy(both ? z[3] : was[i][1]); }); return g;
   }
   function free() { if (was) { grip.forEach((z, i) => { z[0].quaternion.copy(was[i][0]); z[1].quaternion.copy(was[i][1]); }); was = null; } }
-  return { look, toward, lay, free };
+  const fists = (l, r) => { if (!was) was = grip.map((z) => [z[0].quaternion.clone(), z[1].quaternion.clone()]); grip.forEach((z) => { if (r) z[0].quaternion.copy(z[2]); if (l) z[1].quaternion.copy(z[3]); }); };
+  return { look, toward, lay, free, put, fists };
 }

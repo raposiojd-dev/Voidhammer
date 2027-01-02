@@ -235,7 +235,7 @@
     T.built = true; return true;
   }
   function menuSounds(root) {
-    root.addEventListener("pointerover", function (e) { var b = e.target.closest && e.target.closest(".fd-btn,.fd-chip-realm,.fd-road,.fd-swatch"); if (b && b !== root._hov && e.pointerType === "mouse") { root._hov = b; cue("tick"); } });
+    root.addEventListener("pointerover", function (e) { var b = e.target.closest && e.target.closest(".fd-btn,.fd-chip-realm,.fd-tile,.fd-swatch"); if (b && b !== root._hov && e.pointerType === "mouse") { root._hov = b; cue("tick"); } });
   }
   function tapBegin(x, y) {
     if (T.tapped) return; T.tapped = true; unlock();
@@ -432,32 +432,30 @@
     } else if (CC.step === 1) {
       h += '<div class="fd-strip" role="listbox" aria-label="Realms">' + C.REALMS.map(function (q) { return '<button class="fd-chip-realm" data-realm="' + q.id + '" aria-pressed="' + (q.id === r.id) + '" style="--c:' + q.pal.a + ";--g:" + q.pal.glow + '">' + crest(q.id, "", "") + "<span>" + q.name + "</span></button>"; }).join("") + "</div>";
       h += '<div class="fd-pane-in"><div class="fd-over">Your people</div><h1 class="fd-h1">' + r.name + '</h1><p class="fd-meta"><b>' + r.people + "</b> · " + r.art + " · " + r.home + '</p>' +
-        '<p class="fd-oneline">' + esc(r.line) + '</p>' + qualHtml(r) + artsHtml(r) + '<p class="fd-blurb">' + esc(r.blurb) + '</p><p class="fd-motto">' + esc(r.motto) + "</p>" +
+        '<p class="fd-oneline">' + esc(r.line) + '</p>' + birthHtml(r.birth, "Yours alone", 1) + qualHtml(r) + artsHtml(r) + '<p class="fd-blurb">' + esc(r.blurb) + '</p><p class="fd-motto">' + esc(r.motto) + "</p>" +
         '<dl class="fd-facts">' + fact("crack", "The price of " + r.art, r.price, "price") + fact("gift", "Realm gift", r.gift.text, "gift") + fact("compass", "Start", r.start) + "</dl></div>";
     } else if (CC.step === 2) {
-      h += '<div class="fd-pane-in"><div class="fd-over">Your road</div><h1 class="fd-h1">What brought you to Ashford</h1><p class="fd-meta">Scroll to see all ' + C.ROADS.length + ' roads, and tap one to read it. It sets your starting skills and what you carry.</p><div class="fd-roads">';
-      C.ROADS.forEach(function (q) {
-        var on = q.id === road.id;
-        h += '<button class="fd-road" data-road="' + q.id + '" aria-pressed="' + on + '">' + icon(q.icon) + "<b>" + q.name + "</b><span>" + esc(q.line) + "</span>";
-        if (on) {
-          var k = kitFor(q.id, r.id);
-          h += '<div class="fd-road-more"><p>' + esc(q.blurb) + '</p><div class="fd-kit">' + k.skills.map(function (s) { return '<i class="sk">' + esc(s) + "</i>"; }).join("") + "</div>" +
-            '<div class="fd-kit">' + k.carry.map(function (s) { return "<i>" + esc(s) + "</i>"; }).join("") + k.warn.map(function (s) { return '<i class="warn">' + esc(s) + "</i>"; }).join("") + "</div>" +
-            '<div class="fd-start">Plus your Realm gift: ' + esc(k.gift) + '</div><div class="fd-start"><b>Start:</b> ' + esc(q.start) + "</div></div>";
-        }
-        h += "</button>";
-      });
-      h += "</div></div>";
+      var k = kitFor(road.id, r.id);
+      h += '<div class="fd-pane-in"><h1 class="fd-h1">What brought you to Ashford</h1><div class="fd-tiles" role="listbox" aria-label="Your road">' + C.ROADS.map(function (q) {
+        return '<button class="fd-tile" role="option" data-road="' + q.id + '" aria-selected="' + (q.id === road.id) + '"><i class="a-' + q.id + '" style="background-image:url(img/mk_' + RART[q.id] + '.webp)"></i><b>' + q.name + "</b></button>"; }).join("") + "</div>" +
+        '<div class="fd-rd" id="fd-rd"><p class="fd-oneline">' + esc(road.line) + "</p>" + birthHtml(road.trait, "What the road taught you") +
+        '<div class="fd-has"><h2>You arrive with</h2><ul>' + k.carry.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "<li>" + esc(k.gift) + "</li></ul></div>" +
+        '<div class="fd-has"><h2>You already know</h2><ul>' + k.skills.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul></div>" +
+        (k.warn.length ? '<div class="fd-has warn"><h2>It cost you</h2><ul>' + k.warn.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul></div>" : "") +
+        '<p class="fd-blurb">' + esc(road.blurb) + '</p><p class="fd-diffnote">' + esc(road.start) + "</p></div></div>";
     } else {
       h += '<div class="fd-pane-in"><div class="fd-over">Your name</div><h1 class="fd-h1">Who the book will remember</h1>' +
         '<div class="fd-field"><label for="fd-pname">Name</label><div class="fd-input-row"><input class="fd-input" id="fd-pname" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="' + esc(r.names[0]) + '" value="' + esc(CC.pname) + '"><button class="fd-btn fd-btn--icon fd-tip" data-cc="suggest" data-tip="A ' + r.name + ' name" aria-label="Suggest a name">' + icon("dice") + "</button></div></div>" +
         '<div class="fd-field"><label for="fd-bname">Banner</label><input class="fd-input" id="fd-bname" maxlength="22" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name your banner" value="' + esc(CC.bname) + '"></div>' +
         '<div class="fd-field"><label>Banner colour</label><div class="fd-swatches">' + (B.BCOLS || ["#c8873a"]).map(function (c) { return '<button class="fd-swatch" data-col="' + c + '" style="background:' + c + '" aria-label="Banner colour ' + c + '" aria-pressed="' + (c === CC.bcol) + '"></button>'; }).join("") + "</div></div>" +
-        '<div class="fd-summary fd-panel">' + bannerSvg() + "<div><b id=\"fd-sum-name\">" + esc(sumName()) + "</b><span>" + esc(r.name + " by birth. " + road.name + ".") + "</span><span>" + esc(CC.bname.trim() || "Your banner") + "</span></div></div></div>";
+        '<div class="fd-summary fd-panel">' + bannerSvg() + "<div><b id=\"fd-sum-name\">" + esc(sumName()) + "</b><span>" + esc(r.name + " by birth. " + road.name + ".") + "</span><span>" + esc(r.birth.n + " · " + road.trait.n) + "</span><span>" + esc(CC.bname.trim() || "Your banner") + "</span></div></div></div>";
     }
     var pane = $("#fd-pane"); pane.innerHTML = h; if (!first) pane.scrollTop = 0;
   }
-  function qualHtml(r) { var L = function (t, c, a) { return '<div class="fd-q ' + c + '"><h2>' + t + "</h2><ul>" + a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>"; }; return '<div class="fd-quals">' + L("Good", "good", r.good) + L("Bad", "bad", r.bad) + "</div>"; }
+  var RART = { soldier: "levy", trader: "wagon", smith: "forge", reader: "archive", field: "farm", outlaw: "outlaw", retainer: "retainer", greyedge: "void" };
+  // the one thing nobody else in the game can do
+  function birthHtml(b, over, big) { return b ? '<div class="fd-birth' + (big ? " big" : "") + '"><small>' + over + "</small><h2>" + esc(b.n) + "</h2><p>" + esc(b.t) + "</p>" + (b.c ? '<p class="c"><b>The price</b> ' + esc(b.c) + "</p>" : "") + "</div>" : ""; }
+  function qualHtml(r) { var L = function (t, c, a, e) { return '<div class="fd-q ' + c + '"><h2>' + t + "</h2><ul>" + a.map(function (x, i) { return "<li>" + esc(x) + "<small>" + esc(e[i]) + "</small></li>"; }).join("") + "</ul></div>"; }; return '<div class="fd-quals">' + L("Good", "good", r.good, r.play.good) + L("Bad", "bad", r.bad, r.play.bad) + "</div>"; }
   function artsHtml(r) {
     var A = firstArts(r.id); if (!A.arts.length) return "";
     return '<div class="fd-arts"><h2>What you can do</h2>' + A.tree.map(function (t) { return "<p>" + esc(t.fantasy) + "</p>" + (t.law ? "<p><b>" + esc(t.law.n) + ".</b> " + esc(t.law.line) + "</p>" : ""); }).join("") + "<ul>" + A.arts.map(function (n) { var g = ""; try { g = window.VHSK2.svgGlyph(n.glyph, 22); } catch (e) {} var c = window.VHSK2.TREE[n.tree]; return '<li style="--c:' + c.col + '"><i>' + g + "</i><div><b>" + esc(n.name) + "</b><span>" + esc(n.line || n.desc || n.txt || "") + "</span></div></li>"; }).join("") + '</ul><p class="fd-diffnote">You learn these on the Skills page as you level up.</p></div>';
@@ -472,7 +470,7 @@
   function ccClick(e) {
     var t = e.target;
     var rb = t.closest(".fd-chip-realm"); if (rb) { CC.people = rb.getAttribute("data-realm"); cue("select", C.REALMS.map(function (q) { return q.id; }).indexOf(CC.people)); renderCCKeepScroll(); updatePreview(); return; }
-    var ro = t.closest(".fd-road"); if (ro) { CC.road = ro.getAttribute("data-road"); cue("select", 3); renderCCKeepScroll(); var on = $('.fd-road[aria-pressed="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); return; }
+    var ro = t.closest(".fd-tile"); if (ro) { CC.road = ro.getAttribute("data-road"); cue("select", 3); renderCCKeepScroll(); return; }
     var sw2 = t.closest(".fd-swatch"); if (sw2) { CC.bcol = sw2.getAttribute("data-col"); cue("tick"); renderCCKeepScroll(); return; }
     var df = t.closest(".fd-tab"); if (df) { if (df.hasAttribute("data-gfx")) CC.gfx = df.getAttribute("data-gfx"); else CC.diff = df.getAttribute("data-diff"); cue("tick"); renderCCKeepScroll(); return; }
     var go = t.closest(".fd-gopt"); if (go) { CC.guide = go.getAttribute("data-guide"); cue("select", 2); renderCCKeepScroll(); return; }

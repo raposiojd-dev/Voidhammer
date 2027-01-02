@@ -160,14 +160,14 @@ export function modelMats(track, gfx) {
 
 // ---------- biomes: which trees grow in which Realm ----------
 const BIOME = {
-  ember: { trees: ["autumn1", "autumn2", "pine1", "dead1", "broad3"], w: [3, 3, 2, 1, 1], bush: ["bush1", "bush2"], rock: ["rock1", "rock2"], tint: 0xe0c0a0 },
+  ember: { trees: ["dead1", "dead2", "autumn1", "autumn2"], w: [4, 3, 1, 1], bush: ["bush1", "bush2"], rock: ["rock1", "rock2"], tint: 0xe0c0a0 },
   stone: { trees: ["pine1", "pine2", "pine3", "broad2"], w: [3, 3, 2, 1], bush: ["bush1"], rock: ["rock1", "rock2", "rockmoss"], tint: 0xf0f2e8 },
-  storm: { trees: ["pine2", "pine3", "broad1", "broad2"], w: [3, 2, 2, 2], bush: ["bush1", "bush2"], rock: ["rockmoss", "rock2"], tint: 0xe4f0e8 },
-  light: { trees: ["birch1", "birch2", "broad1", "broad2"], w: [3, 2, 2, 2], bush: ["bush2", "bush1"], rock: ["rock1", "rock2"], tint: 0xfff4d0 },
-  frost: { trees: ["snowpine1", "snowpine2", "snowbirch", "deadsnow"], w: [4, 3, 2, 1], bush: ["bushsnow"], rock: ["rocksnow"], tint: 0xffffff },
-  spirit: { trees: ["willow1", "willow2", "birch1", "birch2"], w: [3, 2, 2, 2], bush: ["bush1"], rock: ["rockmoss"], tint: 0xdce8f0 },
-  shadow: { trees: ["dead1", "dead2", "pine3", "willow2"], w: [3, 2, 2, 1], bush: ["bush1"], rock: ["rock2", "rockmoss"], tint: 0xb8b8d0 },
-  metal: { trees: ["dead1", "pine1", "pine3", "autumn2"], w: [2, 3, 2, 1], bush: ["bush1"], rock: ["rock1", "rock2"], tint: 0xe8d8cc },
+  storm: { trees: ["pine3", "pine2", "dead1"], w: [4, 2, 1], bush: ["bush1", "bush2"], rock: ["rockmoss", "rock2"], tint: 0xe4f0e8 },
+  light: { trees: ["birch1", "birch2"], w: [6, 1], bush: ["bush2", "bush1"], rock: ["rock1", "rock2"], tint: 0xfff4d0 },
+  frost: { trees: ["snowpine1", "snowpine2", "deadsnow"], w: [4, 3, 1], bush: ["bushsnow"], rock: ["rocksnow"], tint: 0xffffff },
+  spirit: { trees: ["willow2", "willow1", "memory1"], w: [3, 2, 3], bush: ["bush1"], rock: ["rockmoss"], tint: 0xdce8f0 },
+  shadow: { trees: ["fungus1", "fungus2"], w: [3, 2], bush: ["bush1"], rock: ["rock2", "rockmoss"], tint: 0xb8b8d0 },
+  metal: { trees: ["dead1", "dead2", "pine3"], w: [4, 3, 1], bush: ["bush1"], rock: ["rock1", "rock2"], tint: 0xe8d8cc },
   march: { trees: ["broad1", "broad2", "broad3", "pine1", "pine2"], w: [3, 3, 2, 2, 2], bush: ["bush1", "bush2"], rock: ["rock1", "rockmoss"], tint: 0xffffff }
 };
 let biome = BIOME.march;

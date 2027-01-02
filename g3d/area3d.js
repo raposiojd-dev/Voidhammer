@@ -16,8 +16,10 @@ import { buildArena, buildHall, buildHouse, arenaFront } from "./arena.js";
 import { K3 } from "./scene3d.js";
 import { tack, seat, unseat, reins, footfalls } from "./rider.js";
 import { skyline, land, hillAt, farLand } from "./land.js";
-import { HARD, hardMap, bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
+import { VH_WX, HARD, hardMap, bursts, bladeArc, strikeFx, Merge, paintedSky, grassField, groundMat, horizonBand, loadArt, useSkyEnv, waterMat, grassRing, footDust } from "./art.js";
 import { makeWeather } from "./weather.js";
+import { makeRealmLand } from "./realmland.js";
+import { makeWade, puddleAt } from "./wade.js";
 import { makeLife } from "./life.js";
 import { makeTitans } from "./titan.js";
 import { BARKS } from "./barks.js";
@@ -128,18 +130,18 @@ export function area(api, done) {
 // one place
 // ======================================================================
 // open water by Realm (towns with their own liquid keep it: towns3d.js LIQ)
-const WATERC = { ember: 0x34403e, stone: 0x2c4a56, storm: 0x1f4a58, light: 0x2f7078, frost: 0x3c6c80, spirit: 0x2c4c5c, shadow: 0x1c2036, metal: 0x3a443e };
+const WATERC = { ember: 0xb0380c, stone: 0x2c4a56, storm: 0x26404e, light: 0x4a8a90, frost: 0x0e1a24, spirit: 0x2c4c5c, shadow: 0x0c0c18, metal: 0xa04a10 };
 function buildArea(st, api, A) {
   const sp = A.sp, W = A.W, H = A.H, g = A.g, info = api.info(A);
   setBiome(info.cave ? "shadow" : info.realm);
   const cave = !!info.cave, over = !!sp.over;
-  const townish = info.type === "town" && !cave, P = townish ? Object.assign(townTone(REALMS[info.realm] || REALMS.ember, info.realm), sp.look && CAPS[sp.look.cap] && Object.assign({ air9: 1 }, CAPS[sp.look.cap].air)) : (REALMS[info.realm] || REALMS.ember), kit = makeKit(st), { scene, camera, inp } = st, rand = rng((A.id || "a") + "|3d");
+  const townish = info.type === "town" && !cave, P = townish ? Object.assign(townTone(REALMS[info.realm] || REALMS.ember, info.realm), sp.look && CAPS[sp.look.cap] && Object.assign({ air9: 1 }, CAPS[sp.look.cap].air)) : over && info.realm === "shadow" ? Object.assign({}, REALMS.shadow, { roofed: 1, air9: 1, fog: 0x14121d, sky: 0x06060b }) : (REALMS[info.realm] || REALMS.ember), kit = makeKit(st), { scene, camera, inp } = st, rand = rng((A.id || "a") + "|3d");
   const art = kit.art, white = kit.mat(0xffffff);
   const th = A.th || {};
   const cG0 = new THREE.Color(hex(th.g && th.g[0], 0x3f7a3a)), cG1 = new THREE.Color(hex(th.g && th.g[1], 0x468540)), cPath = new THREE.Color(hex(th.path, 0xb89a62)), cPlaza = new THREE.Color(hex(th.plaza, 0x9a9486));
   // the 2D palettes are bright for pixel art; pull them toward the Realm ground so the 3D light reads naturally
   const realmG = new THREE.Color(P.ground);
-  [cG0, cG1].forEach((c) => c.lerp(realmG, cave ? 0.2 : 0.35).multiplyScalar(0.9));
+  [cG0, cG1].forEach((c) => c.lerp(realmG, cave ? 0.2 : over ? { frost: 0.8, storm: 0.84, ember: 0.66, metal: 0.66, shadow: 0.75, light: 0.5 }[info.realm] || 0.35 : 0.35).multiplyScalar(0.9));
   cPath.lerp(new THREE.Color(P.path), 0.3); cPlaza.lerp(new THREE.Color(P.path), 0.25);
   const cWater = new THREE.Color(over ? WATERC[info.realm] || 0x2a4450 : hex(th.water, 0x2d6aa8)), cTree = new THREE.Color(hex(th.tree, 0x1f4d2a)), cTree2 = new THREE.Color(hex(th.tree2, 0x2d6a38)), cRock = new THREE.Color(hex(th.rock, 0x7b7b80)), cRoof = new THREE.Color(hex(th.roof, P.roof)), cWall = new THREE.Color(hex(th.wall, P.wall));
   const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 2 : g[y][x];
@@ -161,17 +163,17 @@ function buildArea(st, api, A) {
     L = lights(st, P, centre, 26, { dim: info.realm === "shadow" || info.realm === "spirit", cold: COLD[info.realm] });
     const sky = paintedSky(P.sky, mix(P.fog, 0xffffff, 0.12), L.sun.position.clone().sub(centre), L.sun.color, P.roofed ? 0 : info.voidNear, VOIDC, P.roofed ? 0 : CLOUD[info.realm]); scene.add(sky);
     L.sky = sky;
-    if (P.roofed) { const rf = new THREE.Mesh(st.track(new THREE.SphereGeometry(318, 24, 12)), st.track(new THREE.MeshBasicMaterial({ color: 0x07060d, side: THREE.BackSide, fog: false, depthWrite: false }))); rf.renderOrder = (sky.renderOrder || 0) + 1; sky.add(rf); } // Hush lies under stone: no sky
+    if (P.roofed) { const rf = new THREE.Mesh(st.track(new THREE.SphereGeometry(318, 24, 12)), st.track(new THREE.MeshBasicMaterial({ color: 0x07060d, side: THREE.BackSide, fog: over, depthWrite: false }))); rf.renderOrder = (sky.renderOrder || 0) + 1; sky.add(rf); } // Hush lies under stone: no sky
     // the Realm's painted horizon (its 2D poster art), faint and far, behind the hills
     L.band = horizonBand(info.realm, P.fog, (x) => st.track(x), { amt: over ? 0.5 : 0.4 }); if (P.roofed) L.band.visible = false; scene.add(L.band);
-    L.range = skyline((x) => st.track(x), info.realm, P, P.fog, L.sun.position.clone().sub(centre), hashStr(info.realm || "x") % 97, { q: st.tier, world: over && W * H > 250000 ? [W * T / 2, H * T / 2] : null, ground: over ? cG0.clone().lerp(cG1, 0.5) : null }); if (over && land.h) L.band.visible = false; scene.add(L.range);
+    L.range = skyline((x) => st.track(x), info.realm, P, P.fog, L.sun.position.clone().sub(centre), hashStr(info.realm || "x") % 97, { q: st.tier, world: over && W * H > 250000 ? [W * T / 2, H * T / 2] : null, ground: over ? cG0.clone().lerp(cG1, 0.5) : null }); if (over && land.h) L.band.visible = false; if (over && P.roofed) L.range.visible = false; scene.add(L.range);
   }
   st.setGrade(cave ? "cave" : info.realm, { town: townish });
   // time of day from the game clock: warm low sun at dawn and dusk, cold blue night, windows brighter after dark
   // walking up to a town on the open world: the light eases into the same daylight you get when you enter it from the map
-  const capShadow = sp.look && sp.look.cap === "shadow"; if (capShadow) { L.hemi.intensity *= 2.8; L.sun.intensity *= 1.8; } else if (townish && info.realm === "shadow") L.hemi.intensity *= 1.7;
+  const capShadow = sp.look && sp.look.cap === "shadow"; if (capShadow || (over && P.roofed)) { L.hemi.intensity *= 2.8; L.sun.intensity *= 1.8; } else if (townish && info.realm === "shadow") L.hemi.intensity *= 1.7;
   const twn = { k: 0, sun: null, hemi: null }; if (over && !COLD[info.realm]) { const Q = townTone(P, info.realm); twn.sun = mix(Q.sun, 0xffc890, 0.3); twn.hemi = mix(Q.hemi, 0x8a9ac0, 0.4); }
-  if (L.range) L.range.visible = !(sp.look && !over && /ember|shadow|storm|frost|stone/.test(sp.look.cap || ""));
+  if (L.range && !(over && P.roofed)) L.range.visible = !(sp.look && !over && /ember|shadow|storm|frost|stone/.test(sp.look.cap || ""));
   const tod = cave ? { night: 0, k: 0, sb: L.sun.intensity, hb: L.hemi.intensity } : makeDaylight({ L, sky: L.sky, range: L.range, realm: info.realm, scene, hour: () => (api.tod ? api.tod() : 12), day: () => (window.__vhDay ? window.__vhDay() : 14), town: { sun: twn.sun, hemi: twn.hemi, k: () => tod9() }, roofed: P.roofed, air9: P.air9 });
   function tod9() { return twn.k; }
   function timeOfDay() { if (!cave) tod.tick(); }
@@ -316,7 +318,7 @@ function buildArea(st, api, A) {
   }
 
   // ---------- water ----------
-  const wm = waterMat((x) => st.track(x), { color: cWater.clone().multiplyScalar(cave ? 0.6 : 0.85), sky: P.roofed ? null : L.sky, foam: cave ? 0.3 : 1, swell: cave ? 0 : { storm: 0.11, shadow: 0.02, light: 0.04, spirit: 0.03 }[info.realm] || 0.055, mat: { emissive: cWater, emissiveIntensity: cave ? 0.12 : 0.02 } });
+  const wm = waterMat((x) => st.track(x), { color: cWater.clone().multiplyScalar(cave ? 0.6 : 0.85), sky: P.roofed ? null : L.sky, foam: cave ? 0.3 : 1, swell: cave ? 0 : { storm: 0.11, shadow: 0.02, light: 0.04, spirit: 0.03 }[info.realm] || 0.055, mat: { emissive: cWater, emissiveIntensity: cave ? 0.12 : over && info.realm === "metal" ? 1.1 : over && info.realm === "ember" ? 1.5 : 0.02 } });
   // lava, black sea, ice and the rest: their own light, their own slow drift
   const liqTex = LQ.some((k) => LIQ[k].tex) ? st.track(radialLava()) : null;
   const LM = LQ.map((k) => { const q = LIQ[k], m = !q.tex ? waterMat((x) => st.track(x), { color: q.c, sky: P.roofed ? null : L.sky, still: k === "ice", swell: k === "black" || k === "drift" ? 0.07 : k === "ice" ? 0 : 0.03, clear: k === "ice" ? 0 : 1, foam: /ice|black|silt/.test(k) ? 0.15 : 0.8, mat: { roughness: q.r, emissive: q.e, emissiveIntensity: q.i * 0.7 } }) : st.track(new THREE.MeshStandardMaterial({ color: q.c, roughness: q.r, metalness: q.tex ? 0 : 0.35, transparent: q.o < 1, opacity: q.o, emissive: q.e, emissiveIntensity: q.i })); if (q.tex) { m.emissiveMap = liqTex; m.map = null; } m.userData.q = q; return m; });
@@ -358,9 +360,10 @@ function buildArea(st, api, A) {
   const onRoad = (x, z, r) => { if (cave) return false; for (let y = Math.floor((z - r) / T); y <= Math.floor((z + r) / T); y++) for (let q = Math.floor((x - r) / T); q <= Math.floor((x + r) / T); q++) { const t = at(q, y); if (t === 1 || t === 9) return true; } return false; };
   const nearOpen = (x, y) => { for (let b = -4; b <= 4; b++) for (let q = -4; q <= 4; q++) { const yy = y + b, xx = x + q; if (yy >= 0 && xx >= 0 && yy < H && xx < W && g[yy][xx] !== 2) return true; } return false; };
   const modelProp0 = modelProp;
+  const BARE = over && /frost|ember|metal|shadow/.test(info.realm), FERN = !/frost|ember|metal|shadow|storm/.test(info.realm);
   function buildChunk(cx, cz, rand) {
     // with models, each chunk also gets a cheap twin (the old cone trees and plain rocks), shown when the chunk is far away
-    const modelProp = (B9, k9, m9, x9, y9, z9, s9, ...o9) => { if (over && onRoad(x9, z9, 0.25 + s9 * 0.4)) return; modelProp0(B9, k9, m9, x9, y9, z9, s9, ...o9); };
+    const modelProp = (B9, k9, m9, x9, y9, z9, s9, ...o9) => { if (BARE && (k9 === "flowers" || k9 === "grass")) return; if (over && onRoad(x9, z9, 0.25 + s9 * 0.4)) return; modelProp0(B9, k9, m9, x9, y9, z9, s9, ...o9); };
     const grp = new THREE.Group(), B = new Batch(kit), M = new Merge(), Bs = mm ? new Batch(kitS) : null; let any = big;
     for (let y = cz * CH; y < Math.min(H, (cz + 1) * CH); y++) for (let x = cx * CH; x < Math.min(W, (cx + 1) * CH); x++) {
       const t = g[y][x], wx = (x + 0.5) * T, wz = (y + 0.5) * T, r1 = rand(), r2 = rand();
@@ -401,7 +404,7 @@ function buildArea(st, api, A) {
         if (mm && !cave && !sp.maze && r1 < 0.4 && (at(x - 1, y) !== 2 || at(x + 1, y) !== 2 || at(x, y - 1) !== 2 || at(x, y + 1) !== 2)) {
           const bo = biomeOf(), k = rand(), ex = wx + (rand() - 0.5) * T, ez = wz + (rand() - 0.5) * T;
           if (k < 0.5) modelProp(B, pickW(bo.bush, null, rand()), mm.sway, ex, 0, ez, 0.9 + rand() * 0.7, rand() * 6, shade(bo.tint, 0.85 + rand() * 0.25));
-          else if (k < 0.75 && info.realm !== "frost") modelProp(B, "fern", mm.sway, ex, 0, ez, 0.5 + rand() * 0.4, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.3));
+          else if (k < 0.75 && FERN) modelProp(B, "fern", mm.sway, ex, 0, ez, 0.5 + rand() * 0.4, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.3));
           else if (k < 0.87) modelProp(B, rand() < 0.5 ? "stump" : "log", mm.solid, ex, 0, ez, 0.9 + rand() * 0.5, rand() * 6, 0xffffff);
           else modelProp(B, pickW(bo.rock, null, rand()), mm.solid, ex, 0, ez, 0.6 + rand() * 0.5, rand() * 6, shade(cRock.getHex(), 1.6));
         }
@@ -414,7 +417,7 @@ function buildArea(st, api, A) {
       // open-world forest floor: ferns, bushes and fallen wood you walk through; rocky highland: stones and tufts
       else if (t === 10) {
         if (r1 < 0.16 && st.gfx !== "low") { any = true; const ex = wx + (r2 - 0.5) * T, ez = wz + (rand() - 0.5) * T;
-          if (mm) { const bo = biomeOf(), k = rand(); if (k < 0.5) modelProp(B, pickW(bo.bush, null, rand()), mm.sway, ex, 0, ez, 0.7 + rand() * 0.6, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.25)); else if (k < 0.85 && info.realm !== "frost") modelProp(B, "fern", mm.sway, ex, 0, ez, 0.5 + rand() * 0.4, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.3)); else modelProp(B, "grass", mm.sway, ex, 0, ez, 0.4 + rand() * 0.3, rand() * 6, shade(bo.tint, 0.9)); }
+          if (mm) { const bo = biomeOf(), k = rand(); if (k < 0.5) modelProp(B, pickW(bo.bush, null, rand()), mm.sway, ex, 0, ez, 0.7 + rand() * 0.6, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.25)); else if (k < 0.85 && FERN) modelProp(B, "fern", mm.sway, ex, 0, ez, 0.5 + rand() * 0.4, rand() * 6, shade(bo.tint, 0.8 + rand() * 0.3)); else modelProp(B, "grass", mm.sway, ex, 0, ez, 0.4 + rand() * 0.3, rand() * 6, shade(bo.tint, 0.9)); }
           else B.add("cone", white, ex, 0.3, ez, 0.5, 0.6, 0.5, 0, shade(cTree2.getHex(), 0.9)); }
       }
       else if (t === 11) {
@@ -1055,7 +1058,7 @@ function buildArea(st, api, A) {
     }
   }
   // ---------- wildlife (big overland, Medium/High): herds that graze, wander and bolt when you come close ----------
-  const WILD = { ember: ["deer", "fox"], stone: ["stag", "wolf"], storm: ["deer", "cow"], light: ["deer", "cow"], frost: ["stag", "wolf", "fox"], spirit: ["deer", "stag"], shadow: ["wolf", "fox"], metal: ["wolf", "fox"] };
+  const WILD = { ember: ["deer", "fox"], stone: ["stag", "wolf"], storm: ["deer", "cow"], light: ["stag", "deer"], frost: ["stag", "wolf", "fox"], spirit: ["deer", "stag"], shadow: ["wolf", "fox"], metal: ["wolf", "fox"] };
   const WH = { deer: 1.45, stag: 1.85, wolf: 0.95, fox: 0.55, cow: 1.5 }, WN = { deer: [3, 5], stag: [1, 3], wolf: [3, 4], fox: [1, 2], cow: [3, 6] }, WFLEE = { deer: 18, stag: 16, wolf: 12, fox: 14, cow: 7 };
   const WHP = { deer: 2, stag: 3, wolf: 3, fox: 1, cow: 4 }, WNAME = { deer: "deer", stag: "stag", wolf: "wolf", fox: "fox", cow: "wild cow" };
   const herds = [], wildP = {}; let wildOn = false, wildT = 0; window.__vhWild = herds;
@@ -1515,7 +1518,8 @@ function buildArea(st, api, A) {
   let tallN = 0, tallD = 99;
   let goat9 = null; if (era9 && era9.goat) loadPack("deer").then((p) => { if (!p || !p.gltf || ctlGone()) return; const o = skClone(p.gltf.scene), wm = st.track(new THREE.MeshStandardMaterial({ color: 0xf2eee2, roughness: 0.95 })); o.traverse((m) => { if (m.isMesh) { m.material = wm; m.castShadow = true; m.frustumCulled = false; } }); o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o), sc = 1.15 / Math.max(0.01, bb.max.y - bb.min.y), g2 = new THREE.Group(); o.scale.multiplyScalar(sc); o.scale.x *= 1.25; o.position.y = -bb.min.y * sc; g2.add(o); scene.add(g2); const mixer = new THREE.AnimationMixer(o), acts = {}; p.gltf.animations.forEach((c) => { acts[c.name] = mixer.clipAction(c); }); goat9 = { g: g2, mixer, acts, cur: "" }; }, () => {});
   me.position.set(A.p.x * PX, 0, A.p.y * PX); scene.add(me);
-  let crouchK = 0, yaw = 0, pitch = cave ? 0.78 : 0.42, heroYaw = Math.PI, moveAmt = 0, atkPrev = 0, px0 = A.p.x, py0 = A.p.y;
+  window.__vhCast = (t) => { const P9 = me.userData.ch && me.userData.ch.pose; if (P9) P9[t === "bow" ? "loose" : "cast"](); };
+  let sh9, ca9, crouchK = 0, yaw = 0, pitch = cave ? 0.78 : 0.42, heroYaw = Math.PI, moveAmt = 0, atkPrev = 0, px0 = A.p.x, py0 = A.p.y;
   // start looking down the road you came in on: away from the nearest edge
   { const ex = A.p.x / (W * 16), ey = A.p.y / (H * 16), mx = Math.min(ex, 1 - ex), my = Math.min(ey, 1 - ey);
     if (mx > 0.3 && my > 0.3) yaw = 0; else if (mx < my) yaw = ex < 0.5 ? -Math.PI / 2 : Math.PI / 2; else yaw = ey < 0.5 ? Math.PI : 0;
@@ -1535,12 +1539,12 @@ function buildArea(st, api, A) {
     const cloth = hex(d.col, 0x6a4a2a), band = hex(d.band, 0xd94a3a), big = d.big ? 1.16 : 1, ranged = !!d.ranged;
     let o;
     if (e.brl) o = { cloth, cloth2: 0x3a2e24, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], helm: "bare", weapon: null }; else if (d.kit && KIT_LOOK[d.kit]) o = { cloth, cloth2: 0x2a2018, ch: Object.assign({}, KIT_LOOK[d.kit], { kit: d.kit, weapon: "sword", scale: big, shieldKind: KIT_LOOK[d.kit].shield ? "round" : null }) }; // a Realm's champion wears its Realm
-    else if (e.gar) o = { cloth: band, cloth2: 0x241c16, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], armour: true, metal: d.com ? 0xb89a5a : d.cap ? 0x8a8e96 : 0x5a5e66, tabard: band, helm: d.cap ? "spike" : "cap", weapon: ranged ? "spear" : "sword", shield: ranged || d.com ? null : band, cloak: d.cap ? band : null };
+    else if (e.gar) o = { cloth: band, cloth2: 0x241c16, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], armour: true, metal: d.com ? 0xb89a5a : d.cap ? 0x8a8e96 : 0x5a5e66, tabard: band, helm: d.cap ? "spike" : "cap", weapon: ranged ? "bow" : "sword", shield: ranged || d.com ? null : band, cloak: d.cap ? band : null };
     else if (/ink|unwritten|void|hollow|herald/i.test(t)) o = { cloth, cloth2: 0x141018, skin: 0x3a2a4a, helm: "hood", hoodc: 0x16121e, eyes: VOIDC, weapon: ranged ? null : "sword", cloak: 0x241a34 };
-    else if (/scout|wraith|quill|dravik|sable|ironjaw|iron|warden|reaper/i.test(t)) o = { cloth, cloth2: 0x2a2420, armour: true, metal: 0x3a3a40, tabard: band, helm: "spike", weapon: ranged ? "spear" : "sword", shield: ranged ? null : band };
+    else if (/scout|wraith|quill|dravik|sable|ironjaw|iron|warden|reaper/i.test(t)) o = { cloth, cloth2: 0x2a2420, armour: true, metal: 0x3a3a40, tabard: band, helm: "spike", weapon: ranged ? "bow" : "sword", shield: ranged ? null : band };
     else if (/knife|shadow|assassin/i.test(t)) o = { cloth, cloth2: 0x1e1e22, helm: "hood", hoodc: shade(cloth, 0.7).getHex(), weapon: "sword" };
     else if (/barrow|ghost|echo/i.test(t)) o = { cloth: 0x6a6e80, cloth2: 0x3a3e50, armour: true, metal: 0x8a90a8, tabard: band, helm: "cap", weapon: "spear", shield: 0x5a6070 };
-    else o = { cloth, cloth2: 0x2a2018, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], helm: rand() < 0.5 ? "hood" : rand() < 0.5 ? "cap" : "bare", hoodc: shade(cloth, 0.6).getHex(), weapon: ranged ? "spear" : "sword", shield: !ranged && rand() < 0.4 ? band : null, armour: d.boss || rand() < 0.2, tabard: d.boss ? band : null };
+    else o = { cloth, cloth2: 0x2a2018, skin: [0xc89a78, 0x9a6a48, 0xd8b090][Math.floor(rand() * 3)], helm: rand() < 0.5 ? "hood" : rand() < 0.5 ? "cap" : "bare", hoodc: shade(cloth, 0.6).getHex(), weapon: ranged ? "bow" : "sword", shield: !ranged && rand() < 0.4 ? band : null, armour: d.boss || rand() < 0.2, tabard: d.boss ? band : null };
     o.scale = big; return (lookCache[key] = o);
   }
   const sparks = []; for (let i = 0; i < 16; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: kit.glowTex, color: 0xffd8a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.visible = false; scene.add(s); sparks.push({ s, t: 0 }); }
@@ -1641,7 +1645,7 @@ function buildArea(st, api, A) {
   // what the place sounds like (worldsound.js): who and what is near is looked up four times a second, the feet every frame
   const SND = window.VHSND || null, snd9 = SND ? SND.place() : null, ST9 = { x: 0, z: 0, people: [], water: 99, fire: 99, trees: 0, out: !cave && !P.roofed, room: room9 ? sp.room9 : null, asleep: !!(room9 && room9.light && room9.light.asleep), cave: cave && !room9, realm: info.realm }; let sndT = 0, wkT = 2;
   if (snd9) { st.track({ dispose: () => snd9.stop() }); ["step_" + (room9 && sp.room9 !== "arena" ? "wood" : cave ? "stone" : "grass"), "step_dirt", "step_stone"].forEach(SND.want); }
-  const footing = (hx, hz) => { const X = Math.floor(hx / T), Z = Math.floor(hz / T), t = at(X, Z); if (room9) return sp.room9 === "arena" ? "dirt" : "wood"; if (cave) return t === 3 ? "water" : "stone"; if (t === 3) return "water"; if (t === 1 && wetTile(X, Z)) return "wood"; const wa = wx && wx.amt ? wx.amt : {}, pv = t === 9 || (inTownT && inTownT[Z * W + X] === 2) || (t === 1 && !over && info.type && info.type !== "village"); if (pv) return "stone"; if (wa.snow > 0.45 || info.realm === "frost") return "snow"; return t === 1 ? "dirt" : wa.wet > 0.8 && t !== 0 ? "dirt" : "grass"; };
+  const footing = (hx, hz) => { const X = Math.floor(hx / T), Z = Math.floor(hz / T), t = at(X, Z); if (room9) return sp.room9 === "arena" ? "dirt" : "wood"; if (cave) return t === 3 ? "water" : "stone"; if (t === 3 || (A.wet9 > 0.3)) return "water"; if (t === 1 && wetTile(X, Z)) return "wood"; if ((t === 1 || t === 9) && puddleAt(hx, hz, PUD(info.realm)) > 0.5) return "water"; const wa = wx && wx.amt ? wx.amt : {}, pv = t === 9 || (inTownT && inTownT[Z * W + X] === 2) || (t === 1 && !over && info.type && info.type !== "village"); if (pv) return "stone"; if (wa.snow > 0.45 || info.realm === "frost") return "snow"; return t === 1 ? "dirt" : wa.wet > 0.8 && t !== 0 ? "dirt" : "grass"; };
   function soundTick(dt, hx, hz, spd, ride, talk) {
     if (!snd9) return; if (spd > 0.4 && spd < 40 && !A.job && !A.climb && !rideNow9) SND.walk(spd * dt, footing(hx, hz), { ride, soft: !!(api.sneaking && api.sneaking()), run: spd > 4.6 });
     ST9.x = hx; ST9.z = hz; if (frameN % 30 === 0) { const h9 = api.tod ? api.tod() : 12; ST9.dawn = h9 > 5 && h9 < 8; ST9.town = info.type && info.type !== "over" ? true : TOWNS.some((q) => hx / T > q.ox - 6 && hz / T > q.oy - 6 && hx / T < q.ox + q.w + 6 && hz / T < q.oy + q.h + 6); } ST9.yaw = yaw; ST9.talk = talk; ST9.night = cave ? 0 : tod.night || 0; if (wx) { ST9.wind = Math.min(1, wx.amt.wind / 9); ST9.rain = wx.amt.wet > 0.05 ? wx.amt.amt : 0; }
@@ -1779,7 +1783,7 @@ function buildArea(st, api, A) {
   inp.blocked = () => api.sheetOpen(); inp.free = () => api.inDlg();
   // ---------- dodge, crouch and lock-on ----------
   let dodgeT = 0, dodgeCd = 0, dodgeV = null, lockE = null;
-  function dodge() { if (dodgeCd > 0 || api.inDlg() || A.p.climb) return; const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(heroYaw), z: -Math.cos(heroYaw) }; dodgeT = 0.3; dodgeCd = 0.85 * (1 - (api.agi ? api.agi() : 0)); A.p.inv = Math.max(A.p.inv || 0, 0.34); api.sfx("swing"); if (window.__prac && A.en.some((e) => e.aggro && !e.dead && !e.gone && Math.hypot(e.x - A.p.x, e.y - A.p.y) < 90)) window.__prac("agi", 1.2); }
+  function dodge() { if (dodgeCd > 0 || api.inDlg() || A.p.climb) return; const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(heroYaw), z: -Math.cos(heroYaw) }; dodgeT = 0.3; if (window.__vhDodged) window.__vhDodged(); dodgeCd = 0.85 * (1 - (api.agi ? api.agi() : 0)); A.p.inv = Math.max(A.p.inv || 0, 0.34); api.sfx("swing"); if (window.__prac && A.en.some((e) => e.aggro && !e.dead && !e.gone && Math.hypot(e.x - A.p.x, e.y - A.p.y) < 90)) window.__prac("agi", 1.2); }
   function lockOn() { if (lockE) { lockE = null; inp.lock = null; return; } let best = null, bs = 1e9; const fx = -Math.sin(yaw), fz = -Math.cos(yaw); for (const e of A.en) { if (e.dead || e.gone || e.yield) continue; const dx = e.x * PX - A.p.x * PX, dz = e.y * PX - A.p.y * PX, d = Math.hypot(dx, dz); if (d > 26) continue; const s = d * (1.7 - (dx * fx + dz * fz) / (d || 1)); if (s < bs) { bs = s; best = e; } } lockE = best; if (!best) st.msg("Nobody near enough to lock on to.", 1.4); }
   const rbD = document.createElement("button"), rbC = document.createElement("button"); rbD.className = "v3-rb v3-dodge"; rbD.setAttribute("aria-label", "Dodge"); rbD.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 17c3-8 9-11 15-9M15 4l4 4-5 3M4 21h7"/></svg>'; rbC.className = "v3-rb v3-crouch"; rbC.setAttribute("aria-label", "Crouch"); rbC.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="2.4"/><path d="M8 10l5 2-2 5 4 4M13 12l5-1M11 15l-5 1-1 5"/></svg>';
   const rbH = document.createElement("button"); rbH.className = "v3-rb v3-horse"; rbH.hidden = true; rbH.setAttribute("aria-label", "Ride"); rbH.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 21c0-6 1-9 4-11l-1-5 3 2c4 0 6 3 8 7l-2 3-4-2c-1 2 1 4 1 6M13 9.5h.01M10 10c-3 1-5 3-6 6"/></svg>'; root.appendChild(rbH); st.listen(rbH, "pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); api.horse.toggle(); });
@@ -1868,13 +1872,15 @@ function buildArea(st, api, A) {
       const shoved = e.aggro && !e.ally && (e.flash > 0 || Math.abs(e.kx || 0) + Math.abs(e.ky || 0) > 6); if (shoved) o.mv *= 0.5; const want = sp > 0.3 && !shoved ? Math.atan2(mx, mz) : e.ally ? (e.tgx != null ? Math.atan2(e.tgx * PX - ex, e.tgy * PX - ez) : o.yaw) : (e.aggro ? Math.atan2(pX - ex, pZ - ez) : o.yaw);
       o.yaw = angLerp(o.yaw, want, 1 - Math.exp(-dt * 10));
       if (e.cd > o.cd + 0.2 && e.aggro && !e.d.ranged) o.atk = 1; o.cd = e.cd;
-      if (e.d.ranged && e.shot > o.shot + 0.3) o.atk = 1; o.shot = e.shot;
+      if (e.d.ranged) { const P9 = o.f.userData.ch && o.f.userData.ch.pose, ink = /ink|void|hollow|herald/i.test(e.type || ""); if (e.shot > o.shot + 0.3) { if (!P9) o.atk = 1; else if (ink) P9.cast(0.7); else P9.loose(); } else if (P9 && !ink) P9.draw(e.aggro && !e.yield && dP < 20 && e.shot < 0.75 ? Math.max(0.02, Math.min(1, (0.75 - e.shot) / 0.5)) : 0); } o.shot = e.shot;
       o.atk = Math.max(0, o.atk - dt * 2.2);
       o.f.position.set(ex, 0, ez); o.f.rotation.y = o.yaw;
       if (e.bh) { // someone off the bounty wall: on his knees when he's beaten, roped when he's caught, over your shoulder or saddle after that
-        const up = e.up9; o.kn9 = lerp(o.kn9 || 0, e.yield && !up ? 1 : 0, 1 - Math.exp(-dt * 6)); if (e.tied && !o.rp9) { const g9 = st.track(new THREE.TorusGeometry(0.235, 0.022, 6, 20)); o.rp9 = [1.0, 1.1, 1.2, 1.3].map((y, i) => { const m = new THREE.Mesh(g9, ropeM); m.rotation.set(Math.PI / 2 + (i % 2 ? 0.1 : -0.08), 0, 0); m.scale.set(1.15, 0.86, 1); m.position.y = y; m.castShadow = true; o.f.add(m); return m; }); }
-        if (up) { const rd = A.p && rideNow9, s = Math.sin(heroYaw), c = Math.cos(heroYaw); o.f.rotation.order = "YXZ"; o.f.rotation.set(0, heroYaw + Math.PI / 2, 0); o.f.rotation.x = 0; o.f.rotation.z = 0; const h = rd ? 1.42 : 1.5, bk = rd ? -0.62 : 0.02; o.f.rotation.set(Math.PI / 2, heroYaw + Math.PI / 2, 0); o.f.position.set(pX + s * bk - c * 0.95, h + (rd ? 0 : Math.abs(Math.sin(t * 7)) * 0.03 * Math.min(1, moveAmt)), pZ + c * bk + s * 0.95); }
-        else { o.f.rotation.set(o.kn9 * 0.12, o.yaw, 0); o.f.position.y = -0.42 * o.kn9; if (e.yield) o.yaw = angLerp(o.yaw, Math.atan2(pX - ex, pZ - ez), 1 - Math.exp(-dt * 4)); } }
+        const up = e.up9; o.kn9 = lerp(o.kn9 || 0, e.yield && !up ? 1 : 0, 1 - Math.exp(-dt * 6)); if (e.tied && !o.rp9) { const g9 = st.track(new THREE.TorusGeometry(0.235, 0.022, 6, 20)); o.rp9 = [1.0, 1.1, 1.2, 1.3].map((y, i) => { const m = new THREE.Mesh(g9, ropeM); m.rotation.set(Math.PI / 2 + (i % 2 ? 0.1 : -0.08), 0, 0); m.scale.set(0.92, 0.78, 1); m.position.y = y; m.castShadow = true; o.f.add(m); return m; }); }
+        const P8 = o.f.userData.ch && o.f.userData.ch.pose; if (P8) { P8.bound(e.tied || up ? 1 : 0); P8.limp(up ? 1 : 0); } if (o.rp9) o.rp9.forEach((m, i) => { m.visible = !up || i < 2; m.position.y = 1.0 + i * 0.1 - 0.44 * o.kn9; });
+        if (up) { const rd = A.p && rideNow9, s = Math.sin(heroYaw), c = Math.cos(heroYaw); if (P8) P8.kneel(0); o.f.rotation.order = "YXZ"; if (rd) { const h = 1.42, bk = -0.62; o.f.rotation.set(Math.PI / 2, heroYaw + Math.PI / 2, 0); o.f.position.set(pX + s * bk - c * 0.95, h, pZ + c * bk + s * 0.95); } // across the saddle
+          else { const b9 = Math.abs(Math.sin(t * 7)) * 0.03 * Math.min(1, moveAmt); o.f.rotation.set(Math.PI / 2, heroYaw + Math.PI, 0); o.f.position.set(pX + c * 0.2 + s * 0.97, 1.6 + b9, pZ - s * 0.2 + c * 0.97); } } // over the left shoulder, head behind
+        else { const P9 = o.f.userData.ch && o.f.userData.ch.pose; if (P9) P9.kneel(o.kn9); o.f.rotation.set(P9 ? 0 : o.kn9 * 0.12, o.yaw, 0); o.f.position.y = P9 ? 0 : -0.42 * o.kn9; if (e.yield) o.yaw = angLerp(o.yaw, Math.atan2(pX - ex, pZ - ez), 1 - Math.exp(-dt * 4)); } }
       if (o.hp9 !== undefined && e.hp < o.hp9 - 0.005) struck(o, e, ex, ez, o.hp9 - e.hp); o.hp9 = e.hp;
       if (e.gar || (e.lk !== undefined && !e.yield && !e.army)) {
         if (!e.aggro && sp < 0.3 && e.lk !== undefined) o.yaw = angLerp(o.yaw, e.lk, 1 - Math.exp(-dt * 6));
@@ -2048,9 +2054,19 @@ function buildArea(st, api, A) {
   try { if (window.VHTOWNS && VHTOWNS.JOBS) { work = makeWork({ T, PX, st, kit, art, scene, me, A, api, root, hgt: HC ? hgt : null, wagon, stalks: () => kit.g.sheaf || (kit.g.sheaf = st.track(stalks())), stalkMat: (col) => cropMat(col), soft: st.track(radialTex("rgba(255,255,255,.9)", "rgba(255,255,255,0)")),
     prop: (k, h) => { if (!mm || !kit.g["m:" + k]) return null; const g = new THREE.Group(), B9 = new Batch(kit); modelProp(B9, k, mm.sway, 0, 0, 0, h, 0.6, 0xc8d8a0); B9.build(g); return g; } }); st.track({ dispose: () => work.dispose() }); } } catch (e) { console.warn("work", e); }
   try { if (api.sk2Fx) { K2v = api.sk2Fx({ THREE, Lamp, gh: hgt, still: still9, strike: steel.userData, scene, camera, root: st.root, glowTex: kit.glowTex, gfx: () => st.gfx, PX }); st.track({ dispose: () => K2v && K2v.dispose() }); } } catch (e) { K2v = null; }
+  // the Realm's own great things: citadels on their chains, pillars, Hold doors, the glacier, lanterns, stacks and fire
+  let land3 = null; if (big && !cave) try { const PP = sp.P || {}, K = (L, r) => (L || []).map((q) => [((q.x === undefined ? q.cx : q.x) + 0.5) * T, ((q.y === undefined ? q.cy : q.y) + 0.5) * T, typeof r === "function" ? r(q) : r]);
+    const sites = [].concat(K(sp.SP, (q) => (q.stamp ? 4 : 12)), K(PP.caves, 12), K(PP.camps, (q) => (q.big ? 18 : 12)), K(sp.portals, 9), K(sp.titans, (q) => (q.R + 12) * T), exits.map((q) => [q.x, q.z, 9]), npcs.map((q) => [q.x, q.z, 4])), IN = (x, y) => { for (const z of sp.stamps || []) { const w = (z.ts && z.ts.w) || 0, h = (z.ts && z.ts.h) || 0; if (x > z.ox - 3 && y > z.oy - 3 && x < z.ox + w + 3 && y < z.oy + h + 3) return true; } return false; };
+    land3 = makeRealmLand({ st, scene, camera, realm: info.realm, T, W, H, at: (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 3 : IN(x, y) ? (g[y][x] === 1 ? 1 : 9) : g[y][x]), inTown: IN, hgt, sites, hard, sky: L.sky, night: () => tod.night }); window.__vhLand3 = land3; } catch (e) { console.warn("realm land", e); }
   const hillSkip = new Set(), hillOn = new Map();
+  // shallow water you can walk through: the tile by the bank, and all of a brook. Lava, ice and the deep stay shut (wade.js)
+  const HOTL = over && /ember|metal/.test(info.realm), dry9 = (x, y) => { const t = at(x, y); return t === 0 || t === 1 || t === 8 || t === 9 || t === 10 || t === 11; };
+  const shal9 = (x, y) => { if (!over || at(x, y) !== 3 || (HOTL && !(inTownT && inTownT[y * W + x]))) return false; if (liqT && liqT[y * W + x] && !/water|clear|silt|steam/.test(LQ[liqT[y * W + x] - 1])) return false; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (dry9(x + i, y + j)) return true; return false; };
+  A.wade9 = shal9; st.track({ dispose() { if (A.wade9 === shal9) { A.wade9 = null; A.wet9 = 0; } } });
+  const PK9 = cave ? 1 : PUD(info.realm), deep9 = (x, z) => { const X = Math.floor(x / T), Y = Math.floor(z / T), t = at(X, Y); if (t === 1 || t === 9 || (t !== 3 && !isWater(X - 1, Y) && !isWater(X + 1, Y) && !isWater(X, Y - 1) && !isWater(X, Y + 1))) return 0; return Math.min(0.42, 0.55 * sst(0.2, 0.85, wetF(x / T, z / T))); };
+  const wade = room9 ? null : makeWade({ st, scene, deep: deep9, top: (x, z) => hgt(x, z) + (deep9(x, z) > 0.03 ? -0.11 : 0.01), pud: (x, z) => { const t = at(Math.floor(x / T), Math.floor(z / T)); return t === 1 || t === 9 ? puddleAt(x, z, PK9) : 0; }, sky: L.sky }), wadeL = []; window.__vhWade = wade;
   st.start((dt, t) => {
-    if (HC) { for (const [o, off] of hillOn) o.position.y -= off; hillOn.clear(); }
+    if (wade) wade.undo(); if (HC) { for (const [o, off] of hillOn) o.position.y -= off; hillOn.clear(); }
     if (K2v) K2v.pre();
     frameN++;
     const p = A.p, inDlg = api.inDlg(), paused = api.sheetOpen() || inDlg;
@@ -2061,7 +2077,7 @@ function buildArea(st, api, A) {
     // window glow breathes like a hearth behind the glass, stronger after dark
     winMat.emissiveIntensity = 0.5 * (1 + tod.night * 1.8) * (0.9 + 0.06 * Math.sin(t * 2.3) + 0.04 * Math.sin(t * 7.1 + 1.3));
     if (L.band) L.band.userData.tick(camera.position.x, camera.position.z); if (L.range) L.range.userData.tick(camera.position.x, camera.position.z); if (far9) far9.userData.tick(camera.position.x, camera.position.z);
-    if (wx && tod.uT) wx.tick(dt);
+    if (wx && tod.uT) wx.tick(dt); if (land3) land3.tick(dt, me.position.x, me.position.z);
     fx.userData.tick(dt, me.position.x, me.position.z); if (L.sky) L.sky.userData.tick(dt, camera.position.x, camera.position.z);
     burst.userData.tick(dt); steel.userData.tick(dt); tickBlows(dt); arc.userData.tick(dt, me.position.x, me.position.y, me.position.z, heroYaw);
     for (const k of sparks) if (k.s.visible) { k.t -= dt; k.s.scale.setScalar(0.5 + (0.28 - k.t) * 3); k.s.material.opacity = k.t * 3.5; if (k.t <= 0) k.s.visible = false; }
@@ -2087,12 +2103,12 @@ function buildArea(st, api, A) {
     if (spd > 0.25 && !A.job && !A.drive && Math.hypot(dx, dz) < 4) heroYaw = angLerp(heroYaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 14));
     moveAmt = lerp(moveAmt, A.job || A.drive ? (work && A.job ? work.stepping() : 0) : spd / 3.2, 0.3);
     const cr9 = !!(api.sneaking && api.sneaking()); crouchK = lerp(crouchK, cr9 ? 1 : 0, 1 - Math.exp(-dt * 10)); if (cr9 !== !!rbC._on) { rbC._on = cr9; rbC.classList.toggle("on", cr9); }
-    const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; const cl9 = p.climb, cy9 = cl9 ? cl9.y : 0; if (cl9) { heroYaw = Math.atan2(cl9.d[0], cl9.d[1]) + (cl9.ph === "back" ? Math.PI : 0); moveAmt = cl9.ph === "up" ? 0.8 : 0.2; } me.position.set(hx, dk * 0.22 + cy9, hz); me.rotation.y = heroYaw; me.rotation.x = crouchK * 0.26 + dk * 0.55; me.scale.y = 1 - crouchK * 0.2 - dk * 0.16;
-    const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(me.userData.ch ? me.userData.ch.sw : undefined); atkPrev = p.atk || 0;
+    const dk = dodgeT > 0 ? Math.sin(Math.PI * (1 - dodgeT / 0.3)) : 0; me.rotation.order = "YXZ"; const cl9 = p.climb, cy9 = cl9 ? cl9.y : 0; if (cl9) { heroYaw = Math.atan2(cl9.d[0], cl9.d[1]) + (cl9.ph === "back" ? Math.PI : 0); moveAmt = cl9.ph === "up" && !(me.userData.ch && me.userData.ch.pose) ? 0.8 : 0.1; } me.position.set(hx, dk * 0.22 + cy9, hz); me.rotation.y = heroYaw; const ps9 = me.userData.ch && me.userData.ch.pose; if (ps9) { ps9.low(crouchK); ps9.tote(!rideNow9 && A.en.some((e) => e.bh && e.up9) ? 1 : 0); const c9 = p.climb; ps9.climb(c9 && (c9.ph === "up" || c9.ph === "down") ? { a: (c9.y || 0) * 5.5, rope: c9.rope } : null); } me.rotation.x = (ps9 ? 0 : crouchK * 0.26) + dk * 0.55; me.scale.y = 1 - (ps9 ? 0 : crouchK * 0.2) - dk * 0.16; if (ps9) { if (p.sh9 !== sh9) { if (sh9 !== undefined && p.sh9) ps9.loose(); sh9 = p.sh9 || 0; } if (p.ca9 !== ca9) { if (ca9 !== undefined && p.ca9) ps9.cast(); ca9 = p.ca9 || 0; } }
+    const atkK = (p.atk || 0) > 0 ? p.atk / 0.2 : (p.atk2 || 0) > 0 && !(ps9 && ps9.busy) ? p.atk2 / 0.2 : 0; if ((p.atk || 0) > atkPrev + 0.05 && st.gfx !== "low") arc.userData.swing(me.userData.ch ? me.userData.ch.sw : undefined); atkPrev = p.atk || 0;
     // going down and getting up again
     { const f9 = A.fall, ch9 = me.userData.ch; if (f9 && !fallK) { fallK = 1; root.classList.add("v3-fall"); if (ch9) ch9.die(); fallYaw = 0; } if (f9 && f9.up && fallK === 1) { fallK = 2; fallT9 = 1.5; } if (fallK === 2) { fallT9 -= dt; if (fallT9 <= 0) { fallK = 3; if (ch9) ch9.rise(); } } if (!f9 && fallK) { if (fallK < 3 && ch9) ch9.rise(); fallK = 0; root.classList.remove("v3-fall"); }
       if (!ch9 && f9) me.rotation.x = f9.up ? 0 : -Math.min(1.5, f9.t * 2.4); }
-    meStruck(hx, hz); animFigure(me, t, moveAmt, atkK, false, dt); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
+    meStruck(hx, hz); animFigure(me, t, moveAmt, atkK, false, dt); arc.userData.trace(goat9 ? null : me); if (goat9) { me.visible = false; goat9.g.position.set(me.position.x, me.position.y, me.position.z); goat9.g.rotation.y = heroYaw; const hb = goat9.acts.Attack_Headbutt || goat9.acts.Attack_Kick, w9 = atkK > 0.05 && hb ? hb.getClip().name : moveAmt > 0.7 ? "Gallop" : moveAmt > 0.08 ? "Walk" : "Idle"; if (w9 !== goat9.cur && goat9.acts[w9]) { goat9.acts[w9].reset().fadeIn(0.15).play(); if (goat9.acts[goat9.cur]) goat9.acts[goat9.cur].fadeOut(0.15); goat9.cur = w9; } goat9.mixer.update(dt); } if (work) { work.tick(dt, t, hx, hz, frameN); const wy9 = work.pose(dt, heroYaw); if (wy9 !== null) heroYaw = wy9; }
     if (room9 && room9.mine) { const m9 = room9.mine(me, t, dt, sitUp); if (m9 !== null) { heroYaw = m9; me.rotation.y = m9; } }
     const rd9 = horseTick(dt, hx, hz, spd); rideNow9 = !!rd9; if (rd9) { if (me.userData.ch && !me.userData.ch.onHorse) { me.userData.ch.onHorse = true; if (window.VHSND) { VHSND.play("tack", 0.5); if (Math.random() < 0.6) VHSND.neigh(0.4, { wait: 0.25 }); } } if (seat(me, steed.tk, dt, steed.mps, { x: me.position.x, keep: 1 })) { reins(me, steed.tk, true); } } kickTick(dt, hx, hz, A.job ? 0 : spd, rd9 || A.drive); soundTick(dt, hx, hz, spd, !!(rd9 || A.drive), paused || api.inDlg()); if (ring) ring.userData.tick(hx, hz); if (life) life.tick(dt, hx, hz, spd); if (titans) titans.tick(api.sheetOpen() ? 0 : dt, t, hx, hz); for (const h of tethers) if (h.grp.parent && Math.hypot(h.x - hx, h.z - hz) < 45) h.tick(dt, 0);
     vit.set(p.hp, p.max, dt, (el) => proj(me.position.x, 2.25, me.position.z, el)); if (breadEl) breadEl.classList.toggle("vt-need", vit.low);
@@ -2211,10 +2227,12 @@ function buildArea(st, api, A) {
       dist = Math.min(dist, free); if (indoor && indoor.room && !A.job) dist = indoor.room(cx, cz, bx, bz, dist); }
     if (HC) {
       // everyone and everything that moves stands on the hills this frame (undone at the start of the next)
-      if (!hillSkip.size) { [wx && wx.mesh, L.sky, L.band, L.range, far9, fx, kick, ring, L.sun, L.hemi, ...(life ? life.objs() : [])].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
+      if (!hillSkip.size) { [wx && wx.mesh, land3 && land3.grp, L.sky, L.band, L.range, far9, fx, kick, ring, L.sun, L.hemi, ...(life ? life.objs() : [])].forEach((o) => o && hillSkip.add(o)); for (const c of chunks) hillSkip.add(c.grp); }
       for (const o of scene.children) { if (hillSkip.has(o) || o.isCamera || o === L.sun.target || o.isDirectionalLight || o.isHemisphereLight || o.isAmbientLight || o.userData.hillBaked) continue; const off = hgt(o.position.x, o.position.z); if (off) { o.position.y += off; hillOn.set(o, off); } }
       cy = hgt(cx, cz) + (A.fall || A.drive ? cy : 0);
     }
+    if (wade) { if (frameN % 12 === 1 || !wadeL.length) { wadeL.length = 0; for (const o of scene.children) if (o.userData && o.userData.ch && o.visible && Math.abs(o.position.x - hx) < 26 && Math.abs(o.position.z - hz) < 26) wadeL.push({ o, me: o === me }); if (steed && steed.g.visible) { const q9 = wadeL.find((w) => w.me); if (q9) q9.big = 1; wadeL.push({ o: steed.g, big: 1, me: 1 }); } if (wadeL.length > 26) wadeL.length = 26; }
+      A.wet9 = A.ttn9 || p.climb || A.fall || A.drive ? 0 : wade.walk(dt, wadeL, hx, hz); wade.rain(dt, hx, hz, wx && wx.amt && !(wx.amt.snow > 0.3) && VH_WX.value.x > 0.2 ? wx.amt.amt : 0); wade.tick(dt, 0.35 + 0.65 * (1 - tod.night)); }
     const gz9 = titans && !A.ttn9 && !A.fall && !A.drive ? titans.gaze(hx, hz, yaw, dt) : 0; if (gz9 > 0.01) { pt = lerp(pt, -0.03, gz9); dist = lerp(dist, 7.6 * st.distK, gz9); }
     if (p.climb) { cy += p.climb.y; if (p.climb.ph === "up") pt = Math.min(pt, 0.2); }
     followCam(camera, cx, cy, cz, yaw + (A.fall ? fallYaw : 0), pt, dist, side, dt);

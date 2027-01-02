@@ -833,7 +833,7 @@ window.__vhGame = function () { (function () {
         ["Steel Praetorian", "sword", "Ironclad Last-Rank", 0, "The Synthesis Council's guard in black plate. Half machine already."],
         ["Dominion Crossbowman", "ranged", "B", 0, "Mass-drilled crossbowmen. Quantity is their quality."],
         ["Windlass Arbalest", "ranged", "Dominion Crossbowman", 0, "Winched crossbows that punch through anything."],
-        ["Sparkbolt Gunner", "ranged", "Windlass Arbalest", 0, "Synthetic spark fired through a barrel. Loud, accurate, and joyless."],
+        ["Sparkbolt Winder", "ranged", "Windlass Arbalest", 0, "Synthetic spark fired through a barrel. Loud, accurate, and joyless."],
         ["Iron Horseman", "horse", "B", 0, "Heavy riders in black iron. The Dominion does not do light cavalry."],
         ["Iron Cavalry", "horse", "Iron Horseman", 41, "Synthetic riders in black iron. They do not tire, and soon they do not think."],
         ["Automaton Cataphract", "horse", "Iron Cavalry", 0, "Fully mechanical riders and mounts. The Dominion's final argument."]
@@ -3120,7 +3120,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       body: ["A survivor from the fallen realm sits in the road and will not move. She says the Dominion’s armies were not what broke the walls.", "“He walked up alone. Not tall. The Iron Wraiths stopped when he stopped. Every wall that was ever bound with our magic let go, one after another, as if someone had called it by name. He has a spark from every Realm in him, and every one of them answered.”", "Whoever he is, he is spending the whole world to win it."],
       ok: "Go on" },
     b3: { t: "The captured dispatches", sub: "The Dominion marches", cond: function () { return S.mc.defeats >= 1; },
-      body: ["Among a beaten lord’s baggage is a case of orders in a cipher the Dominion forgot to change. Your clerk breaks it by evening.", "They are not orders to hold land. They are orders to collect: every Full Spark, every Half-Spark, every bloodline that can still do any magic. All of it goes north, to the spark-reactors. All of it goes to the same room, and the room has no name on the plans. One page is different: a requisition in Chief Engineer Solvane’s hand for a thing he calls the Iron Reaper, a gun that fires compressed sparks, and a note that it must be fed or it eats its own crew.", "You can send riders to warn the Realm courts, which is costly. Or you can say nothing and keep the case close, to learn from it."],
+      body: ["Among a beaten lord’s baggage is a case of orders in a cipher the Dominion forgot to change. Your clerk breaks it by evening.", "They are not orders to hold land. They are orders to collect: every Full Spark, every Half-Spark, every bloodline that can still do any magic. All of it goes north, to the spark-reactors. All of it goes to the same room, and the room has no name on the plans. One page is different: a requisition in Chief Engineer Solvane’s hand for a thing he calls the Iron Reaper, an engine the size of a granary that reaps every spark in range, and a note that it must be fed or it eats its own crew.", "You can send riders to warn the Realm courts, which is costly. Or you can say nothing and keep the case close, to learn from it."],
       choices: [{ k: "warn", t: "Send riders to every court. (80 crowns)", fx: function () { S.crowns = Math.max(0, S.crowns - 80); news("Riders from a column in the field warn every court: the Dominion is collecting sparks, not land."); } },
                 { k: "keep", t: "Keep the case. Tell no one what is in it.", fx: function () { news("A case of Dominion orders has gone missing from the field."); } }] },
     b4: { t: "The Twin-Spark Child", sub: "The Dominion marches", cond: function () { return mcFellCount() >= 2 || S.mc.defeats >= 2 || mcPower() >= 1.8; },
@@ -3202,18 +3202,41 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
 
   // ---------- magic tutorial ----------
   var magicPage = 0;
+  // (John, 2 Jan 2027: explain burning a memory, what limits magic, and the counters on the left)
+  function mgI() { return window.__K2 && window.__K2.info ? window.__K2.info() : null; }
+  function lc1(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
   var MAGIC_PAGES = [
-    { t: "Magic runs on memory", b: function () { return ["Your magic is not a spell list. It is your own past. Every memory in your Ledger is a piece of who you are, and you start with " + S.held.length + " held.", "Each memory also does something for you all the time: one makes salvage sell dearer, one feeds your column for less, one makes your hand steadier. You can see them all under <b>Ledger</b>."]; } },
-    { t: "Cast to win a fight", b: function () { return ["In any battle, tap <b>Cast</b> (it glows purple). The Ledger opens and you choose one memory to burn.", "Auto-resolved fights: the enemy breaks at once, and you lose only a tenth of your men. On the field: a wave of light sweeps out from you and hurts every foe it touches.", "This is how you beat a fight you cannot win. It is not free."]; } },
-    { t: "The cost", b: function () { return ["A burned memory is gone for good. You lose what it gave you, and you lose the memory itself.", "Elyndra writes every burn in the Record, her page of the Lantern Codex. You can ask her to read it back to you, but reading is all she can do. It does not come back.", "Your Ledger shows how hollow you are as a row of pips at the top. Each burn fills one."]; } },
-    { t: "What emptiness gives", b: function () { return ["Hollow is not only a loss. The emptier you are, the less the Void can take from you.", "<b>1 burned:</b> Marked. Nothing you can name.<br><b>2 to 3:</b> Unburdened. Taking from villages costs no goodwill.<br><b>4 to 5:</b> Clean Sight. You can walk the Void unharmed.<br><b>6:</b> Nothing To Lose. With eight men or fewer you fight at half again your strength.", "Six is the bottom of the Ledger. Nobody in the Record has gone past it and stayed someone their friends would recognise."]; } },
-    { t: "When to cast", b: function () { return ["Spend a memory when the fight is hopeless, a grey edge needs closing, or a siege will not break. Keep them when you can win by other means.", "Think about which one you spend. Some memories matter to your companions. Burning one you share with Kaelren changes what you can say to him.", "You hold " + S.held.length + " memories and have burned " + S.burned.length + ". Open the Ledger any time to read them, then cast in your next battle."]; } }
+    { t: "Two kinds of magic", b: function () { var m = mgI(); return [
+      "<b>Your art.</b> " + (m ? "You were born to " + m.art + ". You learn its abilities on the Skills page and use them in a fight by tapping <b>Cast</b>. You can use them again and again, and each one costs you " + m.what + " for a while." : "Every Realm has one. You learn its abilities on the Skills page and use them in a fight by tapping <b>Cast</b>."),
+      "<b>Your memories.</b> You hold " + S.held.length + ". Any of them can be burned, once, for something much bigger. It never comes back.",
+      "Most fights need neither. A sword costs nothing."]; } },
+    { t: "What limits your art", b: function () { var m = mgI(); if (!m) return ["Learn an ability first, then come back to this page."]; return [
+      "Each ability has a number on its button. Use it, and your <b>" + m.meter + "</b> goes up by that much. Stop for a few seconds and it starts to fall. It falls faster when the fight is over.",
+      mgBar(m, 34), "<b>Under 50</b> costs you nothing.<br><b>At 50</b> it starts to show. " + m.b1 + "<br><b>At 75</b> it bites. " + m.b2 + "<br><b>At 100</b> your art is sealed. You can't use it again until " + m.meter + " drops below 60.",
+      "Every time you reach 75 it leaves a mark. " + m.meter + " never falls quite as low again, and your art hits a little harder. Each ability also needs a moment before you can use it again. The dark wedge on the button shows how long."]; } },
+    { t: "The counters on the left", b: function () { var m = mgI(), o = []; if (!m) return ["They appear once you've learned an ability."];
+      o.push(mgBar(m, m.v)); o.push("<b>" + m.meter + ".</b> The bar is the price you're carrying, out of 100. The two lines on it are 50 and 75. The words beside it say how far gone you are.");
+      if (m.law) o.push("<b>" + m.law.n + ".</b> " + (m.law.max > 1 ? "The little diamonds count up to " + m.law.max + ". " : "One diamond, lit or not. ") + m.law.line); if (m.art2) o.push("You carry a second art, " + m.art2 + ", so you'll see a second bar for it.");
+      o.push("In a fight, tap the bars to open this page."); return o; } },
+    { t: "Burning a memory", b: function () { return [
+      "In a fight, tap <b>Cast</b>, then the button with the flame. Choose a memory. Light goes out from you in every direction. It hits everyone near you as hard as five strikes and puts them on the ground. In a battle, men of yours who were running turn round.",
+      "You can also burn one on the page before a battle. The enemy breaks at once, and you lose a tenth of your men.",
+      "Then it's gone. You lose what it did for you, and you can't ask for it back. Elyndra writes it down in the Record. She can read it to you afterwards, but it will sound like somebody else's life.",
+      S.held.length ? "<b>What you'd lose</b><br>" + S.held.map(function (id) { return FRAGS[id].title + ": " + lc1(FRAGS[id].passive); }).join(".<br>") + "." : "You have none left to burn."]; } },
+    { t: "Going Hollow", b: function () { return [
+      "The six pips are memories you've burned. " + (S.burned.length ? "You've burned " + S.burned.length + "." : "You haven't burned any.") + " The emptier you are, the less there is for the Void to take, and that changes what you can do.",
+      "<b>1 burned:</b> people notice something. They can't say what.<br><b>2 or 3:</b> taking from villages costs you no goodwill.<br><b>4 or 5:</b> you can walk in the Void unharmed.<br><b>6:</b> with eight men or fewer, you fight at half again your strength.",
+      "Nobody in the Record has gone past six and stayed someone their friends would recognise. Some memories matter to other people too. Burn the one about Kaelren's mother and there are things you can't say to him any more."]; } }
   ];
+  function mgBar(m, v) { var d = ""; if (m.law) for (var i = 0; i < m.law.max; i++) d += '<i style="display:inline-block;width:9px;height:9px;margin:0 3px;transform:rotate(45deg);border:1px solid ' + m.col + ";background:" + (i < 3 && m.law.max > 1 ? m.col2 : "none") + '"></i>';
+    return '<span style="display:block;max-width:15rem;margin:.2rem 0 .8rem;padding:.55rem .7rem;background:rgba(0,0,0,.45);border-radius:4px"><span style="display:flex;justify-content:space-between;gap:1rem;font-size:.85rem"><b style="color:' + m.col2 + '">' + m.meter + " " + Math.round(v) + "</b><span>" + m.stage(v) + '</span></span><span style="position:relative;display:block;height:7px;margin:.35rem 0;background:#0a0806;border:1px solid ' + m.col + '"><span style="position:absolute;inset:0 auto 0 0;width:' + v + "%;background:" + m.col + '"></span><span style="position:absolute;top:-2px;bottom:-2px;left:50%;width:1px;background:#fff"></span><span style="position:absolute;top:-2px;bottom:-2px;left:75%;width:1px;background:#fff"></span></span>' + (m.law ? '<span style="font-size:.8rem">' + m.law.n + " " + d + "</span>" : "") + "</span>"; }
+  // the same pages, for the panel inside a battle
+  window.__magicHtml = function (pg) { var p = MAGIC_PAGES[pg]; return p ? "<h2>" + p.t + "</h2>" + p.b().map(function (t) { return /^<span/.test(t) ? t : "<p>" + t + "</p>"; }).join("") : ""; }; window.__magicN = MAGIC_PAGES.length;
   function magicSheet() {
     var p = MAGIC_PAGES[magicPage] || MAGIC_PAGES[0];
     var h = '<h2 style="color:#d9ccff">' + p.t + '</h2><p class="sub">How magic works · ' + (magicPage + 1) + " of " + MAGIC_PAGES.length + "</p>";
     h += '<div class="pips">'; for (var i = 0; i < 6; i++) h += '<span class="pip' + (i < S.burned.length ? " on" : "") + '"></span>'; h += "</div>";
-    p.b().forEach(function (t) { h += "<p>" + t + "</p>"; });
+    p.b().forEach(function (t) { h += /^<span/.test(t) ? t : "<p>" + t + "</p>"; });
     h += '<div class="btns">';
     if (magicPage > 0) h += '<button data-act="magicnav" data-a="-1">Back</button>';
     if (magicPage < MAGIC_PAGES.length - 1) h += '<button class="solid" data-act="magicnav" data-a="1">Next</button>';
@@ -3284,7 +3307,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     { t: "The Dominion and the Void", b: function () { return ["Metalcrown's Dominion marches out of Iron Throne City and takes towns and castles. A realm can be pushed back to its last walls, but it never falls completely: the war is only beginning, and it will last a thousand years.", "Iron Throne City itself has never fallen, and it cannot be starved or taken alone.", "The Void creeps in from the edge of the world. It opens <b>grey edges</b> you can close, and each one you close pushes it back.", "You can switch either off, or set how fast they move, when you start a new game."]; } }
   ];
   var TUT_END = [
-    { t: "Saving and the menu", b: function () { return ["The game saves on this phone every day and when you leave. Come back and tap <b>Continue</b>.", "The <b>☰</b> button holds the Ledger, the Record, the Key, graphics (Pixel or Smooth), and this guide.", "On iPhone, tap Share, then Add to Home Screen, to play full-screen."]; } }
+    { t: "Saving and the menu", b: function () { return ["The game saves on this phone every day and when you leave. Come back and tap <b>Continue</b>.", "The <b>☰</b> button holds the Ledger, the Record, the Key, the settings, and this guide.", "On iPhone, tap Share, then Add to Home Screen, to play full-screen."]; } }
   ];
   function tutPages() {
     var m = MAGIC_PAGES.map(function (p) { return { t: "Magic: " + p.t, b: p.b, magic: 1 }; });
@@ -5218,7 +5241,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     knife: { hp: 3, sp: 40, dmg: 1, col: "#3a3a4e", band: "#6f7396", name: "Shadowdeep knife" },
     hollowknife: { hp: 12, sp: 42, dmg: 2, col: "#26263a", band: "#8a8fc0", name: "The Hollow Knife", big: 1, boss: 1 },
     wraith: { hp: 5, sp: 32, dmg: 1, col: "#5a5a68", band: "#ff6a2a", name: "Iron Wraith" },
-    wraithgun: { hp: 3, sp: 22, dmg: 1, col: "#6a6a78", band: "#ffb03a", name: "Spark-rifleman", ranged: 1 },
+    wraithgun: { hp: 3, sp: 22, dmg: 1, col: "#6a6a78", band: "#ffb03a", name: "Spark-arbalester", ranged: 1 },
     quill: { hp: 14, sp: 36, dmg: 2, col: "#5a4a58", band: "#c23d78", name: "Overseer Quill", big: 1, boss: 1 },
     dravik: { hp: 18, sp: 38, dmg: 2, col: "#4a3a48", band: "#ff3a5a", name: "Marshal Dravik", big: 1, boss: 1 }
   };
@@ -5244,7 +5267,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   var LEGX = { w: ["Dawnsplitter", "Voidcutter", "The Last Verdict", "Old Grumble’s Tooth", "The Seventy-eighth Stone", "Second Shift"], r: ["Wyrm’s Breath", "The Letting Ledge", "Longest Reach"], a: ["Plate of the Nine", "Coat of a Thousand Rivets", "The Toll-keeper’s Coat"], k: ["Cloak of Quiet Steps", "The Sweeper’s Mantle", "Boots off the Boot Post"] };
   Object.keys(LEGX).forEach(function (k) { LEGN[k] = LEGN[k].concat(LEGX[k]); });
   var SATCH = [90, 200, 360, 650, 1100, 1800]; // each bigger satchel: 6 more slots, 2 more loaves
-  function packCap() { return 24 + 6 * (cp().packup || 0) + 4 * sk("strongback") + pf("ppack"); }
+  function packCap() { return 24 + 6 * (cp().packup || 0) + 4 * sk("strongback") + pf("ppack") + (window.__birthK && window.__birthK().pack || 0); }
   function breadCap() { return 12 + 2 * (cp().packup || 0); }
   function packN() { var e = eqq(); return (cp().items || []).filter(function (i) { return e[i.slot] !== "#" + i.uid; }).length; }
   function genItem(rar, slot, lv, force) {
@@ -5531,111 +5554,111 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   };
 
   var DLG = {
-    mara_1: { n: "Elder Mara", t: "You came in on the east road with a coat and nothing else. Good. Ashford needs hands more than it needs names. Bandits hold the Millbrook road and our grain carts do not get through. Without grain there is no winter.", c: [
+    mara_1: { n: "Elder Mara", t: "You came in on the east road with a coat and nothing else. That'll do. I'm short of hands, and I'm not fussy. There's bandits on the Millbrook road and our grain's sitting in barns on the wrong side of them. If it's still there when the snow comes, we'll be burying people.", c: [
       { t: "I'll clear the road.", go: "mara_acc", set: { q1: 1 }, toast: "New quest: The Millbrook Road." }, { t: "What does it pay?", go: "mara_pay" }, { t: "Not my fight.", go: "mara_no" }] },
-    mara_pay: { n: "Elder Mara", t: "Eighty crowns, a hot meal, and the thanks of a village that has little else. I will not lie to you about it.", c: [
+    mara_pay: { n: "Elder Mara", t: "Eighty crowns and a hot dinner. It's the same dinner we're all having, so don't get excited.", c: [
       { t: "Done.", go: "mara_acc", set: { q1: 1 }, toast: "New quest: The Millbrook Road." }, { t: "Not for that.", go: "mara_no" }] },
-    mara_no: { n: "Elder Mara", t: "Then you are free to walk on. The road will still be there, and so will they. Come back when you have changed your mind." },
+    mara_no: { n: "Elder Mara", t: "Then you'd best walk on. I don't blame you. If you change your mind, the road'll still be there, and so will they." },
     mara_acc: { n: "Elder Mara", t: "Take the east road, past the edge of the village. Eight or so of them, led by a man called Dregg. He'll let his lads do the work first, so don't go looking for him until you've seen to them. Be careful. Frightened men are the ones who kill. And see the ring sergeant before you go. She'll have something to say about that blade." },
-    mara_wait: { n: "Elder Mara", t: "The road, child. East of the village. Come back when it is quiet." },
-    mara_back: { n: "Elder Mara", t: function () { var r = cp().f.rusk; return r === "spared" ? "You let Dregg walk. I heard. Some here will call that foolish. I call it a choice, made with your eyes open." : r === "killed" ? "It is done, then. I will not ask how. The carts are moving. Ashford will remember this, and it will remember how you did it too." : "The carts are moving. Thank you."; }, c: [
+    mara_wait: { n: "Elder Mara", t: "The road, love. East of the village. Come and tell me when it's quiet." },
+    mara_back: { n: "Elder Mara", t: function () { var r = cp().f.rusk; return r === "spared" ? "You let Dregg walk. I heard. There's some here think you're soft. He came by yesterday and mended the mill gate, and he wouldn't look at anyone." : r === "killed" ? "It's done, then. I won't ask. The carts are moving. His girl came over from Millbrook to ask where he was buried, and I walked her up there." : "The carts are moving. I can hear them from my bed. Thank you."; }, c: [
       { t: "Take the reward.", go: "mara_done2", give: { crowns: 80, xp: 40 }, set: { q1done: 1 }, toast: "+80 crowns. Hearthmount is open." }] },
-    mara_done2: { n: "Elder Mara", t: "Hearthmount lies past the Millbrook road. Their steward, Corbet, has been asking about men who attack grain. Go and tell him what you found. Before you go, speak to me again. Ashford's storehouse worries me." },
-    mara_done: { n: "Elder Mara", t: "The road is open. Go on to Hearthmount, and be careful what you become there." },
+    mara_done2: { n: "Elder Mara", t: "There's a steward at Hearthmount, past the Millbrook road. Corbet. He's been asking about people who go after grain, so go and tell him. Only come and see me first, before you're off. There's something wrong with our storehouse." },
+    mara_done: { n: "Elder Mara", t: "Road's open. Get on to Hearthmount. And put something on your feet that keeps the wet out." },
     tobb: { n: "Tobb", t: "I grow barley and bad luck. A loaf is ten crowns and mends what hurts.", c: [
       { t: "Buy bread (10 crowns)", cost: 10, fn: function () { AR.p.hp = AR.p.max; }, go: "tobb_ate" }, { t: "Not now." }] },
-    tobb_ate: { n: "Tobb", t: "There. Eat slowly. Nobody ever regretted that." },
+    tobb_ate: { n: "Tobb", t: "There. Slowly. I've seen a man choke on good bread, and it was a waste of both." },
     pip: { n: "Bodkin", t: "Is it true the Void ate a whole town? Mama says it only eats things that stop changing.", c: [
       { t: "It is true.", go: "pip2" }, { t: "Don't be afraid.", go: "pip3" }] },
-    pip2: { n: "Bodkin", t: "Then I will keep changing. Every day. A little." },
-    pip3: { n: "Bodkin", t: "I am not. I am practising not being." },
+    pip2: { n: "Bodkin", t: "Then I'm going to change every day. I've already started. I had my egg first." },
+    pip3: { n: "Bodkin", t: "I'm not. I'm practising." },
     wen: { n: "Old Wen", t: "Foundry smoke over Highmarch way, black as a mourning veil. Nobody builds that many hammers for peace." },
-    rusk_y: { n: "Dregg", t: "Enough. Enough! I have a daughter in Millbrook. They paid us in silver sealed with grey wax. I did not know what the grey meant.", c: [
+    rusk_y: { n: "Dregg", t: "Enough. Enough! I've got a daughter in Millbrook. They paid us in silver, and it came sealed in grey wax, and I never asked what the grey was for. I should've asked.", c: [
       { t: "Walk away. Do not come back.", fn: function () { campRusk("spared"); } }, { t: "Finish it.", fn: function () { campRusk("killed"); } }] },
-    hale_1: { n: "Steward Corbet", t: "Steward Corbet of Hearthmount. Lady Cinder is at the front and I am holding her house together with string. Mara sent word of the bandits. Tell me, did they carry anything? Foundry coin? Grey wax seals?", c: [
+    hale_1: { n: "Steward Corbet", t: "Corbet. Steward. Lady Cinder's away at the front, so if it's broken, late or on fire, it's mine. Mara sent word about your bandits. Did they have anything on them? Foundry coin? Seals, in grey wax? Please say no.", c: [
       { t: "They were paid. Grey seals.", go: "hale_2" }, { t: "Not yet.", go: "hale_no" }] },
-    hale_no: { n: "Steward Corbet", t: "Then look again. Someone is paying men to starve villages. That is not banditry. That is a plan." },
-    hale_2: { n: "Steward Corbet", t: "Then it is the foundries. There is a hideout south of here, in the old quarry they call the Hollow. Grath runs it. Bring me whatever proves who pays him. A writ, a seal. Anything with a name on it, and I will make Lady Cinder listen.", c: [
+    hale_no: { n: "Steward Corbet", t: "Well, look again, would you? Somebody's paying men to sit on a grain road and do nothing else. I've been a steward for nineteen years, and bandits don't keep to a timetable." },
+    hale_2: { n: "Steward Corbet", t: "Oh, I did hope it was only bandits. It's the foundries, then. There's an old quarry south of here they call the Hollow, and a man named Grath's living in it. If there's a writ, or a seal, or anything at all with a name on it, bring it to me. Lady Cinder won't move for a rumour. She'll move for paper.", c: [
       { t: "I'll find it.", set: { q2: 1 }, toast: "New quest: The Hollow." }, { t: "I need to think.", go: "hale_no" }] },
-    hale_wait: { n: "Steward Corbet", t: "The Hollow, south of here. Grath keeps what he is paid in a chest. Bring me the writ." },
-    hale_back: { n: "Steward Corbet", t: "A Dominion writ. Foundry office, countersigned in a hand I have not seen before. A name, scratched out on every copy. Not a signature, I think. It reads like the name of something they mean to build. Does that mean anything to you?", c: [
+    hale_wait: { n: "Steward Corbet", t: "The Hollow. South. Grath keeps what he's paid in a chest, they say. It's the writ I want. You can keep the rest." },
+    hale_back: { n: "Steward Corbet", t: "That's a Dominion writ. Foundry office, and it's been countersigned by somebody I don't know, and I know everybody. And look, there's a name here, and it's been scratched out. On every copy. You'd do that to a mistake. You wouldn't do it to a person, would you? Does it mean anything to you?", c: [
       { t: "No. Should it?", go: "hale_reward" }] },
-    hale_reward: { n: "Steward Corbet", t: "It should mean something to everyone. Take this: two hundred crowns of Lady Cinder's purse, and my word that Flameborne will hear of it. Lord Dunmor at Highmarch has seen Dominion scouts on the northern pass. Take the writ to him.", c: [
+    hale_reward: { n: "Steward Corbet", t: "No. Nor me, and I've been staring at it. Here. Two hundred crowns from Lady Cinder's purse, and I'll square it with her. Take the writ up to Lord Dunmor at Highmarch. He's had Dominion scouts on his northern pass and nobody'll tell him why.", c: [
       { t: "I will.", give: { crowns: 200, xp: 80 }, set: { q2done: 1 }, toast: "+200 crowns. Highmarch is open." }] },
-    hale_done: { n: "Steward Corbet", t: "Highmarch lies north. Dunmor will want to see that writ." },
-    orla: { n: "Orla the Smith", t: "I mend what the Flameborne King’s guards break. He pays for it himself, which is why I like him. For fifty crowns I will temper your blade, once, and it will bite deeper.", c: [
+    hale_done: { n: "Steward Corbet", t: "Highmarch is north of here. Dunmor'll want to see that writ. Don't let him keep it. He keeps things." },
+    orla: { n: "Orla the Smith", t: "I mend what the King's guards break. He pays for it himself, which is why I like him. Fifty crowns and I'll temper that blade for you. I only do it the once. Twice and they go brittle.", c: [
       { t: "Browse and upgrade gear", go: "smith:emberfall" }, { t: "Temper my blade (50 crowns)", cost: 50, fn: function () { cp().dmg = (cp().dmg || 0) + 1; cp().f.tempered = 1; }, go: "orla_ok" }, { t: "Another time." }] },
-    orla_ok: { n: "Orla the Smith", t: "There. She will cut through a coat now. Do not make me regret it." },
-    orla_done: { n: "Orla the Smith", t: "She is yours now. Keep her clean.", c: [{ t: "Browse and upgrade gear", go: "smith:emberfall" }, { t: "Goodbye." }] },
-    veyra: { n: "Veyra", t: "I trade in what you carry. Give me one memory from your Ledger and I will make your body remember being stronger. The memory will not come back. Not ever.", c: function () {
+    orla_ok: { n: "Orla the Smith", t: "There. She'll go through a coat now. Try not to make me sorry." },
+    orla_done: { n: "Orla the Smith", t: "She's as good as I can get her. Keep her dry.", c: [{ t: "Browse and upgrade gear", go: "smith:emberfall" }, { t: "Goodbye." }] },
+    veyra: { n: "Veyra", t: "I trade in what you carry. Give me one memory out of your Ledger, and I'll teach your body it was always stronger than this. You won't get the memory back. People always ask me that afterwards, so I'm telling you first.", c: function () {
       var out = [], hc = cp().hearts || 0;
       if (hc >= 3) return [{ t: "Your body has no room for more." }];
       S.held.slice(0, 3).forEach(function (id) { out.push({ t: "Burn: " + FRAGS[id].title, fn: function () { burnFragment(id); cp().hearts = (cp().hearts || 0) + 1; AR.p.max += 1; AR.p.hp = AR.p.max; }, go: "veyra_ok" }); });
       out.push({ t: S.held.length ? "No." : "You have nothing left to give." }); return out; } },
-    veyra_ok: { n: "Veyra", t: "It is gone. I can see where it was. You stand a little straighter, and you will never know why." },
+    veyra_ok: { n: "Veyra", t: "That's it gone. I can see where it was. You're standing a bit straighter, and you're never going to know why." },
     chest_locked: { n: "Chest", t: "A heavy chest, bound in iron. The captain keeps the key." },
-    chest_open: { n: "Chest", t: "Inside: a purse and a folded writ sealed in grey wax. The signature is a single name.", c: [
+    chest_open: { n: "Chest", t: "A purse, and a folded writ sealed in grey wax. There's one name at the bottom, and it's been scratched out.", c: [
       { t: "Take it.", give: { crowns: 60 }, set: { writ: 1 }, toast: "You have the Dominion writ. Return to Steward Corbet." }] },
     chest_empty: { n: "Chest", t: "Empty. You have what you came for." },
-    b_early: { n: "Lord Dunmor", t: "A stranger, in Highmarch. We do not change quickly here. Prove yourself elsewhere first." },
-    b_1: { n: "Lord Dunmor", t: "Dunmor of Stonehold. You carry Flameborne dust and a grey writ. Show me.", c: [{ t: "Here.", go: "b_2" }] },
-    b_2: { n: "Lord Dunmor", t: "I have seen this seal on orders for the northern pass. They are building something there, a foundry that never sleeps. Greywater is held by Warden Sable. Break her and we can see what stands behind her.", c: [
+    b_early: { n: "Lord Dunmor", t: "You're new. I don't see people who are new. Go and do something useful, and come back when somebody else has told me about it." },
+    b_1: { n: "Lord Dunmor", t: "Dunmor. This is Stonehold, so wipe your feet. That's Flameborne dust, and that's a grey writ. Let's have it on the table.", c: [{ t: "Here.", go: "b_2" }] },
+    b_2: { n: "Lord Dunmor", t: "I know that seal. It's been on orders for my northern pass for a month. They've something up there, a foundry, and it's not stopped once. I've had a man count the smoke. Warden Sable's sitting on Greywater with the gate shut. I want her moved, so I can see what's behind her.", c: [
       { t: "I will go.", set: { q3: 1 }, toast: "New quest: Greywater Pass." }, { t: "Why me?", go: "b_3" }] },
-    b_3: { n: "Lord Dunmor", t: "A stranger who keeps choosing the hard road. That is exactly who I need, and exactly who I cannot afford to lose, so try not to die at the pass. Stonehold hates paperwork.", c: [{ t: "I will go.", set: { q3: 1 }, toast: "New quest: Greywater Pass." }] },
-    b_wait: { n: "Lord Dunmor", t: "Greywater Pass. The north gate. Sable holds it." },
-    b_back: { n: "Lord Dunmor", t: "You did it. The scouts are broken and the road north is ours to see. Take the Stonehold purse, three hundred crowns, and my mark. Every Stonehold lord will know you stood at the pass.", c: [
+    b_3: { n: "Lord Dunmor", t: "Because you're not one of mine. If a Stonehold soldier goes up there, it's a war, and I've to fill in the forms. If you go, it's a stranger with a grudge. Don't die. I've no idea who I'd write to.", c: [{ t: "I will go.", set: { q3: 1 }, toast: "New quest: Greywater Pass." }] },
+    b_wait: { n: "Lord Dunmor", t: "Greywater Pass. Out by the north gate. Sable's got it." },
+    b_back: { n: "Lord Dunmor", t: "Sable's gone? Well. I can see right up the road. First time in a month. That's three hundred crowns, and this is my mark. Show it to any lord in Stonehold and they'll feed you. They won't smile. Don't wait for it.", c: [
       { t: "Accept.", go: "b_end", give: { crowns: 300, xp: 150 }, set: { q3done: 1 }, toast: "Act I complete." }] },
-    b_end: { n: "Lord Dunmor", t: "The Dominion has a name on its orders now, scratched out on every copy. Whatever it is, someone is making it. The world is yours, wanderer. Go, and keep choosing." },
-    b_done: { n: "Lord Dunmor", t: "The roads are yours. Go." },
-    b_4: { n: "Lord Dunmor", t: "You are back from the pass with a grey-coated figure on your mind. Good. He is on mine. The name on those orders is in no Stonehold ledger, and Stonehold records everything that can be weighed. The one place that keeps what cannot be weighed is the Lantern Archive. Spiritveil keeps an annex of it in Meridian, under Archivist Lume. Take the writ there. And be careful. Meridian is a city that has only just started to be afraid.", c: [
+    b_end: { n: "Lord Dunmor", t: "That name of yours. It's on all of it, every order we took off her, and every time somebody's scratched it out. I don't like it. You don't take that much trouble over a thing unless you're ashamed of it. Get some sleep." },
+    b_done: { n: "Lord Dunmor", t: "The roads are open. Go and use them." },
+    b_4: { n: "Lord Dunmor", t: "Still on your mind, is it? Mine too. I've been through the ledgers back to my grandfather's day, and that name's not in them, and we write down everything that weighs more than a cat. You want the people who keep the other sort of thing. Spiritveil's got an annex in Meridian, under a man called Lume. Take him the writ. And mind yourself. They've started putting lamps in the windows down there, and it isn't for the look of it.", c: [
       { t: "I will go to Meridian.", set: { q4: 1 }, toast: "New quest: The Lantern Page." }, { t: "Why not send a rider?", go: "b_4why" }] },
-    b_4why: { n: "Lord Dunmor", t: "A rider brings back an answer. You bring back a reason to act on it. Go.", c: [{ t: "I will go to Meridian.", set: { q4: 1 }, toast: "New quest: The Lantern Page." }] },
-    b_4wait: { n: "Lord Dunmor", t: "Meridian. The Lantern Annex. Archivist Lume. Take the writ." },
-    b_7: { n: "Lord Dunmor", t: "It is done, then. The boy is gone and what stepped out of that wagon wears his face. Every foundry from Iron Throne City to Steelgate has opened its gates. The Dominion does not need a pretext any more. Steelgate builds the reactors that make Iron Wraiths. If it keeps building, there will be nothing left to defend. Break it, and Marshal Dravik with it.", c: [
+    b_4why: { n: "Lord Dunmor", t: "I did. He came back with a very polite letter. You go and stand in front of the man.", c: [{ t: "I will go to Meridian.", set: { q4: 1 }, toast: "New quest: The Lantern Page." }] },
+    b_4wait: { n: "Lord Dunmor", t: "Meridian. The Lantern Annex. Ask for Lume, and take the writ." },
+    b_7: { n: "Lord Dunmor", t: "Sit down. I've had it from three riders and they all say the same. The boy's gone, and every foundry from Iron Throne City to Steelgate's thrown its gates open. They're not pretending any more. Steelgate makes the hearts for the Iron Wraiths. I've men who've fought those, and I've men who won't talk about it. I need it broken. There's a marshal there called Dravik. Him as well.", c: [
       { t: "I will break Steelgate.", set: { q7: 1 }, toast: "New quest: The Steelgate Foundry." }, { t: "Is that enough?", go: "b_7enough" }] },
-    b_7enough: { n: "Lord Dunmor", t: "No. Nothing is enough. But it buys the Realms a season, and a season is how a stranger becomes a banner.", c: [{ t: "I will break Steelgate.", set: { q7: 1 }, toast: "New quest: The Steelgate Foundry." }] },
-    b_7wait: { n: "Lord Dunmor", t: "Steelgate. Dravik. Do not go in with a light heart." },
-    b_7back: { n: "Lord Dunmor", t: "Steelgate is dark. Dravik is dead and the reactors are cold. Take Stonehold's thanks, and take this. It was made for someone who would still be alive in a year.", c: [
+    b_7enough: { n: "Lord Dunmor", t: "No. It gets us to spring. I've won wars on less than a spring.", c: [{ t: "I will break Steelgate.", set: { q7: 1 }, toast: "New quest: The Steelgate Foundry." }] },
+    b_7wait: { n: "Lord Dunmor", t: "Steelgate. Dravik. Eat something first." },
+    b_7back: { n: "Lord Dunmor", t: "My lookout says there's no smoke. He's asked me three times if he's allowed to believe it. Four hundred crowns. And this. It was made for a man who didn't come back for it. I'd sooner it was used.", c: [
       { t: "Accept.", go: "b_7end", give: { crowns: 400, xp: 200 }, fn: function () { dropAtP(genItem(3, null, 3)); }, set: { q7done: 1 }, toast: "The Steelgate Foundry is broken." }] },
-    b_7end: { n: "Lord Dunmor", t: "The Dominion is loose, but it is no longer unstoppable. Its main host is marching on Meridian, and Lightforge will not hold forever. Call the heroes of the Realms. Hold what you can. The Iron Throne is where the boy sits. Whatever you mean to do about him, decide before you get there." },
-    lume_idle: { n: "Archivist Lume", t: "Spiritveil keeps what the world forgets. If you need something remembered, ask Lord Dunmor to send you." },
-    lume_1: { n: "Archivist Lume", t: "Spiritveil keeps the memory of the world, and I keep this annex of it in a city that has stopped wanting to remember. You carry a grey writ. May I? There, under the scratching. In the Lantern Codex that name is a blank line, a hole where ink should be. It is not erased. Erasure leaves marks. It was never written, and yet it is everywhere. The page that explains it was moved to the Drowned Archive when the ink began to crawl off the paper. What crawls there now is not ink any more. Bring me the page.", c: [
+    b_7end: { n: "Lord Dunmor", t: "It's not over. Their main host's going south, for Meridian, and Lightforge can't hold it, whatever they've told you. Get whoever you can. Hold what you can. And that lad's on the Iron Throne. I don't know what you mean to do about him. I'd make up my mind before I got there." },
+    lume_idle: { n: "Archivist Lume", t: "Oh, hello. We keep what people would rather forget, mostly. If there's something you need, could you ask Lord Dunmor to write? It's only that there's a form." },
+    lume_1: { n: "Archivist Lume", t: "Oh, you've brought one. May I? I'll be careful. There, under the scratching. I know that name, or rather I don't. In the Lantern Codex there's a line where it should be, and the line's blank. It hasn't been rubbed out. When you rub something out it leaves a mark, and I'd know, I've done it. Nobody ever wrote it down. The page that explains it went to the Drowned Archive, when the ink started to come off the paper and walk about. I don't think it's ink now. I'd go myself, but I did that once.", c: [
       { t: "I will go down.", set: { lumeok: 1 }, toast: "New objective: the Drowned Archive.", go: "lume_go" }, { t: "What is crawling?", go: "lume_ink" }] },
-    lume_ink: { n: "Archivist Lume", t: "A memory that was written and never allowed to finish. It does not know it is dead. Do not let it touch the page, or you.", c: [{ t: "I will go down.", set: { lumeok: 1 }, toast: "New objective: the Drowned Archive.", go: "lume_go" }] },
-    lume_go: { n: "Archivist Lume", t: "The stacks are through the west door. Keep your light low and your hand on your blade." },
-    lume_wait: { n: "Archivist Lume", t: "The west door. The Drowned Archive. Bring me the page." },
-    lume_back: { n: "Archivist Lume", t: function () { return (cp().f.qd_a2_shelf ? "It is nearly time. Read it with me once more, aloud." : "This is it. Read it with me.") + " Twins born of all Realms shall carry two sparks. When they rise, the Ascension shall end. Spiritveil’s Keeper of Memory read this a century ago and said nothing. Her silence is why the Aetherguard High Council will do tonight what frightened people do. What shall we do with it?"; }, c: [
+    lume_ink: { n: "Archivist Lume", t: "Something somebody started writing and wasn't allowed to finish. It doesn't know that. It's still looking for the end of the sentence. Please don't let it touch the page. Or you. Sorry, I should have said you first.", c: [{ t: "I will go down.", set: { lumeok: 1 }, toast: "New objective: the Drowned Archive.", go: "lume_go" }] },
+    lume_go: { n: "Archivist Lume", t: "It's through the west door. Keep the lamp low, it doesn't like being looked at. I'll put the kettle on." },
+    lume_wait: { n: "Archivist Lume", t: "The west door. The Drowned Archive. It's the page I need, but do come back either way." },
+    lume_back: { n: "Archivist Lume", t: function () { return (cp().f.qd_a2_shelf ? "It's nearly time. Read it with me once more, would you? Out loud." : "This is it. Would you read it with me? I don't much want to do it on my own.") + " Twins born of all Realms shall carry two sparks. When they rise, the Ascension shall end. Our Keeper of Memory read this a hundred years ago, and she put it back, and she didn't tell anyone. I've got her desk. If she'd said, they might have had a hundred years to get used to the idea, and they've got until tonight. What do we do with it?"; }, c: [
       { t: "Copy it to every court. (40 crowns)", cost: 40, set: { pageChoice: "share" }, go: "lume_end" },
       { t: "Seal it. Panic would do more harm than the truth.", set: { pageChoice: "hide" }, go: "lume_end" },
       { t: "Burn it. Some truths should end with the one who found them.", set: { pageChoice: "burn" }, go: "lume_end" }] },
-    lume_end: { n: "Archivist Lume", t: function () { var p = cp().f.pageChoice; return (p === "share" ? "Then it travels, fast and unevenly, the way truth does. I will tell the Council myself before the vote." : p === "hide" ? "Then you carry what the Keeper carried. It is heavier than it looks." : "It burns well. That frightens me more than anything in the stacks.") + " Go to Lawbringer Ardyn Solbrand. The Aetherguard High Council votes on an Edict tonight, and he is writing it. Whatever you mean to say to him, say it before the hall fills."; }, c: [
+    lume_end: { n: "Archivist Lume", t: function () { var p = cp().f.pageChoice; return (p === "share" ? "Good. Yes. I've got nine clean sheets and a fast hand. I'll take the Council's copy up myself, before they vote." : p === "hide" ? "That's what she did. I'm not saying it's wrong. She used to walk about at night, though." : "Oh. It went up very quickly, didn't it? I've never burned one before. I'd like to sit down.") + " You'll want Ardyn Solbrand, the Lawbringer. The High Council's voting on an Edict tonight, and he's the one writing it. If you've anything to say to him, I'd get in before the hall fills up."; }, c: [
       { t: "I will go to him.", set: { q4done: 1, q5: 1 }, give: { crowns: 120, xp: 100 }, toast: "+120 crowns. New quest: The Radiant Edict." }] },
-    lume_done: { n: "Archivist Lume", t: function () { var f = cp().f; return f.coup ? "The coup is in the Codex now. I wrote it in myself. My hand would not stay steady." : f.edict ? "The Edict passed. I wrote it into the Codex myself. It is the first line there I did not want to be true." : "Ardyn is in the hall. Whatever happens tonight, the page was worth the descent."; } },
+    lume_done: { n: "Archivist Lume", t: function () { var f = cp().f; return f.coup ? "I've put the coup in the Codex. It's not my best hand. I had to stop twice." : f.edict ? "It passed. I wrote it in. You're not supposed to hope, when you're writing things in, and I did." : "Ardyn's in the hall. Did I thank you for the page? I meant to."; } },
     ardyn_idle: { n: "Lawbringer Ardyn", t: "Ardyn Solbrand, Lawbringer, Radiance seat on the High Council. The Council sits tonight. If you have business, bring it when the hall opens." },
-    ardyn_1: { n: "Lawbringer Ardyn", t: "Ardyn Solbrand. Lume's courier arrived an hour ahead of you, so I know why you are here. A child with two sparks and every Realm in his blood, perhaps stronger than the Voyager himself. You think me cruel. I think the world is one frightened child away from the Void. The Edict says three things. All Aether regulated. All sparks monitored. The child controlled. Tell me where I am wrong.", c: [
+    ardyn_1: { n: "Lawbringer Ardyn", t: "Ardyn Solbrand. Archivist Lume sent word ahead of you, so I know why you are here. There is a child with two sparks and the blood of every Realm, and he may well be stronger than the Voyager. He is thirteen. I have to write a law for that by nightfall. It has three clauses. All Aether is to be regulated. All sparks are to be monitored. The child is to be controlled. If you can see where I am wrong, I would be obliged to you.", c: [
       { t: "You are afraid, and you are calling it law.", set: { edictSide: "against", metArdyn: 1 }, go: "ardyn_against" },
       { t: "Then control him gently. A wall should be built well.", set: { edictSide: "for", metArdyn: 1 }, go: "ardyn_for" },
       { t: "I came to listen.", set: { edictSide: "silent", metArdyn: 1 }, go: "ardyn_silent" }] },
-    ardyn_against: { n: "Lawbringer Ardyn", t: "Afraid. Yes. Fear is the only honest reason anyone has ever built a wall. I will still pass it. But hear this: Shadowdeep hands are in the undercroft where the Edict and the spark ledgers are kept. If they burn the scroll the hall riots and every Realm marches. Disagree with my law all you like. Stop them anyway. A burned vote is a war. A passed one is only a wound.", c: [{ t: "I will clear the undercroft.", toast: "New objective: the Citadel undercroft." }] },
-    ardyn_for: { n: "Lawbringer Ardyn", t: "Gently. Yes. I would have the boy kept warm and fed and never alone. I would also have the Edict enforced the day after he is old enough to resent it. Before that, Shadowdeep hands are in the undercroft where the scroll and the spark ledgers lie. If they burn it, the hall riots. Stop them.", c: [{ t: "I will clear the undercroft.", toast: "New objective: the Citadel undercroft." }] },
-    ardyn_silent: { n: "Lawbringer Ardyn", t: "Then listen to this. Shadowdeep hands are in the undercroft, where the scroll and the spark ledgers are kept. If they burn the Edict, the hall riots and every Realm marches. Whatever you think of it, a burned vote is worse than a passed one. Stop them.", c: [{ t: "I will clear the undercroft.", toast: "New objective: the Citadel undercroft." }] },
+    ardyn_against: { n: "Lawbringer Ardyn", t: "Yes. I am afraid. I have not slept this week. I am still going to read it out tonight. But there are Shadowdeep hands in the undercroft, where the scroll and the spark ledgers are kept, and if it burns, the hall will riot and every Realm will blame the one next to it. You may think what you like of my law. I am asking you not to let it be settled with a candle.", c: [{ t: "I will clear the undercroft.", toast: "New objective: the Citadel undercroft." }] },
+    ardyn_for: { n: "Lawbringer Ardyn", t: "Gently. Yes. He has a fire, and a window, and I have asked that he is never left alone. I did ask. Now, there are Shadowdeep hands in the undercroft, where the scroll and the spark ledgers are kept. If they burn it, the hall will riot. Will you stop them?", c: [{ t: "I will clear the undercroft.", toast: "New objective: the Citadel undercroft." }] },
+    ardyn_silent: { n: "Lawbringer Ardyn", t: "Then you are the first today. Listen to this. There are Shadowdeep hands in the undercroft, where the scroll and the spark ledgers are kept. If they burn the Edict, the hall will riot, and every Realm will march on the one next to it. Will you stop them?", c: [{ t: "I will clear the undercroft.", toast: "New objective: the Citadel undercroft." }] },
     ardyn_wait: { n: "Lawbringer Ardyn", t: "The undercroft, through the south gate. Shadowdeep knives, and they have until the bells." },
     ardyn_vote: { n: "Lawbringer Ardyn", t: "The undercroft is quiet and the scroll is whole. Come. The hall is full.", c: [{ t: "Watch the vote.", go: "edict_scene" }] },
     edict_scene: { n: "The Aetherguard High Council", t: function () { var side = cp().f.edictSide; return "The hall is lit like a courtroom. Ardyn reads the three lines aloud. All Aether must be regulated. All sparks must be monitored. The TwinSpark child must be controlled. " + (cp().f.boyname ? "Nobody in the hall uses his name. You look along the benches and wonder if any of them know it. " : "") + "Seraphine Skyrend is on her feet before he finishes, and she is not alone for long, and none of it matters. At the end of the table the Voyager, the one chair without a Realm, does not raise his hand either way, and nobody asks him to. The elders raise their hands in the same slow motion, one after another, because Lyriel Frostwraith has told them how this ends, and they would rather be afraid together than alone. The Radiant Edict passes. " + (side === "for" ? "You stood with Ardyn at the rail. He did not look at you, which was its own kind of thanks." : side === "against" ? "You stood with Seraphine at the rail. She looked at you once, like someone counting an ally and finding the number small." : "You stood at the back where the light does not reach. It was not a choice, and everyone in the hall knew it."); },
       c: [{ t: "It is done.", fn: applyEdict, set: { edict: 1, q5done: 1 }, give: { crowns: 150, xp: 150 }, toast: "The Radiant Edict has passed.", go: "edict_after" }] },
-    edict_after: { n: "Seraphine Skyrend", t: "Stormreach does not stay where it is put. We leave tonight, and Flameborne is already in the streets. Stonehold will refuse. Spiritveil will warn everyone and be thanked by no one, and Shadowdeep has already started. The Aetherguard held seven chairs. By morning it will hold none. Metalcrown never had a chair, and tonight that is the only thing that looks clever. Remember this hour. Everyone else will remember it wrong.", c: [{ t: "What happens to the boy?", go: "edict_boy" }] },
-    edict_boy: { n: "Seraphine Skyrend", t: "He is in the north ward of this Citadel, under Lightforge guard, because the Edict says so. Aldreth Veil keeps the key. Speak to her. If I were you I would not wait for morning.", c: [{ t: "I will find Aldreth.", toast: "Speak to Archmarshal Aldreth." }] },
-    ardyn_after: { n: "Lawbringer Ardyn", t: "The Edict is law. I have never been so certain, or so sorry. Find Aldreth Veil. The ward is her charge." },
-    ardyn_after2: { n: "Lawbringer Ardyn", t: "I wrote the line that made them take him. I will carry that for as long as I can still remember it." },
-    sera_before: { n: "Seraphine Skyrend", t: "I will speak against it, and I will lose. Do not let that stop you from speaking." },
-    sera_after: { n: "Seraphine Skyrend", t: "Stormreach rides at dawn. If you are ever tired of being told where to stand, you know the road to Skyrend." },
-    aldreth_idle: { n: "Archmarshal Aldreth", t: "Archmarshal Aldreth Veil. The Council is in session. Come to me when it is done." },
-    aldreth_1: { n: "Archmarshal Aldreth", t: "The Edict is law tonight. They gave me a child to guard a month ago, for his own safety, they told me. Tonight he asked me one question: whether he was going to be allowed to be anyone. I did not have an answer. Something has just broken the seals of the north ward. Grey coats. I can hear reactor-song. Hold the stair.", c: [
+    edict_after: { n: "Seraphine Skyrend", t: "That's it. We're leaving tonight. Flameborne's in the streets already, Stonehold will say no, Spiritveil will warn everybody and get no thanks for it, and I don't know where Shadowdeep's gone, which means they've started. Seven chairs, there were. Come and count them in the morning. And Metalcrown never had one, and they're the only people in the world sleeping well tonight. Remember it, will you? How it was. Everyone else is going to tell it wrong.", c: [{ t: "What happens to the boy?", go: "edict_boy" }] },
+    edict_boy: { n: "Seraphine Skyrend", t: "He's here. He's in the north ward, over our heads, with a guard on the door, because that's what they've just voted for. Aldreth Veil's got the key. Talk to her. And I wouldn't leave it until morning.", c: [{ t: "I will find Aldreth.", toast: "Speak to Archmarshal Aldreth." }] },
+    ardyn_after: { n: "Lawbringer Ardyn", t: "It is law. I thought that I would feel better. Find Aldreth Veil. The ward is in her charge." },
+    ardyn_after2: { n: "Lawbringer Ardyn", t: "It was the third clause. I wrote it four different ways. That was the kindest." },
+    sera_before: { n: "Seraphine Skyrend", t: "I'm going to speak against it, and I'm going to lose. I've counted. I'm still going to speak." },
+    sera_after: { n: "Seraphine Skyrend", t: "We ride at dawn. If you ever get sick of being told where to stand, you know the way to Skyrend." },
+    aldreth_idle: { n: "Archmarshal Aldreth", t: "Aldreth Veil, Archmarshal. They're still sitting. Come and find me when they've finished." },
+    aldreth_1: { n: "Archmarshal Aldreth", t: "It's law, then. I heard the bells. They gave me a boy to look after a month ago, and they said it was for his own good. He asked me tonight whether he was going to be allowed to be anyone. I said I'd find out. And now something's had the seals off the north ward, and I've got grey coats on my stair, and I can hear one of their engines. I can hold the bottom. I need somebody to go up.", c: [
       { t: "I will go up.", set: { q6: 1 }, toast: "New quest: The Iron Child." }, { t: "Is he dangerous?", go: "aldreth_dang" }] },
-    aldreth_dang: { n: "Archmarshal Aldreth", t: "Only if people keep treating him like a prophecy. I wish the Council had met him.", c: [{ t: "I will go up.", set: { q6: 1 }, toast: "New quest: The Iron Child." }] },
-    aldreth_wait: { n: "Archmarshal Aldreth", t: "The north ward. Hurry." },
-    aldreth_after: { n: "Archmarshal Aldreth", t: "I failed him. If you ever stand where I stood, let the child be a child." },
-    cell_locked: { n: "The cell", t: "The stair is full of grey coats. Clear it first." },
+    aldreth_dang: { n: "Archmarshal Aldreth", t: "He's thirteen. He saves his crusts for the birds. Yes, he's dangerous. I've never been so sorry for anyone in my life.", c: [{ t: "I will go up.", set: { q6: 1 }, toast: "New quest: The Iron Child." }] },
+    aldreth_wait: { n: "Archmarshal Aldreth", t: "The north ward. Please. Run." },
+    aldreth_after: { n: "Archmarshal Aldreth", t: "I told him I'd find out. That's the last thing I said to him." },
+    cell_locked: { n: "The cell", t: "The stair's full of grey coats. You'll have to get past them first." },
     cell_1: { n: "The cell", t: function () { var f = cp().f; return "The door hangs open, its lock turned inside out by a reactor's hum. " + (f.boyhorse ? "On the cot stands a wooden horse with a bootlace tied round one leg. It is standing up on its own." : f.boymet ? "On the cot lies a wooden horse with one leg off. You know that horse." : "On the cot lies a wooden toy horse with one leg broken off.") + " On the wall, scratched with a spoon, the same name over and over in a child's hand, each one scored through until it cannot be read." + (f.boyname ? " You could read it to them. You're the only one here who could." : "") + " Under the last one the wall is scraped bare. Wheel ruts lead north towards Ironwatch."; }, c: [{ t: "Take the horse, and follow the ruts.", set: { cell: 1, horse: 1 }, toast: "The wagon went north to Ironwatch." }, { t: "Leave it for him, and follow the ruts.", set: { cell: 1 }, toast: "The wagon went north to Ironwatch." }] },
     cell_done: { n: "The cell", t: function () { return cp().f.horse ? "The cell is empty. So is the place on the cot where the horse was." : "The cell is empty. The toy horse is still on the cot."; } },
     quill_after: { n: "", t: function () { return "Overseer Quill goes down and crawls away into the smoke. Behind him the reactor wagon's doors stand open and the hum has stopped. The wagon is empty. Chains lie on its floor, still warm, and small boot-prints lead out across the yard towards the foundries, where every furnace is lighting at once." + (cp().f.a4_key ? "<br><br>Somebody had found him some boots. You're still holding the key." : ""); }, c: [
@@ -5665,9 +5688,9 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       ["steel", "blades", "plate", "mail", "kit", "longbows", "bows"].forEach(function (k) { if ((S.loot[k] || 0) > 0 && e[SLOT[k]] !== k) out.push({ t: "Equip " + LOOT[k].name + " (" + S.loot[k] + " in your pack)", fn: function () { equipItem(k); }, go: "gear" }); });
       if (e.w || e.a || e.r || e.k) out.push({ t: "Take everything off", fn: function () { ["w", "a", "r", "k"].forEach(function (sl) { if (e[sl]) { if (e[sl].charAt(0) !== "#") S.loot[e[sl]] = (S.loot[e[sl]] || 0) + 1; e[sl] = ""; } }); S.salvage = lootCount(); AR.p.max = maxHp(); AR.p.hp = Math.min(AR.p.hp, AR.p.max); }, go: "gear" });
       out.push({ t: "Close." }); return out; } },
-    cast: { n: "Magic", t: "Spend void-glass on a piercing bolt, or burn a memory for a radiant wave that hurts everything near you. A burned memory does not come back.", c: function () {
+    cast: { n: "Magic", t: "Void-glass makes a bolt that goes straight through. A memory makes a wave of light that puts everyone near you on the ground. You can find more glass.", c: function () {
       var out = []; if ((S.loot.shards || 0) > 0) out.push({ t: "Glass bolt · 1 void-glass (" + S.loot.shards + " left)", fn: function () { castBolt(); } });
-      S.held.slice(0, 3).forEach(function (id) { out.push({ t: "Radiant wave · burn: " + FRAGS[id].title, fn: function () { castWave(id); } }); });
+      S.held.forEach(function (id) { out.push({ t: "Burn “" + FRAGS[id].title + "”. You lose: " + lc1(FRAGS[id].passive) + ".", fn: function () { castWave(id); } }); });
       out.push({ t: out.length ? "Never mind." : "You have nothing to cast with." }); return out; } },
     sable_after: { n: "", t: "Warden Sable falls. At the top of the pass a figure in a grey coat watches, an engineer's lens over one eye. He writes something in a ledger, closes it, and is gone into the smoke. Then the smoke closes over him.", c: [{ t: "Continue.", set: { sable: 1 }, toast: "Return to Lord Dunmor." }] }
   };
@@ -5878,7 +5901,7 @@ var SQ9 = (function () {
     lum_lamp2: { n: "The Clerk Who Voted Twice", z: "The Ballot Room", b: "The Returning Officer", j: "Find the missing vote in the Ballot Room.", w: ED, g: "A locked room full of locked boxes. One has been opened with a kettle.",
       i: "I polish the lamps in the Ballot Room, and nobody sees a man with a cloth. On the night of the Edict there was a vote handed in and then a different one written down. I saw it done. I've told three people. Two of them laughed, and I can't find the third. The box is still down there. They've been meaning to burn it.",
       u: "Here it is. One white, and it was entered as gold. It wouldn't have changed the result. They'd only have had to argue for another hour. It's somebody's no, though. It's got a thumbprint on it.",
-      o: [["“Take it to the Clerk of the Day-Book.”", "She doesn't say anything. She rules a line through one figure, and writes the right one over it, and signs her name, and dates it, and puts <i>corrected</i>. In that building it's like a gun going off."], ["“Find whoever it belonged to. Tell them it was counted.”", "Fenn goes round the Citadel for a week, looking at thumbs. He won't tell you who it was. He says they sat down on the stairs, and asked him to say it again."]] },
+      o: [["“Take it to the Clerk of the Day-Book.”", "She doesn't say anything. She rules a line through one figure, and writes the right one over it, and signs her name, and dates it, and puts <i>corrected</i>. In that building it's like somebody dropping a tray."], ["“Find whoever it belonged to. Tell them it was counted.”", "Fenn goes round the Citadel for a week, looking at thumbs. He won't tell you who it was. He says they sat down on the stairs, and asked him to say it again."]] },
     lum_memory: { n: "Somebody Else's Wedding", z: "The Night Market", b: "Cobb the Broker", j: "Get into the Night Market and find who's buying memories.", g: "It's held in a drained canal, after midnight. All the stalls sell one thing, and it's in small warm jars.",
       i: "I blow the jars. They come in empty and go out full, and I never asked with what. And last week my own sister walked past me in the street. She'd sold the whole of our childhood for the rent. She was ever so polite. I want to know who's got it, and I want to buy it back.",
       u: "He'd put them out by price. Weddings were at the top. I had to stand there and look through six crates of other people's mothers. I've got hers. It's this one. I can hear our dog.",
@@ -6149,21 +6172,21 @@ Q = function (o) {
 
   // ---- ACT V (Highmarch) ----
   Q({ id: "slagmoor", act: 5, hub: "highmarch", npc: "hald", npcDef: { name: "Lord Hald", col: "#7a8498", hair: "#c8c8c8", idle: "Stonehold has outlasted every empire. I would like it to outlast this one." }, name: "Slagmoor Pits", zone: "slagmoor", zname: "Slagmoor Pits", th: "mine", lv: 3, seed: 341, pal: ["wraith", "wraithgun"], boss: "grule", kind: "captive", obj: "Free the miners of Slagmoor Pits.",
-    gate: "The road north to the Dominion's mining villages. Smoke from Slagmoor rises like a signal.", intro: "The Dominion dug Slagmoor out of the hills and filled it with our people. They mine spark-ore in the dark and do not come up. Grule runs the pits. Free them, and Stonehold will remember.",
+    gate: "The road north to the Dominion's mining villages. Smoke from Slagmoor rises like a signal.", intro: "Slagmoor was a hill. They dug it out and filled it with our people, and they've got them on spark-ore, in the dark, and they don't bring them up at night. They don't bring them up. A man called Grule runs it. I've a list of names, if you'll take it with you.",
     prop: { name: "The miners", captive: 1, col: "#6a5a4a", t: "Pale men and women blinking at a lantern. \"The sky,\" one of them says. \"Is it still up there?\"", act: "Lead them out.", obj: "Lead the miners out.", toast: "The miners are free." },
-    turn: "They are out. The Dominion will notice. Let them. Stonehold remembers its own.", reward: { xp: 300, crowns: 240, perm: "hp" } });
+    turn: "They're out. I've been crossing them off all morning. I had to sharpen the pencil.", reward: { xp: 300, crowns: 240, perm: "hp" } });
   Q({ id: "pitmouth", act: 5, hub: "highmarch", npc: "rhea", npcDef: { name: "Captain Rhea", col: "#5a6a8a", hair: "#2a1a10", idle: "I have commanded this wall for nine years. Let the Dominion come and stand under it." }, name: "Pitmouth Furnaces", zone: "pitmouth", zname: "Pitmouth Furnaces", th: "ember", lv: 3, seed: 342, pal: ["wraith", "wraithgun"], boss: "provost", obj: "Defeat Provost Gannet at the Pitmouth Furnaces.",
-    gate: "A ridge of furnace chimneys, burning day and night. Pitmouth feeds the war.", intro: "Pitmouth's furnaces feed the Dominion's reactors. Provost Gannet commands them, a clerk who became a butcher without ever raising his voice. Put the fires out, and the reactors starve.", turn: "The chimneys are dark. I did not think I would see that in my lifetime. Take this, from the wall.", reward: { xp: 320, crowns: 260, perm: "pts" } });
+    gate: "A ridge of furnace chimneys, burning day and night. Pitmouth feeds the war.", intro: "You can read by Pitmouth from this wall, at midnight. Those furnaces feed their reactors. The man in charge is a Provost Gannet, and he used to be a clerk, and they tell me he's never once raised his voice. Put the fires out for me.", turn: "It's dark. Nine years I've stood here, and I didn't know you could see stars from this side. This is from all of us on the wall.", reward: { xp: 320, crowns: 260, perm: "pts" } });
   Q({ id: "rivet", act: 5, hub: "highmarch", npc: "dov", npcDef: { name: "Quartermaster Ulmar", col: "#8a7a3a", hair: "#4a3a2a", idle: "Every war is an inventory problem. Ask me anything about inventory." }, name: "Rivet Hollow Works", zone: "rivet", zname: "Rivet Hollow Works", th: "pass", lv: 3, seed: 343, pal: ["wraith", "outrider"], boss: "ashgrove", kind: "relic", obj: "Take the spark-core from the Rivet Hollow Works.",
-    gate: "A canyon road to the Dominion's reactor works, clanging with hammers.", intro: "Rivet Hollow builds the spark-cores that wake the Iron Wraiths. If we take one apart, we learn how to turn them off. Regent Ashgrove guards the works. Bring the core back whole.",
+    gate: "A canyon road to the Dominion's reactor works, clanging with hammers.", intro: "Rivet Hollow makes the bit that goes in the middle of an Iron Wraith. I want one. If I can get the lid off it, I can find out how to make it stop. There's a Regent Ashgrove looking after the place, and she counts them, so she'll know. Try not to drop it.",
     prop: { name: "A spark-core", t: "A reactor core the size of a child's head. It beats.", act: "Take it.", obj: "Take the spark-core.", toast: "The core beats against your palm." },
-    turn: "It still beats. Do not tell me what it sounds like. Take this, and tell me when to turn it off.", reward: { xp: 340, item: 3, perm: "dmg" } });
+    turn: "It's still going. I've put it in a biscuit tin with a cushion and I can hear it from the stairs. Here, take this. I'm going to need a bigger tin.", reward: { xp: 340, item: 3, perm: "dmg" } });
   Q({ id: "furnace", act: 5, hub: "highmarch", npc: "zinna", npcDef: { name: "Senator Zinna", col: "#8a94a4", hair: "#d8d8d8", idle: "The Senate serves for life. I have decided life is long enough to be worth fighting for." }, name: "Furnace Row Barracks", zone: "furnace", zname: "Furnace Row Barracks", th: "stone", lv: 3, seed: 344, pal: ["wraith", "wraithgun"], boss: "voss", obj: "Defeat Magistrate Voss at Furnace Row Barracks.",
-    gate: "A long barracks street where the Dominion drills its newest column.", intro: "Magistrate Voss drills the Dominion's next column in Furnace Row. If it marches, every village between here and Meridian burns. The Senate cannot move. You can.", turn: "The column is scattered. Voss threw down her seal and walked off the field. I did not think I would be glad to see a Magistrate walk. I am glad.", reward: { xp: 360, crowns: 300, perm: "hp" } });
+    gate: "A long barracks street where the Dominion drills its newest column.", intro: "There is a Magistrate Voss in Furnace Row, and she's drilling their next column. When it's ready it will go from here to Meridian in a straight line, and there are eleven villages on that line. The Senate has voted to discuss it on Thursday. I thought that I might ask you.", turn: "They've scattered. And Voss took off her seal and put it on a wall and walked away, quite slowly. I watched her all the way down the road. I hope she's got somewhere to go.", reward: { xp: 360, crowns: 300, perm: "hp" } });
   Q({ id: "gate", act: 5, hub: "highmarch", npc: "hald", name: "The Iron Gate", zone: "irongate", zname: "The Iron Gate", th: "pass", lv: 3, seed: 345, pal: ["wraith", "wraithgun"], boss: "reaper", obj: "Break the Iron Reaper's hold on the Iron Gate.",
     need: function (f) { return f.qd_slagmoor && f.qd_pitmouth && f.qd_rivet && f.qd_furnace; },
-    gate: "The last road before Iron Throne City. A gate of black iron, taller than any wall you have seen.", intro: "Four holdings are broken. The road to Iron Throne City runs through one last gate, and the man who holds it designed the Iron Reaper the year after the Council laughed at him. Chief Engineer Solvane. The Dominion calls him the Iron Reaper. Whatever you mean to do about the boy, you will have to get past it first.",
-    turn: "Solvane's crew is scattered and his gun is dragged back into the Kiln, still warm. He limps after it, still giving orders. The gate to Iron Throne City stands open. Whatever you mean to do about the boy, you have earned the right to decide.", reward: { xp: 600, crowns: 500, item: 3, perm: "hp" } });
+    gate: "The last road before Iron Throne City. A gate of black iron, taller than any wall you have seen.", intro: "Four holdings are broken. The road to Iron Throne City runs through one last gate, and the man who holds it designed the Iron Reaper the year after the Council laughed at him. Chief Engineer Solvane. They call him the Iron Reaper now, same as his engine, and nobody's sure which of them is in charge. Whatever you mean to do about the boy, you'll have to get past the pair of them first.",
+    turn: "Solvane's crew is scattered and his engine is dragged back into the Kiln, still warm. He limps after it, still giving orders. The gate to Iron Throne City stands open. Whatever you mean to do about the boy, you have earned the right to decide.", reward: { xp: 600, crowns: 500, item: 3, perm: "hp" } });
 
   function campRusk(how) {
     cp().f.rusk = how; var e = AR.en.filter(function (q) { return q.type === "rusk"; })[0];
@@ -6464,7 +6487,7 @@ Q = function (o) {
     ovAddGate(A);
     return A;
   }
-  function solidAt(a, px, py) { var tx = Math.floor(px / ATS), ty = Math.floor(py / ATS); if (tx < 0 || ty < 0 || tx >= a.W || ty >= a.H) return true; if (a.sp.solidf && a.sp.solidf(px, py)) return true; var t = a.g[ty][tx]; return t === 2 || t === 3 || t === 4 || t === 5 || t === 6 || t === 7; }
+  function solidAt(a, px, py) { var tx = Math.floor(px / ATS), ty = Math.floor(py / ATS); if (tx < 0 || ty < 0 || tx >= a.W || ty >= a.H) return true; if (a.sp.solidf && a.sp.solidf(px, py)) return true; var t = a.g[ty][tx]; return t === 2 || t === 3 && !(a.wade9 && a.wade9(tx, ty)) || t === 4 || t === 5 || t === 6 || t === 7; }
   function boxFree(a, x, y) { return !solidAt(a, x - 4, y) && !solidAt(a, x + 4, y) && !solidAt(a, x - 4, y - 4) && !solidAt(a, x + 4, y - 4); }
 
   // you, not the foes: fences and furniture stop you too (worked out from what's drawn, g3d/art.js). If something has put you inside one, you can walk out
@@ -6678,19 +6701,19 @@ Q = function (o) {
     sfx("shoot");
     var p = AR.p, bw = curBow(); if (!bw || p.cd > 0) return;
     var hq = AR.drive && wk().haul && wk().haul.arr > 0 ? wk().haul : null; if (!hq && (cp().arrows || 0) < 1) { aToast(AR.drive ? "The quiver's empty. Outrun them." : "No arrows left. Buy more from a smith."); return; }
-    if (hq) hq.arr--; else if (Math.random() >= Math.min(0.7, affSum("free") + pf("pfree"))) cp().arrows--; else AR.floats.push({ x: p.x, y: p.y - 16, t: 0.8, s: "free shot", col: "#e8d8a8" }); p.cd = bw.cd * (1 - skfx("aspd")) * (1 - pf("pcd")) * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.1 * sk("quickdraw")); p.atk2 = 0.18;
+    if (hq) hq.arr--; else if (Math.random() >= Math.min(0.7, affSum("free") + pf("pfree"))) cp().arrows--; else AR.floats.push({ x: p.x, y: p.y - 16, t: 0.8, s: "free shot", col: "#e8d8a8" }); p.cd = bw.cd * (1 - skfx("aspd")) * (1 - pf("pcd")) * (1 - Math.min(0.5, affSum("cdr"))) * (1 - 0.1 * sk("quickdraw")); p.atk2 = 0.18; p.sh9 = (p.sh9 || 0) + 1;
     var aim = raidAim(p, bw.sp) || ovAim(p, bw);
     AR.proj.push({ x: p.x + aim.x * 6, y: p.y - 6 + aim.y * 6, vx: aim.x * bw.sp, vy: aim.y * bw.sp, life: bw.life, own: 1, dmg: (bw.dmg + 0.3 * sk("fletcher") + 0.3 * upLv("r") + (eIt("r") ? eIt("r").bd : 0)) * (0.55 + 0.45 * gearEff()) * (1 + affSum("dmg") + skfx("dmg")) * (1 + pf("pbow")) });
     ovVolley(aim);
   }
   function castBolt() {
-    var p = AR.p; if ((S.loot.shards || 0) < 1) return; S.loot.shards--; S.salvage = lootCount(); p.atk2 = 0.2;
+    var p = AR.p; if ((S.loot.shards || 0) < 1) return; S.loot.shards--; S.salvage = lootCount(); p.atk2 = 0.2; p.ca9 = (p.ca9 || 0) + 1;
     AR.proj.push({ x: p.x + p.face.x * 6, y: p.y - 6 + p.face.y * 6, vx: p.face.x * 170, vy: p.face.y * 170, life: 1.2, own: 1, pierce: 1, hit: {}, dmg: 2.5, bolt: 1 });
   }
   function castWave(id) {
-    var p = AR.p; burnFragment(id); AR.wave = { x: p.x, y: p.y - 6, t: 0.5 }; AR.proj = AR.proj.filter(function (q) { return q.own; });
-    AR.en.forEach(function (e) { if (e.dead || e.gone) return; var dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d < 66) dmgEn(e, 3, dx, dy, 240); });
-    aToast("A memory burns. The wave breaks outward.");
+    var p = AR.p; p.ca9 = (p.ca9 || 0) + 1; burnFragment(id); AR.wave = { x: p.x, y: p.y - 6, t: 0.5 }; AR.proj = AR.proj.filter(function (q) { return q.own; });
+    if (window.__memWave) window.__memWave(); else AR.en.forEach(function (e) { if (e.dead || e.gone) return; var dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy); if (d < 66) dmgEn(e, 3, dx, dy, 240); });
+    aToast("It goes. You know there was something."); try { save(); } catch (e) {}
   }
   function qBossOf(zone) { for (var i = 0; i < QS.length; i++) if (QS[i].zone === zone) return QS[i].boss || null; return null; }
   function qOldKill(q) { // beaten before the kill was being counted: the boss is down in the save, so the quest is too
@@ -6776,7 +6799,7 @@ Q = function (o) {
     if (p.hp < p.max && a.t - (p.hurtT || -9) > 3) p.hp = Math.min(p.max, p.hp + skfx("regen") * dt);
     if (aShootP) { aShootP = false; aShoot(); }
     if (aCastP) { aCastP = false; dlgOpen("cast"); return; }
-    var v = aInput(), sp = 54 * (1 + affSum("spd") + skfx("speed") + pf("pspd")) * ((p.adrT || 0) > a.t ? 1.25 : 1) * (rideOn() ? HORSES[S.horse.k].k : silSpd()) * (a.sp.over ? 1.35 : 1) * (S.bh && S.bh.cur && S.bh.cur.s === "tied" && (bhE() || {}).up9 && !jt("hunter", rideOn() ? "c2" : "b3") ? 0.82 : 1) * (a.drive && jt("trader", "a1") ? 1.15 : 1);
+    var v = aInput(), sp = 54 * (1 + affSum("spd") + skfx("speed") + pf("pspd")) * ((p.adrT || 0) > a.t ? 1.25 : 1) * (rideOn() ? HORSES[S.horse.k].k : silSpd()) * (a.sp.over ? 1.35 : 1) * (S.bh && S.bh.cur && S.bh.cur.s === "tied" && (bhE() || {}).up9 && !jt("hunter", rideOn() ? "c2" : "b3") ? 0.82 : 1) * (a.drive && jt("trader", "a1") ? 1.15 : 1) * (1 - 0.3 * (a.wet9 || 0)); // wading slows you
     var rd9 = rideOn() && !a.drive && !p.climb; if (!rd9) p.rv9 = null; else if (v[0] || v[1]) { p.face = Math.abs(v[0]) > Math.abs(v[1]) ? { x: Math.sign(v[0]), y: 0 } : { x: 0, y: Math.sign(v[1]) }; stepSfx(dt); }
     if (p.climb) ovClimbTick(a, p, v, dt); else if (rd9) rideTick(a, p, v, sp, dt); else if (v[0] || v[1]) {
       p.face = Math.abs(v[0]) > Math.abs(v[1]) ? { x: Math.sign(v[0]), y: 0 } : { x: 0, y: Math.sign(v[1]) }; p.anim += dt * 9; stepSfx(dt);
@@ -9751,7 +9774,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   function dnm(f) { return FAC[f] ? FAC[f].name : f; }
   function opOf(f) { return dip().op[f] || 0; }
   function memAdd(f, t) { var m = dip().mem[f] || (dip().mem[f] = []); if (m.length && m[m.length - 1].t === t && dayN() - m[m.length - 1].d < 12) return; m.push({ d: dayN(), t: t }); if (m.length > 6) m.shift(); }
-  function opAdd(f, n, why) { if (!FAC[f] || f === "metal" || f === "rebel" || f === "player") return; var d = dip(); d.op[f] = Math.max(-100, Math.min(100, (d.op[f] || 0) + n)); if (why) memAdd(f, why); }
+  function opAdd(f, n, why) { if (!FAC[f] || f === "metal" || f === "rebel" || f === "player") return; if (window.__opMul) n = window.__opMul(f, n); var d = dip(); d.op[f] = Math.max(-100, Math.min(100, (d.op[f] || 0) + n)); if (why) memAdd(f, why); }
   function grOf(a, b) { return dip().gr[a + ">" + b] || 0; }
   function grAdd(a, b, n) { var d = dip(), k = a + ">" + b; d.gr[k] = Math.max(0, Math.min(100, (d.gr[k] || 0) + n)); }
   function isAlly(a, b) { return !!dip().al[fkey(a, b)]; }
@@ -9811,7 +9834,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
       if (S.fwar[fkey(a, b)]) { grAdd(a, b, 0.35); grAdd(b, a, 0.35); } else { grAdd(a, b, -0.1); grAdd(b, a, -0.1); }
       if (isAlly(a, b) && (grOf(a, b) >= 30 || grOf(b, a) >= 30)) { delete d.al[fkey(a, b)]; news("The alliance of " + dnm(a) + " and " + dnm(b) + " has fallen apart."); }
     }
-    R.forEach(function (f) { var o = d.op[f] || 0; if (o > 0) d.op[f] = Math.max(0, o - 0.05); else if (o < 0) d.op[f] = Math.min(0, o + 0.04); });
+    R.forEach(function (f) { var o = d.op[f] || 0; if (o > 0) d.op[f] = Math.max(0, o - 0.05); else if (o < 0) d.op[f] = Math.min(0, o + 0.04 * (1 + (window.__birthK && window.__birthK().rec || 0))); });
     if (Math.random() < 1 / 26) realmEvent();
     if (d.vas) {
       if (!realmList().some(function (g) { return g === d.vas; })) { dipLeave(true, "Your liege has fallen. You are free."); }
@@ -14499,7 +14522,7 @@ function sgItem(sp, shared) {
     { id: "sv_evasion", name: "Evasion", pos: [1, 1], lv: 3, req: "sv_footwork", max: 4, fx: { dodge: 0.04 }, desc: "Be where the blow is not." },
     { id: "sv_thick", name: "Thick Skin", pos: [1, 3], lv: 3, req: "sv_footwork", max: 4, fx: { tough: 0.04 }, desc: "You have been hit before. It stopped surprising your body." },
     { id: "sv_reader", name: "Read the Boss", pos: [2, 0], lv: 6, req: "sv_evasion", max: 4, fx: { bossdmg: 0.06 }, desc: "Every big thing has a rhythm. Learn it, then break it." },
-    { id: "sv_adren", name: "Adrenaline", pos: [2, 2], lv: 6, req: "sv_footwork", max: 3, fx: { adren: 0.8 }, desc: "Pain is a starting gun. Run." },
+    { id: "sv_adren", name: "Adrenaline", pos: [2, 2], lv: 6, req: "sv_footwork", max: 3, fx: { adren: 0.8 }, desc: "Pain is a good reason to run." },
     { id: "sv_breath", name: "Second Breath", pos: [2, 4], lv: 6, req: "sv_thick", max: 3, fx: { regen: 0.03 }, desc: "Out of reach of the blows, the body mends." },
     { id: "sv_slayer", name: "Iron Nerve", pos: [3, 2], lv: 12, req: "sv_adren", max: 3, fx: { dodge: 0.03, tough: 0.03 }, desc: "Fear is just information. You have learned to read it and keep moving." }]);
   branch("Warfare", "Your men in the field: damage, nerve and the voice that holds them.", [
@@ -18263,7 +18286,7 @@ function ovEat(k) {
   if (!k || !foodHas(k)) { aToast("Nothing to eat. Hunt an animal, or buy food in any town.", "#e8d08a"); return; }
   if (AR.job || AR.drive) { aToast("Finish what you're doing first.", "#e8d08a"); return; }
   if (!ale && cool) { if (sheet) toast("You've only just eaten. Give it a moment."); return; } if (!ale && !hurt) { aToast("You are not hurt. Keep it.", "#e8d08a"); return; }
-  foodTake(k, 1); if (hurt && !cool) { var h = Math.max(1, Math.round(p.max * EAT[k].h * 2) / 2); p.hp = Math.min(p.max, p.hp + h); AR.breadCd = AR.t + 4; AR.floats.push({ x: p.x, y: p.y - 22, t: 1.3, s: "+" + h + " ♥", col: "#e8d08a" }); }
+  foodTake(k, 1); if (hurt && !cool) { var h = Math.max(1, Math.round(p.max * EAT[k].h * 2 * (window.__birthFood ? window.__birthFood() : 1)) / 2); p.hp = Math.min(p.max, p.hp + h); AR.breadCd = AR.t + 4; AR.floats.push({ x: p.x, y: p.y - 22, t: 1.3, s: "+" + h + " ♥", col: "#e8d08a" }); }
   try { sfx("pickup"); } catch (e) {} if (ale) drink(); try { save(); } catch (e) {}
 }
 // ---- ale: a cup or two warms you, then the world goes soft at the edges, then you're on the floor ----
@@ -18828,7 +18851,7 @@ function visNow(a) {
   P = !on ? (mv > 40 ? 1.08 : 1) : (p.atk > 0 || p.atk2 > 0) && !(a.hush9 > a.t) ? 1 : Math.max(0.16, 0.64 - 0.08 * silR("sil_step") - 0.04 * silR("sil_cloak")) * (1 - 0.13 * sk("lksneak")) * (mv < 6 ? 0.85 : 1);
   return (a.vz9 = { t: a.t, x: p.x, y: p.y, on: on, L: L, li: li, amb: amb, V: Math.max(0.07, (0.42 + 0.58 * L) * P * (nk > 0.6 && L < 0.6 ? 1 - 0.1 * sk("lkdark") : 1)) });
 }
-function visK(a) { return a.t < (silS().hide || 0) ? 0.05 : visNow(a).V; }
+function visK(a) { return a.t < (silS().hide || 0) ? 0.05 : visNow(a).V * (window.__birth && window.__birth().r === "light" ? 1.2 : 1); }
 function visTxt(a) { var z = visNow(a), seen = 0, look = 0; a.en.forEach(function (e) { if (e.dead || e.gone || e.yield || e.type.indexOf("_ally") > 0 || Math.hypot(e.x - a.p.x, e.y - a.p.y) > 260) return; if (e.aggro) seen = 1; else if (e.susp > 0.3) look = 1; });
   return { v: Math.min(1, visK(a)), hot: seen ? 2 : look || a.see ? 1 : 0, t: seen ? "They've seen you" : look || a.see ? "Somebody's looking" : z.L > 0.6 && z.amb < 0.5 ? "In the light" : z.on ? (z.V < 0.42 ? "Hidden" : "Half hidden") : z.L < 0.4 ? "In shadow" : "In plain sight" }; }
 function silMul0(e) { if (!AR || !AR.p) return 1; if (AR.t < (silS().hide || 0)) return 0.1; return visK(AR); }
@@ -20042,7 +20065,7 @@ BN("levyman", "Levy-Master Dorn", 20, 38, 2, "#5a4a40", "#ff7a3a"); BN("tableman
       { t: "“I've got the registers,” she goes on. She has. She's got them in a string bag. “It's everyone who signed at every table from Hearthmount to the sea. Eleven thousand, four hundred and six. The Steward gave me leave. I told him I'd be back on the Monday, and I didn't say which.”<br><br>She lowers her voice.<br><br>“They live behind the works. There's a whistle. They get up when it blows, and they lie down when it blows. And it runs off the foundry's steam. So there's not been a whistle this morning.” She's holding the string bag very tightly. “I don't think they'll have got up. I think they'll all be lying there in the dark, waiting to be told.”", c: [["“Somebody will have to go and knock.”", "“I'm quite good at knocking,” says Aedra."], ["“What will the overseers do?”", "“What do you do with a machine when you've got to leave in a hurry,” she says, “and you'd rather nobody else had the use of it?”"]] }
     ],
     intro: "“I'm fifty-six,” says Aedra. “I've never struck anybody in my life, apart from that border guard. I'll be a nuisance. But I know all their names, you see. I've read them all. I thought that if someone went down the street and said them...”<br><br>She can't finish that. She puts up her umbrella, though it isn't raining, and starts to walk.",
-    yes: "Walk with her.", accept: "“You do the men with the guns,” says Aedra. “I shall do the doors.”<br><br>The Worker Rows are out in the country near Highmarch, along the Steelgate road. Look for the standing stones and the gold banner. It is on your minimap.",
+    yes: "Walk with her.", accept: "“You do the men with the crossbows,” says Aedra. “I shall do the doors.”<br><br>The Worker Rows are out in the country near Highmarch, along the Steelgate road. Look for the standing stones and the gold banner. It is on your minimap.",
     wait: "“I've done the Aarons to the Bakers,” says Aedra. “There's a great many Bakers.”",
     folk: [
       { at: 0.35, name: "Number forty", thing: 1, t: "It's one room. It's clean. There's a bed and a hook and a shelf, and on the shelf, where you'd be able to see it from the pillow, there's a letter.<br><br>It's from his wife. It's a lovely letter. It says that the baby's walking, and she's proud of him, and not to hurry home.<br><br>You wet your thumb. You wish you hadn't.", c: [["Put it back just as it was.", "There's one on every shelf in the row. They did it both ways. You hadn't thought of that. Nobody came home, because everybody had been told they were managing so <i>well</i>.", "a5_bothways"]] },
@@ -20179,7 +20202,7 @@ ACTOPEN[7] = function (f) { return !!f.qd_hollowthrone; };
     obj: "Go in by the drains and find where the laundry stair comes up.",
     gate: "An iron grating, as tall as you are, with a warm wind coming out of it that smells of soap.",
     talk: [
-      { t: "It's a council of war. There's a map on the table. Dunmor's at one end of it with his hands folded. At the other end there's Aedra, and next to her a small bald man in a very large scarf.<br><br>“I did three months in the works office,” says Torvan, “before my chest. I've seen the plans. There's no way into that city. There's one gate, and it's got four thousand men on it, and it's got a gun.”<br><br>He coughs. Aedra passes him a lozenge without looking.<br><br>“But they've got to do the <i>sheets</i>,” says Torvan.", c: [["“The sheets?”", "“There's sixty thousand people in there,” he says. “They're very <i>clean</i>. That's a deal of hot water. It's got to go out somewhere.”"], ["Put the note on the table. “The laundry stair.”", "They all bend over it. Dunmor reads it for a long time. “He's apologised,” says Dunmor. “He's had to tell us, and he's sorry for the inconvenience.”"]] },
+      { t: "It's a council of war. There's a map on the table. Dunmor's at one end of it with his hands folded. At the other end there's Aedra, and next to her a small bald man in a very large scarf.<br><br>“I did three months in the works office,” says Torvan, “before my chest. I've seen the plans. There's no way into that city. There's one gate, and it's got four thousand men on it, and it's got that engine on it.”<br><br>He coughs. Aedra passes him a lozenge without looking.<br><br>“But they've got to do the <i>sheets</i>,” says Torvan.", c: [["“The sheets?”", "“There's sixty thousand people in there,” he says. “They're very <i>clean</i>. That's a deal of hot water. It's got to go out somewhere.”"], ["Put the note on the table. “The laundry stair.”", "They all bend over it. Dunmor reads it for a long time. “He's apologised,” says Dunmor. “He's had to tell us, and he's sorry for the inconvenience.”"]] },
       { t: "“There's a culvert comes out below the slag heaps,” says Aedra. “I've walked it on the plan. It goes under the yard and it comes up inside.” She puts a neat fingernail on the place. “<i>Here</i>. There's a stair. It isn't marked as a stair. It's marked as <i>Linen</i>.”<br><br>“And where does Linen go?”<br><br>Torvan wipes his nose.<br><br>“To where the sheets are wanted,” he says. “There's only one bed in the whole of the top floor.”", c: [["“Then that's how we'll get out.”", "It's a word nobody's used up to now. Everybody looks at it. “<i>Out</i>,” says Aedra slowly. “Yes. I hadn't liked to bring it up.”"], ["“Who's been down there?”", "“No one,” says Aedra. “That's what the umbrella's for.”"]] }
     ],
     intro: "“It wants somebody to go through it first,” says Dunmor. “Before the night. To see that it's open, and kill whatever's in it. If we find out on the night that there's a wall there, that's everybody lost.” He turns the gate key over in his fingers. He's brought it with him; you don't think he goes anywhere without it.<br><br>“Test every step,” says Lord Dunmor, “and then trust it. I believe I've told you that before.”",
@@ -20328,7 +20351,7 @@ var qObjB9 = qObj; qObj = function (q) { if (q && q.war && qSt(q) === 2) { var g
   war9({ id: "w8_iron", act: 8, hub: "highmarch", npc: "tollandh", npcDef: { name: "Tolland, with a parcel", col: "#c8b890", hair: "#5a4632", idle: "He's still got the parcel. He's put a new bit of oilcloth on it. “It'll keep,” says Tolland." }, need: w("w8_winter"), name: "The Room He Slept In", yes: "“Then we'll take it.”",
     start: setT("w8_iron", "ironwatch"), goal: takeT("w8_iron", ". Bring a column and build your siege works."),
     talk: [{ t: "Tolland's been asking questions. He's done it in his own way: he's stood next to people until they told him things.<br><br>“They didn't take him straight there,” he says. “After Ironwatch. They'd nowhere ready. They moved him round for six weeks, from one hold to the next, while they built that chair. There's a fellow who used to carry the coal. He says that he had a room. With a <i>window</i>.”", c: [["“What's in it?”", "“That's what I want to know,” says Tolland. “I'd got him that book about birds. I thought, he might've been bored.”"], ["“It won't bring him back.”", "“I know that,” says Tolland. “I know that. I'd just like to go and make the bed.”"]] }],
-    intro: function () { var id = pick("ironwatch"); return "“It's " + nmS(id) + ",” he says. “I've looked at it. It's a pig. There's a wall like a cliff and they've got rifles.” He's drawn a plan of it on the back of a laundry list. He's not bad. He's put all the doors in. “There's better places to attack. I'd not blame you. There's no sense in it at all. It's only that somebody's going to be sleeping in that room.”"; },
+    intro: function () { var id = pick("ironwatch"); return "“It's " + nmS(id) + ",” he says. “I've looked at it. It's a pig. There's a wall like a cliff and they've got spark-bows.” He's drawn a plan of it on the back of a laundry list. He's not bad. He's put all the doors in. “There's better places to attack. I'd not blame you. There's no sense in it at all. It's only that somebody's going to be sleeping in that room.”"; },
     accept: "“I'll do the doors,” says Tolland.", wait: "“I've been thinking about the south wall,” says Tolland. He's been thinking about it for days. He's worn a groove in the floor.",
     after: [{ t: "It's up at the top. It's a very small room. The door's been painted recently, and there are nine bolts on the outside.<br><br>Tolland has to bend down to get in. He stands there with his head touching the ceiling.<br><br>There's a cot. There's a window about as big as a book. And under the window, all along the skirting, at about the height that you'd be if you were sitting on the floor, there are birds. He'd done them with a bit of coal. There must be a hundred.", c: [["Look out of the window.", "You can see a chimney. There's an old nest on it."], ["Say nothing.", "Tolland's lips are moving. “Wren,” he's saying. “That's a wren. That's a, is that a <i>duck?</i>”"]] }],
     turn: "He gets the parcel out. He's carried it for a year. He undoes the string, and he takes off the oilcloth, and folds it.<br><br><b>BIRDS OF THE NINE REALMS.</b> He sits down on the cot, and it creaks, and he turns the pages one at a time, very slowly, and looks from the book to the wall, and back.<br><br>“He's got them nearly all,” says Corporal Tolland. “He's only missed the kingfisher.”",
@@ -23504,6 +23527,16 @@ setInterval(function () {
     // ---- THE REALM ARTS (skills v2): g3d/skills2.js owns the trees, prices, abilities, VFX and the sheet. Here it is wired to the
     // game: old skill points are refunded once (S.sk2 is the new save key; S.skLegacy keeps the old map), passives feed the same
     // sk()/skfx() numbers the economy already reads, and the Cast button opens three ability buttons in town fights and battles. ----
+    // BIRTH: who you are by blood and by road. On somebody else's evening (the squad missions) it's their Realm, and no road
+    function birthWho() { if (!S) return {}; var o = S.opt || {}; if (S.kit9) return { r: S.kit9.rl || o.people }; return { r: o.people, road: o.road }; }
+    function birthK() { var r = birthWho().r, C = window.VH_CANON; return r && C ? (C.realm(r).play || {}).k || {} : {}; } window.__birthK = birthK;
+    window.__birth = birthWho; window.__birthFood = function () { var r = birthWho().r; return (r === "metal" ? 0.75 : r === "frost" ? 0.8 : 1) + (birthK().food || 0); };
+    window.__opMul = function (f, n) { var k = birthK(); return n > 0 ? n * Math.max(0.2, 1 + (k.op || 0) + (k.rl && k.rl[f] || 0) + (birthWho().road === "reader" ? 0.25 : 0)) : n * (1 + (k.loss || 0)); };
+    function birthNote() { var w = birthWho(), C = window.VH_CANON, o = []; if (!C || !w.r) return ""; var b = C.realm(w.r).birth, t = w.road && C.road(w.road).trait; if (b) o.push(["Yours alone", b]); if (t) o.push(["What the road taught you", t]);
+      return '<h3 style="margin:1.1rem 0 .4rem">What only you can do</h3>' + o.map(function (q) { return '<div style="margin:0 0 .6rem;padding:.6rem .75rem;border:1px solid rgba(232,199,126,.35);border-radius:4px;background:rgba(10,7,4,.6)"><small style="opacity:.75">' + q[0] + '</small><div style="font-size:1.05rem;color:#f0d890">' + q[1].n + '</div><div>' + q[1].t + "</div>" + (q[1].c ? '<div style="opacity:.8;margin-top:.25rem"><b style="color:#f09078">The price</b> ' + q[1].c + "</div>" : "") + "</div>"; }).join(""); }
+    setTimeout(function () { var iv = invSheet; invSheet = function () { return iv.apply(this, arguments) + birthNote(); }; }, 0);
+    window.__birthFx = function (k) { var bf = birthK().fx; return (bf && bf[k] || 0) + roadFx(k); };
+    function roadFx(k) { var w = birthWho(), low = AR && AR.p && AR.p.hp < AR.p.max * 0.4; switch (k) { case "buy": case "sell": return w.road === "trader" ? 0.08 : 0; case "forage": return w.road === "field" ? 0.15 : 0; case "regen": return w.road === "field" && AR && !AR.en.some(function (e) { return e.aggro && !e.dead && !e.gone; }) ? 0.12 : 0; case "speed": return (w.r === "stone" ? -0.05 : 0) + (w.road === "outlaw" && low ? 0.25 : 0); case "dodge": return w.road === "outlaw" && low ? 0.2 : 0; case "bossdmg": return w.road === "retainer" ? 0.15 : 0; } return 0; }
     window.__prac = function (t, n) { try { if (K2 && S) K2.practise(t, n); } catch (e) {} };
     var K2 = null, k2a = null, k2striking = false, k2blades = null;
     try {
@@ -23515,6 +23548,7 @@ setInterval(function () {
           log: function (t, k) { try { log(t, k); } catch (e) {} }, sfx: function (n) { try { sfx(n); } catch (e) {} },
           lvl: function () { return lvl(); }, lockX: function () { return S.lkx || 0; }, grew: function (n) { grewL.push(n); },
           homeSk: function () { return S && S.kit9 && S.kit9.home.sk2; }, realm: function () { return (S && S.kit9 && S.kit9.rl) || (S && S.opt && S.opt.people) || OPT.people || null; },
+          birth: birthWho, birthK: birthK, fx: function (k) { return skfx(k); }, once: function (k) { if (!S) return true; if (S.kit9) { var q9 = S.kit9.once9 = S.kit9.once9 || {}; if (q9[k]) return false; q9[k] = 1; return true; } var o = S.once9 = S.once9 || {}, d = Math.floor(S.day || 0); if (o[k] === d) return false; o[k] = d; save(); return true; },
           bonusPts: function () { return S.kit9 ? 0 : ((S.camp && S.camp.qpts) || 0) + 3 * Math.min(3, (S.camp && S.camp.beat) || 0); },
           legacyIds: function () { if (!k2leg) { k2leg = new Set(); SKILLS.forEach(function (b) { b.items.forEach(function (i) { k2leg.add(i.id); }); }); } return k2leg; },
           kaelAlive: function () { return !!S && S.kael === "alive"; },
@@ -23523,6 +23557,7 @@ setInterval(function () {
           realmName: function (t) { return ({ ember: "Flameborne", frost: "Frostgrave", light: "Lightforge", storm: "Stormreach", stone: "Stonehold", veil: "Spiritveil", shadow: "Shadowdeep", metal: "Metalcrown" })[t] || "its Realm"; },
           day: function () { return S.day || 0; }, pname: function () { return S.pname || OPT.pname || "You"; },
           render: function () { renderSheet(); },
+          held: function () { return S ? S.held.map(function (id) { return { id: id, t: FRAGS[id].title, p: FRAGS[id].passive }; }) : []; }, burn: function (id) { burnFragment(id); save(); }, explain: function (pg) { magicPage = pg || 0; openSheet("magic"); },
           ledger: function () { if (AR && !AR.dlg && !sheet) dlgOpen("cast"); }
         });
       }
@@ -23531,7 +23566,7 @@ setInterval(function () {
     if (K2) {
       // the economy keeps reading the same numbers
       sk = function (id) { var L = K2.legacyMap(); return ((S && S.skills && S.skills[id]) || 0) + (L[id] || 0); };
-      var k2skfx = skfx; skfx = function (k) { return k2skfx(k) + K2.fxStatic(k); };
+      var k2skfx = skfx; skfx = function (k) { return k2skfx(k) + K2.fxStatic(k) + window.__birthFx(k); };
       spent = function () { return K2.spent(); };
       points = function () { return K2.points(); };
       skillsSheet = function () { var h = K2.sheet(); setTimeout(K2.lines, 0); setTimeout(K2.lines, 250); return h; };
@@ -23550,7 +23585,7 @@ setInterval(function () {
         hero: function () { var p = AR.p, f = k2face(); return { x: p.x, z: p.y, fx: f.x, fz: f.y }; },
         x: function (e) { return e.x; }, z: function (e) { return e.y; }, alive: k2alive,
         boss: function (e) { return !!(e.d && e.d.boss); }, hpOf: function (e) { return e.hp; },
-        isVoid: function (e) { return /void|wraith|grey|shade|hollow|unfiled|herald/i.test(e.type || ""); },
+        isVoid: function (e) { return /void|ink|unwritten|grey|shade|hollow|unfiled|herald/i.test(e.type || ""); },
         isFitted: function (e) { return /iron|metal|forge|reaper|dravik|construct|golem|engine/i.test(e.type || ""); },
         allFoes: function () { return AR ? AR.en.filter(k2alive) : []; },
         foes: function (r, cosT, at) { if (!AR) return []; var h = at || this.hero(), R0 = r * YA, out = []; AR.en.forEach(function (e) { if (!k2alive(e)) return; var dx = e.x - h.x, dy = e.y - h.z, d = Math.hypot(dx, dy); if (d > R0) return; if (cosT !== null && cosT !== undefined && d > 6 && (dx * h.fx + dy * h.fz) / d < cosT) return; out.push(e); }); out.sort(function (a, b) { return Math.hypot(a.x - h.x, a.y - h.z) - Math.hypot(b.x - h.x, b.y - h.z); }); return out; },
@@ -23581,6 +23616,8 @@ setInterval(function () {
         msg: function (t) { aToast(t); }, sfx: function (n) { try { sfx(n); } catch (e) {} },
         fx2d: { ring: function (x, y) { AR.wave = { x: x, y: y - 6, t: 0.5 }; }, burst: function (x, y) { AR.fx.push({ x: x, y: y - 6, t: 0.4 }); }, slam: function (x, y) { AR.wave = { x: x, y: y - 6, t: 0.5 }; } }
       });
+      window.__memWave = function () { if (k2a) k2a.memoryWave(); };
+      window.__vhDodged = function () { if (k2a) k2a.dodged(); };
       a3api.sk2Fx = function (o) { return K2.areaFx(o); };
       api.sk2 = { battle: function (ctx) { return K2.battle(ctx); } };
       // strikes in the area go through the same hooks as abilities
@@ -23756,6 +23793,7 @@ setInterval(function () {
       var de9 = dmgEn; dmgEn = function (e, dmg, dx, dy, kn) { if (AR && e.baWard > AR.t) { dmg *= 0.3; k2a.C.fx.ring(e.x, e.y, 1.4, baCol(baOf(e)).col2, 0.25); } return de9.call(this, e, dmg, dx, dy, kn); };
       var cst9 = k2a.cast; k2a.cast = function (i) { if (AR && k2a.hush > AR.t) { aToast("Silence. Nothing answers you in here. Get out of the dark."); return false; } return cst9(i); };
       // Not Today: the blow that would drop you leaves you standing, once in a while
+      var hpNo = hurtP; hurtP = function (n) { var had = AR && AR.fall, r = hpNo.apply(this, arguments), p = AR && AR.p; if (p && AR.fall && !had && k2a && k2a.birth && k2a.birth.refuse()) { AR.fall = null; p.hp = p.max * 0.25; p.inv = 1.5; var el = document.getElementById("fallv"); if (el) el.remove(); } return r; };
       var hp9x = hurtP; hurtP = function (n) { var had = AR && AR.fall, r = hp9x.apply(this, arguments), p = AR && AR.p; if (p && AR.fall && !had && K2.R("hp_ks_refuse") && !(p.refT > AR.t)) { AR.fall = null; p.hp = 1; p.inv = 2; p.refT = AR.t + 90; var el = document.getElementById("fallv"); if (el) el.remove(); aToast("Not today.", "#ffc4b4"); k2a.C.fx.ring(p.x, p.y, 4, "#e2574c", 0.7); k2a.C.fx.flash("#e2574c", 0.4); } return r; };
     }
     // ---- the star chart on the Skills page ----

@@ -7,7 +7,9 @@ import { Merge } from "./art.js";
 const { Batch, rng, vnoise, clamp, shade, mix, torch } = K3, T = 1.35;
 const sm = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
-const gw = (kit, hex) => kit.mat(shade(hex, 0.45).getHex(), { emissive: hex, emissiveIntensity: 0.5, roughness: 1, metalness: 0 }); // coloured light that stays its colour
+// Spiritveil burns drift-water, never fire: every warm light there turns silver
+let SILV = false; const silv = (hex) => { const r = hex >> 16 & 255, b = hex & 255; return SILV && r > b + 24 ? 0xdfe6f4 : hex; };
+const gw = (kit, hex0) => { const hex = silv(hex0); return kit.mat(shade(hex, 0.45).getHex(), { emissive: hex, emissiveIntensity: 0.5, roughness: 1, metalness: 0 }); }; // coloured light that stays its colour
 
 // ---------- the capitals' own stone, over the Realm's palette ----------
 export const CAPS = {
@@ -45,7 +47,7 @@ function raw(M, mat, pos, cl) {
 // ---------- one town's landmarks ----------
 // c: { st, kit, art, P, realm, mats, look, ox, oz (metres), hc(tx, ty) base height, fires }
 export function landmarks(c) {
-  const { kit, art, P, look, ox, oz } = c, grp = new THREE.Group(), M = new Merge(), G = new Batch(kit), fires = [], anim = []; grp.userData.hillBaked = 1;
+  SILV = c.realm === "spirit"; const { kit, art, P, look, ox, oz } = c, grp = new THREE.Group(), M = new Merge(), G = new Batch(kit), fires = [], anim = []; grp.userData.hillBaked = 1;
   const st = art.mat("stone"), ash = art.mat("ashlar"), pl = art.mat("planks", { roughness: 0.85 }), bm = art.mat("beam", { roughness: 0.85 }), clo = art.mat("cloth"), dirt = art.mat("dirt"), th = art.mat("thatch"),
     gold = art.mat("plaster", { metalness: 0.75, roughness: 0.32 }), iron = art.mat("plaster", { metalness: 0.55, roughness: 0.5 }), gls = art.mat("plaster", { metalness: 0.1, roughness: 0.08 }), ice = art.mat("plaster", { roughness: 0.12, metalness: 0.05, emissive: 0x2a6a8a, emissiveIntensity: 0.22 });
   const S = P.stone, WARM = 0xffa040, COLD = 0xc8dcff, PEAR = 0x6a7a3a;
@@ -247,7 +249,7 @@ export function landmarks(c) {
   const wt = look.wet, NW = look.w, r = rng(look.sid + "|wet"), at = (x, y) => x >= 0 && y >= 0 && x < NW && y < look.h && wt[y * NW + x], Y = (x, y) => c.hw(x, y);
   look.brid.forEach((i) => { const x = i % NW, y = (i / NW) | 0, wx = ox + (x + 0.5) * T, wz = oz + (y + 0.5) * T, h = Y(x, y) + 0.5; for (const s of [-1, 1]) if (at(x + s, y) && look.brid.indexOf(i + s) < 0) { M.box(st, wx + s * T * 0.48, h + 0.5, wz, 0.24, 1.0, T, 0, shade(S, 0.95)); M.box(st, wx + s * T * 0.5, h - 1.1, wz, 0.4, 2.4, T, 0, shade(S, 0.75)); } });
   const iso = { lava: [0.05, 0x1c1210], melt: [0.05, 0x2a1c18], drift: [0.05, 0] }[look.liq];
-  if (iso) for (let y = 0; y < look.h; y++) for (let x = 0; x < NW; x++) if (at(x, y) && r() < iso[0]) { const wx = ox + (x + r()) * T, wz = oz + (y + r()) * T, h = Y(x, y) - 0.12; if (look.liq === "drift") { G.add("box", gw(kit, r() < 0.6 ? 0xffd080 : COLD), wx, h + 0.22, wz, 0.24, 0.34, 0.24, r() * 6, null, { noShadow: true }); M.box(bm, wx, h + 0.03, wz, 0.5, 0.06, 0.5, r(), 0x4a3a2a); } else lump(M, st, wx, h - 0.15, wz, 0.5 + r() * 0.5, 0.5 + r() * 0.5, 0.32, iso[1], { seg: 7, rings: 2, seed: r() * 40 }); }
+  if (iso) for (let y = 0; y < look.h; y++) for (let x = 0; x < NW; x++) if (at(x, y) && r() < iso[0]) { const wx = ox + (x + r()) * T, wz = oz + (y + r()) * T, h = Y(x, y) - 0.12; if (look.liq === "drift") { G.add("box", gw(kit, COLD), wx, h + 0.22, wz, 0.24, 0.34, 0.24, r() * 6, null, { noShadow: true }); M.box(bm, wx, h + 0.03, wz, 0.5, 0.06, 0.5, r(), 0x4a3a2a); } else lump(M, st, wx, h - 0.15, wz, 0.5 + r() * 0.5, 0.5 + r() * 0.5, 0.32, iso[1], { seg: 7, rings: 2, seed: r() * 40 }); }
   // light along a capital's streets: braziers, floor-runes, lantern posts, ice with the glow under it
   if (look.cap && c.tile) for (let y = 4; y < look.h - 4; y++) for (let x = 4; x < NW - 4; x++) {
     if (c.tile(x, y) !== 1 || look.zones.some((q) => x >= q.x - 1 && x <= q.x + q.w && y >= q.y - 1 && y <= q.y + q.h) || at(x, y)) continue; const hz = c.tile(x - 1, y) === 1 && c.tile(x + 1, y) === 1, north = c.tile(x, y - 1) !== 1, west = c.tile(x - 1, y) !== 1; if (!(hz ? north : west)) continue;

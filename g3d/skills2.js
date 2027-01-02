@@ -839,7 +839,7 @@
     let onStage = null; // combat callback for consequences
     function pay(art, amt) {
       const s = st(); if (!s || !art) return;
-      if (contra()) amt *= 1.25;
+      if (contra()) amt *= 1.25; { const K = env.birthK && env.birthK(); if (K && K.rise && K.rise[art]) amt *= 1 + K.rise[art]; }
       const before = meter(art), mx = cap(art), v = Math.min(mx, before + amt);
       s.m[art] = v; s.peak[art] = Math.max(s.peak[art] || 0, v);
       if (art === "storm") s.years = (s.years || 0) + amt / 24;
@@ -864,7 +864,7 @@
       const t = TREE_OF_ART[art];
       const pass = { ember: "em_bank", frost: "fr_kept", light: "li_pale", storm: null, stone: "sg_still", veil: "vw_copy", shadow: "sh_keeper", metal: "mt_governor" }[art];
       let rate = (inFight ? 1.1 : 3) * (1 + 0.35 * (pass ? R(pass) : 0));
-      if (art === "metal" && R("mt_ks_sleep") && !inFight) rate *= 0.5;
+      if (art === "metal" && R("mt_ks_sleep") && !inFight) rate *= 0.5; { const K = env.birthK && env.birthK(); if (K && K.cool && K.cool[art]) rate *= 1 - K.cool[art]; }
       let fl = floorOf(art); if (art === "veil" && inFight && R("vw_ks_thin")) fl = Math.max(fl, 25);
       s.m[art] = Math.max(fl, v - rate * dt);
       if (sealed[art] && s.m[art] < 60) { sealed[art] = false; toastArt(art, ARTS[art].meter + " eases. " + TREE[t].name + " answers again."); }
@@ -875,6 +875,9 @@
       try { if (env.flag("q2done") && !(S().skills || {}).ms_gate) { S().skills.ms_gate = 1; env.toast("The Grey Writ's seal: the Realm Bridges remember you now."); } } catch (e) {}
     }
     let toastFn = null;
+    // your own art, in words, for the page that explains it
+    function info() { const s = st(); if (!s) return null; const two = [s.spark, s.half].concat(Object.keys(s.open || {})).filter((a, i, L) => a && L.indexOf(a) === i && TREE[a] && TREE[a].art); const t = TREE[two[0]]; if (!t) return null; const A = ARTS[t.art];
+      return { art: t.name, art2: two[1] ? TREE[two[1]].name : "", meter: A.meter, what: A.what, col: t.col, col2: t.col2, v: meter(t.art), b1: A.body[1], b2: A.arrears.replace(/^[^:]*: (.)/, (m, c) => c.toUpperCase()), law: t.law, stage: (v) => A.stages[stageOf(v)].replace(/^the /, "The ") }; }
     function toastArt(art, t) { try { (toastFn || env.toast)(t, ARTS[art] ? TREE[TREE_OF_ART[art]].col : null); } catch (e) {} }
 
     // ---------- shared HUD / tray ----------
@@ -894,14 +897,20 @@
       hud = { el, castBtn, mode, onCast, open: trayOpen(), set: inSet(0) || !inSet(1) ? 0 : 1, btns: [], last: "" };
       const tr = el.querySelector(".k2tray");
       for (let i = 0; i < 3; i++) { const b = document.createElement("button"); b.className = "k2ab"; b.setAttribute("data-k2slot", i); b.innerHTML = '<i class="k2ic"></i><i class="k2cd"></i><b class="k2key"></b><em class="k2cost"></em>'; tr.appendChild(b); hud.btns.push(b); }
+      { const b = document.createElement("button"); b.className = "k2ab k2mem"; b.setAttribute("data-k2mem", 1); b.setAttribute("aria-label", "Burn a memory"); b.innerHTML = '<i class="k2ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#e9dcff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-6 1-10z"/><path d="M5 21h14"/></svg></i><em class="k2cost"></em>'; tr.appendChild(b); hud.mem = b; }
       hud.dots = document.createElement("span"); hud.dots.className = "k2sets"; hud.dots.innerHTML = "<i></i><i></i>"; el.appendChild(hud.dots);
       
-      const down = (e) => { const b = e.target.closest("[data-k2slot],[data-k2change]"); if (!b) return; e.stopPropagation(); e.preventDefault(); if (b.hasAttribute("data-k2change")) { openLoadout(); return; } onCast(+b.getAttribute("data-k2slot")); };
+      const down = (e) => { if (e.target.closest(".k2price")) { e.stopPropagation(); e.preventDefault(); explain(2); return; } if (e.target.closest("[data-k2mem]")) { e.stopPropagation(); e.preventDefault(); if (mode === "battle") burnList(); else { hud.open = false; layout(); env.ledger(); } return; } const b = e.target.closest("[data-k2slot],[data-k2change]"); if (!b) return; e.stopPropagation(); e.preventDefault(); if (b.hasAttribute("data-k2change")) { openLoadout(); return; } onCast(+b.getAttribute("data-k2slot")); };
       el.addEventListener("pointerdown", down);
       hud.down = down;
       layout(); setTimeout(layout, 300); window.addEventListener("resize", layout);
       return hud;
     }
+    // a panel over a battle, which stops while you read it
+    function panel(html, onPick) { const h0 = hud; if (!h0) return; const d = document.createElement("div"); d.className = "k2panel"; d.innerHTML = '<div>' + html + "</div>"; h0.el.appendChild(d); if (h0.pause) h0.pause(true); const shut = () => { d.remove(); if (h0.pause) h0.pause(false); };
+      d.addEventListener("pointerdown", (e) => e.stopPropagation()); d.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; if (b.dataset.pg) { shut(); explain(+b.dataset.pg); return; } shut(); if (b.dataset.id) onPick(b.dataset.id); }); }
+    function explain(pg) { if (!hud) return; if (hud.mode !== "battle") { if (env.explain) env.explain(pg); return; } const N = window.__magicN || 1; panel(window.__magicHtml(pg) + '<footer>' + (pg > 0 ? '<button data-pg="' + (pg - 1) + '">Back</button>' : "") + (pg < N - 1 ? '<button data-pg="' + (pg + 1) + '">Next</button>' : "") + "<button>Back to the fight</button></footer>"); }
+    function burnList() { const L = env.held ? env.held() : []; panel(L.length ? "<h2>Burn a memory</h2><p>Light goes out from you and puts everyone near you on the ground. Men of yours who were running turn round. The memory doesn't come back.</p>" + L.map((m) => '<button class="k2row" data-id="' + m.id + '"><b>' + m.t + "</b><span>You lose: " + m.p.charAt(0).toLowerCase() + m.p.slice(1) + "</span></button>").join("") + "<footer><button>Keep them</button></footer>" : "<h2>Nothing left to burn</h2><p>You've burned every memory you had.</p><footer><button>Back to the fight</button></footer>", (id) => { env.burn(id); if (live) live.memoryWave(); }); }
     function unmountHud() { if (!hud) return; window.removeEventListener("resize", layout); try { hud.el.remove(); } catch (e) {} hud = null; }
     // Cast opens the buttons; Cast again turns to your other three; hold Cast to put them away
     let pressed = 0; ["pointerdown", "pointerup", "pointercancel"].forEach((n) => window.addEventListener(n, () => { pressed = n === "pointerdown" ? performance.now() : 0; }, true));
@@ -920,6 +929,7 @@
       const sk9 = hud.mode === "battle" ? hud.castBtn.parentNode.querySelector("[data-b=atk]") : document.getElementById("aatk"), sb = sk9 && sk9.getBoundingClientRect(), c0 = sb && sb.width ? sb : cb, sz = 54;
       const cx = c0.left + c0.width / 2 - pr.left, cy = c0.top + c0.width / 2 - pr.top, Rr = hud.mode === "battle" ? 164 : 156, eq9 = equipped(), W = pr.width, H = pr.height, cl = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       hud.btns.forEach((b, i) => { const an = [161, 131, 101][i] * Math.PI / 180; b.style.width = b.style.height = sz + "px"; b.style.left = cl(cx + Math.cos(an) * Rr - sz / 2, 6, W - sz - 6) + "px"; b.style.top = cl(cy - Math.sin(an) * Rr - sz / 2, 6, H - sz - 6) + "px"; b.classList.toggle("on", hud.open && !!eq9[at(i)]); });
+      if (hud.mem) { const n9 = env.held ? env.held().length : 0, an = 191 * Math.PI / 180, z9 = 46; hud.mem.style.width = hud.mem.style.height = z9 + "px"; hud.mem.style.left = cl(cx + Math.cos(an) * Rr - z9 / 2, 6, W - z9 - 6) + "px"; hud.mem.style.top = cl(cy - Math.sin(an) * Rr - z9 / 2, 6, H - z9 - 6) + "px"; hud.mem.classList.toggle("on", hud.open && n9 > 0); hud.mem.querySelector(".k2cost").textContent = n9; }
       const two = inSet(0) && inSet(1) && cb.width; hud.dots.hidden = !two; if (two) { hud.dots.style.left = cb.left + cb.width / 2 - pr.left + "px"; hud.dots.style.top = cb.top - pr.top - 9 + "px"; [...hud.dots.children].forEach((d, i) => d.classList.toggle("on", i === hud.set)); }
       // the price sits with the other status readouts, top left, under the morale lines (battle) or the objective (on foot)
       const pe = hud.el.querySelector(".k2price"), ref = hud.mode === "battle" ? hud.el.parentNode.querySelector(".b3-groups") : document.getElementById("aobj");
@@ -956,7 +966,7 @@
       let h = "";
       arts.forEach((a) => {
         const v = meter(a), A = ARTS[a], sg = stageOf(v), t = TREE[TREE_OF_ART[a]], fl = floorOf(a), mx = cap(a);
-        h += '<div class="k2m s' + sg + (sealed[a] ? " seal" : "") + '" style="' + cv(t.col) + '"><span><b>' + A.meter + "</b>" + (sealed[a] ? "SEALED" : A.stages[sg]) + '</span><div class="k2bar"><i class="fl" style="width:' + fl + '%"></i><i class="v" style="width:' + v.toFixed(1) + '%"></i>' + (mx < 100 ? '<i class="cap" style="left:' + mx + '%"></i>' : "") + '<u style="left:50%"></u><u style="left:75%"></u></div>';
+        h += '<div class="k2m s' + sg + (sealed[a] ? " seal" : "") + '" style="' + cv(t.col) + '"><span><b>' + A.meter + " " + Math.round(v) + "</b>" + (sealed[a] ? "Sealed until 60" : A.stages[sg].replace(/^the /, "The ")) + '</span><div class="k2bar"><i class="fl" style="width:' + fl + '%"></i><i class="v" style="width:' + v.toFixed(1) + '%"></i>' + (mx < 100 ? '<i class="cap" style="left:' + mx + '%"></i>' : "") + '<u style="left:50%"></u><u style="left:75%"></u></div>';
         const lo = t.law, lv = lo && lawNow ? Math.floor(lawNow[t.id] || 0) : 0; if (lo) { let p = ""; for (let i = 0; i < lo.max; i++) p += i < lv ? "<i class=on></i>" : "<i></i>"; h += '<div class="k2law' + (lv >= lo.max ? " full" : "") + '"><em>' + lo.n + "</em>" + p + "</div>"; }
         h += "</div>";
       });
@@ -995,6 +1005,7 @@
 
     // ================================================================= COMBAT CORE (shared by 3D battles and town/road fights) =================================================================
     // C is an adapter: kind, Y (native units per yard), hero(), foes(), hit(), move(), etc. All ability code runs on it.
+    let live = null;
     function makeCore(C) {
       const core = { C, cds: {}, chg: {}, t: 0, buffs: [], zones: [], pend: [], echoes: [], striker: 0, lastHurtT: -9, lastCastT: -9, hitBy: new Map(), kills: 0, frontStacks: [], primed: { static: 0, dead: 0 }, ahead: 0, aheadT: 0, shieldT: 0, setT: 0, setHeart: false, overT: 0, overEnd: 0, crashT: 0, burnT: 0, sealedMsg: 0, combo: 0, comboT: 0 };
       const now = () => core.t;
@@ -1062,6 +1073,7 @@
       // a foe's cinders going off: on it, and on whoever is beside it
       function pop(f, s) { const n = Math.floor(s.cin || 0); if (!n) return; s.cin = 0; later(0.1, () => { const x = C.x(f), z = C.z(f); C.sfx("k2fire"); C.fx.burst(x, z, TREE.ember.col, 10 + n * 4, 1.2 + n * 0.25); if (n >= 4) C.fx.shake(0.25, 0.3); if (C.alive(f)) hit(f, 0.3 * n, { tree: "ember", knock: 1, law: 1, nocombo: 1 }); C.foes(2.4, null, { x, z }).forEach((q) => { if (q !== f) hit(q, 0.15 * n, { tree: "ember", burn: 2, burnD: 0.2, law: 1, nocombo: 1 }); }); }); }
       function onKill(f, s) {
+        if (core.birth) core.birth.kill(f);
         if (s.fell) return; s.fell = 1; if (mine("veil")) { const h9 = hp(); if (Math.hypot(C.x(f) - h9.x, C.z(f) - h9.z) < 14 * Y) { lw.veil = Math.min(5, lw.veil + 1); C.fx.burst(C.x(f), C.z(f), TREE.veil.col, 6, 0.8); } }
         const le = M("leech"), kc = M("kcd"); if (le) C.heal(le);
         if (kc) for (const id in core.cds) if (core.cds[id] > core.t) core.cds[id] = Math.max(core.t, core.cds[id] - kc);
@@ -1196,7 +1208,7 @@
         // the Overlay: Veil arts sometimes answer with the wrong memory
         if (art === "veil" && meter("veil") >= 75 && Math.random() < 0.3) { const opts = ["vw_lantern", "vw_guard", "vw_room"].filter((q) => q !== id); useId = opts[Math.floor(Math.random() * opts.length)]; C.msg("The wrong memory answers.", 1.2); }
         const r = R(id);
-        if (art) { const h9 = hp(); C.fx.cast(h9.x, h9.z, tree.col); if (window.__thump) window.__thump(2); }
+        if (art) { const h9 = hp(); C.fx.cast(h9.x, h9.z, tree.col); if (window.__thump) window.__thump(2); } if (window.__vhCast && (art || n.tree === "bow")) window.__vhCast(n.tree); if (art && !(st() || {}).tipM) { st().tipM = 1; later(1.4, () => C.msg(ARTS[art].meter + " goes up each time. Tap the bar on the left to see what it means.", 4)); }
         lawCast(n.tree, useId, Math.max(1, r));
         try { RUN[useId](Math.max(1, r)); } catch (e) { if (window.console) console.warn("k2 cast", useId, e); }
         // cooldown / charges
@@ -1214,11 +1226,44 @@
         return true;
       }
       core.cast = cast;
+      core.memoryWave = () => { const h = hp(), c = "#e9dcff"; C.sfx("k2light"); C.freezeArrows(18); C.foes(13, null, h).forEach((f) => hit(f, 5, { stun: 1.8, knock: 5, nocombo: 1, law: 1, from: h })); C.fx.ring(h.x, h.z, 13, c, 0.9); C.fx.ring(h.x, h.z, 7, "#ffffff", 0.6); C.fx.pillar(h.x, h.z, c, 0.45); C.fx.burst(h.x, h.z, c, 40, 3); C.fx.flash(c, 0.35); C.fx.shake(0.6, 0.6); C.fx.light(h.x, h.z, c, 4); if (C.kind === "battle") { C.unrout(40); C.morale(0.2, 12); C.morale(-0.25, 12, "e"); } if (window.__vhCast) window.__vhCast("veil"); };
       core.RUN = RUN;
+
+      // ---------- BIRTH: what your Realm and your road gave you (words in premium/canon.js) ----------
+      const who = () => (env.birth && env.birth()) || {}, bt = { first: new WeakMap(), still: 0, x: null, z: 0, lights: 0, hits: 0, hitT: -9, kept: -99, side: 0, mad: 0, dodge: -9, grief: 0, flaw: new WeakMap() };
+      const bk = () => (env.birthK && env.birthK()) || {}, efx = (k) => (C.kind === "battle" && env.fx ? env.fx(k) || 0 : 0); // walking about, the town's own rules already count these
+      const inFight = () => C.foes(12, null, hp()).length > 0;
+      const birth = {
+        mul(f) { const w = who(), K = bk(); let m = 1; if (K.crowd && C.foes(4, null, hp()).length >= 3) m *= 1 + K.crowd; if (K.late && bt.long > 60) m *= 1 - K.late; if (K.full && f) { const s = k2(f), h = C.hpOf(f); s.top9 = Math.max(s.top9 || 0, h); if (h >= s.top9 * 0.999) m *= 1 + K.full; } if (w.r === "light" && f && !bt.first.has(f)) m *= 2; if (w.r === "storm") { if (core.t - bt.dodge < 2) m *= 1.6; else if (bt.still > 3) m *= 0.8; } if (w.r === "ember" && bt.mad > core.t) m *= 1.5; if (w.r === "spirit" && bt.grief > core.t) m *= 0.85; if (w.r === "march" && bt.quarrel > core.t) m *= 0.5;
+          if (f && w.road === "smith" && (bt.flaw.get(f) || 0) >= 4) m *= 1.2; if (f && w.road === "greyedge" && C.isVoid(f)) m *= 1.3; if (f && w.road === "retainer" && C.boss(f) && C.kind === "battle") m *= 1.15; return m; },
+        hit(f) { const w = who(), x = C.x(f), z = C.z(f), h = hp();
+          if (w.road === "smith") { const n = (bt.flaw.get(f) || 0) + 1; bt.flaw.set(f, n); if (n === 4 && C.alive(f)) { C.fx.target(x, z, "#ffd890", 0.8); C.msg("There's the flaw.", 0.8); } }
+          if (w.r === "light" && !bt.first.has(f)) { bt.first.set(f, 1); C.fx.pillar(x, z, TREE.light.col, 0.3); }
+          if (w.r === "storm" && core.t - bt.dodge < 2) { bt.dodge = -9; C.sfx("k2storm"); const o = C.foes(7, null, { x, z }).find((q) => q !== f); if (o) { C.fx.bolt(x, z, C.x(o), C.z(o), TREE.storm.col, 0.28, true); hit(o, 1, { nocombo: 1, law: 1, stun: 0.3 }); } else C.fx.burst(x, z, TREE.storm.col2, 10, 1.4); }
+          if (w.r === "march" && C.hpFrac() >= 0.5 && C.alive(f)) { const s = k2(f); s.burnT = Math.max(s.burnT || 0, core.t + 2.5); s.burnD = Math.max(s.burnD || 0, 0.15); }
+          if (w.r === "metal" && core.t - bt.hitT > 0.1) { bt.hitT = core.t; if (++bt.hits >= 6) { bt.hits = 0; C.sfx("k2metal"); C.fx.ring(h.x, h.z, 3, TREE.metal.col2, 0.45); C.fx.burst(h.x, h.z, TREE.metal.col2, 22, 2); C.foes(3, null, h).forEach((q) => hit(q, 0.6, { nocombo: 1, law: 1, stun: 0.6, burn: 2, burnD: 0.15, knock: 1.5, from: h })); } } },
+        kill(f) { const w = who(), h = hp();
+          if (w.r === "shadow") { lw.unseen = Math.max(lw.unseen, core.t + 3); C.fx.burst(h.x, h.z, TREE.shadow.col, 12, 1.4); if (C.kind === "area") C.foes(16, null, h).forEach((q) => { if (!C.boss(q)) C.loseAggro(q); }); }
+          if (w.r === "spirit" && !(bt.guard > core.t)) { C.fx.burst(C.x(f), C.z(f), TREE.veil.col2, 8, 1.8); if (++bt.lights >= 3) { bt.lights = 0; bt.guard = core.t + 8; bt.owe = 1; C.sfx("k2veil"); C.heal(0.1); C.fx.ring(h.x, h.z, 3, TREE.veil.col2, 0.7); if (C.kind === "battle") C.summon(2, 8, h, TREE.veil.col); else C.blades(2, 8, 0.4); C.msg("You say their names.", 1.3); } } },
+        // the multiplier on a blow to you; 0 is no blow at all
+        hurt(from) { const w = who(), K = bk(); let m = 1; if (C.kind === "battle") { if (Math.random() < Math.min(0.5, efx("dodge"))) { C.msg("It misses.", 0.5); return 0; } m *= 1 - Math.min(0.6, efx("tough")); } if (K.guard && C.hpFrac() < 0.34) m *= 1 - K.guard; if (w.r === "ember" && bt.mad > core.t) m *= 1.33; if (w.road === "greyedge" && from && C.isVoid(from)) m *= 0.7;
+          if (w.r === "stone" && bt.still > 1.5) { m *= 0.65; if (from && C.alive(from)) hit(from, 0, { stun: 0.5, nocombo: 1 }); } if (w.r === "march" && C.hpFrac() < 0.5) m *= 0.75;
+          if (w.r === "frost" && core.t - bt.kept > 30) { bt.kept = core.t; const h = hp(); C.sfx("k2frost"); C.fx.ring(h.x, h.z, 6, TREE.frost.col, 0.7); C.fx.echo(h.x, h.z, 0.9); C.foes(6, null, h).forEach((q) => hit(q, 0, { slow: 3, slowK: 0.4, nocombo: 1 })); C.msg("Kept.", 0.9); return 0; } return m; },
+        tick(dt) { const w = who(), h = hp(); bt.long = inF9() ? (bt.long || 0) + dt : Math.max(0, (bt.long || 0) - dt * 4); if (bt.x !== null && Math.hypot(h.x - bt.x, h.z - bt.z) / Y > 0.4 * dt) bt.still = 0; else bt.still = inF9() ? bt.still + dt : 0; bt.x = h.x; bt.z = h.z;
+          if (w.r === "stone") { const on = bt.still > 1.5; if (on && !bt.set) { C.fx.slam(h.x, h.z, 1.5, TREE.stone.col); C.sfx("k2stone"); } bt.set = on; }
+          if (w.r === "spirit" && bt.owe && bt.guard < core.t) { bt.owe = 0; bt.grief = core.t + 5; }
+          if (w.r === "march") { const sd = C.hpFrac() >= 0.5 ? 1 : 2; if (bt.side && sd !== bt.side) { bt.quarrel = core.t + 1.5; C.fx.ring(h.x, h.z, 2.4, sd === 2 ? TREE.stone.col : TREE.ember.col, 0.5); C.msg(sd === 2 ? "Hold." : "Hearth.", 0.9); } bt.side = sd; }
+          live = core; },
+        // the blow that would drop you. True if it doesn't
+        refuse() { if (who().r !== "ember" || !env.once || !env.once("no")) return false; bt.mad = core.t + 6; const h = hp(); C.sfx("k2fire"); C.fx.ring(h.x, h.z, 5, TREE.ember.col, 0.7); C.fx.burst(h.x, h.z, TREE.ember.col, 28, 2.4); C.fx.flash(TREE.ember.col, 0.4); C.fx.shake(0.4, 0.4); later(0.02, () => C.foes(5, null, hp()).forEach((q) => hit(q, 0, { knock: 5, stun: 1, nocombo: 1, from: hp() }))); C.msg("No.", 1.6); return true; },
+        state: () => Object.assign({ t: core.t }, bt)
+      };
+      let nf9 = 0, if9 = false; const inF9 = () => { if (core.t > nf9) { nf9 = core.t + 0.3; if9 = inFight(); } return if9; };
+      core.birth = birth; core.dodged = () => { bt.dodge = core.t; };
 
       // ---------- hero hooks ----------
       core.strikeMul = (f) => {
-        let m = 1 + bsum("dmg") + 0.08 * R("sg_burden") + M("strike") + bsum("edge");
+        let m = (1 + bsum("dmg") + 0.08 * R("sg_burden") + M("strike") + bsum("edge")) * birth.mul(f);
         if (R("mt_ks_hand")) m *= 0.85;
         if (f) {
           const s = k2(f);
@@ -1232,7 +1277,7 @@
         return m;
       };
       core.onStrikeHit = (f) => {
-        const dn9 = !C.alive(f); practise("str", dn9 ? 3.5 : 1); if (dn9) practise("hp", 1.5);
+        const dn9 = !C.alive(f); birth.hit(f); practise("str", dn9 ? 3.5 : 1); if (dn9) practise("hp", 1.5);
         if (M("edge")) core.buffs = core.buffs.filter((b) => b.k !== "edge");
         { const s = k2(f); if (s.cin >= 5) pop(f, s); if (mine("frost") && ((s.slowT || 0) > core.t || (s.stunT || 0) > core.t)) s.kept = Math.min(12, (s.kept || 0) + 1);
           if (lw.unseen > core.t) { lw.unseen = 0; C.fx.burst(C.x(f), C.z(f), TREE.shadow.col, 12, 1.4); if (dn9) { lw.unseen = core.t + 2.5; for (const id in core.cds) if (NODE[id] && NODE[id].tree === "shadow" && core.cds[id] > core.t) core.cds[id] = Math.max(core.t, core.cds[id] - 2); C.msg("Nobody saw.", 0.7); } } }
@@ -1250,7 +1295,7 @@
         if (from && C.alive(from) && lw.ans < core.t && (k2(from).namT || 0) > core.t) { lw.ans = core.t + 0.7; later(0.12, () => { if (!C.alive(from)) return; C.fx.pillar(C.x(from), C.z(from), TREE.light.col, 0.35); hit(from, 0.8, { tree: "light", stun: 0.5, nocombo: 1, law: 1 }); }); }
         if (core.ahead > 0 && core.aheadT > core.t) { core.ahead--; const h = hp(); C.fx.echo(h.x, h.z, 0.6); if (from && C.alive(from)) { hit(from, 1.2 * rk(core.aheadR || 1), { tree: "frost", knock: 1.5, from: h }); } C.msg("Foreseen.", 0.6); return 0; }
         if (core.shieldT > core.t && (frontal !== false)) { if (from && C.alive(from)) hit(from, 0, { stun: 1 + 0.25 * (core.shieldR || 1), tree: "light", nocombo: 1 }); const h = hp(); C.fx.burst(h.x + h.fx * 0.8 * Y, h.z + h.fz * 0.8 * Y, TREE.light.col2, 8, 1); return 0; }
-        let m = 1 - Math.min(0.8, bsum("red") + bsum("mguard")); m *= 1 - Math.min(0.5, M("ward"));
+        let m = 1 - Math.min(0.8, bsum("red") + bsum("mguard")); { const b9 = birth.hurt(from); if (!b9) return 0; m *= b9; } m *= 1 - Math.min(0.5, M("ward"));
         if (core.setT > core.t) { m *= 1 - (0.5 + 0.05 * (core.setR || 1)); if (from && C.alive(from)) hit(from, 0, { stun: 0.6, nocombo: 1 }); }
         if (meter("stone") >= 75) m *= 0.85;
         if (R("cmd_ks_front")) m *= 1.2;
@@ -1258,13 +1303,13 @@
         const z = core.inZone(from ? { x: C.x(from), z: C.z(from) } : null, "truth"); if (z) { m *= 1 - z.truth; if (R("li_ks_sworn") && from && C.alive(from)) hit(from, 0, { stun: 1, tree: "light", nocombo: 1 }); }
         return dmg * m;
       };
-      core.speedMul = () => { let m = 1 + bsum("spd") + bsum("mhaste") + 0.05 * R("st_feet"); if (core.setT > core.t) m *= 0.3; if (meter("stone") >= 75) m *= 0.7; if (core.rootT > core.t) m = 0; return Math.max(0, m); };
+      core.cdMul = () => 1 - Math.min(0.5, efx("aspd")); core.speedMul = () => { let m = 1 + efx("speed") + bsum("spd") + bsum("mhaste") + 0.05 * R("st_feet"); if (core.setT > core.t) m *= 0.3; if (meter("stone") >= 75) m *= 0.7; if (core.rootT > core.t) m = 0; return Math.max(0, m); };
       core.noBlock = () => (meter("ember") >= 75 || (R("em_ks_unbanked") && meter("ember") >= 50) || (R("li_ks_certain") && meter("light") >= 50));
       core.noFlee = () => (R("cmd_ks_banner") ? "The Banner Never Falls. You chose it: there is no falling back." : meter("light") >= 75 ? "You are certain. The Clear do not fall back." : meter("metal") >= 75 ? "Protocol: no retreat." : "");
-      core.moraleAdd = (side) => { let m = 0; for (const b of core.buffs) if (b.k === "morale" + side) m += b.v; if (side === "p") { m += 0.05 * R("sg_line"); if (meter("metal") >= 75) m -= 0.08; } return m; };
+      core.moraleAdd = (side) => { let m = 0; for (const b of core.buffs) if (b.k === "morale" + side) m += b.v; if (side === "p") { const w9 = who(); if (w9.r === "shadow") m -= 0.05; if (w9.road === "retainer") m += 0.08; m += (bk().morale || 0) + efx("morale"); m += 0.05 * R("sg_line"); if (meter("metal") >= 75) m -= 0.08; } return m; };
       core.moraleFloor = () => (R("cmd_ks_banner") && !C.heroDown() ? 0.45 : 0);
-      core.allyMul = () => { let m = 1; for (const b of core.buffs) if (b.k === "adm") m += b.v; if (meter("frost") >= 75) m = 1 + (m - 1) * 0.5; return m; };
-      core.allyRed = () => { let m = 0; for (const b of core.buffs) if (b.k === "ared") m += b.v; if (meter("frost") >= 75) m *= 0.5; return Math.min(0.7, m); };
+      core.allyMul = () => { let m = 1; for (const b of core.buffs) if (b.k === "adm") m += b.v; m += (bk().ally || 0) + efx("tdmg"); if (meter("frost") >= 75) m = 1 + (m - 1) * 0.5; return m; };
+      core.allyRed = () => { let m = 0; for (const b of core.buffs) if (b.k === "ared") m += b.v; m += efx("tarm"); if (who().road === "soldier" && !(C.heroDown && C.heroDown())) m += 0.1; if (meter("frost") >= 75) m *= 0.5; return Math.min(0.7, m); };
       core.orderDelay = () => (meter("shadow") >= 75 ? 2 : 0);
       core.inZone = (p, kind) => { if (!p) return null; for (const z of core.zones) { if (z.end <= core.t || !z[kind]) continue; if (z.kind === "disc" || z.kind === "well" || z.kind === "room") { if (Math.hypot(p.x - z.x, p.z - z.z) <= z.r * Y) return z; } } return null; };
       core.silenced = (u) => !!core.inZone({ x: C.x(u), z: C.z(u) }, "silence");
@@ -1273,7 +1318,7 @@
       // ---------- per-frame ----------
       let burnAcc = 0;
       core.tick = (dt) => {
-        core.t += dt;
+        core.t += dt; birth.tick(dt);
         for (let i = core.pend.length - 1; i >= 0; i--) if (core.pend[i].t <= core.t) { const p = core.pend.splice(i, 1)[0]; try { p.fn(); } catch (e) { if (window.console) console.warn(e); } }
         core.buffs = core.buffs.filter((b) => b.end > core.t);
         // charges refill
@@ -1469,7 +1514,7 @@
       const core = makeCore(C);
       toastFn = (t) => ctx.msg(t, 2.6);
       onStage = (art, b) => { const t = TREE[TREE_OF_ART[art]]; vfx.flash(b >= 2 ? "#8a1a10" : t.col, b >= 2 ? 0.55 : 0.3); vfx.shake(b >= 2 ? 0.4 : 0.15, 0.4); if (b === 3) { hero.hp = Math.max(1, hero.hp - hero.hpm * 0.2); core.rootT = core.t + 1.2; ctx.msg(ARTS[art].stages[3] + ". You come back from the edge. " + t.name + " is sealed.", 3.5); } else if (b === 2) { ctx.msg(ARTS[art].arrears, 3.2); if (art === "storm") { hero.hpm *= 0.75; hero.hp = Math.min(hero.hp, hero.hpm); } } };
-      const h = mountHud(ctx.root, ctx.castBtn, "battle", (i) => { core.cast(i); });
+      const h = mountHud(ctx.root, ctx.castBtn, "battle", (i) => { core.cast(i); }); if (hud) hud.pause = ctx.pause; live = core;
       ctx.castBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); toggleTray(); });
       const ctl = {
         core, vfx,
@@ -1483,6 +1528,7 @@
           hudTick(core.cdLeft);
         },
         strikeMul: (o) => core.strikeMul(o), onStrikeHit: (o) => core.onStrikeHit(o),
+        refuse: () => core.birth.refuse(), cdMul: () => core.cdMul(), dodged: () => core.dodged(),
         heroHurt(dmg, from, frontal) { if (core.invT > core.t) return 0; return core.heroHurt(dmg, from, frontal); },
         speedMul: () => core.speedMul(), noBlock: () => core.noBlock(), noFlee: () => core.noFlee(),
         moraleAdd: (s) => core.moraleAdd(s), moraleFloor: () => core.moraleFloor(),
@@ -1659,7 +1705,7 @@
     return {
       lent, swap, st, R, points, spent, progress, practise, earned, legacyMap, fxStatic, meter, pay, sheet, click, lines, equipped, tickMap, battle, area, areaFx, makeVfx,
       mine, bound, spentIn, unlockArt, costOf, cdOf, charges, UI, TREES, NODE, env, contra, equipSlot: (i) => { st().eq[i] = null; ver++; env.save(); },
-      role, why, whyStar, lit, STAR, starId, learn, equip, respec, respecCost, mountHud, unmountHud, hudTick, toggleTray, layoutHud: layout, sealed, stageOf,
+      role, why, whyStar, lit, STAR, starId, learn, equip, respec, respecCost, info, mountHud, unmountHud, hudTick, toggleTray, layoutHud: layout, sealed, stageOf,
       areaCore: () => areaCore, setToast: (f) => { toastFn = f; }, setOnStage: (f) => { onStage = f; }, hudOpen: () => !!(hud && hud.open), hudMode: () => hud && hud.mode,
       ver: () => ver, bump: () => { ver++; }
     };
@@ -1715,7 +1761,8 @@
     // bars (sheet + HUD)
     ".k2bar{position:relative;height:7px;border-radius:4px;background:#1a140c;box-shadow:inset 0 1px 2px #000;overflow:hidden}.k2bar.big{height:11px;margin-top:.3rem}.k2bar i{position:absolute;left:0;top:0;bottom:0}.k2bar .v{background:linear-gradient(90deg,var(--k2d),var(--k2c));transition:width .25s}.k2bar .fl{background:repeating-linear-gradient(45deg,#5a2a1a 0 3px,#2a140c 3px 6px);z-index:1;opacity:.9}.k2bar .v{z-index:0}.k2bar .cap{width:2px;background:#e8e0c8;z-index:2}.k2bar u{position:absolute;top:0;bottom:0;width:1px;background:rgba(0,0,0,.7);z-index:3}",
     // HUD + tray
-    ".k2hud{position:absolute;inset:0;pointer-events:none;z-index:30}.k2hud button{pointer-events:auto}",
+    ".k2hud{position:absolute;inset:0;pointer-events:none;z-index:30}.k2hud button{pointer-events:auto}.k2hud .k2price>*{pointer-events:auto}.k2mem{--k2c:#a98cf0;--k2d:#4a2f8a;--k2g:#a98cf0}",
+    ".k2panel{position:absolute;inset:0;z-index:60;display:grid;place-items:center;background:rgba(6,4,10,.72);pointer-events:auto}.k2panel>div{width:min(34rem,86%);max-height:86%;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:1rem 1.15rem 0;background:#15100c;border:1px solid rgba(232,199,126,.4);border-radius:5px;color:#e8dcc0;font:400 .95rem/1.45 Georgia,serif}.k2panel h2{margin:0 0 .5rem;color:#d9ccff;font-size:1.2rem}.k2panel p{margin:0 0 .6rem}.k2panel footer{display:flex;gap:.5rem;justify-content:flex-end;position:sticky;bottom:0;padding:.5rem 0;background:#15100c}.k2panel button{position:static;min-height:44px;padding:.5rem .9rem;background:#241a10;border:1px solid rgba(232,199,126,.45);border-radius:4px;color:#f0e2bd;font:inherit;text-transform:none;letter-spacing:0}.k2panel .k2row{display:block;width:100%;margin:0 0 .4rem;text-align:left}.k2row b{display:block;color:#f0d890;font-weight:600}.k2row span{font-size:.85rem;color:#e0a080}",
     ".k2law{display:flex;align-items:center;gap:3px;margin-top:3px}.k2law em{font-style:normal;font-size:.68rem;color:#e8dcc0;margin-right:3px}.k2law i{width:7px;height:7px;border:1px solid var(--k2c);transform:rotate(45deg);margin:0 1px;opacity:.55}.k2law i.on{background:var(--k2c2);opacity:1}.k2law.full em{color:var(--k2c2)}",
     ".k2law2{color:#f0dfb4}.k2law2 b{display:inline!important;font-size:1em!important}",
     ".k2price{position:absolute;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none}",

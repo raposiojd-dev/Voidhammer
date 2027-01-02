@@ -21,13 +21,15 @@ export const WX_KINDS = {
   snow: { fog: 1.8, col: 0xb6c6d2, k: 0.55, fall: "snow", amt: 0.75, wind: 1.1, dark: 0.18, cloud: 0.35, snow: 1 }, blizzard: { fog: 4.2, col: 0xc4d2dc, k: 0.85, fall: "drift", amt: 1, wind: 10, dark: 0.26, cloud: 0.5, snow: 1 }, icefog: { fog: 3.4, col: 0xaed0dc, k: 0.75, fall: "glint", amt: 0.3, wind: 0.2, dark: 0.08, cloud: 0.2 },
   // Spiritveil
   veilmist: { fog: 3.4, col: 0x5c6c78, k: 0.65, fall: "wisp", amt: 0.3, wind: 0.3, dark: 0.12, cloud: 0.2 }, drizzle: { fog: 2, col: 0x4a5660, k: 0.5, fall: "rain", amt: 0.35, wind: 0.6, dark: 0.22, cloud: 0.35, wet: 0.7 },
+  // Stormreach is never still: even its fair days blow, with rain coming sideways and lightning far off
+  stormlull: { fog: 1.15, col: 0x46525f, k: 0.3, fall: "rain", amt: 0.55, wind: 8, dark: 0.24, cloud: 0.1, wet: 0.55, bolt: 1 },
   // Shadowdeep
   blackfog: { fog: 3.2, col: 0x0e0d16, k: 0.75, dark: 0.35, cloud: 0.3 }, coldrain: { fog: 1.8, col: 0x181824, k: 0.6, fall: "rain", amt: 0.5, wind: 0.5, dark: 0.3, cloud: 0.4, wet: 0.9 },
   // Metalcrown
   smog: { fog: 3, col: 0x5c4c3c, k: 0.7, dark: 0.26, cloud: 0.4 }, soot: { fog: 1.9, col: 0x3c3432, k: 0.55, fall: "soot", amt: 0.6, wind: 0.8, dark: 0.32, cloud: 0.4 }, foundryrain: { fog: 1.9, col: 0x4a413c, k: 0.55, fall: "rain", amt: 0.7, wind: 1.8, dark: 0.4, cloud: 0.45, wet: 1 }
 };
 export const REALM_WX = {
-  ember: [["clear", 38], ["ash", 24], ["cinder", 20], ["smoke", 18]], stone: [["clear", 38], ["rain", 24], ["hillfog", 22], ["lightsnow", 16]], storm: [["clear", 26], ["squall", 30], ["thunder", 24], ["cloudbank", 20]], light: [["clear", 50], ["goldhaze", 28], ["sunshower", 22]],
+  ember: [["clear", 38], ["ash", 24], ["cinder", 20], ["smoke", 18]], stone: [["clear", 38], ["rain", 24], ["hillfog", 22], ["lightsnow", 16]], storm: [["stormlull", 24], ["squall", 32], ["thunder", 28], ["cloudbank", 16]], light: [["clear", 50], ["goldhaze", 28], ["sunshower", 22]],
   frost: [["clear", 28], ["snow", 34], ["blizzard", 16], ["icefog", 22]], spirit: [["clear", 28], ["veilmist", 44], ["drizzle", 28]], shadow: [["clear", 32], ["blackfog", 44], ["coldrain", 24]], metal: [["clear", 28], ["smog", 32], ["soot", 20], ["foundryrain", 20]], march: [["clear", 44], ["ash", 18], ["rain", 20], ["hillfog", 18]]
 };
 //        colour, width, streak seconds, fall m/s, sway, alpha, glow
@@ -35,7 +37,7 @@ const FALL = { rain: [0xa9bccf, 0.0055, 0.026, 12.5, 0, 0.3, 0], sunrain: [0xffe
 const mixh = (n) => { n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39); return ((n ^ (n >>> 15)) >>> 0) / 4294967296; };
 export function weatherAt(realm, day) {
   const L = REALM_WX[realm] || REALM_WX.march, b = Math.floor(day * 4); let s = 0; for (let i = 0; i < realm.length; i++) s = s * 31 + realm.charCodeAt(i) | 0;
-  if (b < 4) return "clear"; // the first day is fair, so a new player sees where they are
+  if (b < 4) return realm === "storm" ? "stormlull" : "clear"; // the first day is fair, so a new player sees where they are
   let r = mixh(b * 7919 + s) * L.reduce((a, q) => a + q[1], 0); for (const q of L) { r -= q[1]; if (r < 0) return q[0]; } return "clear";
 }
 

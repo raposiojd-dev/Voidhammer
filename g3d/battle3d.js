@@ -423,7 +423,7 @@ function buildBattle(st, api, info, done) {
   function begin() { if (!plan) return; plan = false; fan.classList.remove("on", "plan"); hd.hidden = true; fan.querySelector(".b3-dp").hidden = true; fan.querySelectorAll(".b3-mv,.b3-at").forEach((q) => { q.hidden = false; }); fan.querySelectorAll(".grp [data-o]").forEach((q) => { q.hidden = false; }); root.classList.remove("b3-pl"); opening(); heroSpot(); api.sfx && api.sfx("horn"); mark(); }
   if (plan) { fan.classList.add("on", "plan"); hd.hidden = false; const cn = (s, k) => units.filter((u) => u.side === s && u.cls === k && !u.lord).length; hd.firstChild.textContent = "Set your line"; let new9 = false; try { new9 = +(localStorage.getItem("vh3d-hint-battle3") || 0) < 3; } catch (e) {} hd.lastChild.textContent = "Theirs: " + [["inf", "foot"], ["arch", "bows"], ["cav", "horse"]].filter((q) => cn("e", q[0])).map((q) => cn("e", q[0]) + " " + q[1]).join(", ") + ". Yours: " + [["inf", "foot"], ["arch", "bows"], ["cav", "horse"]].filter((q) => cn("p", q[0])).map((q) => cn("p", q[0]) + " " + q[1]).join(", ") + "." + (new9 ? " New to this? Tap Begin the battle." : ""); fan.querySelector(".b3-dp").hidden = false; fan.querySelectorAll(".b3-mv,.b3-at").forEach((q) => { q.hidden = true; }); fan.querySelectorAll(".grp [data-o]").forEach((q) => { q.hidden = true; }); root.classList.add("b3-pl"); mark(); }
   let dodgeT = 0, dodgeCd = 0, dodgeV = null, lockU = null;
-  function dodge() { if (heroDown || dodgeCd > 0 || hero.climb) return; if (window.__prac && units.some((o) => o.side === "e" && fighting(o) && Math.hypot(o.x - hero.x, o.z - hero.z) < 7)) window.__prac("agi", 1.2); const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(hero.yaw), z: -Math.cos(hero.yaw) }; dodgeT = 0.3; dodgeCd = 0.95; api.sfx && api.sfx("swing"); }
+  function dodge() { if (heroDown || dodgeCd > 0 || hero.climb) return; if (window.__prac && units.some((o) => o.side === "e" && fighting(o) && Math.hypot(o.x - hero.x, o.z - hero.z) < 7)) window.__prac("agi", 1.2); const mv = moveIntent(inp, yaw); dodgeV = mv.amt > 0.1 ? { x: mv.x / mv.amt, z: mv.z / mv.amt } : { x: -Math.sin(hero.yaw), z: -Math.cos(hero.yaw) }; dodgeT = 0.3; dodgeCd = 0.95; if (K2 && K2.dodged) K2.dodged(); api.sfx && api.sfx("swing"); }
   function lockOn() { if (lockU) { lockU = null; inp.lock = null; return; } lockU = nearestFoe(hero, 24); if (!lockU) st.msg("Nobody near enough to lock on to.", 1.4); }
   function askFlee() { if (over) return; if (K2) { const nf = K2.noFlee(); if (nf) { st.msg(nf, 2.4); return; } } if (fleeAsk > 0) { finish("flee"); return; } fleeAsk = 2.2; st.msg("Fall back? Press again to pull your men off the field.", 2.2); }
   // the first three fights remind you to give an order, and keep reminding you until you do
@@ -477,6 +477,7 @@ function buildBattle(st, api, info, done) {
     if (from && from.hero && !v.lord && info.lv >= 3) { const c9 = v.hpm * 0.45; if (dmg > c9) dmg = c9 + (dmg - c9) * 0.2; } // no soldier drops to one plain blow
     v.hp -= dmg; if (!v.hero && v.hp > 0) jolt(v, from, kind);
     if (v.hp <= 0) {
+      if (v.hero && K2 && K2.refuse && K2.refuse()) { v.hp = v.hpm * 0.25; return; }
       if (v.hero) { v.hp = 0; heroDown = true; v.dead = true; v.deadT = 0; v.ring.visible = false; st.msg("You are struck down. Your sergeants drag you behind the line. The men fight on.", 4); speedK = 2; return; }
       v.dead = true; v.deadT = 0; { const c9 = v.f && v.f.userData.ch; if (c9 && c9.fling && from && !v.hs) c9.fling(v.x - from.x, v.z - from.z, v.yaw, kind === "cav" ? 1.8 : from.hero ? 1.2 : 0.7); }
       if (v.lord) { st.msg(LD.name + " is down. Their line wavers.", 3.5); LA.fell = 1; if (K2) K2.vfx.slam(v.x, v.z, 5, LD.col); for (const u of units) if (u.side === "e" && fighting(u) && !u.climb && Math.hypot(u.x - v.x, u.z - v.z) < 12 && Math.random() < 0.3) u.rout = true; }
@@ -487,7 +488,7 @@ function buildBattle(st, api, info, done) {
   }
   function strike() {
     if (heroDown || paused || over || hero.cd > 0) return;
-    hero.cd = 0.55; hero.atk = 1; if (st.gfx !== "low") later(0.08, () => { const ch = hero.f.userData.ch; arc.userData.swing(ch ? ch.last : undefined); }); api.sfx && api.sfx("swing");
+    hero.cd = 0.55 * (K2 && K2.cdMul ? K2.cdMul() : 1); hero.atk = 1; if (st.gfx !== "low") later(0.08, () => { const ch = hero.f.userData.ch; arc.userData.swing(ch ? ch.last : undefined); }); api.sfx && api.sfx("swing");
     // light auto-target: turn to the nearest foe in front within reach
     const t = nearestFoe(hero, 3.2); if (t && frontal(hero, t, 1.6)) hero.yaw = Math.atan2(t.x - hero.x, t.z - hero.z);
     later(0.16, () => {
@@ -506,9 +507,10 @@ function buildBattle(st, api, info, done) {
     });
   }
   let heroShotCd = 0;
+  window.__vhCast = (t) => { const P9 = hero && hero.f && hero.f.userData.ch && hero.f.userData.ch.pose; if (P9 && !heroDown) P9[t === "bow" ? "loose" : "cast"](); };
   function heroShoot() {
     if (!info.hasBow || heroDown || paused || over || heroShotCd > 0) return;
-    heroShotCd = 1.1; hero.atk = 0.8; api.sfx && api.sfx("swing");
+    heroShotCd = 1.1; { const P9 = hero.f.userData.ch && hero.f.userData.ch.pose; if (P9) P9.loose(); else hero.atk = 0.8; } api.sfx && api.sfx("swing");
     // aim assist: the foe nearest the camera's line of sight
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw); let best = null, bs = 1e9;
     for (const o of units) { if (o.side !== "e" || !fighting(o)) continue; const dx = o.x - hero.x, dz = o.z - hero.z, d = Math.hypot(dx, dz); if (d < 2 || d > 60) continue; const c = (dx * fx + dz * fz) / d; if (c < 0.9) continue; const sc = d * (1.2 - c) * 4 + d * 0.1; if (sc < bs) { bs = sc; best = o; } }
@@ -654,7 +656,7 @@ function buildBattle(st, api, info, done) {
   // ---------- the Realm Arts (g3d/skills2.js): three ability buttons behind Cast, the price meter, pooled VFX ----------
   try {
     if (api.sk2) K2 = api.sk2.battle({ THREE, Lamp, still: () => !!(window.VHP2 && window.VHP2.still && window.VHP2.still()), strike: steel.userData, scene, camera, root: st.root, kit, hero, units, H: (x, z) => H(x, z), hurt, spark, giveOrder, addUnit, look: () => ownLook(rand() < 0.5 ? "inf" : "spear"), info, arrows,
-      msg: (t, s) => st.msg(t, s), sfx: (n) => api.sfx && api.sfx(n), gfx: () => st.gfx, castBtn: btns.querySelector("[data-b=cast]"), isVoid, fac: info.fac, heroDown: () => heroDown, over: () => !!over,
+      msg: (t, s) => st.msg(t, s), sfx: (n) => api.sfx && api.sfx(n), gfx: () => st.gfx, castBtn: btns.querySelector("[data-b=cast]"), isVoid, fac: info.fac, heroDown: () => heroDown, over: () => !!over, pause: (v) => { paused = v; if (v) inp.keys = {}; },
       canStand: (x, z, u) => !SG || SG.canStand(x, z, u) });
   } catch (e) { K2 = null; api.fail && api.fail(e); }
   function planTick(dt) { // the field from behind your line, everyone standing easy
@@ -757,8 +759,9 @@ function buildBattle(st, api, info, done) {
           const melee = foe && dy < 2.2 && (fd < engageR || (u.kael && Math.hypot(foe.x - hero.x, foe.z - hero.z) < 7)) && !(u.pinned && fd > 1.6);
           if (u.cls === "arch" && !melee && foe && fire[u.side] && ord !== "charge" && !(K2 && u.side === "e" && K2.silenced(u))) {
             // archers loose from their place when the enemy is in range, staggered into volleys
-            u.shot -= sdt; if (fd < 52 && u.shot <= 0) { u.shot = 2.6 + Math.random() * 1.6; u.atk = 1; const lead = Math.min(1.5, fd / 24); shoot(u, foe.x + (foe.vx || 0) * lead, foe.y || 0, foe.z + (foe.vz || 0) * lead, u.w * 0.75); u.yaw = Math.atan2(foe.x - u.x, foe.z - u.z); }
+            u.shot -= sdt; { const P9 = u.f.userData.ch && u.f.userData.ch.pose; if (P9) P9.draw(fd < 52 && u.shot < 1.05 ? Math.max(0.02, Math.min(1, (1.05 - u.shot) / 0.6)) : 0); } if (fd < 52 && u.shot <= 0) { u.shot = 2.6 + Math.random() * 1.6; const P9 = u.f.userData.ch && u.f.userData.ch.pose; if (P9) P9.loose(); else u.atk = 1; const lead = Math.min(1.5, fd / 24); shoot(u, foe.x + (foe.vx || 0) * lead, foe.y || 0, foe.z + (foe.vz || 0) * lead, u.w * 0.75); u.yaw = Math.atan2(foe.x - u.x, foe.z - u.z); }
           }
+          else if (u.cls === "arch" && u.f.userData.ch && u.f.userData.ch.pose) u.f.userData.ch.pose.draw(0);
           if (melee) {
             if (fd > u.reach) { tx = foe.x; tz = foe.z; want = true; sp = ord === "charge" ? 4.2 : 3.4; }
             else {
@@ -835,7 +838,7 @@ function buildBattle(st, api, info, done) {
     if (!heroDown && SG && !hero.climb) hero.y = SG.yAt(hero.x, hero.z, hero); else if (!heroDown && !SG) hero.y = H(hero.x, hero.z);
     hero.root.position.set(hero.x, hero.y, hero.z); hero.root.rotation.y = hero.yaw; hero.root.rotation.order = "YXZ"; hero.root.rotation.x = (hero.dodge || 0) * 0.55 + (hero.climb && hero.climb.L ? 0.18 : 0);
     if (hero.atk > 0) hero.atk = Math.max(0, hero.atk - dt * 3);
-    hero.t += dt; if (!heroDown) animFigure(hero.f, hero.t, hero.mv, hero.atk, hero.block, dt);
+    hero.t += dt; if (!heroDown) { animFigure(hero.f, hero.t, hero.mv, hero.atk, hero.block, dt); arc.userData.trace(hero.f); }
     else if (hero.f.userData.ch) { if (hero.deadT === 0) { hero.f.userData.ch.die(); hero.deadT = 0.001; } hero.f.userData.ch.update(dt, 0, 0, false); }
 
     // the outcome (a siege also ends when the gate is broken or the wall is taken and held)

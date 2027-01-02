@@ -10,6 +10,7 @@ import { mergeGeometries } from "./lib/BufferGeometryUtils.js";
 import { gearHelm, dress, tickCloak, skull, band, HELMED, hoodPiece } from "./outfit.js";
 import { heads, loadHeads, buildHead, STYLES } from "./head.js";
 import { readBody, body } from "./folk.js";
+import { makeStance, makeBow } from "./stance.js";
 
 // palette cells: 0 skin, 1 hair, 2 eyes, 3 eye-white, 4 cloth, 5 cloth2, 6 legs, 7 legs2, 8 boots, 9 metal, 10 dark metal,
 // 11 leather, 12 trim (buttons, buckles), 13 spare, 14 soles, 15 hood and cloak
@@ -187,7 +188,7 @@ export function makeChar(ck, look) {
   if (made && head) topKnot(ck, head, look, face, helmed);
   const rest = []; if (look.gear) o.traverse((b) => { if (b.isBone) rest.push([b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]); }); const full = {}; if (look.gear) src.traverse((m) => { if (m.isSkinnedMesh) full[m.name] = made || m.geometry; });
   let kit = null; if (look.kit) { try { kit = dress(ck, o, look.kit, look); } catch (e) { console.warn("outfit", e); } }
-  if (!kit && look.weapon && look.weapon !== "mug" && hand) attach(hand, new THREE.Mesh(ck.geo(look.weapon), ck.vcMat(0xffffff, look.weapon !== "spear")), PROP.sword[0], look.weapon === "bow" ? [0, 0, 0] : PROP.sword[1]);
+  let bow9 = null; if (!kit && look.weapon === "bow" && handL) bow9 = attach(handL, makeBow(), PROP.sword[0], null); else if (!kit && look.weapon && look.weapon !== "mug" && hand) attach(hand, new THREE.Mesh(ck.geo(look.weapon), ck.vcMat(0xffffff, look.weapon !== "spear")), PROP.sword[0], PROP.sword[1]);
   if (!kit && look.shieldKind && handL) attach(handL, new THREE.Mesh(ck.geo("shield"), ck.vcMat(look.shield || 0x6a4a2a, false)), PROP.shield[0], PROP.shield[1]);
   if (look.hat && head) attachUp(head, new THREE.Mesh(ck.geo(look.hat), ck.clothMat(look.hatc || 0xffffff)), [0, 0.19, 0]);
   const chest = look.apron ? o.getObjectByName("Chest") || o.getObjectByName("Torso") : null; if (chest) attachUp(chest, new THREE.Mesh(ck.geo("apron"), ck.clothMat(look.apron)), [0, 0, made ? 0.176 : 0.165]);
@@ -198,7 +199,7 @@ export function makeChar(ck, look) {
   wrap.userData.ch = ch; if (kit && kit.cloak) ch.cloak = kit.cloak;
   // changing what you wear: stand still a moment, take the old things off, put the new things on, carry on walking
   if (look.gear) ch.redress = (next) => {
-    const P = wrap.parent, p = wrap.position.clone(), q = wrap.quaternion.clone(), s = wrap.scale.clone(), now = rest.map((z) => [z[0].position.clone(), z[0].quaternion.clone(), z[0].scale.clone()]);
+    if (ch.pose) ch.pose.home(); const P = wrap.parent, p = wrap.position.clone(), q = wrap.quaternion.clone(), s = wrap.scale.clone(), now = rest.map((z) => [z[0].position.clone(), z[0].quaternion.clone(), z[0].scale.clone()]);
     if (P) P.remove(wrap); wrap.position.set(0, 0, 0); wrap.quaternion.identity(); wrap.scale.set(1, 1, 1); rest.forEach((z) => { z[0].position.copy(z[1]); z[0].quaternion.copy(z[2]); z[0].scale.copy(z[3]); }); wrap.updateMatrixWorld(true);
     if (kit) { kit.on.forEach((m) => m.parent && m.parent.remove(m)); kit.geos.forEach((g) => g.dispose()); }
     o.traverse((m) => { if (m.isSkinnedMesh) { m.material = ck.matFor(base, next); m.geometry = !made && shorn[m.name] && gearHelm(next.gear, next.kit) ? shorn[m.name] : full[m.name] || m.geometry; } });
@@ -207,6 +208,7 @@ export function makeChar(ck, look) {
     rest.forEach((z, i) => { z[0].position.copy(now[i][0]); z[0].quaternion.copy(now[i][1]); z[0].scale.copy(now[i][2]); }); wrap.position.copy(p); wrap.quaternion.copy(q); wrap.scale.copy(s); if (P) P.add(wrap); wrap.updateMatrixWorld(true);
   };
   measure(ch, o, wrap);
+  try { ch.pose = makeStance(wrap, o, bow9); } catch (e) { console.warn("stance", e); }
   ch.set("idle", 0);
   mixer.update(Math.random() * 1.5);
   return wrap;
@@ -235,7 +237,7 @@ const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Qu
 class CharAnim {
   constructor(mixer, clips, look, root) {
     this.m = mixer; this.clips = clips; this.acts = {}; this.cur = null; this.state = ""; this.prevAtk = 0; this.dead = false; this.lock = 0; this.acc = 0;
-    this.armed = !!look.weapon && look.weapon !== "mug"; this.blocking = 0;
+    this.armed = !!look.weapon && look.weapon !== "mug" && look.weapon !== "bow"; this.blocking = 0;
     this.sw = Math.floor(Math.random() * 3); this.last = 0; // which of the three strokes comes next, and which one this is
     this.body = root; this.at = root.position.clone(); this.sit = root.quaternion.clone(); this.spine = root.getObjectByName("Torso"); this.jT = 0; this.jq = null; this.hold = 0; this.fl = null;
     this.armL = root.getObjectByName(BONE.armL); this.foreL = root.getObjectByName(BONE.foreL);
@@ -275,7 +277,8 @@ class CharAnim {
     if (this.spine) { this.jq = this.spine.quaternion.clone(); this.spine.parent.getWorldQuaternion(Q2); this.spine.quaternion.premultiply(Q.setFromAxisAngle(a.applyQuaternion(b.parent.getWorldQuaternion(Q3)).applyQuaternion(Q2.invert()).normalize(), (0.4 * push + Math.sin(t * 56) * Math.exp(-t * 7) * 0.15) * k)); }
   }
   // move: 0 still, ~1 walk, >1.2 run; atk: 1 at the start of a swing falling to 0; block: bool
-  update(dt, move, atk, block, skip) {
+  update(dt, move, atk, block, skip) { const P = this.pose; if (P) P.undo(); this.step(dt, move, atk, block, skip); if (P && !this.dead) P.tick(dt, skip, this.onHorse); else if (P) P.home(); }
+  step(dt, move, atk, block, skip) {
     if (this.cloak) tickCloak(this.cloak, dt, this.dead ? 0 : move); if (this.onHorse) move = 0; // the horse does the running
     this.unjolt(); if (this.hold > 0) { this.hold -= dt; if (!this.dead) { this.jolting(dt); dt *= 0.06; } } const moved = this.hold > 0;
     if (this.fl && this.dead) { const f = this.fl; f.t += dt; const g = 1 - Math.pow(1 - Math.min(1, f.t / 0.45), 2.2); this.jT = 0; this.body.quaternion.copy(this.sit); this.body.position.set(this.at.x + f.x * 0.95 * f.k * g, this.at.y + Math.sin(Math.min(1, f.t / 0.32) * Math.PI) * 0.16 * f.k, this.at.z + f.z * 0.95 * f.k * g); }

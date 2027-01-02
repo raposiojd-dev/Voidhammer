@@ -8,7 +8,7 @@ const KIND = {
   broad1: ["broad", 0x587a2a, 0x86953a, 0x4e3d2c], broad2: ["broad", 0x44682c, 0x6d8636, 0x443629], broad3: ["broad", 0x7d8a2c, 0xb59a34, 0x4e3d2c],
   autumn1: ["maple", 0xa81f12, 0xd8451c, 0x3c2c26], autumn2: ["maple", 0xe0921a, 0xf0b838, 0x46352a], birch1: ["birch", 0xe0b22a, 0xf2d060, 0xdcd8cc], birch2: ["birch", 0x94a83a, 0xc4bc4c, 0xd4d0c6],
   willow1: ["willow", 0x7f9c58, 0xa8bc74, 0x54483a], willow2: ["willow", 0x5c8470, 0x86a890, 0x4a4440], pine1: ["fir", 0x2c4f2e, 0x4a6c38, 0x4a3426], pine2: ["fir", 0x224434, 0x3c6246, 0x44332a], pine3: ["oldpine", 0x31582c, 0x587a38, 0x5c3a28],
-  snowpine1: ["fir", 0x2c4c48, 0x46686a, 0x443a34, 1], snowpine2: ["oldpine", 0x34544e, 0x4e7270, 0x4c3c34, 1], snowbirch: ["birch", 0xd4e0ea, 0xffffff, 0xd8dade, 1], dead1: ["dead", 0, 0, 0x4a3f38], dead2: ["dead", 0, 0, 0x3a3436], deadsnow: ["dead", 0, 0, 0x5c5a5c, 1],
+  snowpine1: ["fir", 0x2c4c48, 0x46686a, 0x443a34, 1], snowpine2: ["oldpine", 0x34544e, 0x4e7270, 0x4c3c34, 1], snowbirch: ["birch", 0xd4e0ea, 0xffffff, 0xd8dade, 1], memory1: ["birch", 0x9cb0a8, 0xd6e2e0, 0xe4e0d6], fungus1: ["fungus", 0x7f9c9a, 0xc4e0da, 0x8c9490], fungus2: ["fungus", 0x74709a, 0xb4acd8, 0x84808e], dead1: ["dead", 0, 0, 0x4a3f38], dead2: ["dead", 0, 0, 0x3a3436], deadsnow: ["dead", 0, 0, 0x5c5a5c, 1],
   bush1: ["bush", 0x4c6c2a, 0x76883a, 0x3e3226], bush2: ["bush", 0x66752a, 0xa88a30, 0x3e3226], bushsnow: ["bush", 0x9ab0b4, 0xf4f8fc, 0x443a34, 1]
 };
 const DONE = {};
@@ -45,6 +45,9 @@ export function grow(key, lod) {
   } else if (shape === "dead") {
     const top = V(rr(-0.1, 0.1), 0.94, rr(-0.1, 0.1)), T = curve(V(0, 0, 0), top, 0, far ? 3 : 7); T.unshift(V(0, -0.03, 0)); tube(T, 0.036, 0.004, sides);
     for (let i = 0; i < (far ? 6 : 11); i++) { const t = 0.32 + i / 11 * 0.6, b = T[Math.max(1, Math.round(t * (T.length - 1)))], a = i * 2.4 + r(), L = (0.34 - t * 0.2) * rr(0.8, 1.2), e = V(b.x + Math.cos(a) * L, b.y + L * rr(0.4, 0.95), b.z + Math.sin(a) * L), C = curve(b, e, -0.03, 3); tube(C, 0.012, 0.003, far ? 3 : 4); if (!far) for (let k = 0; k < 3; k++) { const p = C[1 + k % 3], g = a + rr(-1.1, 1.1), l = L * rr(0.3, 0.5); tube([p, V(p.x + Math.cos(g) * l, p.y + l * rr(0.3, 1), p.z + Math.sin(g) * l)], 0.005, 0.0015, 3); } }
+  } else if (shape === "fungus") { // a cave fungus as tall as a tree: a pale stalk, a wide cap, a smaller one at its foot
+    const cp = (x, z, h, R) => { const l = rr(-0.05, 0.05), K0 = K.clone(), n = far ? 7 : 12; tube([V(x, -0.03, z), V(x + l, h * 0.5, z), V(x + l * 1.6, h * 0.86, z)], R * 0.17, R * 0.12, far ? 4 : 7); K.copy(A); const a = [0.72, 0.78, 0.86, 0.93, 0.975, 1].map((y) => V(x + l * 1.6, h * y, z)), q = [1, 0.97, 0.82, 0.58, 0.3, 0.02]; for (let i = 0; i < a.length - 1; i++) { if (i === 1) K.lerp(B, 0.35); tube([a[i], a[i + 1]], R * q[i], R * q[i + 1], n); } K.copy(B); tube([V(x + l * 1.6, h * 0.8, z), V(x + l * 1.6, h * 0.72, z)], R * 0.1, R, n); K.copy(K0); };
+    cp(0, 0, 1, 0.3); cp(0.2, 0.1, 0.52, 0.16); if (!far) cp(-0.17, 0.14, 0.34, 0.11);
   } else { CC = V(0, 0.12, 0); ch = 0.5; for (let i = 0; i < 6; i++) { const a = i * 2.4, d = i ? rr(0.14, 0.3) : 0, R = rr(0.17, 0.25); lobe(V(Math.cos(a) * d, i ? rr(0.14, 0.26) : 0.36, Math.sin(a) * d), R, 0.85, 16, 0.105, r()); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere(); g.computeBoundingBox(); return (DONE[id] = g);
 }

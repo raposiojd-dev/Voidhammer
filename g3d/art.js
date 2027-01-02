@@ -659,15 +659,23 @@ export function strikeFx(track, max) {
   };
   return o;
 }
+// the light a blade leaves behind it. It follows the real sword in the real hand, so it is as wide, as quick and as curved as the stroke was
 export function bladeArc(track) {
-  const g = track(new THREE.RingGeometry(0.75, 1.75, 28, 1, 0, Math.PI * 1.05).rotateX(-Math.PI / 2)), p = g.attributes.position, al = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); al[i * 2] = Math.atan2(-z, x) / (Math.PI * 1.05); al[i * 2 + 1] = Math.hypot(x, z) - 0.75; } // along the swing, across the blade
-  g.setAttribute("sw", new THREE.BufferAttribute(al, 2));
-  const u = { k: { value: 0 } }, m = track(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: u,
+  const N = 14, SUB = 4, ROW = (N - 1) * SUB + 1, P = new Float32Array(ROW * 6), A = new Float32Array(ROW * 4), I = [], g = track(new THREE.BufferGeometry()); // each row: near the guard, then the tip
+  for (let i = 0; i < ROW - 1; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } const ap = new THREE.BufferAttribute(P, 3), aa = new THREE.BufferAttribute(A, 2); g.setAttribute("position", ap); g.setAttribute("sw", aa); g.setIndex(I); ap.usage = aa.usage = THREE.DynamicDrawUsage;
+  const m = track(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: "attribute vec2 sw; varying vec2 s; void main(){ s = sw; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform float k; varying vec2 s; void main(){ float hd = k * 1.5, t = smoothstep(hd - 0.75, hd, s.x) * step(s.x, hd); float e = smoothstep(0.0, 0.85, s.y) * smoothstep(1.0, 0.93, s.y); gl_FragColor = vec4(mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.95, 0.85), e) * t * e * (1.0 - k) * 1.1, 1.0); }" }));
-  const o = new THREE.Mesh(g, m); o.visible = false; o.frustumCulled = false; o.rotation.order = "YXZ"; let t = 1, side = 1;
-  let roll = 0.38; o.userData.swing = (n) => { t = 0; side = n === undefined ? -side : n ? 1 : -1; roll = n === 2 ? 1.42 : side * 0.38; o.visible = true; }; // n: which of the three strokes this is
-  o.userData.tick = (dt, x, y, z, yaw) => { if (t >= 1) return; t += dt / 0.26; if (t >= 1) { o.visible = false; return; } u.k.value = t; o.position.set(x, y + 1.15, z); o.rotation.set(0.12, yaw + Math.PI, roll); o.scale.set(side, 1, 1); };
+    fragmentShader: "varying vec2 s; void main(){ float e = smoothstep(0.0, 0.95, s.y); e *= e * (1.0 - 0.55 * smoothstep(0.9, 1.0, s.y)); gl_FragColor = vec4(mix(vec3(0.85, 0.62, 0.42), vec3(0.95, 0.95, 1.0), s.y) * e * s.x * 0.22, 1.0); }" }));
+  const o = new THREE.Mesh(g, m); o.visible = false; o.frustumCulled = false; let on = 0, pend = 0; const H = [], a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), d = new THREE.Vector3();
+  const cr = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  o.userData.swing = () => { on = 0.62; if (!o.visible) H.length = 0; }; o.userData.tick = (dt) => { pend += dt; };
+  // called once the body has been posed
+  o.userData.trace = (fig) => {
+    const dt = pend; pend = 0; if (on <= 0 && !H.length) { o.visible = false; return; } on -= dt; for (const h of H) h.t += dt; while (H.length && H[H.length - 1].t > 0.17) H.pop();
+    const w = fig && on > 0 && (fig.userData.wr9 || (fig.userData.wr9 = fig.getObjectByName("WristR"))); if (w && fig.visible) { w.updateWorldMatrix(true, false); a.setFromMatrixPosition(w.matrixWorld); w.getWorldQuaternion(q); d.set(-1, 0, 0).applyQuaternion(q); b.copy(a).addScaledVector(d, 0.86); const l = H[0], sp = l && dt > 0 ? Math.hypot(b.x - l.p[3], b.y - l.p[4], b.z - l.p[5]) / dt : 0; H.unshift({ t: 0, k: Math.max(0, Math.min(1, (sp - 4) / 9)), p: [a.x + d.x * 0.26, a.y + d.y * 0.26, a.z + d.z * 0.26, b.x, b.y, b.z] }); if (H.length > N) H.length = N; }
+    if (H.length < 2) { o.visible = false; return; } o.visible = true; const n = H.length;
+    for (let r = 0; r < ROW; r++) { const u = Math.min(n - 1.0001, r / SUB), i = Math.floor(u), t = u - i, h0 = H[Math.max(0, i - 1)], h1 = H[i], h2 = H[Math.min(n - 1, i + 1)], h3 = H[Math.min(n - 1, i + 2)]; for (let k = 0; k < 6; k++) P[r * 6 + k] = cr(h0.p[k], h1.p[k], h2.p[k], h3.p[k], t); const ag = 1 - (h1.t + (h2.t - h1.t) * t) / 0.17, v = Math.max(0, ag) * (h1.k + (h2.k - h1.k) * t); A[r * 4] = A[r * 4 + 2] = r / SUB > n - 1 ? 0 : v; A[r * 4 + 1] = 0; A[r * 4 + 3] = 1; }
+    ap.needsUpdate = aa.needsUpdate = true;
+  };
   return o;
 }
