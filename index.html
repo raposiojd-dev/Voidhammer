@@ -1612,7 +1612,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function waresOf(k, sid) {
     var A = S.wares = S.wares || {}, id = k + sid, q = A[id], v = site(sid), n = v.type === "town" ? 14 : 8, L = lvl(), i, r, it; if (q && S.day < q.day + 5) return q;
     Object.keys(A).forEach(function (z) { if (S.day > A[z].day + 9 && z !== id) delete A[z]; });
-    var sl = k === "a" ? ["a", "a", "k"] : ["w", "w", "r"], mk = function (rr, i) { return genItem(rr, sl[i % 3], tier() + Math.floor(i / 4), 1); }; q = { day: Math.floor(S.day), it: [], ch: [], bar: q ? q.bar : 0 };
+    var sl = k === "a" ? ["a", "h", "g", "b", "c", "a"] : ["w", "w", "r", "s"], mk = function (rr, i) { return genItem(rr, sl[i % sl.length], tier() + Math.floor(i / 4), 1); }; q = { day: Math.floor(S.day), it: [], ch: [], bar: q ? q.bar : 0 };
     for (i = 0; i < n; i++) q.it.push(mk(i < n * 0.3 ? 0 : i < n * 0.6 ? 1 : i < n * 0.92 ? 2 : L >= 8 ? 3 : 2, i)); var cap9 = lkGrade(sid) === 4; for (i = 0; i < (cap9 ? 10 : v.type === "town" ? 8 : 6); i++) q.ch.push(mk(i === 0 && !(cap9 && L >= 10) ? 2 : L >= 25 && Math.random() < 0.3 ? 4 : (i === 1 || i > 3) && L < 10 ? 2 : i > 5 ? 2 : 3, 6 + i % 4)); return (A[id] = q);
   }
   function warePrice(it, sid) { return Math.max(itemValue(it), Math.round(itemValue(it) * HMUL[it.rar] * priceK(site(sid)))); }
@@ -4678,7 +4678,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function iconKind(it) {
     var n = (it.bn || "").toLowerCase();
     if (it.slot === "w") return /axe|bill hook/.test(n) ? "axe" : /mace|cudgel|hammer|maul|pick|star/.test(n) ? "mace" : "sword";
-    if (it.slot === "a") return "armor";
+    if (it.slot === "a") return "armor"; if (it.slot === "s") return "shield"; if (it.slot === "g") return "gloves"; if (it.slot === "b") return "boots"; if (it.slot === "h") return /hood|cap\b/.test(n) ? "hood" : "helm";
     var nm9 = it.slot === "k" ? (it.name || "").toLowerCase() : ""; if (/cloak|mantle|shroud|wraps/.test(nm9)) return "cloak"; if (/boots|treads|greaves/.test(nm9)) return "boots"; if (it.slot === "k") return /hood/.test(n) ? "hood" : /boot|greave|sabaton/.test(n) ? "boots" : "cloak";
     return /long|war|great|wyrm|storm|horn|laminate/.test(n) ? "longbow" : "bow";
   }
@@ -4731,7 +4731,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (bw) { r(1, 4, 1, 16, "#7a4a22"); r(2, 4, 1, 1, "#7a4a22"); r(2, 19, 1, 1, "#7a4a22"); }
     ICONC._figk = JSON.stringify(eqq()) + pLook().o; return (ICONC._fig = cv2.toDataURL());
   }
-  var SLOTN = { w: "Weapon", a: "Armour", k: "Cloak / boots", r: "Bow" };
+  var SLOTN = { w: "Weapon", s: "Shield", r: "Bow", h: "Helm", a: "Body", g: "Gloves", b: "Boots", k: "Cloak" };
   function invCell(it, sel, sz) {
     var rc = RAR[it.rar].c;
     return '<div data-act="invsel" data-a="' + it.uid + '" style="width:' + sz + 'px;height:' + sz + 'px;box-sizing:border-box;border:2px solid ' + rc + ';background:#14110c;border-radius:4px;padding:3px;position:relative;cursor:pointer;' + (sel ? "outline:2px solid #fff;" : "") + (it.rar >= 2 ? "box-shadow:0 0 8px " + rc + "88;" : "") + '">' + invImg(it, sz - 10) + '<span style="position:absolute;right:2px;bottom:0;font:9px var(--mono);color:' + rc + '">' + ["", "I", "II", "III", "IV", "V"][Math.min(5, it.t || 1)] + "</span>" + cmpBadge(it) + "</div>";
@@ -4740,10 +4740,10 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     var c = cp(), e = eqq(), items = (c.items || []), h = "<h2>Inventory</h2><p class=\"sub\">" + S.crowns + " crowns · pack " + packN() + "/" + packCap() + " · " + (c.arrows || 0) + " arrows</p>";
     var slotsHtml = function (sl) {
       var it = eIt(sl), sel = invSel === "eq:" + sl;
-      if (it) return '<div data-act="invsel" data-a="eq:' + sl + '" style="width:62px;border:2px solid ' + RAR[it.rar].c + ';background:#14110c;border-radius:4px;padding:3px;' + (sel ? "outline:2px solid #fff;" : "") + (it.rar >= 2 ? "box-shadow:0 0 8px " + RAR[it.rar].c + "88;" : "") + 'cursor:pointer"><div style="font:8px var(--mono);opacity:.6;text-transform:uppercase">' + SLOTN[sl] + "</div>" + invImg(it, 52) + "</div>";
-      var k = eKey(sl); return '<div style="width:62px;border:2px dashed #4a4236;border-radius:4px;padding:3px;opacity:.75"><div style="font:8px var(--mono);opacity:.6;text-transform:uppercase">' + SLOTN[sl] + '</div><div style="height:52px;display:flex;align-items:center;justify-content:center;font:9px var(--mono);text-align:center;color:#8f8672">' + (k ? LOOT[k].name.split(" ")[0] : "empty") + "</div></div>";
+      if (it) return '<div data-act="invsel" data-a="eq:' + sl + '" style="width:60px;border:2px solid ' + RAR[it.rar].c + ';background:#14110c;border-radius:4px;padding:2px 5px 5px;' + (sel ? "outline:2px solid #fff;" : "") + (it.rar >= 2 ? "box-shadow:0 0 8px " + RAR[it.rar].c + "88;" : "") + 'cursor:pointer"><div style="font:10px var(--mono);opacity:.75">' + SLOTN[sl] + "</div>" + invImg(it, 46) + "</div>";
+      var k = eKey(sl); return '<div style="width:60px;border:2px dashed #4a4236;border-radius:4px;padding:2px 5px 5px;opacity:.75"><div style="font:10px var(--mono);opacity:.75">' + SLOTN[sl] + '</div><div style="height:46px;display:flex;align-items:center;justify-content:center;font:9px var(--mono);text-align:center;color:#8f8672">' + (k ? LOOT[k].name.split(" ")[0] : "empty") + "</div></div>";
     };
-    h += '<div style="display:flex;justify-content:center;align-items:center;gap:8px;margin:.4rem 0"><div style="display:flex;flex-direction:column;gap:6px">' + slotsHtml("w") + slotsHtml("r") + '</div><div style="background:#0e0c09;border:1px solid #3a3226;border-radius:6px;padding:6px"><img src="' + (AR && window.__heroPic && window.__heroPic() || ovFigure() || figureUrl()) + '" width="132" height="185" style="image-rendering:auto;display:block"></div><div style="display:flex;flex-direction:column;gap:6px">' + slotsHtml("a") + slotsHtml("k") + "</div></div>";
+    h += '<div style="display:flex;justify-content:center;align-items:center;gap:8px;margin:.4rem 0"><div style="display:flex;flex-direction:column;gap:6px">' + slotsHtml("w") + slotsHtml("s") + slotsHtml("r") + slotsHtml("g") + '</div><div style="background:#0e0c09;border:1px solid #3a3226;border-radius:6px;padding:6px"><img src="' + (AR && window.__heroPic && window.__heroPic() || ovFigure() || figureUrl()) + '" width="164" height="230" style="image-rendering:auto;display:block"></div><div style="display:flex;flex-direction:column;gap:6px">' + slotsHtml("h") + slotsHtml("a") + slotsHtml("b") + slotsHtml("k") + "</div></div>";
     h += '<p class="dim-t" style="text-align:center;margin:.2rem 0">Strike ' + atkDmg().toFixed(1) + " · blocks " + Math.round(armRed() * 100) + "% · hearts " + maxHp() + " · gear power " + Math.round(gearEff() * 100) + "%</p>";
     h += setPanel();
     var pack = items.filter(function (it) { return e[it.slot] !== "#" + it.uid; }).sort(function (a, b) { return b.rar - a.rar || (b.t || 0) - (a.t || 0); });
@@ -4756,7 +4756,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     if (sel) {
       var cur = selEq ? null : eIt(sel.slot), cmp = "";
       if (!selEq && sel.slot === "w") { var d = (sel.wb - (cur ? cur.wb : (WB[eKey("w")] || 0))) * gearEff(); cmp = "<br>Strike " + (d >= 0 ? "+" : "") + d.toFixed(1) + " vs worn"; }
-      if (!selEq && (sel.slot === "a" || sel.slot === "k")) { var d2 = (sel.ar - (cur ? cur.ar : (ARMR[eKey(sel.slot)] || 0))) * 100; cmp = "<br>Blocks " + (d2 >= 0 ? "+" : "") + Math.round(d2) + "% vs worn"; }
+      if (!selEq && sel.slot !== "w" && sel.slot !== "r") { var d2 = (sel.ar - (cur ? cur.ar : (ARMR[eKey(sel.slot)] || 0))) * 100; cmp = "<br>Blocks " + (d2 >= 0 ? "+" : "") + Math.round(d2) + "% vs worn"; }
       h += '<div id="invdet" style="margin-top:.8rem;border:2px solid ' + RAR[sel.rar].c + ';border-radius:6px;padding:.6rem;background:#14110c"><div style="display:flex;gap:.7rem;align-items:center">' + invImg(sel, 64) + '<div><b style="color:' + RAR[sel.rar].c + '">' + sel.name + '</b><br><span class="dim-t">' + RAR[sel.rar].n + " · tier " + (sel.t || 1) + " · " + SLOTN[sel.slot] + "</span></div></div><p style=\"margin:.5rem 0 .2rem\">" + itemTxt(sel) + "</p>" + (selEq ? "" : cmpPanel(sel));
       h += '<div class="btns">';
       if (selEq) h += '<button data-act="invtake" data-a="' + sel.uid + '">Take off</button>';
@@ -5266,25 +5266,46 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   };
   var LEGX = { w: ["Dawnsplitter", "Voidcutter", "The Last Verdict", "Old Grumble’s Tooth", "The Seventy-eighth Stone", "Second Shift"], r: ["Wyrm’s Breath", "The Letting Ledge", "Longest Reach"], a: ["Plate of the Nine", "Coat of a Thousand Rivets", "The Toll-keeper’s Coat"], k: ["Cloak of Quiet Steps", "The Sweeper’s Mantle", "Boots off the Boot Post"] };
   Object.keys(LEGX).forEach(function (k) { LEGN[k] = LEGN[k].concat(LEGX[k]); });
+  // eight places to wear things (John, 2 Jan). Hoods, boots and cloaks used to share one slot, "k"; WT.k still holds all of them, for older callers
+  var EQS = ["w", "s", "r", "h", "a", "g", "b", "k"], EQMINOR = { h: 0.25, g: 0.2, b: 0.25, k: 0.25, s: 0.45 };
+  function slotOf9(n) { return /hood|helm|cap\b|coif|basinet|sallet|brow/i.test(n) ? "h" : /boot|greave|sabaton|treads/i.test(n) ? "b" : "k"; }
+  WT.h = WT.k.filter(function (x) { return slotOf9(x.n) === "h"; }).concat([{ n: "Padded Cap", t: 1, v: 0.07 }, { n: "Kettle Helm", t: 2, v: 0.12 }, { n: "Nasal Helm", t: 2, v: 0.11 }, { n: "Great Helm", t: 3, v: 0.15 }, { n: "Visored Helm", t: 4, v: 0.18 }, { n: "Star-iron Helm", t: 5, v: 0.2 }]);
+  WT.b = WT.k.filter(function (x) { return slotOf9(x.n) === "b"; });
+  WT.c = WT.k.filter(function (x) { return slotOf9(x.n) === "k"; });
+  WT.g = [{ n: "Work Gloves", t: 1, v: 0.06 }, { n: "Leather Bracers", t: 1, v: 0.08 }, { n: "Riding Gloves", t: 2, v: 0.11 }, { n: "Studded Bracers", t: 2, v: 0.12 }, { n: "Mail Mittens", t: 3, v: 0.15 }, { n: "Splinted Bracers", t: 3, v: 0.14 }, { n: "Plate Gauntlets", t: 4, v: 0.18 }, { n: "Fluted Gauntlets", t: 4, v: 0.17 }, { n: "Star-iron Gauntlets", t: 5, v: 0.2 }, { n: "Rimeglass Gauntlets", t: 5, v: 0.2 }];
+  WT.s = [{ n: "Plank Shield", t: 1, v: 0.07 }, { n: "Buckler", t: 1, v: 0.06 }, { n: "Round Shield", t: 2, v: 0.12 }, { n: "Heater Shield", t: 2, v: 0.11 }, { n: "Kite Shield", t: 3, v: 0.15 }, { n: "Iron-rimmed Shield", t: 3, v: 0.15 }, { n: "Steel Buckler", t: 4, v: 0.17 }, { n: "Tourney Shield", t: 4, v: 0.18 }, { n: "Deepstone Shield", t: 5, v: 0.2 }, { n: "Dawn-polished Shield", t: 5, v: 0.2 }];
+  AFFP.h = ["vig", "find", "gold", "blk"]; AFFP.g = ["cdr", "dmg", "life", "gold"]; AFFP.b = ["spd", "gold", "find", "blk"]; AFFP.s = ["blk", "life", "gold"];
+  LEGN.b = LEGN.k.filter(function (n) { return slotOf9(n) === "b"; }); LEGN.k = LEGN.k.filter(function (n) { return slotOf9(n) === "k"; });
+  // an item from before the eight slots, or from a caller that still says "k", goes to the place it belongs
+  function toSlot9(it) { if (it && it.slot === "k") { var q = slotOf9((it.bn || "") + " "), n = slotOf9(it.name || ""); it.slot = n !== "k" ? n : it.rar >= 3 && /cloak|mantle|shroud/i.test(it.name || "") ? "k" : q; } if (it && EQMINOR[it.slot] && !it.s9 && it.ar) { it.ar *= EQMINOR[it.slot]; it.s9 = 1; } return it; }
+  function gear9(c) { // once per save: sort what is owned, move what is worn, and fill a gap so nobody is worse protected than yesterday
+    c.g9 = 1; (c.items || []).forEach(toSlot9); (c.stash || []).forEach(toSlot9); Object.keys(c.spec || {}).forEach(function (k) { (c.spec[k] || []).forEach(toSlot9); });
+    EQS.forEach(function (sl) { if (c.eq[sl] === undefined) c.eq[sl] = ""; }); var worn = c.eq.k && c.eq.k.charAt(0) === "#" ? (c.items || []).filter(function (i) { return "#" + i.uid === c.eq.k; })[0] : null;
+    if (worn && worn.slot !== "k") { c.eq[worn.slot] = c.eq.k; c.eq.k = ""; }
+    if (!(c.items || []).length) return; var body = (c.items || []).filter(function (i) { return "#" + i.uid === c.eq.a; })[0], t = body ? body.t || 1 : 1;
+    ["h", "b", "k", "g", "s"].forEach(function (sl) { if (c.eq[sl]) return; var best = c.items.filter(function (i) { return i.slot === sl; }).sort(function (x, y) { return y.ar - x.ar; })[0];
+      if (!best && worn) { var q = WT[sl === "k" ? "c" : sl].filter(function (x) { return x.t <= Math.min(3, t); }).sort(function (x, y) { return y.t - x.t; })[0]; best = toSlot9({ uid: Math.random().toString(36).slice(2, 8), slot: sl, base: "kit", bn: q.n, name: q.n, t: q.t, rar: 0, wb: 0, ar: q.v, bd: 0, aff: {} }); c.items.push(best); }
+      if (best) c.eq[sl] = "#" + best.uid; });
+  }
   var SATCH = [90, 200, 360, 650, 1100, 1800]; // each bigger satchel: 6 more slots, 2 more loaves
   function packCap() { return 24 + 6 * (cp().packup || 0) + 4 * sk("strongback") + pf("ppack") + (window.__birthK && window.__birthK().pack || 0); }
   function breadCap() { return 12 + 2 * (cp().packup || 0); }
   function packN() { var e = eqq(); return (cp().items || []).filter(function (i) { return e[i.slot] !== "#" + i.uid; }).length; }
   function genItem(rar, slot, lv, force) {
     if (!force) rar = gateRar(rar);
-    slot = slot || pick(["w", "w", "w", "a", "a", "a", "r", "r", "k"]); lv = (lv || 0) + Math.floor((lvl() - 1) / 3); var m = RAR[rar].m * lvItem();
+    slot = slot || pick(["w", "w", "w", "w", "a", "a", "a", "r", "r", "h", "g", "b", "s", "c"]); if ((rar === 4 || rar === 5) && /[hgbs]/.test(slot)) slot = pick(["w", "a", "r", "c"]); var pool9 = slot; if (slot === "c") slot = "k"; lv = (lv || 0) + Math.floor((lvl() - 1) / 3); var m = RAR[rar].m * lvItem();
     var maxT = Math.min(5, 1 + lv + (rar >= 2 ? 1 : 0) + (rar >= 3 ? 1 : 0)), minT = Math.min(rar >= 3 ? 4 : 1, maxT);
-    var pool = WT[slot].filter(function (x) { return x.t <= maxT && x.t >= minT; }), b1 = pick(pool), b2 = pick(pool), bt = b1.t >= b2.t ? b1 : b2;
+    var pool = WT[pool9].filter(function (x) { return x.t <= maxT && x.t >= minT; }), b1 = pick(pool), b2 = pick(pool), bt = b1.t >= b2.t ? b1 : b2;
     var base = slot === "w" ? (bt.t >= 3 ? "steel" : "blades") : slot === "a" ? (bt.t >= 3 ? "plate" : "mail") : slot === "r" ? (bt.t >= 3 ? "longbows" : "bows") : "kit";
     var it = { uid: Math.random().toString(36).slice(2, 8), slot: slot, base: base, bn: bt.n, t: bt.t, rar: rar, wb: 0, ar: 0, bd: 0, aff: {} };
-    if (slot === "w") it.wb = bt.v * [1, 1.5, 2.6, 4.6, 3.1, 11][rar]; else if (slot === "a") it.ar = Math.min(0.6, bt.v * m); else if (slot === "k") it.ar = bt.v * m; else it.bw = { dmg: bt.d * (1 + (m - 1) * 0.6), sp: bt.sp, cd: bt.cd, life: bt.life };
+    if (slot === "w") it.wb = bt.v * [1, 1.5, 2.6, 4.6, 3.1, 11][rar]; else if (slot === "a") it.ar = Math.min(0.6, bt.v * m); else if (slot !== "r") it.ar = bt.v * m; else it.bw = { dmg: bt.d * (1 + (m - 1) * 0.6), sp: bt.sp, cd: bt.cd, life: bt.life };
     var pool2 = AFFP[slot].slice(), first = "";
-    for (var i = 0; i < AFN[rar]; i++) { var a = pool2.splice(Math.floor(Math.random() * pool2.length), 1)[0]; if (!a) break; it.aff[a] = affVal(a, AFV[rar]); if (!first) first = a; }
+    for (var i = 0; i < AFN[rar]; i++) { var a = pool2.splice(Math.floor(Math.random() * pool2.length), 1)[0]; if (!a) break; it.aff[a] = affVal(a, AFV[rar]) * (EQMINOR[slot] && a !== "vig" ? 0.6 : 1); if (a === "vig" && EQMINOR[slot]) it.aff[a] = 1; if (!first) first = a; }
     if (slot === "w" && rar >= 2 && !it.aff.boss && Math.random() < 0.7) it.aff.boss = affVal("boss", AFV[rar]);
-    it.name = rar === 0 ? bt.n : rar === 1 ? (PRE[first] || "Fine") + " " + bt.n : rar === 2 ? pick(RN1) + " " + bt.n : pick(LEGN[slot]);
+    it.name = rar === 0 ? bt.n : rar === 1 ? (PRE[first] || "Fine") + " " + bt.n : rar === 2 ? pick(RN1) + " " + bt.n : LEGN[slot] ? pick(LEGN[slot]) : pick(RN1) + "-forged " + bt.n;
     if (rar === 4) { var sk0 = pickSet(slot); it.set = sk0; it.name = SETS[sk0].p[slot]; }
     if (rar === 5) { it.name = pick(MYTH[slot]); it.who = pick(Object.keys(ORIGINS)); }
-    lvlScale(it);
+    lvlScale(it); toSlot9(it);
     return it;
   }
   function curBow() { var it = eIt("r"), hb9 = haulBow(); if (hb9) { var o9 = it && it.bw ? ovBw(it) : BOWS[eKey("r")]; return o9 && o9.dmg > hb9.dmg ? o9 : hb9; } return it && it.bw ? ovBw(it) : (BOWS[eKey("r")] || null); }
@@ -5298,13 +5319,13 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function findItem(u) { return (cp().items || []).filter(function (i) { return i.uid === u; })[0] || null; }
   function eIt(sl) { var v = eqq()[sl]; return v && v.charAt(0) === "#" ? findItem(v.slice(1)) : null; }
   function eKey(sl) { var v = eqq()[sl]; if (!v) return ""; var it = eIt(sl); return it ? it.base : (v.charAt(0) === "#" ? "" : v); }
-  function affSum(a) { var t = 0; ["w", "a", "r", "k"].forEach(function (sl) { var it = eIt(sl); if (it && it.aff[a]) { if (a === "boss") it.aff.boss = Math.max(it.aff.boss, affVal("boss", AFV[it.rar])); t += it.aff[a] * ovMf(it); } }); return t + (setAgg()[a] || 0); }
+  function affSum(a) { var t = 0; EQS.forEach(function (sl) { var it = eIt(sl); if (it && it.aff[a]) { if (a === "boss") it.aff.boss = Math.max(it.aff.boss, affVal("boss", AFV[it.rar])); t += it.aff[a] * ovMf(it); } }); return t + (setAgg()[a] || 0); }
   function maxHp() { return 5 + (cp().hearts || 0) + (cp().qhp || 0) + sk("ironhide") + Math.round(affSum("vig")) + setAgg().hp + sk("hardened") + Math.round(skfx("hearts")); }
   function rcol(it) { return RAR[it.rar].c; }
   function rname(it) { return '<span style="color:' + rcol(it) + '">' + it.name + "</span>"; }
   function rollRar(boss) { var x = Math.min(0.999, Math.random() + 0.04 * tier() + 0.03 * sk("fortune") + affSum("find")); if (Math.random() < (boss ? 0.035 : 0.006) * (1 + 0.4 * tier())) return 4; if (boss) return x < 0.4 ? 1 : x < 0.88 ? 2 : 3; return x < 0.6 ? 0 : x < 0.92 ? 1 : x < 0.992 ? 2 : 3; }
   function giveItem1(it, silent) {
-    var c = cp(); if (!c.items) c.items = []; var e = eqq(), auto = !e[it.slot];
+    toSlot9(it); var c = cp(); if (!c.items) c.items = []; var e = eqq(), auto = !e[it.slot];
     if (!auto && packN() >= packCap()) { if (!silent && AR && AR.t - (AR._ft || -9) > 2.5) { AR._ft = AR.t; aToast("Pack full (" + packN() + "/" + packCap() + "). Open Gear to sell or drop something.", "#ff6a5a"); } return false; }
     c.items.push(it); if (!silent) sfx(it.rar >= 3 ? "rare" : "item"); if (!silent && it.rar >= 2 && typeof VO !== "undefined") setTimeout(function () { VO.pool("hero", "loot", 20000); }, 400);
     if (auto) { e[it.slot] = "#" + it.uid; if (AR) { AR.p.max = maxHp(); } }
@@ -5312,20 +5333,20 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
     return true;
   }
   function equipObj(it) {
-    var e = eqq(), old = e[it.slot]; if (old && old.charAt(0) !== "#") S.loot[old] = (S.loot[old] || 0) + 1; e[it.slot] = "#" + it.uid; S.salvage = lootCount();
+    toSlot9(it); var e = eqq(), old = e[it.slot]; if (old && old.charAt(0) !== "#") S.loot[old] = (S.loot[old] || 0) + 1; e[it.slot] = "#" + it.uid; S.salvage = lootCount();
     if (it.slot === "r" && !cp().f.arrowgift) { cp().f.arrowgift = 1; cp().arrows += 10; }
     if (AR) { AR.p.max = maxHp(); AR.p.hp = Math.min(AR.p.hp, AR.p.max); }
   }
   // what's on your back is what's in your pack: the 3D hero is dressed from this (g3d/outfit.js)
   var GBASE = { blades: ["Shortsword", 1], steel: ["Longsword", 2], mail: ["Mail Shirt", 2], plate: ["Plate Harness", 4], kit: ["Travel Cloak", 1], bows: ["Hunting Bow", 1], longbows: ["Longbow", 3] };
-  function gearLook() { try { var o = {}; if (AR && AR.sp && AR.sp.room9 === "inn") o.bare = 1; ["w", "a", "r", "k"].forEach(function (sl) { var it = eIt(sl), b = !it && GBASE[eKey(sl)]; o[sl] = it ? { bn: it.bn || (GBASE[it.base] || ["Shortsword"])[0], t: it.t || 1, rar: it.rar || 0 } : b ? { bn: b[0], t: b[1], rar: 0 } : null; }); return o; } catch (e) { return null; } }
+  function gearLook() { try { var o = {}; if (AR && AR.sp && AR.sp.room9 === "inn") o.bare = 1; EQS.forEach(function (sl) { var it = eIt(sl), b = !it && GBASE[eKey(sl)]; o[sl] = it ? { bn: it.bn || (GBASE[it.base] || ["Shortsword"])[0], t: it.t || 1, rar: it.rar || 0 } : b ? { bn: b[0], t: b[1], rar: 0 } : null; }); return o; } catch (e) { return null; } }
   window.__gearLook = gearLook; window.__gearKey = function () { return JSON.stringify(gearLook()); };
   function eqName(sl) { var it = eIt(sl), k = eKey(sl); return it ? rname(it) : (k ? LOOT[k].name + (sl && upLv(sl) ? " +" + upLv(sl) : "") : "none"); }
-  function eqq() { var c = cp(); if (!c.eq) c.eq = { w: "", a: "", r: "", k: "" }; if (c.arrows === undefined) c.arrows = 0; return c.eq; }
+  function eqq() { var c = cp(); if (!c.eq) c.eq = { w: "", a: "", r: "", k: "" }; if (!c.g9) gear9(c); if (c.arrows === undefined) c.arrows = 0; return c.eq; }
   function upLv(sl) { var c = cp(); if (!c.up) c.up = { w: 0, a: 0, r: 0 }; return c.up[sl] || 0; }
   function gearEff() { return Math.min(1.4, 0.45 + 0.08 * (lvl() - 1)); }
   function atkDmg() { var e = eqq(); return (1 + pf("pstr")) * (1 + affSum("dmg") + setAgg().dmg + 0.12 * sk("cutthroat") + 0.1 * sk("hammerhand") + 0.1 * sk("hollowstrength") + skfx("dmg")) * (0.8 + (cp().dmg || 0) + (sk("blademaster") >= 2 ? 1 : 0) + (eIt("w") ? eIt("w").wb * ovMf(eIt("w")) : (WB[eKey("w")] || 0)) * gearEff() + 0.5 * upLv("w")); }
-  function armRed() { var e = eqq(); return Math.min(0.7 + (setAgg().blk >= 0.2 ? 0.1 : 0), setAgg().blk + affSum("blk") + 0.04 * sk("temper") + ((eIt("a") ? eIt("a").ar * ovMf(eIt("a")) : (ARMR[eKey("a")] || 0)) + (eIt("k") ? eIt("k").ar * ovMf(eIt("k")) : (ARMR[eKey("k")] || 0))) * Math.min(1.2, gearEff()) + 0.05 * upLv("a")); }
+  function armRed() { var e = eqq(); return Math.min(0.7 + (setAgg().blk >= 0.2 ? 0.1 : 0), setAgg().blk + affSum("blk") + 0.04 * sk("temper") + ((eIt("a") ? eIt("a").ar * ovMf(eIt("a")) : (ARMR[eKey("a")] || 0)) + ["h", "g", "b", "k", "s"].reduce(function (t, sl) { var it = eIt(sl); return t + (it ? it.ar * ovMf(it) : (ARMR[eKey(sl)] || 0)); }, 0)) * Math.min(1.2, gearEff()) + 0.05 * upLv("a")); }
   function equipItem(k) {
     var e = eqq(), sl = SLOT[k]; if (!sl || (S.loot[k] || 0) < 1) return; var old = e[sl];
     if (old && old.charAt(0) !== "#") S.loot[old] = (S.loot[old] || 0) + 1; S.loot[k]--; e[sl] = k; S.salvage = lootCount(); if (AR) { AR.p.max = maxHp(); AR.p.hp = Math.min(AR.p.hp, AR.p.max); }
@@ -5334,7 +5355,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
   function autoEquip(k) { var e = eqq(), sl = SLOT[k]; if (!e[sl] || (e[sl].charAt(0) !== "#" && RANK[k] > RANK[e[sl]])) equipItem(k); }
   function gearText() {
     var e = eqq();
-    return "Weapon: " + eqName("w") + " (strike " + atkDmg().toFixed(1) + ")<br>Armour: " + eqName("a") + ", " + eqName("k") + " (blocks " + Math.round(armRed() * 100) + "%)<br>Bow: " + eqName("r") + ", " + (cp().arrows || 0) + " arrows<br>In map battles: +" + Math.round((gearBattle().atk - 1) * 100) + "% army strength, " + Math.round((1 - gearBattle().def) * 100) + "% fewer losses<br>Gear power " + Math.round(gearEff() * 100) + "% (rises as you level)<br>Pack " + packN() + "/" + packCap() + "<br>Hearts " + maxHp() + " · Void-glass: " + (S.loot.shards || 0) + " · Memories held: " + S.held.length;
+    return "Weapon: " + eqName("w") + " (strike " + atkDmg().toFixed(1) + ")<br>Armour: " + ["a", "h", "g", "b", "k", "s"].filter(function (sl) { return e[sl]; }).map(eqName).join(", ") + " (blocks " + Math.round(armRed() * 100) + "%)<br>Bow: " + eqName("r") + ", " + (cp().arrows || 0) + " arrows<br>In map battles: +" + Math.round((gearBattle().atk - 1) * 100) + "% army strength, " + Math.round((1 - gearBattle().def) * 100) + "% fewer losses<br>Gear power " + Math.round(gearEff() * 100) + "% (rises as you level)<br>Pack " + packN() + "/" + packCap() + "<br>Hearts " + maxHp() + " · Void-glass: " + (S.loot.shards || 0) + " · Memories held: " + S.held.length;
   }
   function town0(sid) { var q = site(sid); return q && q.type !== "village"; }
   function equipIfBetter(it) { var e = eqq(); if (!e[it.slot]) { e[it.slot] = "#" + it.uid; if (AR) AR.p.max = maxHp(); } }
@@ -5686,7 +5707,7 @@ var VKEYS = TROOPT.filter(function (q) { return q.id > 1; }).map(function (q) { 
       (cp().items || []).filter(function (it) { return e[it.slot] !== "#" + it.uid; }).sort(function (x, y) { return y.rar - x.rar || (y.t || 1) - (x.t || 1); }).forEach(function (it) { out.push({ t: it.name + " (" + RAR[it.rar].n + ") · " + itemTxt(it), col: rcol(it), go: "item:" + it.uid }); });
       if (AR && AR.sp.safe) { var spare = (cp().items || []).filter(function (it) { return e[it.slot] !== "#" + it.uid && it.rar <= 1 && !it.st; }), sv = 0; spare.forEach(function (it) { sv += sellValue(it); }); if (spare.length) out.push({ t: "Sell all spare Common and Magic gear (" + spare.length + ") · " + sv + " crowns", fn: function () { cp().items = cp().items.filter(function (q) { return spare.indexOf(q) < 0; }); S.crowns += sv; aToast("Sold for " + sv + " crowns."); }, go: "gear" }); }
       ["steel", "blades", "plate", "mail", "kit", "longbows", "bows"].forEach(function (k) { if ((S.loot[k] || 0) > 0 && e[SLOT[k]] !== k) out.push({ t: "Equip " + LOOT[k].name + " (" + S.loot[k] + " in your pack)", fn: function () { equipItem(k); }, go: "gear" }); });
-      if (e.w || e.a || e.r || e.k) out.push({ t: "Take everything off", fn: function () { ["w", "a", "r", "k"].forEach(function (sl) { if (e[sl]) { if (e[sl].charAt(0) !== "#") S.loot[e[sl]] = (S.loot[e[sl]] || 0) + 1; e[sl] = ""; } }); S.salvage = lootCount(); AR.p.max = maxHp(); AR.p.hp = Math.min(AR.p.hp, AR.p.max); }, go: "gear" });
+      if (EQS.some(function (sl) { return e[sl]; })) out.push({ t: "Take everything off", fn: function () { EQS.forEach(function (sl) { if (e[sl]) { if (e[sl].charAt(0) !== "#") S.loot[e[sl]] = (S.loot[e[sl]] || 0) + 1; e[sl] = ""; } }); S.salvage = lootCount(); AR.p.max = maxHp(); AR.p.hp = Math.min(AR.p.hp, AR.p.max); }, go: "gear" });
       out.push({ t: "Close." }); return out; } },
     cast: { n: "Magic", t: "Void-glass makes a bolt that goes straight through. A memory makes a wave of light that puts everyone near you on the ground. You can find more glass.", c: function () {
       var out = []; if ((S.loot.shards || 0) > 0) out.push({ t: "Glass bolt · 1 void-glass (" + S.loot.shards + " left)", fn: function () { castBolt(); } });
@@ -9215,14 +9236,14 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
   var HEROB = { dravik: 0.16, sable: 0.1, quill: 0.1, hollowknife: 0.08, unwritten: 0.08 };
   var AFN = [0, 1, 2, 3, 2, 3], AFV = [0, 1, 2, 3, 2.5, 4.5];
   function pickSet(slot) {
-    var its = (cp().items || []), miss = SETK.filter(function (k) { return !its.some(function (i) { return i.set === k && i.slot === slot; }); });
+    var its = (cp().items || []), miss = SETK.filter(function (k) { return !its.some(function (i) { return i.set === k && (i.slot === slot || i.name === SETS[k].p[slot]); }); });
     if (!miss.length) miss = SETK;
     var own = miss.filter(function (k) { return its.some(function (i) { return i.set === k; }); });
     return own.length && Math.random() < 0.6 ? pick(own) : pick(miss);
   }
   function setAgg() {
     var cnt = {}, ag = { dmg: 0, blk: 0, hp: 0, cdr: 0, spd: 0, free: 0, life: 0, gold: 0, army: 0 };
-    ["w", "a", "r", "k"].forEach(function (sl) { var it = eIt(sl); if (it && it.set) cnt[it.set] = (cnt[it.set] || 0) + 1; });
+    EQS.forEach(function (sl) { var it = eIt(sl); if (it && it.set) cnt[it.set] = (cnt[it.set] || 0) + 1; });
     Object.keys(cnt).forEach(function (k) { [2, 4].forEach(function (n) { if (cnt[k] >= n) Object.keys(SETS[k].b[n]).forEach(function (q) { ag[q] += SETS[k].b[n][q]; }); }); });
     ag.cnt = cnt; return ag;
   }
@@ -9249,7 +9270,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     return { l: "Blocks", v: it.ar * Math.min(1.2, ge) * 100, f: function (x) { return Math.round(x) + "%"; } };
   }
   function itemPw(it) {
-    if (!it) return 0; var m = mainOf(it).v, p = it.slot === "a" || it.slot === "k" ? m / 10 : m;
+    if (!it) return 0; var m = mainOf(it).v, p = it.slot !== "w" && it.slot !== "r" ? m / (it.slot === "a" ? 10 : 3) : m;
     if (it.slot === "r" && it.bw) p = it.bw.dmg / Math.max(0.3, it.bw.cd) * 1.5;
     Object.keys(it.aff || {}).forEach(function (k) { p += (AFW[k] || 1) * it.aff[k]; });
     return p;
@@ -9262,7 +9283,7 @@ var BIMG_SRC={"farm": "data:image/webp;base64,UklGRqyAAABXRUJQVlA4WAoAAAAQAAAAZw
     ag.cnt = cnt; return ag;
   }
   function swapInfo(it) {
-    var cur = wornOf(it.slot), now = ["w", "a", "r", "k"].map(eIt), aft = ["w", "a", "r", "k"].map(function (sl) { return sl === it.slot ? it : eIt(sl); });
+    var cur = wornOf(it.slot), now = EQS.map(eIt), aft = EQS.map(function (sl) { return sl === it.slot ? it : eIt(sl); });
     var a0 = setAggList(now), a1 = setAggList(aft);
     return { cur: cur, a0: a0, a1: a1, d: (itemPw(it) + setPw(a1)) - (itemPw(cur) + setPw(a0)) };
   }
@@ -15436,8 +15457,8 @@ var POW = {
   "Shroud of Nine Names": { fx: { dodge: 0.12, escape: 0.14, xp: 0.1, tough: -0.08 }, t: "Hard to hold, harder to know: dodge, escape, xp, but fragile" }
 }; POW["Voidhammer"] = POW["Shardmaul"]; // old saves: items named before the rename keep their effect
 function powOf(it) { return it && it.name ? POW[it.name] || null : null; }
-function powSig() { var s = ""; ["w", "a", "r", "k"].forEach(function (sl) { var it = eIt(sl); if (it && POW[it.name]) s += it.name + ";"; }); return s; }
-function powFx(k) { var t = 0; ["w", "a", "r", "k"].forEach(function (sl) { var it = eIt(sl), p = powOf(it); if (p && p.fx[k]) t += p.fx[k]; }); return t; }
+function powSig() { var s = ""; EQS.forEach(function (sl) { var it = eIt(sl); if (it && POW[it.name]) s += it.name + ";"; }); return s; }
+function powFx(k) { var t = 0; EQS.forEach(function (sl) { var it = eIt(sl), p = powOf(it); if (p && p.fx[k]) t += p.fx[k]; }); return t; }
 function skfx(k) {
   var now = Date.now(), key = skOrigin() + "|" + spent() + "|" + powSig();
   if (now - SGC.t > 400 || SGC.k !== key) { SGC = { t: now, k: key, v: {} }; }
@@ -21504,7 +21525,7 @@ var RUN9 = null, LOOK9 = null;
   }
   function lend(q) {
     var K2 = window.__K2, K = kitOf(q.id), c = cp(); if (!K || !K2 || S.kit9) return; eqq(); K2.points(); var h = { sk2: S.sk2, loot: S.loot, salvage: S.salvage, c: {} }; HOLD9.forEach(function (k) { h.c[k] = c[k]; });
-    S.kit9 = { id: q.id, rl: K.rl, home: h }; c.items = ["w", "a", "k"].map(function (sl, i) { return kitItem(sl, K.g[i], i); }); c.eq = { w: "#" + c.items[0].uid, a: "#" + c.items[1].uid, r: "", k: "#" + c.items[2].uid }; c.up = { w: 0, a: 0, r: 0 }; c.arrows = 0; c.bread = 3; c.packup = 0; S.loot = {}; S.salvage = 0;
+    S.kit9 = { id: q.id, rl: K.rl, home: h }; c.items = ["w", "a", "k"].map(function (sl, i) { return kitItem(sl, K.g[i], i); }); c.eq = { w: "#" + c.items[0].uid, a: "#" + c.items[1].uid, r: "", k: "#" + c.items[2].uid }; c.g9 = 1; EQS.forEach(function (sl) { if (!c.eq[sl]) c.eq[sl] = ""; }); c.up = { w: 0, a: 0, r: 0 }; c.arrows = 0; c.bread = 3; c.packup = 0; S.loot = {}; S.salvage = 0;
     S.sk2 = K2.lent(K.rl || S.opt && S.opt.people || "ember", K.k.slice(0, Math.max(5, Math.min(K.k.length, 4 + Math.floor(lvl() / 2))))); K2.swap(); window.__k2quiet && window.__k2quiet(); save();
   }
   function unlend() {
